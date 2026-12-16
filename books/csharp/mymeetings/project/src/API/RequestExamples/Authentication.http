@@ -1,0 +1,34 @@
+### Get a CSRF token before signing in
+# @name csrf
+GET {{baseUrl}}/api/userAccess/session/csrf
+
+### Sign in as the seeded member
+POST {{baseUrl}}/api/userAccess/session/login
+Content-Type: application/json
+X-CSRF: {{csrf.response.body.$.token}}
+
+{
+  "login": "testMember@mail.com",
+  "password": "testMemberPass"
+}
+
+### Sign in as the seeded administrator (fetch csrf again before this request)
+POST {{baseUrl}}/api/userAccess/session/login
+Content-Type: application/json
+X-CSRF: {{csrf.response.body.$.token}}
+
+{
+  "login": "testAdmin@mail.com",
+  "password": "testAdminPass"
+}
+
+### Get the signed-in account
+GET {{baseUrl}}/api/userAccess/authenticatedUser
+
+### Get a token for the new session before signing out
+# @name sessionCsrf
+GET {{baseUrl}}/api/userAccess/session/csrf
+
+### Sign out
+POST {{baseUrl}}/api/userAccess/session/logout
+X-CSRF: {{sessionCsrf.response.body.$.token}}

@@ -1,0 +1,172 @@
+# 13. Transações, concorrência e repetição
+
+## Mapa do capítulo
+
+- Identificar o ponto que decide qual retirada ganha.
+- Distinguir consistência de escrita, repetição e perda de resposta.
+- Conferir a fronteira modular sem depender do processo Web.
+
+## A ordem em que as coisas acontecem
+
+Dois balcões veem o mesmo exemplar disponível. Ambos enviam o `POST`. Cada requisição tem seu `DbContext`, e ambos podem encontrar o exemplar com `AnyAsync`. No instante da gravação, o índice único enxerga que as duas tentativas disputam a mesma chave. Um INSERT confirma e o outro termina com conflito. A parte que registra o empréstimo ativo e preserva a regra é uma única instrução.
+
+A devolução é um segundo exemplo. Imagine que o banco já gravou `returned_at`, mas o cliente perdeu a resposta HTTP. Quando ele repete a mesma URL, o UPDATE afeta zero linhas e a API encontra o registro devolvido. O resultado é `204` novamente. Se outra retirada aconteceu nesse intervalo, ela tem outro identificador. A repetição da antiga devolução não afeta o empréstimo novo.
+
+Uma criação com POST tem outro contrato. Se a resposta de criação se perder, repetir a retirada recebe `409` enquanto o empréstimo original está ativo. Se ele for devolvido antes da repetição, o mesmo POST pode criar outro empréstimo. Por isso a exclusividade do empréstimo ativo e o reconhecimento de uma tentativa repetida são garantias distintas. Uma evolução possível é aceitar uma chave idempotente por cliente e operação, guardar a chave e a identidade ou hash da entrada na mesma transação da escrita, e recuperar o recibo na repetição compatível. Uma repetição com a mesma chave e entrada diferente deve ser sinalizada como conflito. O índice atual protege a regra do negócio mesmo enquanto uma política de retry é discutida.
+
+## Observe a espera em dois terminais
+
+Use um banco de laboratório, como o do capítulo 10, com a API parada. Crie uma tabela pequena compartilhada pelas duas sessões. Uma tabela temporária serviria para uma sessão só, então usamos um schema descartável.
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula <<'SQL'
+CREATE SCHEMA laboratorio_concorrencia;
+CREATE TABLE laboratorio_concorrencia.retiradas (
+    id integer PRIMARY KEY,
+    exemplar integer NOT NULL,
+    devolvido_em timestamptz
+);
+CREATE UNIQUE INDEX ix_laboratorio_retirada_ativa
+    ON laboratorio_concorrencia.retiradas (exemplar) WHERE devolvido_em IS NULL;
+SQL
+```
+
+Abra dois terminais e rode o mesmo comando de conexão em ambos. Os blocos SQL seguintes são para colar **dentro do psql**, uma sessão de cada vez.
+
+```bash
+docker compose exec postgres psql -U circula -d circula
+```
+
+**Cenário 1, A confirma.** Na sessão A, inicie a transação e deixe-a aberta.
+
+```sql
+BEGIN;
+INSERT INTO laboratorio_concorrencia.retiradas (id, exemplar) VALUES (1, 10);
+```
+
+Na sessão B, tente inserir outra retirada do exemplar 10.
+
+```sql
+BEGIN;
+INSERT INTO laboratorio_concorrencia.retiradas (id, exemplar) VALUES (2, 10);
+```
+
+O prompt de B fica aguardando. Volte a A e use `COMMIT;`. B recebe a violação de unicidade. Como a transação em B já falhou, execute `ROLLBACK;` nela antes de seguir.
+
+**Cenário 2, A desiste.** Em A, tente retirar outro exemplar e deixe a transação aberta.
+
+```sql
+BEGIN;
+INSERT INTO laboratorio_concorrencia.retiradas (id, exemplar) VALUES (3, 20);
+```
+
+Em B, tente retirar o mesmo exemplar.
+
+```sql
+BEGIN;
+INSERT INTO laboratorio_concorrencia.retiradas (id, exemplar) VALUES (4, 20);
+```
+
+Volte a A e execute `ROLLBACK;`. B volta com `INSERT 0 1`. Confirme B com `COMMIT;` e confira os registros finais.
+
+```sql
+SELECT id, exemplar FROM laboratorio_concorrencia.retiradas ORDER BY id;
+DROP TABLE laboratorio_concorrencia.retiradas;
+DROP SCHEMA laboratorio_concorrencia;
+```
+
+Os registros restantes têm IDs `1` e `4`. A disputa acontece porque o índice precisa saber o destino da escrita concorrente antes de aceitar ou rejeitar a próxima. No Circula, o adaptador traduz a violação do índice específico em conflito HTTP. A diferença entre esse laboratório e o smoke test do capítulo 15 é o controle do tempo. Aqui deixamos A aberta de propósito, de modo que podemos observar B esperando. [Verificações de unicidade no PostgreSQL](https://www.postgresql.org/docs/18/index-unique-checks.html)
+
+## Onde entra a transação explícita
+
+Se uma futura retirada precisar registrar o empréstimo e uma mensagem de evento, as duas escritas precisam da mesma transação para que a gravação de apenas uma não conte como sucesso. Uma opção é criar as duas entidades e chamar `SaveChangesAsync` uma só vez. Uma transação explícita se torna útil, por exemplo, quando for preciso combinar SQL direto e vários saves, com decisão de commit ao final. Uma mensagem enviada por rede depois do commit tem sua própria garantia de entrega. Um padrão *outbox* grava primeiro o evento no mesmo banco e o publica em outro passo.
+
+Observe a estrutura do nosso código. A aplicação chama o port de empréstimo após construir uma entidade válida. O adaptador sabe que a operação precisa ser atômica em relação ao catálogo. Colocar um teste `ExistsActiveLoan` como condição suficiente no caso de uso elevaria uma leitura a garantia que ela não tem. A responsabilidade da aplicação é escolher **o resultado** esperado. A implementação coordena os acessos concorrentes na fonte de verdade.
+
+## Teste de caso de uso sem banco
+
+O teste abaixo usa um *fake* que registra a entidade entregue pelo caso de uso. No primeiro cenário o port precisa ficar intocado. No segundo, verificamos o código e o horário recebidos sem depender do relógio da máquina. Isso mostra o que chega à fronteira de armazenamento. O teste a seguir prova que Empréstimos valida o código antes de chamar o port. Em seguida verifica que o caso de uso normaliza a entrada e usa um relógio injetado. O teste do PostgreSQL ainda será necessário para comprovar o índice.
+
+```bash
+dotnet new xunit --framework net10.0 --output tests/Circula.Application.Tests
+dotnet sln Circula.slnx add tests/Circula.Application.Tests/Circula.Application.Tests.csproj
+dotnet add tests/Circula.Application.Tests reference src/Circula.Application
+rm tests/Circula.Application.Tests/UnitTest1.cs
+```
+
+**Arquivo `tests/Circula.Application.Tests/CirculationTests.cs`**
+
+```csharp
+using Circula.Application.Circulation;
+using Circula.Domain.Circulation;
+using Xunit;
+
+namespace Circula.Application.Tests;
+
+public sealed class CirculationTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task InvalidCodeDoesNotReachTheStore()
+    {
+        var store = new RecordingStore();
+        var useCases = new CirculationUseCases(store, new FixedClock());
+
+        var result = await useCases.BorrowAsync(Guid.NewGuid(), "leitor 42", CancellationToken.None);
+
+        Assert.Equal(BorrowStatus.InvalidMemberCode, result.Status);
+        Assert.Null(store.Received);
+    }
+
+    [Fact]
+    public async Task BorrowPassesNormalizedCodeAndTimeToTheStore()
+    {
+        var store = new RecordingStore();
+        var useCases = new CirculationUseCases(store, new FixedClock());
+        var bookId = Guid.NewGuid();
+
+        var result = await useCases.BorrowAsync(bookId, " LEITOR-42 ", CancellationToken.None);
+
+        var received = Assert.IsType<Loan>(store.Received);
+        Assert.Equal("LEITOR-42", received.MemberCode);
+        Assert.Equal(bookId, received.BookId);
+        Assert.Equal(Now, result.Receipt?.BorrowedAt);
+    }
+
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class RecordingStore : ILoanStore
+    {
+        public Loan? Received { get; private set; }
+
+        public Task<BorrowResult> TryBorrowAsync(Loan loan, CancellationToken ct)
+        {
+            Received = loan;
+            return Task.FromResult(new BorrowResult(BorrowStatus.Created, LoanReceipt.From(loan)));
+        }
+
+        public Task<LoanReceipt?> FindAsync(Guid id, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<ReturnStatus> ReturnAsync(Guid id, DateTimeOffset now, CancellationToken ct) =>
+            throw new NotSupportedException();
+    }
+}
+```
+
+```bash
+dotnet test Circula.slnx
+dotnet list src/Circula.Domain/Circula.Domain.csproj reference
+dotnet list src/Circula.Application/Circula.Application.csproj reference
+dotnet list src/Circula.Api/Circula.Api.csproj reference
+```
+
+Somados aos cinco testes de domínio, devem passar sete casos. Examine a direção das referências. Dentro da API, somente a composição em `Program.cs` importa os adaptadores. Endpoints usam os casos de uso e não consultam tabela alguma. Esse limite ajuda a revisar mudanças e a escrever testes com um banco real nas partes que precisam da garantia real.
+
+## Exercício
+
+Desenhe as duas operações concorrentes em duas colunas. Na primeira linha coloque `AnyAsync` em ambas. Faça a operação A inserir antes da B. Depois troque a ordem. Em qual ponto cada resposta pode ser enviada com segurança? Pense no que acontece caso a conexão caia depois do commit e antes de o cliente receber a resposta.

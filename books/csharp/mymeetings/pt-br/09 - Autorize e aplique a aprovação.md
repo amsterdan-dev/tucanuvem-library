@@ -1,0 +1,151 @@
+# 9. Autorize e aplique a aprovação
+
+## Mapa do capítulo
+
+- Distinguir autenticação, permissão para moderar e a regra de decisão única.
+- Proteger a pauta e a aprovação com uma política do ASP.NET Core.
+- Gravar a decisão auditada e a outbox em uma transação de Administration.
+- Aplicar a aprovação em Meetings e deduplicar a reentrega.
+- Testar autorização, rollback e decisões concorrentes em Release no Docker.
+
+## Quem pode decidir sobre a proposta?
+
+A proposta de Lia já está na pauta. No [capítulo 8](08%20-%20Leve%20a%20proposta%20de%20Meetings%20at%C3%A9%20Administration.md), Administration recebeu a notícia e abriu a avaliação em `ToVerify`. Agora uma pessoa moderadora pode aprová-la. A API precisa primeiro reconhecer quem está chamando. Depois precisa conferir a permissão dessa pessoa. Por fim, o módulo precisa garantir que a avaliação ainda aceita uma decisão.
+
+| Pergunta | Onde verificamos |
+| --- | --- |
+| Quem chamou a API? | A autenticação valida a credencial e extrai o ID da identidade. |
+| Essa pessoa pode aprovar? | A política exige a permissão `meetings.proposals.approve`. |
+| A proposta ainda pode ser decidida? | Administration só muda uma avaliação que está em `ToVerify`. |
+
+Kamil Grzybek verifica permissões de ação na entrada HTTP. Seguimos a mesma ideia com uma política de autorização do ASP.NET Core. Ela protege o GET da pauta e o PATCH de aprovação. Para estudar a política antes de criar contas, este capítulo fornece credenciais descartáveis de laboratório. O Compose padrão sobe sem a chave que permite aceitar essas credenciais. O cadastro e a sessão com ASP.NET Core Identity entram na próxima etapa. [Segurança no MyMeetings original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#39-security) · [Autorização por políticas no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-10.0)
+
+## 1. Aplique a migration sobre a solução do capítulo 8
+
+Continue na pasta `mymeetings-livro`. Em Bash, inicie outro projeto Compose para o ensaio. Isso cria um volume dedicado à autorização e às falhas que vamos provocar. Os comandos usam Docker Compose V2, `tar`, `openssl` e Python 3.
+
+```bash
+export COMPOSE_PROJECT_NAME="mymeetings-cap09-ensaio-$(openssl rand -hex 5)"
+export COMPOSE_FILE=compose.yaml
+export MYMEETINGS_HTTP_PORT=0
+
+docker compose up -d --build
+
+query_db() {
+  docker compose exec -T postgres sh -ec '
+    exec psql -X -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
+  ' psql "$@"
+}
+
+ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
+test "$(printf '%s\n' "$ANTES" | wc -l | tr -d '[:space:]')" = 2
+printf '%s\n' "$ANTES"
+```
+
+Baixe o [anexo incremental do capítulo 9](arquivos/mymeetings-capitulo-09-postgresql.tar.gz). Salve-o ao lado de `MyMeetings.slnx` e extraia na mesma pasta.
+
+```bash
+tar -tzf mymeetings-capitulo-09-postgresql.tar.gz
+tar -xzf mymeetings-capitulo-09-postgresql.tar.gz
+
+docker compose up -d --build
+
+DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
+test "$(printf '%s\n' "$DEPOIS" | head -n 2)" = "$ANTES"
+test "$(printf '%s\n' "$DEPOIS" | wc -l | tr -d '[:space:]')" = 3
+printf '%s\n' "$DEPOIS"
+```
+
+O DbUp aplica `003_approve_proposals.sql`. A migration acrescenta o código da decisão, o autor e o horário à tabela de moderação. Também cria a outbox de aprovação em Administration e a inbox correspondente em Meetings. O histórico das duas primeiras migrations continua com as datas originais.
+
+## 2. Proteja a entrada administrativa
+
+Abra `ApprovalAuthorization.cs` e o controller de Administration, em `src/MyMeetings.Api/Modules/Administration/`. A política exige uma identidade autenticada com o *claim* de permissão. Um *claim* é um atributo que o servidor usa para avaliar quem está chamando e quais ações estão liberadas. No exercício, essa informação vem de um token assinado com uma chave descartável. O servidor confere a assinatura, quem emitiu o token, a audiência, o prazo de validade e o identificador da pessoa. [Configuração de JWT bearer no ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0)
+
+```csharp
+services.AddAuthorizationBuilder().AddPolicy(Policy, policy =>
+    policy.RequireAuthenticatedUser().RequireClaim(ClaimType, Permission));
+```
+
+O atributo `[Authorize(Policy = ApprovalAuthorization.Policy)]` aplica a regra aos dois endpoints do controller. Sem uma credencial válida, a API responde `401`. Um membro autenticado sem a permissão recebe `403`. Ao passar pela política, o controller usa o ID da identidade para preencher `decided_by`. O cliente envia apenas o ID da proposta na rota `PATCH /api/administration/meetingGroupProposals/{proposalId}/accept`.
+
+O arquivo `compose.approval-test.yaml` monta somente a chave pública. O roteiro gera os tokens na máquina local, onde fica a chave privada. A pasta `.lab-auth` fica fora do Git e do build do Docker. Quando a aplicação sobe apenas com `compose.yaml`, o mesmo token de laboratório recebe `401`, pois a API não tem a chave para verificar a assinatura. O laboratório testa a autorização sem antecipar a implementação de login.
+
+## 3. Faça a decisão vencer uma única vez
+
+Abra `PostgresProposalApprovals.cs` em `Administration.Infrastructure`. O SQL que grava a decisão também verifica o estado de origem.
+
+```sql
+UPDATE administration.meetinggroupproposals
+SET status_code = 'Verified', decision_code = 'Accept',
+    decided_by = @actor_id, decided_at = @decided_at
+WHERE id = @id AND status_code = 'ToVerify'
+```
+
+Se duas pessoas autorizadas tentarem aprovar ao mesmo tempo, uma atualização adquire o lock da linha. No nível de isolamento `Read Committed`, a outra espera e o PostgreSQL reavalia o `WHERE` depois que a primeira conclui. Se o primeiro commit mudar a situação para `Verified`, a segunda alteração afeta zero linhas. Se a primeira transação for revertida, a proposta ainda pode estar em `ToVerify` e a outra tentativa pode prosseguir. [Isolamento de transações no PostgreSQL](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED)
+
+Quando zero linhas mudam, o código consulta se o ID existe. Uma proposta ausente recebe `404`. Uma proposta já decidida recebe `409`. Quando uma linha muda, a transação inclui a mensagem `MeetingGroupProposalAccepted` na outbox de Administration. Só depois do commit o PATCH devolve `204`. Se o INSERT da mensagem falhar, o PostgreSQL também reverte a mudança de estado e a gravação dos dados de auditoria.
+
+## 4. Aplique a decisão dentro de Meetings
+
+![Outbox e inbox do MyMeetings. Na volta, a outbox de Administration entrega a decisão à inbox de Meetings.](imagens/outbox-inbox.jpg)
+
+*Figura 1. Caminho da decisão de Administration para Meetings. Kamil Grzybek, licença MIT.*
+
+No [quadro da proposta do capítulo 2](02%20-%20Modele%20a%20proposta%20com%20Event%20Storming.md), a faixa inferior decide, e a seta volta para Meetings. Abra `PostgresApprovalInbox.cs`. Meetings lê sua própria proposta com `FOR UPDATE` e reconstrói o agregado com o ID e o estado gravados. O método `Restore` reaproveita esses dados para carregar o objeto existente. Em seguida, o consumidor tenta registrar o ID da mensagem. Já havendo um registro com o mesmo ID, pode confirmar a entrega sem aplicar `Accept()` novamente.
+
+Na primeira aplicação, o registro da inbox e a mudança para `Accepted` fazem parte da mesma transação de Meetings. Se aplicar a aprovação falhar, o registro da inbox também será revertido. Quando o worker vê que Meetings já aplicou a mensagem, preenche a marca de publicação da outbox de Administration. Se a API parar antes dessa última atualização, o mesmo evento volta e o ID da inbox protege o efeito. O capítulo termina com a proposta em `Accepted`. A criação e publicação do grupo no catálogo são operações posteriores em Meetings.
+
+## Exercícios
+
+### Exercício 1 · Teste a autorização e a retomada
+
+Na raiz da solução, prepare o par de chaves do ensaio. A API continua usando a imagem publicada em **Release**. `Release` é a configuração do build. `Production` é a configuração do ambiente do processo. O roteiro confere o ambiente que está rodando, e seus logs e respostas demonstram que a política está ativa nessa execução.
+
+```bash
+(
+  umask 077
+  mkdir -p .lab-auth
+  if [ ! -f .lab-auth/private.pem ]; then
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .lab-auth/private.pem
+  fi
+  openssl pkey -in .lab-auth/private.pem -pubout -out .lab-auth/public.pem
+  chmod 0644 .lab-auth/public.pem
+)
+export COMPOSE_FILE=compose.yaml:compose.approval-test.yaml
+python3 scripts/check-approval-release.py
+```
+
+| Cenário | Resultado observado |
+| --- | --- |
+| Sem credencial, com token vencido ou com o Compose sem a chave pública | `401` |
+| Membro autenticado sem a permissão | `403`, sem registrar decisão |
+| ID de proposta inexistente com permissão válida | `404` |
+| Falha forçada na outbox de aprovação | `500`, e a proposta permanece em `ToVerify` sem auditoria de decisão |
+| Aprovação feita | `204`, com autor e horário da decisão guardados |
+| Aprovação repetida ou tentativa concorrente que perdeu | `409`, com uma única mensagem aplicada |
+
+O script usa o modo `before-approval-ack` para parar o worker depois de aplicar `Accept()` em Meetings. Ele recria a API em modo normal. A entrega repete o mesmo ID e o teste confere que a data do primeiro processamento na inbox foi preservada. No ensaio concorrente, uma terceira conexão trava a linha da proposta. Duas sessões autorizadas enviam o PATCH com credenciais distintas. O script consulta `pg_stat_activity` e só libera a linha depois de observar os dois `UPDATE` esperando. Uma resposta precisa ser `204` e a outra, `409`. O banco deve guardar o autor que recebeu `204`, e a outbox e a inbox devem ter uma única mensagem cada para a proposta.
+
+### Exercício 2 · Reaplique o migrador e rode os testes anteriores
+
+```bash
+docker compose run --rm --no-deps migrator
+test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+
+docker run --rm \
+  --mount "type=bind,source=$PWD,target=/referencia,readonly" \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 sh -ec '
+    mkdir /tmp/mymeetings
+    cp -R /referencia/global.json /referencia/src /referencia/tests /tmp/mymeetings/
+    cd /tmp/mymeetings
+    dotnet test tests/MyMeetings.Meetings.Domain.Tests \
+      --configuration Release -p:NuGetAuditMode=all
+    dotnet test tests/MyMeetings.Meetings.Infrastructure.Tests \
+      --configuration Release -p:NuGetAuditMode=all
+  '
+```
+
+O histórico continua com três migrations. Os dez testes de domínio e os três de infraestrutura dos capítulos anteriores devem passar. O teste do domínio verifica a recusa da segunda chamada a `Accept()`. O teste do Docker verifica uma garantia complementar, a de que dois requests concorrentes e uma entrega repetida acabam com uma única decisão aplicada.
+
+Ao terminar, execute `docker compose down` no terminal do ensaio e depois `unset COMPOSE_FILE`. Guarde o projeto para o [capítulo de cadastro, sessão e permissões com ASP.NET Core Identity](10%20-%20Cadastre%2C%20confirme%20e%20autentique%20uma%20conta.md).

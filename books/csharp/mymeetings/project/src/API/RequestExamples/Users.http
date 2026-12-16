@@ -1,0 +1,22 @@
+### Get a CSRF token
+# @name registrationCsrf
+GET {{baseUrl}}/api/userAccess/session/csrf
+
+### Register a new user
+POST {{baseUrl}}/userAccess/UserRegistrations
+Content-Type: application/json
+X-CSRF: {{registrationCsrf.response.body.$.token}}
+
+{
+  "Login": "login",
+  "Password": "password",
+  "Email": "email@mail.com",
+  "FirstName": "John",
+  "LastName": "Doe",
+  "ConfirmLink": "Abc"
+}
+
+
+### User registration confirmation
+PATCH {{baseUrl}}/userAccess/UserRegistrations/{{registrationId}}/confirm
+X-CSRF: {{registrationCsrf.response.body.$.token}}

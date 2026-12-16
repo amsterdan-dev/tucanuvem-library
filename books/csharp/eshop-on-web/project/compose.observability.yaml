@@ -1,0 +1,50 @@
+services:
+  api:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+    depends_on:
+      collector:
+        condition: service_started
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol-contrib/eshop.yaml"]
+    volumes:
+      - ./ops/observability/collector.yaml:/etc/otelcol-contrib/eshop.yaml:ro
+    depends_on:
+      tempo:
+        condition: service_started
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: ["-target=all", "-config.file=/etc/tempo/eshop.yaml"]
+    volumes:
+      - ./ops/observability/tempo.yaml:/etc/tempo/eshop.yaml:ro
+    tmpfs:
+      - /var/tempo:uid=10001,gid=10001,mode=0700,size=268435456
+    ports:
+      - 127.0.0.1:${ESHOP_TEMPO_PORT:-3217}:3200
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./ops/observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - 127.0.0.1:${ESHOP_PROMETHEUS_PORT:-9097}:9090
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./ops/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - 127.0.0.1:${ESHOP_GRAFANA_PORT:-3035}:3000
+volumes:
+  prometheus-data:

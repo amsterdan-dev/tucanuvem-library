@@ -1,0 +1,56 @@
+#See https://aka.ms/containerfastmode to understand how Visual Studio uses this Dockerfile to build your images for faster debugging.
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS base
+WORKDIR /app
+EXPOSE 5000
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS source
+ENV NUGET_PACKAGES=/src/.nuget/packages
+WORKDIR /src
+COPY ["API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj", "API/CompanyName.MyMeetings.API/"]
+COPY ["Modules/UserAccess/Application/CompanyName.MyMeetings.Modules.UserAccess.Application.csproj", "Modules/UserAccess/Application/"]
+COPY ["Modules/UserAccess/IntegrationEvents/CompanyName.MyMeetings.Modules.UserAccess.IntegrationEvents.csproj", "Modules/UserAccess/IntegrationEvents/"]
+COPY ["BuildingBlocks/Infrastructure/CompanyName.MyMeetings.BuildingBlocks.Infrastructure.csproj", "BuildingBlocks/Infrastructure/"]
+COPY ["BuildingBlocks/Domain/CompanyName.MyMeetings.BuildingBlocks.Domain.csproj", "BuildingBlocks/Domain/"]
+COPY ["BuildingBlocks/Application/CompanyName.MyMeetings.BuildingBlocks.Application.csproj", "BuildingBlocks/Application/"]
+COPY ["Modules/UserAccess/Domain/CompanyName.MyMeetings.Modules.UserAccess.Domain.csproj", "Modules/UserAccess/Domain/"]
+COPY ["Modules/Meetings/IntegrationEvents/CompanyName.MyMeetings.Modules.Meetings.IntegrationEvents.csproj", "Modules/Meetings/IntegrationEvents/"]
+COPY ["Modules/Meetings/Application/CompanyName.MyMeetings.Modules.Meetings.Application.csproj", "Modules/Meetings/Application/"]
+COPY ["Modules/Meetings/Domain/CompanyName.MyMeetings.Modules.Meetings.Domain.csproj", "Modules/Meetings/Domain/"]
+COPY ["Modules/Administration/IntegrationEvents/CompanyName.MyMeetings.Modules.Administration.IntegrationEvents.csproj", "Modules/Administration/IntegrationEvents/"]
+COPY ["Modules/Payments/IntegrationEvents/CompanyName.MyMeetings.Modules.Payments.IntegrationEvents.csproj", "Modules/Payments/IntegrationEvents/"]
+COPY ["Modules/UserAccess/Infrastructure/CompanyName.MyMeetings.Modules.UserAccess.Infrastructure.csproj", "Modules/UserAccess/Infrastructure/"]
+COPY ["Modules/Payments/Application/CompanyName.MyMeetings.Modules.Payments.Application.csproj", "Modules/Payments/Application/"]
+COPY ["Modules/Payments/Domain/CompanyName.MyMeetings.Modules.Payments.Domain.csproj", "Modules/Payments/Domain/"]
+COPY ["Modules/Meetings/Infrastructure/CompanyName.MyMeetings.Modules.Meetings.Infrastructure.csproj", "Modules/Meetings/Infrastructure/"]
+COPY ["Modules/Payments/Infrastructure/CompanyName.MyMeetings.Modules.Payments.Infrastructure.csproj", "Modules/Payments/Infrastructure/"]
+COPY ["Modules/Administration/Application/CompanyName.MyMeetings.Modules.Administration.Application.csproj", "Modules/Administration/Application/"]
+COPY ["Modules/Administration/Domain/CompanyName.MyMeetings.Modules.Administration.Domain.csproj", "Modules/Administration/Domain/"]
+COPY ["Modules/Administration/Infrastructure/CompanyName.MyMeetings.Modules.Administration.Infrastructure.csproj", "Modules/Administration/Infrastructure/"]
+COPY ["Modules/Registrations/Domain/CompanyName.MyMeetings.Modules.Registrations.Domain.csproj", "Modules/Registrations/Domain/"]
+COPY ["Modules/Registrations/Application/CompanyName.MyMeetings.Modules.Registrations.Application.csproj", "Modules/Registrations/Application/"]
+COPY ["Modules/Registrations/IntegrationEvents/CompanyName.MyMeetings.Modules.Registrations.IntegrationEvents.csproj", "Modules/Registrations/IntegrationEvents/"]
+COPY ["Modules/Registrations/Infrastructure/CompanyName.MyMeetings.Modules.Registrations.Infrastructure.csproj", "Modules/Registrations/Infrastructure/"]
+COPY ["Directory.Packages.props", "Directory.Packages.props"]
+COPY ["Directory.Build.props", "Directory.Build.props"]
+COPY ["Directory.Build.targets", "Directory.Build.targets"]
+COPY ["global.json", "global.json"]
+RUN dotnet restore "API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj"
+COPY . .
+
+FROM source AS development
+RUN mkdir -p /keys && chown -R "$APP_UID" /src /keys
+USER $APP_UID
+WORKDIR /src/API/CompanyName.MyMeetings.API
+EXPOSE 5000
+CMD ["dotnet", "watch", "--non-interactive", "run", "--no-launch-profile", "--no-restore"]
+
+FROM source AS build
+WORKDIR "/src/API/CompanyName.MyMeetings.API"
+RUN dotnet publish "CompanyName.MyMeetings.API.csproj" -c Release --no-restore -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+ENTRYPOINT ["dotnet", "CompanyName.MyMeetings.API.dll"]

@@ -1,0 +1,23 @@
+FROM node:24-bookworm-slim AS source
+RUN mkdir /src && chown node:node /src
+WORKDIR /src
+USER node
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/storefront/package.json apps/storefront/
+RUN npm ci --no-fund
+COPY --chown=node:node apps/storefront apps/storefront
+
+FROM source AS development
+EXPOSE 3000
+CMD ["npm", "run", "dev", "-w", "@shop/storefront", "--", "--host", "0.0.0.0", "--port", "3000"]
+
+FROM source AS build
+RUN npm run build
+
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+WORKDIR /app
+COPY --from=build --chown=node:node /src/apps/storefront/.output ./
+USER node
+EXPOSE 3000
+CMD ["node", "server/index.mjs"]

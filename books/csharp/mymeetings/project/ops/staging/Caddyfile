@@ -1,0 +1,16 @@
+{
+	auto_https disable_redirects
+}
+
+https://{$MYMEETINGS_STAGING_HOST:mymeetings.localhost}:8443 {
+	tls internal
+	header Strict-Transport-Security "max-age=31536000"
+
+	handle /health/ready {
+		reverse_proxy backend:5000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

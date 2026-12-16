@@ -1,0 +1,243 @@
+# 11. EF Core, migrations e o adaptador PostgreSQL
+
+## Mapa do capítulo
+
+- Configurar o provider Npgsql e reconstruir o schema versionado.
+- Manter EF Core dentro do adaptador e controlar o ciclo do DbContext.
+- Executar o mesmo contrato HTTP com dados persistentes.
+
+## Quem depende de quem
+
+`DbContext` guarda a configuração, traduz consultas e acompanha mudanças de entidades. O provider Npgsql liga o EF Core ao PostgreSQL. Ao preservar os contratos da aplicação, a API continua usando `CatalogUseCases` e `CirculationUseCases`. Apenas a composição e os adaptadores mudam.
+
+Em um escopo HTTP, os dois adaptadores usam o mesmo contexto scoped. Um contexto tem estado interno e não deve executar operações concorrentes em threads diferentes. Cada requisição recebe o seu. Abra outro contexto quando precisar realizar trabalho realmente paralelo, e examine se vale a pena, pois cada operação usa recursos do pool e do banco.
+
+## Dependências e mapeamento
+
+Na raiz, rode os comandos abaixo. Os comandos `dotnet tool` mantêm a versão de `dotnet-ef` no manifesto da solução. EF Core e o provider usam a série 10. A referência direta a Relational mantém o runtime do EF Core no mesmo patch usado pela ferramenta de migrations. A dependência Design está no projeto de inicialização porque é ele que a ferramenta executa para descobrir a configuração.
+
+```bash
+dotnet add src/Circula.Infrastructure package Npgsql.EntityFrameworkCore.PostgreSQL --version 10.0.4
+dotnet add src/Circula.Infrastructure package Microsoft.EntityFrameworkCore.Relational --version 10.0.16
+dotnet add src/Circula.Api package Microsoft.EntityFrameworkCore.Design --version 10.0.16
+dotnet new tool-manifest
+dotnet tool install dotnet-ef --version 10.0.16
+```
+
+**Arquivo `src/Circula.Infrastructure/CirculaDb.cs`**
+
+```csharp
+using Circula.Domain.Catalog;
+using Circula.Domain.Circulation;
+using Microsoft.EntityFrameworkCore;
+
+namespace Circula.Infrastructure;
+
+public sealed class CirculaDb(DbContextOptions<CirculaDb> options) : DbContext(options)
+{
+    public const string ActiveLoanIndex = "ux_loans_active_book";
+    public DbSet<Book> Books => Set<Book>();
+    public DbSet<Loan> Loans => Set<Loan>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        var book = model.Entity<Book>();
+        book.ToTable("books");
+        book.HasKey(item => item.Id);
+        book.Property(item => item.Id).HasColumnName("id").ValueGeneratedNever();
+        book.Property(item => item.Title).HasColumnName("title").HasMaxLength(200).IsRequired();
+
+        var loan = model.Entity<Loan>();
+        loan.ToTable("loans", table => table.HasCheckConstraint(
+            "ck_loans_return_after_borrow", "returned_at >= borrowed_at"));
+        loan.HasKey(item => item.Id);
+        loan.Property(item => item.Id).HasColumnName("id").ValueGeneratedNever();
+        loan.Property(item => item.BookId).HasColumnName("book_id");
+        loan.Property(item => item.MemberCode).HasColumnName("member_code").HasMaxLength(30).IsRequired();
+        loan.Property(item => item.BorrowedAt).HasColumnName("borrowed_at").HasPrecision(6);
+        loan.Property(item => item.ReturnedAt).HasColumnName("returned_at").HasPrecision(6);
+        loan.Ignore(item => item.IsActive);
+        loan.HasOne<Book>().WithMany().HasForeignKey(item => item.BookId)
+            .OnDelete(DeleteBehavior.Restrict);
+        loan.HasIndex(item => item.BookId, ActiveLoanIndex)
+            .HasDatabaseName(ActiveLoanIndex).IsUnique().HasFilter("returned_at IS NULL");
+        loan.HasIndex(item => item.BookId, "ix_loans_book")
+            .HasDatabaseName("ix_loans_book");
+    }
+}
+```
+
+O EF materializa o domínio pelo mapeamento. A coluna de devolução aceita null e o `CHECK` impede datas que antecedem a retirada. No SQL um `CHECK` rejeita `FALSE`, e a expressão com `NULL` produz *unknown*. Mantemos um índice sem filtro para o histórico e para verificações da chave estrangeira. O índice parcial tem uma função adicional, que é preservar a regra de empréstimo ativo.
+
+## Observe a escrita no catálogo
+
+Aqui o adaptador recebe um `Book` que o caso de uso já validou. `db.Books.Add(book)` coloca a entidade no rastreador com estado `Added`. Em `SaveChangesAsync` o provider envia o `INSERT`. A requisição só devolve `201` depois que a escrita é concluída. Para ver esse caminho de fora, o primeiro teste deste capítulo vai criar um exemplar por HTTP e ler a linha gravada com `psql`.
+
+**Arquivo `src/Circula.Infrastructure/Catalog/PostgresBookStore.cs`**
+
+```csharp
+using Circula.Application.Catalog;
+using Circula.Domain.Catalog;
+using Microsoft.EntityFrameworkCore;
+
+namespace Circula.Infrastructure.Catalog;
+
+public sealed class PostgresBookStore(CirculaDb db) : IBookStore
+{
+    public Task<Book[]> ListAsync(int offset, int limit, CancellationToken ct) =>
+        db.Books.AsNoTracking().OrderBy(book => book.Id).Skip(offset).Take(limit).ToArrayAsync(ct);
+
+    public Task<Book?> FindAsync(Guid id, CancellationToken ct) =>
+        db.Books.AsNoTracking().SingleOrDefaultAsync(book => book.Id == id, ct);
+
+    public async Task AddAsync(Book book, CancellationToken ct)
+    {
+        db.Books.Add(book);
+        await db.SaveChangesAsync(ct);
+    }
+}
+```
+
+## Encaminhe as decisões de empréstimo ao banco
+
+Compare os dois adaptadores. O catálogo cadastra um exemplar com `SaveChangesAsync`. Empréstimos ainda precisa distinguir ausência do exemplar e disputa por uma retirada ativa. A consulta de existência ajuda a dar a resposta `404`. A exclusividade é verificada no INSERT pelo índice parcial. O caminho de devolução usa uma única instrução condicional que permite observar quantas linhas mudaram.
+
+**Arquivo `src/Circula.Infrastructure/Circulation/PostgresLoanStore.cs`**
+
+```csharp
+using Circula.Application.Circulation;
+using Circula.Domain.Circulation;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Circula.Infrastructure.Circulation;
+
+public sealed class PostgresLoanStore(CirculaDb db) : ILoanStore
+{
+    public Task<LoanReceipt?> FindAsync(Guid id, CancellationToken ct) =>
+        db.Loans.AsNoTracking().Where(loan => loan.Id == id)
+            .Select(loan => new LoanReceipt(loan.Id, loan.BookId, loan.BorrowedAt, loan.ReturnedAt))
+            .SingleOrDefaultAsync(ct);
+
+    public async Task<BorrowResult> TryBorrowAsync(Loan loan, CancellationToken ct)
+    {
+        if (!await db.Books.AnyAsync(book => book.Id == loan.BookId, ct))
+            return new BorrowResult(BorrowStatus.MissingBook);
+
+        db.Loans.Add(loan);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return new BorrowResult(BorrowStatus.Created, LoanReceipt.From(loan));
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: CirculaDb.ActiveLoanIndex
+        })
+        {
+            db.Entry(loan).State = EntityState.Detached;
+            return new BorrowResult(BorrowStatus.AlreadyBorrowed);
+        }
+    }
+
+    public async Task<ReturnStatus> ReturnAsync(Guid loanId, DateTimeOffset now, CancellationToken ct)
+    {
+        var changed = await db.Loans
+            .Where(loan => loan.Id == loanId && loan.ReturnedAt == null && loan.BorrowedAt <= now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(loan => loan.ReturnedAt, now), ct);
+
+        if (changed == 1)
+            return ReturnStatus.Returned;
+
+        var loan = await FindAsync(loanId, ct);
+        if (loan is null)
+            return ReturnStatus.MissingLoan;
+
+        return loan.ReturnedAt.HasValue ? ReturnStatus.Returned : ReturnStatus.InvalidClock;
+    }
+}
+```
+
+O Catálogo atual não tem operação de exclusão. O `AnyAsync` dá um `404` legível para exemplar inexistente e a FK segue protegendo a referência. O `SaveChangesAsync` envia o INSERT e o índice decide qual requisição ganha. O filtro da exceção usa o SQLSTATE e o nome específico do índice. Um problema de conexão ou uma colisão em outra chave continua subindo para o handler de exceções. Após a violação esperada, o estado `Detached` impede que o mesmo contexto tente salvar novamente a entidade rejeitada.
+
+A devolução usa um único `UPDATE` condicional. Quando retorna zero, buscamos o empréstimo para distinguir ausência, devolução já registrada e relógio incoerente. O `UPDATE` identifica o empréstimo, então a repetição de uma devolução antiga nunca encerra um empréstimo novo do mesmo exemplar. `ExecuteUpdateAsync` executa diretamente no banco e não atualiza entidades já rastreadas. Nesse fluxo as consultas do recibo são projetadas e sem rastreamento.
+
+## Ative o adaptador no host
+
+**Arquivo `src/Circula.Api/Program.cs`**
+
+```csharp
+using Circula.Api;
+using Circula.Application.Catalog;
+using Circula.Application.Circulation;
+using Circula.Infrastructure;
+using Circula.Infrastructure.Catalog;
+using Circula.Infrastructure.Circulation;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+var connection = builder.Configuration.GetConnectionString("Circula")
+    ?? throw new InvalidOperationException("Configure ConnectionStrings:Circula.");
+
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddDbContext<CirculaDb>(options => options.UseNpgsql(connection));
+builder.Services.AddScoped<IBookStore, PostgresBookStore>();
+builder.Services.AddScoped<ILoanStore, PostgresLoanStore>();
+builder.Services.AddScoped<CatalogUseCases>();
+builder.Services.AddScoped<CirculationUseCases>();
+
+var app = builder.Build();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.MapCatalog();
+app.Run();
+```
+
+Use o terminal da raiz da solução. Variáveis exportadas chegam aos processos filhos, então qualquer outro terminal usado para iniciar o servidor precisa da mesma configuração.
+
+```bash
+export ConnectionStrings__Circula='Host=127.0.0.1;Port=55432;Database=circula;Username=circula;Password=circula_local'
+dotnet ef migrations add InitialCreate --project src/Circula.Infrastructure --startup-project src/Circula.Api --output-dir Migrations
+dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
+dotnet ef migrations list --project src/Circula.Infrastructure --startup-project src/Circula.Api
+dotnet test Circula.slnx
+```
+
+### Observe a primeira migration e a linha gravada
+
+A primeira execução gera a migration e o snapshot em `src/Circula.Infrastructure/Migrations`. Revise os arquivos gerados e adicione-os ao Git do projeto do Circula. Repetir a construção em outro checkout com os arquivos preservados requer `dotnet tool restore` e `database update`. Use `migrations add` para criar uma mudança nova de schema. Aplicar a mesma migration duas vezes consulta o histórico e evita duplicar o trabalho. O host Web não migra o banco no startup. Em produção o deploy controla esse passo separadamente.
+
+Inicie o servidor pelo capítulo 8 e cadastre um exemplar como no capítulo 9B. Antes de emprestar, observe a linha que a API acabou de inserir.
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
+  -c 'SELECT id, title FROM books ORDER BY id'
+```
+
+Compare o ID e o título com o JSON do cadastro. Reinicie a API, repita o GET com o mesmo ID e confira que a linha continua disponível. Agora refaça o empréstimo e a devolução do capítulo 9B com o banco em uso.
+
+### Gere uma segunda migration sem apagar os dados
+
+Pare a API. Em `CirculaDb.cs`, acrescente esta configuração no fim de `OnModelCreating`, depois dos índices que já existem. Ela cria um índice para buscar empréstimos por horário de retirada, a ordenação que vamos inspecionar no próximo capítulo.
+
+```csharp
+loan.HasIndex(item => item.BorrowedAt)
+    .HasDatabaseName("ix_loans_borrowed_at");
+```
+
+```bash
+dotnet ef migrations add IndexLoansByBorrowedAt \
+  --project src/Circula.Infrastructure --startup-project src/Circula.Api --output-dir Migrations
+dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
+dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
+  -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
+  -c "SELECT indexname FROM pg_indexes WHERE tablename = 'loans' AND indexname = 'ix_loans_borrowed_at'" \
+  -c 'SELECT count(*) AS exemplares FROM books'
+```
+
+A nova migration é gerada a partir da diferença entre o mapeamento atual e o snapshot anterior. Abra o método `Up` para encontrar a criação do índice e o `Down` para ver a remoção correspondente. A primeira atualização registra as alterações no histórico. A segunda consulta o histórico e não repete a criação. Confira as duas migrations, um único índice com esse nome e o exemplar preservado. Em uma tabela pequena, o planner ainda pode preferir uma leitura sequencial. O índice prepara um caminho alternativo, que o banco decide quando usar.
+
+[CLI do EF Core](https://learn.microsoft.com/ef/core/cli/dotnet) · [Provider Npgsql 10](https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.4) · [ExecuteUpdate](https://learn.microsoft.com/ef/core/saving/execute-insert-update-delete)

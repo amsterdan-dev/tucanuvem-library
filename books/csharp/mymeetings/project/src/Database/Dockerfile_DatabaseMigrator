@@ -1,0 +1,29 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS base
+WORKDIR /app
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
+WORKDIR /src
+
+COPY ["./Database/DatabaseMigrator/DatabaseMigrator.csproj", "DatabaseMigrator.csproj"]
+COPY ["Directory.Packages.props", "Directory.Packages.props"]
+COPY ["Directory.Build.targets", "Directory.Build.targets"]
+COPY ["Directory.Build.props", "Directory.Build.props"]
+COPY ["global.json", "global.json"]
+COPY ["stylecop.json", "stylecop.json"]
+COPY [".editorconfig", ".editorconfig"]
+
+RUN dotnet restore "DatabaseMigrator.csproj"
+
+COPY ./Database/ .
+
+WORKDIR "/src"
+RUN dotnet publish "DatabaseMigrator.csproj" -c Release --no-restore -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+ADD ./Database/entrypoint_DatabaseMigrator.sh /
+ADD ./Database/CompanyName.MyMeetings.Database/Scripts/Migrations/PostgreSQL /migrations/
+
+ENTRYPOINT ["/bin/sh", "/entrypoint_DatabaseMigrator.sh"]

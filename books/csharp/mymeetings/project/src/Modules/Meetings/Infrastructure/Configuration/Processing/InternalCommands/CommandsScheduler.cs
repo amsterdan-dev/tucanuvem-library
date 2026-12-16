@@ -1,0 +1,46 @@
+﻿using CompanyName.MyMeetings.BuildingBlocks.Application.Data;
+using CompanyName.MyMeetings.BuildingBlocks.Application.Observability;
+using CompanyName.MyMeetings.BuildingBlocks.Infrastructure.Serialization;
+using CompanyName.MyMeetings.Modules.Meetings.Application.Configuration.Commands;
+using CompanyName.MyMeetings.Modules.Meetings.Application.Contracts;
+using Dapper;
+using Newtonsoft.Json;
+
+namespace CompanyName.MyMeetings.Modules.Meetings.Infrastructure.Configuration.Processing.InternalCommands
+{
+    public class CommandsScheduler : ICommandsScheduler
+    {
+        private readonly ISqlConnectionFactory _sqlConnectionFactory;
+
+        public CommandsScheduler(ISqlConnectionFactory sqlConnectionFactory)
+        {
+            _sqlConnectionFactory = sqlConnectionFactory;
+        }
+
+        public async Task EnqueueAsync(ICommand command)
+        {
+            var connection = this._sqlConnectionFactory.GetOpenConnection();
+
+            const string sqlInsert = "INSERT INTO meetings.internalcommands (id, enqueuedate, type, data, traceparent, tracestate) VALUES " +
+                                     "(@Id, @EnqueueDate, @Type, @Data, @TraceParent, @TraceState)";
+
+            await connection.ExecuteAsync(sqlInsert, new
+            {
+                command.Id,
+                TraceParent = MeetingsTelemetry.CurrentTraceParent,
+                TraceState = MeetingsTelemetry.CurrentTraceState,
+                EnqueueDate = DateTime.UtcNow,
+                Type = command.GetType().FullName,
+                Data = JsonConvert.SerializeObject(command, new JsonSerializerSettings
+                {
+                    ContractResolver = new AllPropertiesContractResolver()
+                })
+            });
+        }
+
+        public Task EnqueueAsync<T>(ICommand<T> command)
+        {
+            throw new NotImplementedException();
+        }
+    }
+}

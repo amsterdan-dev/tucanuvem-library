@@ -1,0 +1,14 @@
+{
+  "name": "eshop-modern",
+  "private": true,
+  "workspaces": ["apps/storefront"],
+  "engines": { "node": "^24.0.0 || ^26.0.0" },
+  "scripts": {
+    "dev": "npm run dev -w @shop/storefront",
+    "build": "npm run build -w @shop/storefront",
+    "check": "npm run check -w @shop/storefront",
+    "generate:client": "npm run generate:client -w @shop/storefront",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": { "@playwright/test": "1.66.0" }
+}

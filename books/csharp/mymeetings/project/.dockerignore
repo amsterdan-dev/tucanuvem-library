@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+.local
+**/node_modules
+**/bin
+**/obj
+**/.output
+**/.tanstack
+playwright-report
+test-results

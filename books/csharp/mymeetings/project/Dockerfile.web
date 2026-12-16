@@ -1,0 +1,34 @@
+FROM node:24-bookworm-slim AS source
+RUN mkdir /app && chown node:node /app
+WORKDIR /app
+USER node
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/web/package.json apps/web/
+RUN npm ci --no-fund
+COPY --chown=node:node contracts ./contracts
+COPY --chown=node:node apps/web ./apps/web
+
+FROM source AS development
+EXPOSE 3000
+CMD ["npm", "run", "dev", "-w", "@mymeetings/web", "--", "--host", "0.0.0.0", "--port", "3000"]
+
+FROM source AS build
+RUN npm run build
+
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS playwright
+WORKDIR /app
+COPY --from=source --chown=pwuser:pwuser /app ./
+COPY --chown=pwuser:pwuser scripts/export-contract.mjs ./scripts/
+COPY --chown=pwuser:pwuser playwright.config.ts ./
+COPY --chown=pwuser:pwuser tests/e2e ./tests/e2e
+RUN chown pwuser:pwuser /app
+USER pwuser
+CMD ["npm", "run", "test:e2e"]
+
+FROM node:24-bookworm-slim AS production
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+WORKDIR /app
+COPY --from=build --chown=node:node /app/apps/web/.output ./
+USER node
+EXPOSE 3000
+CMD ["node", "server/index.mjs"]

@@ -1,0 +1,46 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build:
+    name: Build and run Unit and Architecture Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+      - name: Run build
+        run: ./build.sh BuildAndUnitTests --configuration Release
+
+  integration:
+    name: Build and run Integration Tests
+    needs: [build]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+      - name: Run build
+        run: ./build.sh RunAllIntegrationTests --configuration Release
+
+  web:
+    name: Verify OpenAPI and run Chromium tests
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the OpenAPI contract and run Chromium
+        run: make test-web

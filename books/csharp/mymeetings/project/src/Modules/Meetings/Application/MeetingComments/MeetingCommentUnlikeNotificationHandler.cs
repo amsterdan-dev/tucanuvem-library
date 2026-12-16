@@ -1,0 +1,33 @@
+﻿using CompanyName.MyMeetings.BuildingBlocks.Application.Data;
+using Dapper;
+using MediatR;
+
+namespace CompanyName.MyMeetings.Modules.Meetings.Application.MeetingComments
+{
+    public class MeetingCommentUnlikeNotificationHandler : INotificationHandler<MeetingCommentUnlikedNotification>
+    {
+        private readonly ISqlConnectionFactory _sqlConnectionFactory;
+
+        public MeetingCommentUnlikeNotificationHandler(ISqlConnectionFactory sqlConnectionFactory)
+        {
+            _sqlConnectionFactory = sqlConnectionFactory;
+        }
+
+        public async Task Handle(MeetingCommentUnlikedNotification notification, CancellationToken cancellationToken)
+        {
+            var connection = _sqlConnectionFactory.GetOpenConnection();
+
+            const string sql = "UPDATE meetings.meetingcomments " +
+                               "SET likescount = " +
+                               "(SELECT count(*) FROM meetings.meetingmembercommentlikes WHERE meetingcommentid = @MeetingCommentId) " +
+                               "WHERE id = @MeetingCommentId;";
+
+            await connection.ExecuteAsync(
+                sql,
+                new
+                {
+                    MeetingCommentId = notification.DomainEvent.MeetingCommentId.Value
+                });
+        }
+    }
+}

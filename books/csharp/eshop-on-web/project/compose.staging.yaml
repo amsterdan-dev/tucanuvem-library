@@ -1,0 +1,96 @@
+name: eshop-staging
+x-api: &api
+  image: ${STAGING_API_IMAGE:-eshop-staging-api:local}
+  build:
+    context: .
+    dockerfile: Dockerfile.api
+  environment: &api-env
+    ASPNETCORE_ENVIRONMENT: Staging
+    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop_runtime;GSS Encryption Mode=Disable
+    Shop__DatabasePasswordFile: /run/secrets/staging_runtime_password
+    Shop__SandboxPayments: 'false'
+    Shop__TrustedClientProxy: storefront
+    Shop__HttpsTerminatedAtGateway: 'true'
+    Shop__PublicOrigin: https://${STAGING_HOST:-localhost}:${STAGING_HTTPS_PORT:-5443}
+    Shop__DataProtectionPath: /keys
+    Mail__Host: ${STAGING_SMTP_HOST:-smtp}
+    Mail__Port: ${STAGING_SMTP_PORT:-1025}
+    Mail__From: ${STAGING_SMTP_FROM:-loja@example.test}
+    Mail__Username: ${STAGING_SMTP_USER:-}
+    Mail__PasswordFile: /run/secrets/staging_smtp_password
+    Mail__Tls: ${STAGING_SMTP_TLS:-false}
+services:
+  database:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: shop_schema
+      POSTGRES_DB: eshop
+      POSTGRES_PASSWORD_FILE: /run/secrets/staging_schema_password
+    secrets: [staging_schema_password, staging_runtime_password]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./ops/staging/01-runtime-role.sh:/docker-entrypoint-initdb.d/01-runtime-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop_schema", "-d", "eshop"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *api
+    profiles: [tools]
+    command: ["migrate"]
+    environment:
+      <<: *api-env
+      ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop_schema;GSS Encryption Mode=Disable
+      Shop__DatabasePasswordFile: /run/secrets/staging_schema_password
+    secrets: [staging_schema_password]
+  api:
+    <<: *api
+    secrets: [staging_runtime_password, staging_smtp_password]
+    volumes:
+      - identity-keys:/keys
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+  storefront:
+    image: ${STAGING_STOREFRONT_IMAGE:-eshop-staging-storefront:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.storefront
+    environment:
+      SHOP_API_URL: http://api:8080
+      SHOP_TRUSTED_GATEWAY: gateway
+      SHOP_PUBLIC_ORIGIN: https://${STAGING_HOST:-localhost}:${STAGING_HTTPS_PORT:-5443}
+    depends_on: [api]
+    restart: unless-stopped
+  gateway:
+    image: caddy:2.11.9-alpine
+    environment:
+      STAGING_HOST: ${STAGING_HOST:-localhost}
+    depends_on: [storefront]
+    ports:
+      - 127.0.0.1:${STAGING_HTTPS_PORT:-5443}:8443
+    volumes:
+      - ./ops/staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+  smtp:
+    image: axllent/mailpit:v1.29.1
+    profiles: [mail-capture]
+    ports:
+      - 127.0.0.1:${STAGING_MAIL_PORT:-8031}:8025
+secrets:
+  staging_schema_password:
+    file: ./.local/staging/schema-password
+  staging_runtime_password:
+    file: ./.local/staging/runtime-password
+  staging_smtp_password:
+    file: ./.local/staging/smtp-password
+volumes:
+  postgres-data:
+  identity-keys:
+  caddy-data:
+  caddy-config:

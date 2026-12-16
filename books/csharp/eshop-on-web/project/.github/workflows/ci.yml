@@ -1,0 +1,73 @@
+name: Validate eShop
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
+      - run: dotnet restore Shop.slnx --locked-mode
+      - run: dotnet test Shop.slnx -c Release --no-restore
+      - run: dotnet tool restore
+      - name: Verify migration snapshot
+        run: dotnet ef migrations has-pending-model-changes --project src/Shop.Api --configuration Release --no-build
+        env:
+          ConnectionStrings__Shop: Host=localhost;Database=eshop
+      - name: Verify generated API contract
+        run: |
+          ./scripts/export-contract.sh
+          git diff --exit-code -- contracts apps/storefront/src/api/generated.ts
+      - name: Check breaking OpenAPI changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE_SHA:contracts/openapi.json" 2>/dev/null; then
+            git show "$BASE_SHA:contracts/openapi.json" > "$RUNNER_TEMP/openapi-base.json"
+            ./scripts/check-contract.sh "$RUNNER_TEMP/openapi-base.json" contracts/openapi.json
+          else
+            echo 'The target branch does not have an API contract yet.'
+          fi
+      - run: ./tests/contract/check-breaking-change.sh
+      - run: npm run build
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: ./scripts/setup-local.sh
+      - name: Wait for storefront and inbox
+        run: |
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:5110/api/catalog > /dev/null
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8026/livez > /dev/null
+      - run: npm run test:e2e
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down
+
+
+  staging-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: ./scripts/staging.sh deploy
+      - run: ./scripts/staging.sh smoke
+      - if: failure()
+        run: docker compose -f compose.staging.yaml logs --tail 100
+      - if: always()
+        run: docker compose -f compose.staging.yaml down

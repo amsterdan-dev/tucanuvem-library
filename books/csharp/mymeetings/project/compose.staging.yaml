@@ -1,0 +1,85 @@
+name: mymeetings-staging
+
+x-connection: &connection "Host=database;Database=mymeetings;Username=mymeetings;Password=${MYMEETINGS_STAGING_DB_PASSWORD:?Run scripts/staging.sh};Timezone=UTC;GSS Encryption Mode=Disable"
+x-origin: &origin "https://${MYMEETINGS_STAGING_HOST:-mymeetings.localhost}:${MYMEETINGS_STAGING_HTTPS_PORT:-5444}"
+
+services:
+  gateway:
+    image: caddy:2.11.9-alpine
+    environment:
+      MYMEETINGS_STAGING_HOST: ${MYMEETINGS_STAGING_HOST:-mymeetings.localhost}
+    ports:
+      - "127.0.0.1:${MYMEETINGS_STAGING_HTTPS_PORT:-5444}:8443"
+    volumes:
+      - ./ops/staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks: [edge, application]
+    restart: unless-stopped
+
+  web:
+    image: ${MYMEETINGS_STAGING_IMAGE_PREFIX:-mymeetings-staging}-web:${MYMEETINGS_STAGING_RELEASE:-local}
+    environment:
+      MYMEETINGS_API_ORIGIN: http://backend:5000
+      MYMEETINGS_PUBLIC_ORIGIN: *origin
+    networks: [application]
+    restart: unless-stopped
+
+  backend:
+    image: ${MYMEETINGS_STAGING_IMAGE_PREFIX:-mymeetings-staging}-api:${MYMEETINGS_STAGING_RELEASE:-local}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "5000"
+      Meetings_Network__HttpsTerminatedAtGateway: "true"
+      Meetings_Identity__AllowLocalHttp: "false"
+      Meetings_Identity__KeysPath: /keys
+      Meetings_Registration__ConfirmationBaseUrl: "https://${MYMEETINGS_STAGING_HOST:-mymeetings.localhost}:${MYMEETINGS_STAGING_HTTPS_PORT:-5444}/confirmar/"
+      Meetings_EmailsConfiguration__SmtpHost: mail
+      Meetings_EmailsConfiguration__SmtpPort: "1025"
+      Meetings_Security__TextEncryptionKey: ${MYMEETINGS_STAGING_ENCRYPTION_KEY:?Run scripts/staging.sh}
+      Meetings_ConnectionStrings__MeetingsConnectionString: *connection
+    volumes:
+      - identity-keys:/keys
+    networks: [application, data]
+    restart: unless-stopped
+
+  database:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: mymeetings
+      POSTGRES_USER: mymeetings
+      POSTGRES_PASSWORD: ${MYMEETINGS_STAGING_DB_PASSWORD:?Run scripts/staging.sh}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrator:
+    image: ${MYMEETINGS_STAGING_IMAGE_PREFIX:-mymeetings-staging}-migrator:${MYMEETINGS_STAGING_RELEASE:-local}
+    environment:
+      ASPNETCORE_MyMeetings_IntegrationTests_ConnectionString: *connection
+    networks: [data]
+    profiles: [tools]
+
+  mail:
+    image: axllent/mailpit:v1.29.1
+    ports:
+      - "127.0.0.1:${MYMEETINGS_STAGING_MAIL_PORT:-8060}:8025"
+    networks: [edge, data]
+    restart: unless-stopped
+
+networks:
+  edge:
+  application:
+    internal: true
+  data:
+    internal: true
+
+volumes:
+  caddy-data:
+  identity-keys:
+  postgres-data:

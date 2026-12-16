@@ -1,0 +1,64 @@
+name: eshop-on-web
+x-api: &api
+  image: eshop-modern-api:local
+  build:
+    context: .
+    dockerfile: Dockerfile.api
+  environment:
+    ASPNETCORE_ENVIRONMENT: Development
+    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh}
+    Shop__PublicOrigin: http://127.0.0.1:${ESHOP_WEB_PORT:-5110}
+    Shop__DataProtectionPath: /keys
+    Shop__SandboxPayments: 'true'
+    Shop__TrustedClientProxy: storefront
+    Mail__Host: mail
+    Mail__Port: 1025
+  volumes:
+    - identity-keys:/keys
+services:
+  database:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: eshop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup-local.sh}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop", "-d", "eshop"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mail:
+    image: axllent/mailpit:v1.29.1
+    ports:
+      - 127.0.0.1:${ESHOP_MAIL_PORT:-8026}:8025
+  init:
+    <<: *api
+    depends_on:
+      database:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["dotnet Shop.Api.dll migrate && dotnet Shop.Api.dll seed-demo"]
+  api:
+    <<: *api
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      mail:
+        condition: service_started
+  storefront:
+    build:
+      context: .
+      dockerfile: Dockerfile.storefront
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      SHOP_API_URL: http://api:8080
+      SHOP_PUBLIC_ORIGIN: http://127.0.0.1:${ESHOP_WEB_PORT:-5110}
+    ports:
+      - 127.0.0.1:${ESHOP_WEB_PORT:-5110}:3000
+volumes:
+  postgres-data:
+  identity-keys:

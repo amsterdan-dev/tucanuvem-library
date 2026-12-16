@@ -1,0 +1,71 @@
+name: mymeetings-cp03
+
+x-database-connection: &database-connection "Host=mymeetingsdb;Database=mymeetings;Username=mymeetings;Password=${MYMEETINGS_DB_PASSWORD:?Set MYMEETINGS_DB_PASSWORD in .env};Timezone=UTC"
+
+x-web-origin: &web-origin "http://127.0.0.1:${MYMEETINGS_WEB_PORT:-5111}"
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    environment:
+      MYMEETINGS_API_ORIGIN: "http://backend:5000"
+      MYMEETINGS_PUBLIC_ORIGIN: *web-origin
+    ports:
+      - "127.0.0.1:${MYMEETINGS_WEB_PORT:-5111}:3000"
+    depends_on:
+      - backend
+
+  mail:
+    image: axllent/mailpit:v1.29.1
+    ports:
+      - "127.0.0.1:${MYMEETINGS_MAIL_PORT:-8027}:8025"
+
+  backend:
+    build: ./src
+    environment:
+      ASPNETCORE_HTTP_PORTS: "5000"
+      Meetings_Identity__AllowLocalHttp: "true"
+      Meetings_Identity__KeysPath: "/keys"
+      Meetings_Registration__ConfirmationBaseUrl: "http://127.0.0.1:${MYMEETINGS_WEB_PORT:-5111}/confirmar/"
+      Meetings_EmailsConfiguration__SmtpHost: "mail"
+      Meetings_EmailsConfiguration__SmtpPort: "1025"
+      Meetings_ConnectionStrings__MeetingsConnectionString: *database-connection
+    ports:
+      - "127.0.0.1:${MYMEETINGS_PORT:-5000}:5000"
+    volumes:
+      - identity-keys:/keys
+    depends_on:
+      mail:
+        condition: service_started
+      migrator:
+        condition: service_completed_successfully
+
+  mymeetingsdb:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: mymeetings
+      POSTGRES_USER: mymeetings
+      POSTGRES_PASSWORD: "${MYMEETINGS_DB_PASSWORD:?Set MYMEETINGS_DB_PASSWORD in .env}"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrator:
+    build:
+      context: ./src
+      dockerfile: Database/Dockerfile_DatabaseMigrator
+    environment:
+      ASPNETCORE_MyMeetings_IntegrationTests_ConnectionString: *database-connection
+    depends_on:
+      mymeetingsdb:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  identity-keys:

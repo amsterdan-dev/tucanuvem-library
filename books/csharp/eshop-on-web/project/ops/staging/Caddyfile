@@ -1,0 +1,17 @@
+{
+	auto_https disable_redirects
+}
+
+https://{$STAGING_HOST:localhost}:8443 {
+	tls internal
+
+	handle /health/ready {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy storefront:3000 {
+			header_up X-EShop-Client-Address {http.request.remote.host}
+		}
+	}
+}

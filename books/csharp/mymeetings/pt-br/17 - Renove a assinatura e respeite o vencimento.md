@@ -1,0 +1,143 @@
+# 17. Renove a assinatura e respeite o vencimento
+
+## Mapa do capítulo
+
+- Calcular a renovação antes e depois do vencimento da assinatura.
+- Preservar a cobrança inicial e abrir uma cobrança própria para cada renovação.
+- Coordenar as renovações de um grupo e reconhecer pagamentos repetidos.
+- Bloquear novos agendamentos quando a validade acaba e reabilitar o grupo após a confirmação.
+- Testar a passagem de tempo e a reconstrução da projeção no Docker.
+
+## O prazo de Lia está chegando ao fim
+
+No [capítulo 16](16%20-%20Projete%20e%20reconstrua%20a%20consulta%20de%20cobran%C3%A7as.md), Lia conseguia consultar suas cobranças e o grupo podia agendar enquanto a assinatura estivesse ativa. Agora ela pode pagar antes do vencimento e aproveitar os dias restantes. Se deixar o prazo acabar, só poderá voltar a agendar depois de confirmar a renovação e de Meetings receber o novo prazo.
+
+![Quadro de Event Storming de Payments do projeto original, com os fluxos de cobrança e assinatura.](imagens/event-storming-payments-alta-resolucao.jpg)
+
+*Figura 1. Quadro de Event Storming de Payments. Kamil Grzybek, licença MIT.*
+
+No projeto do autor, a renovação segue uma cobrança de renovação própria. O cálculo prolonga o prazo vigente quando a assinatura ainda está ativa e usa o momento atual quando já venceu. O código original calcula a duração em meses. Neste livro continuamos com o ciclo fixo de 30 dias e o preço de laboratório de R$ 49,90 por cobrança, para variar só o comportamento da renovação. [Agregado de assinatura original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Payments/Domain/Subscriptions/Subscription.cs) · [Calculadora de validade original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Payments/Domain/Subscriptions/SubscriptionDateExpirationCalculator.cs)
+
+## 1. Calcule o novo prazo na confirmação
+
+Uma cobrança pendente representa um pedido de renovação. O calendário muda no pagamento confirmado. Se o período atual termina no dia 20 e Lia paga no dia 15, o novo período começa onde o anterior termina, no dia 20. Se Lia paga no dia 25, o novo período começa no dia 25. Em ambos os casos o prazo calculado fica gravado no evento `SubscriptionPaymentConfirmed`. O mesmo evento, ao ser reconstruído amanhã ou daqui a um mês, retorna a data que foi decidida naquele instante.
+
+```csharp
+var paidAt = now.ToUniversalTime();
+var periodStart = currentValidUntil is { } end && end > paidAt
+    ? end.ToUniversalTime()
+    : paidAt;
+return (ConfirmationOutcome.Confirmed, new(confirmationId, paidAt, periodStart.AddDays(30)));
+```
+
+A confirmação consulta o histórico de Payments para achar o maior `ValidUntil` já gravado para o grupo. Meetings recebe a validade calculada. Assim Payments consegue decidir mesmo quando a mensagem de uma confirmação anterior ainda está na outbox. O teste de domínio cobre prazo vencido, pagamento no instante do vencimento e dias ainda disponíveis. Ele também restaura uma renovação confirmada e verifica que a mesma referência não acrescenta outro período. [TimeProvider no .NET 10](https://learn.microsoft.com/en-us/dotnet/api/system.timeprovider?view=net-10.0)
+
+## 2. Preserve cada cobrança e coordene as renovações
+
+O `GET` da cobrança inicial preserva o registro da primeira compra. Uma renovação tem UUID próprio, escolhido pelo cliente para poder repetir o pedido após perder a resposta. O titular deve reutilizar o mesmo UUID até obter a confirmação da API. A listagem de cobranças inclui a inicial e as renovações, com `isRenewal` identificando a origem.
+
+| Operação | Comportamento |
+| --- | --- |
+| `PUT /api/payments/groups/{groupId}/subscription-renewals/{renewalId}` | Cria a cobrança com `201`. Repetir o UUID da mesma renovação devolve `200` e o registro existente. |
+| `GET /api/payments/groups/{groupId}/subscription-renewals/{renewalId}` | Mostra a renovação ao titular ou devolve `404` se ela estiver fora daquele grupo ou titular. |
+| Pedido de uma nova renovação sem pagamento inicial ou com outra renovação pendente | Recebe `409`. |
+| `confirm-subscription-payment` no operador do laboratório | Confirma uma cobrança pelo seu ID. Reusar a referência válida preserva os eventos e o prazo existentes. |
+
+A migration troca a restrição de uma cobrança por grupo por um índice único parcial que abrange somente as cobranças iniciais. A chave primária por `charge_id` continua representando a identidade de **toda** cobrança. O novo indicador `is_renewal` é `false` para os registros históricos. A view do capítulo 16 aplica o mesmo padrão ao reler eventos anteriores que ainda não tinham `IsRenewal`. [Índices parciais no PostgreSQL 18](https://www.postgresql.org/docs/18/indexes-partial.html)
+
+Pensar em uma renovação por vez evita que o cliente abra duas cobranças pendentes com cliques repetidos. A operação de criar uma renovação trava a linha da cobrança inicial do grupo, verifica a situação e só então cria outro stream. A confirmação de qualquer cobrança daquele grupo usa o mesmo bloqueio. Uma confirmação que ficou esperando usa uma nova consulta depois de obter a linha. Ela recebe o prazo mais recente antes de calcular a prorrogação. O UUID cuida do retry de um pedido conhecido. O bloqueio protege a regra quando chegam dois pedidos com UUIDs diferentes. [Bloqueios de linha no PostgreSQL 18](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS)
+
+## 3. Faça o vencimento aparecer em Meetings
+
+`GroupSubscriptionPeriod.IsActive` compara `now < validUntil`. No instante da validade, o grupo aparece como inativo para novos agendamentos. A regra usa o instante do pedido de agendamento. A passagem do tempo basta para essa regra. O registro da assinatura e a agenda continuam armazenados. Os encontros já agendados e suas inscrições continuam consultáveis. A criação de um novo encontro recebe `409` até Meetings aplicar o prazo de uma renovação confirmada.
+
+Payments grava confirmação, projeção e outbox no mesmo commit. Meetings aplica o novo prazo usando `GREATEST` com a validade que já conhece. Se uma mensagem antiga chegar depois de uma com prazo maior, o grupo mantém o maior prazo. Se a mesma mensagem voltar, a inbox reconhece o ID já recebido. O pagamento continua sendo confirmado no simulador dentro do container. A comunicação entre módulos continua representada pelas mensagens.
+
+Para testar o vencimento, o arquivo `compose.subscription-clock.yaml` permite avançar o relógio injetado nos casos de uso. Ele é aplicado só no exercício. O PostgreSQL conserva os eventos e os prazos gravados. A API recriada usa o relógio avançado para tomar as decisões que tomaria 61 dias depois. O roteiro entra novamente após a recriação. Em execução normal, a configuração base usa o relógio do sistema.
+
+## Exercício 1 · Preserve histórico e projeção na migration
+
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 16. Use o mesmo terminal Bash, Docker Compose V2, `openssl`, `tar` e Python 3. O projeto Compose é descartável. O primeiro bloco sobe o ambiente antigo e roda o fluxo do capítulo 15 sobre a projeção do capítulo 16. Ele deixa uma cobrança paga e outra pendente para conferir depois da migration.
+
+```bash
+export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-cap16-cap17-$(openssl rand -hex 5)"
+export COMPOSE_FILE=compose.yaml
+export MYMEETINGS_HTTP_PORT=0
+export MYMEETINGS_MAIL_PORT=0
+export MYMEETINGS_WORKER_MODE=all
+export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
+
+docker compose up -d --build
+python3 scripts/check-subscription-payments.py
+
+query_db() {
+  docker compose exec -T postgres sh -ec '
+    exec psql -X -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
+  ' psql "$@"
+}
+
+BANCO="$(docker compose ps -q postgres)"
+EVENTOS_ANTES="$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')"
+COBRANCAS_ANTES="$(query_db -c 'SELECT charge_id, status, valid_until FROM payments.subscription_charge_projection ORDER BY charge_id;')"
+HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
+test -n "$BANCO"
+test -n "$EVENTOS_ANTES"
+test -n "$COBRANCAS_ANTES"
+test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 10
+```
+
+Baixe o [anexo incremental do capítulo 17](arquivos/mymeetings-capitulo-17-renovacoes.tar.gz) ao lado de `MyMeetings.slnx`. Ele introduz o comando de renovação, a migration `011_allow_subscription_renewals.sql`, a nova rota e o relógio do laboratório. Aplique os arquivos e confirme que os mesmos eventos e as mesmas cobranças continuam no banco.
+
+```bash
+tar -tzf mymeetings-capitulo-17-renovacoes.tar.gz
+tar -xzf mymeetings-capitulo-17-renovacoes.tar.gz
+
+export COMPOSE_FILE=compose.yaml:compose.subscription-clock.yaml
+export MYMEETINGS_BUSINESS_CLOCK_OFFSET_DAYS=0
+docker compose stop api
+docker compose up -d --build
+test "$(docker compose ps -q postgres)" = "$BANCO"
+test "$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')" = "$EVENTOS_ANTES"
+test "$(query_db -c 'SELECT charge_id, status, valid_until FROM payments.subscription_charge_projection ORDER BY charge_id;')" = "$COBRANCAS_ANTES"
+test "$(query_db -c 'SELECT count(*) FROM payments.subscription_charge_projection WHERE is_renewal;')" = 0
+HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
+test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 10)" = "$HISTORICO_ANTES"
+test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 11
+printf '%s\n' "$HISTORICO_DEPOIS"
+```
+
+## Exercício 2 · Antecipe, deixe vencer e reative
+
+O roteiro confirma a cobrança inicial, agenda um encontro e cria uma renovação antecipada. Ele verifica que outro UUID é recusado enquanto essa cobrança está pendente. A confirmação preserva os dias restantes e acrescenta 30 dias ao prazo vigente. Em seguida o teste recria a API com o relógio adiantado. A agenda anterior ainda abre, mas um novo agendamento recebe `409`, inclusive enquanto a renovação tardia está pendente. O roteiro dispara duas requisições concorrentes com UUIDs diferentes e confere que apenas uma abriu a cobrança. A confirmação inaugura um novo período de 30 dias e, após a entrega, o novo agendamento recebe `201`.
+
+```bash
+python3 scripts/check-subscription-renewals.py
+query_db -c 'SELECT group_id, is_renewal, status, valid_until FROM payments.subscription_charge_projection ORDER BY group_id, charged_at;'
+docker compose run --rm --no-deps migrator
+test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+```
+
+O roteiro reconstrói a projeção ao final. Para o grupo em teste, devem permanecer três registros pagos, seis eventos de cobrança e três recibos de ativação. Compare os três prazos. O primeiro nasce na compra. O segundo se soma ao primeiro. O terceiro começa após a pausa, no dia em que o pagamento tardio foi confirmado.
+
+## Exercício 3 · Teste os limites de vigência em Release
+
+Os testes fixam instantes antes, no ponto exato e depois do vencimento. O exercício Docker verifica o efeito do relógio sobre a API e o PostgreSQL.
+
+```bash
+docker run --rm \
+  --mount "type=bind,source=$PWD,target=/referencia,readonly" \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 sh -ec '
+    mkdir /tmp/mymeetings
+    cp -R /referencia/global.json /referencia/src /referencia/tests /tmp/mymeetings/
+    cd /tmp/mymeetings
+    dotnet test tests/MyMeetings.Payments.Domain.Tests \
+      --configuration Release -p:NuGetAuditMode=all
+    dotnet test tests/MyMeetings.Meetings.Domain.Tests \
+      --configuration Release -p:NuGetAuditMode=all
+    dotnet test tests/MyMeetings.Meetings.Infrastructure.Tests \
+      --configuration Release -p:NuGetAuditMode=all
+  '
+docker compose down
+```
+
+Espere 49 testes nas três suítes. No [próximo capítulo](18%20-%20Formalize%20o%20contrato%20HTTP%20com%20OpenAPI.md), vamos formalizar o contrato HTTP do MyMeetings com OpenAPI e preparar operações de cadastro, propostas e grupos para o cliente web.

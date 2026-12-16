@@ -1,0 +1,28 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS source
+ENV NUGET_PACKAGES=/src/.nuget/packages
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/Shop.Api/Shop.Api.csproj src/Shop.Api/packages.lock.json src/Shop.Api/
+COPY src/Shop.Domain/Shop.Domain.csproj src/Shop.Domain/packages.lock.json src/Shop.Domain/
+COPY src/Shop.Application/Shop.Application.csproj src/Shop.Application/packages.lock.json src/Shop.Application/
+RUN dotnet restore src/Shop.Api --locked-mode
+COPY src/ src/
+
+FROM source AS development
+RUN mkdir -p /keys && chown -R "$APP_UID" /src /keys
+USER $APP_UID
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+CMD ["dotnet", "watch", "--non-interactive", "--project", "src/Shop.Api", "run", "--no-launch-profile"]
+
+FROM source AS build
+RUN dotnet publish src/Shop.Api -c Release --no-restore -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
+WORKDIR /app
+COPY --from=build /app .
+RUN mkdir -p /keys && chown "$APP_UID" /keys
+USER $APP_UID
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Shop.Api.dll"]

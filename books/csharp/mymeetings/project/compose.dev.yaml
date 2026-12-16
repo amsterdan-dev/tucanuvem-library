@@ -1,0 +1,70 @@
+name: mymeetings-dev
+
+services:
+  web:
+    build:
+      target: development
+    environment:
+      MYMEETINGS_PUBLIC_ORIGIN: "http://127.0.0.1:${MYMEETINGS_DEV_WEB_PORT:-5121}"
+    ports: !override
+      - "127.0.0.1:${MYMEETINGS_DEV_WEB_PORT:-5121}:3000"
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/web/src
+          target: /app/apps/web/src
+          ignore: [routeTree.gen.ts]
+        - action: sync
+          path: ./apps/web/public
+          target: /app/apps/web/public
+        - action: sync
+          path: ./contracts
+          target: /app/contracts
+        - { action: rebuild, path: ./apps/web/package.json }
+        - { action: rebuild, path: ./apps/web/vite.config.ts }
+        - { action: rebuild, path: ./apps/web/tsconfig.json }
+        - { action: rebuild, path: ./apps/web/orval.config.ts }
+        - { action: rebuild, path: ./package.json }
+        - { action: rebuild, path: ./package-lock.json }
+        - { action: rebuild, path: ./Dockerfile.web }
+
+  backend:
+    build:
+      target: development
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
+      DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: "true"
+      Meetings_Registration__ConfirmationBaseUrl: "http://127.0.0.1:${MYMEETINGS_DEV_WEB_PORT:-5121}/confirmar/"
+    ports: !override
+      - "127.0.0.1:${MYMEETINGS_DEV_API_PORT:-5201}:5000"
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /src
+          ignore:
+            - Database/
+            - .nuget/
+            - "**/bin/"
+            - "**/obj/"
+            - "**/logs/"
+            - "**/*.csproj"
+            - "**/packages.lock.json"
+            - Directory.Build.props
+            - Directory.Build.targets
+            - Directory.Packages.props
+            - global.json
+            - Dockerfile
+        - action: rebuild
+          path: ./src
+          include: ["**/*.csproj", "**/packages.lock.json"]
+        - { action: rebuild, path: ./src/Directory.Build.props }
+        - { action: rebuild, path: ./src/Directory.Build.targets }
+        - { action: rebuild, path: ./src/Directory.Packages.props }
+        - { action: rebuild, path: ./src/global.json }
+        - { action: rebuild, path: ./src/Dockerfile }
+
+  mail:
+    ports: !override
+      - "127.0.0.1:${MYMEETINGS_DEV_MAIL_PORT:-8037}:8025"

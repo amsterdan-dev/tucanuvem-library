@@ -1,0 +1,101 @@
+# 2B. Texto, booleanos e decisões
+
+## Mapa do capítulo
+
+- Distinguir uma string, uma unidade UTF-16 e os bytes enviados a um arquivo.
+- Ler argumentos, converter texto e verificar condições com curto-circuito.
+- Dar respostas e códigos de saída diferentes para entrada inválida e estoque insuficiente.
+
+## O texto que chega ao Circula
+
+O programa recebe argumentos como `string[]`. O índice começa em zero. Se o array estiver vazio, acessar `args[0]` causa uma exceção. Por isso a CLI precisa examinar `args.Length` antes de acessar essa posição. Um ISBN ou um código de leitor continua como texto mesmo se contiver só números. Converter `"007"` para inteiro produziria `7` e perderia os zeros que fazem parte daquele identificador.
+
+Uma `string` em .NET é uma sequência imutável de unidades UTF-16. Métodos como `Trim()` devolvem o texto resultante, e a variável que apontava para o original só muda se receber outra atribuição. Um `char` guarda uma unidade UTF-16 de 16 bits. Alguns pontos de código, incluindo o emoji abaixo, ocupam duas unidades. Uma letra com marca combinante também pode ocupar várias unidades. Quando o texto vai para um arquivo ou pela rede, a codificação determina como ele vira bytes. Em UTF-8, um ponto de código pode precisar de um a quatro bytes.
+
+**Arquivo `laboratorio/02b-texto.cs`**
+
+```csharp
+using System.Globalization;
+using System.Text;
+
+string original = "  Café 📚  ";
+string title = original.Trim();
+char firstUnit = title[0];
+
+Console.WriteLine($"Original: [{original}]");
+Console.WriteLine($"Título: [{title}], primeira unidade: {firstUnit}");
+Console.WriteLine($"Título: {title.Length} unidades UTF-16");
+Console.WriteLine($"Título: {Encoding.UTF8.GetByteCount(title)} bytes em UTF-8");
+
+string composed = "é";
+string decomposed = "e\u0301";
+Console.WriteLine($"Comprimentos: {composed.Length} e {decomposed.Length}");
+Console.WriteLine($"Iguais em comparação ordinal: {composed == decomposed}");
+Console.WriteLine($"Iguais após normalização: {composed.Normalize() == decomposed.Normalize()}");
+Console.WriteLine($"Elementos de texto em e + acento: {new StringInfo(decomposed).LengthInTextElements}");
+```
+
+```bash
+dotnet run --file laboratorio/02b-texto.cs
+```
+
+`Café 📚` tem sete unidades UTF-16 e dez bytes em UTF-8. `é` e `e\u0301` podem parecer iguais na tela, embora tenham comprimentos e sequências diferentes. `Normalize()` permite comparar as duas representações canônicas deste exemplo. `StringInfo` permite contar elementos de texto quando a intenção se aproxima dos caracteres percebidos pela pessoa. Para um limite de armazenamento em bytes, o cálculo precisa partir da codificação usada naquele armazenamento. [Codificação de caracteres em .NET](https://learn.microsoft.com/en-us/dotnet/standard/base-types/character-encoding-introduction)
+
+## Entrada inválida e regra de estoque
+
+Agora a CLI recebe uma quantidade. `bool` representa `true` ou `false`. Em C#, a condição de um `if` é booleana. Uma quantidade positiva é expressa com `requested > 0`. `==` compara valores e `=` atribui um valor. `!` inverte uma condição, `&&` combina duas condições que precisam ser verdadeiras e `||` combina condições das quais basta uma ser verdadeira.
+
+**Arquivo `src/Circula.Cli/Program.cs`**
+
+```csharp
+using System.Globalization;
+
+const string title = "O mapa da lua";
+const int available = 1;
+
+if (args.Length > 1)
+{
+    Console.Error.WriteLine("Informe, no máximo, uma quantidade.");
+    return 2;
+}
+
+string quantityText = args.Length == 0 ? "1" : args[0];
+
+if (!int.TryParse(quantityText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int requested)
+    || requested <= 0)
+{
+    Console.Error.WriteLine("Informe uma quantidade inteira positiva.");
+    return 2;
+}
+
+if (requested > available)
+{
+    Console.WriteLine($"Exemplares insuficientes para {title}.");
+    return 1;
+}
+
+int remaining = available - requested;
+Console.WriteLine($"Separado para empréstimo: {title}. Restam {remaining}.");
+return 0;
+```
+
+A expressão `condição ? valorA : valorB` avalia só o lado escolhido. Sem argumentos, usamos o texto `"1"` sem acessar o índice zero. `TryParse` devolve um booleano que indica se a conversão deu certo e escreve o inteiro pelo parâmetro `out`. Ele aceita aqui o estilo inteiro, com sinal e espaços externos, usando a cultura invariável para que a entrada do laboratório tenha a mesma interpretação em diferentes máquinas. `Parse` lançaria uma exceção para uma entrada fora do formato ou da faixa. Preferimos `TryParse` porque esses casos fazem parte do uso normal da CLI.
+
+O `||` aplica curto-circuito. Se a conversão falha, a primeira parcela, `!int.TryParse(...)`, já é verdadeira. A comparação `requested <= 0` só roda após uma conversão bem-sucedida. Na condição com `&&`, a direita só roda se a esquerda for verdadeira. Assim, `args.Length > 0 && args[0] == "1"` consulta a primeira posição somente quando ela existe. [Operadores booleanos](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/boolean-logical-operators) · [Int32.TryParse](https://learn.microsoft.com/en-us/dotnet/api/system.int32.tryparse)
+
+## Confira o contrato da CLI
+
+```bash
+dotnet run --project src/Circula.Cli
+dotnet run --project src/Circula.Cli -- 2
+dotnet run --project src/Circula.Cli -- 0
+dotnet run --project src/Circula.Cli -- abc
+dotnet run --project src/Circula.Cli -- 2147483648
+dotnet run --project src/Circula.Cli -- 1 2
+```
+
+Rode `echo $?` depois de cada comando. O código `0` indica sucesso, `1` indica uma quantidade válida que supera o saldo e `2` indica que a entrada foi recusada. O separador `--` envia os argumentos seguintes para a aplicação. Diagnósticos de entrada vão para `Console.Error` e as respostas de negócio aqui vão para a saída padrão. Cada comando inicia um novo processo e começa com o saldo original.
+
+## Exercício
+
+Experimente `-- " 1 "` e depois `-- "1,0"`. Preveja a resposta de cada argumento com as regras de parsing escolhidas. Compare também o que ocorre se você trocar temporariamente `||` por `&&` na validação e passar `0`. Restaure a condição antes de iniciar [métodos e repetição](03%20-%20Metodos%20e%20repeticao.md).

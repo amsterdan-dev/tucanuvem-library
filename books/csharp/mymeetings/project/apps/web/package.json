@@ -1,0 +1,27 @@
+{
+  "name": "@mymeetings/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "generate:client": "orval"
+  },
+  "dependencies": {
+    "@tanstack/solid-router": "1.170.44",
+    "@tanstack/solid-start": "1.170.1",
+    "lucide-solid": "1.90.0",
+    "nitro": "3.0.261211-rc",
+    "solid-js": "1.9.20",
+    "@fontsource-variable/dm-sans": "5.2.8",
+    "@fontsource-variable/outfit": "5.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "orval": "8.53.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vite-plugin-solid": "2.11.17"
+  }
+}

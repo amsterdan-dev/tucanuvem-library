@@ -1,0 +1,38 @@
+services:
+  api:
+    image: eshop-modern-api:dev
+    build:
+      target: development
+    environment:
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: 'true'
+      DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: 'true'
+      DOTNET_WATCH_SUPPRESS_STATIC_FILE_HANDLING: 'true'
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /src/src
+          initial_sync: true
+          ignore: ['**/bin/', '**/obj/', '**/*.csproj', '**/packages.lock.json']
+        - action: rebuild
+          path: ./src
+          include: ['**/*.csproj', '**/packages.lock.json']
+        - { action: rebuild, path: ./Directory.Build.props }
+        - { action: rebuild, path: ./Directory.Packages.props }
+        - { action: rebuild, path: ./global.json }
+        - { action: rebuild, path: ./Dockerfile.api }
+  storefront:
+    image: eshop-modern-storefront:dev
+    build:
+      target: development
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/storefront
+          target: /src/apps/storefront
+          initial_sync: true
+          ignore: [node_modules/, .output/, .tanstack/, .nitro/, .vite/, package.json]
+        - { action: rebuild, path: ./apps/storefront/package.json }
+        - { action: rebuild, path: ./package.json }
+        - { action: rebuild, path: ./package-lock.json }
+        - { action: rebuild, path: ./Dockerfile.storefront }
