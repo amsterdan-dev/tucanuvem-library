@@ -1,25 +1,208 @@
-# Acervo da Margem
+# Margem · acervo
 
-Este repositório é privado. Contém os arquivos de leitura e os projetos de referência. O [leitor da Margem](https://github.com/caranguejo-mg/books) fica em outro repositório privado.
+Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Margem](https://go-margem.vercel.app). O site fica em [`books`](https://github.com/caranguejo-mg/books). **Para publicar conteúdo, faça push na `main` de `margem-library`.** A atualização chega ao leitor sem novo deploy na Vercel.
 
-## Estudar e editar
+[Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar)
 
-Em `books/`, cada categoria tem sua ordem de leitura e cada livro tem uma pasta. Por exemplo, abra [MyMeetings](books/csharp/mymeetings/) no Zed.
+## Arquitetura e publicação
 
-- `book.json` define nome, edição e data. Juntos, esses campos formam a URL do livro. Mantenha-os ao corrigir uma edição existente.
-- `pt-br/` e `en/` contêm `Sumário.md`, os capítulos e suas respectivas pastas `imagens/` e `arquivos/`. Preserve os nomes dos Markdown para manter links salvos. Use links relativos entre arquivos.
-- `project/` contém código de trabalho, quando disponível. A versão que o leitor reproduz capítulo a capítulo continua nos anexos. Só atualize um anexo quando o texto e os exercícios também estiverem prontos.
+1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor. Pull requests só validam. Um push na `main` ou uma execução manual nessa branch pode publicar.
+2. O [publicador](https://github.com/caranguejo-mg/books/blob/main/scripts/publish.mjs) envia ao Cloudflare R2 privado um arquivo por hash SHA-256 ausente do catálogo ativo. Os arquivos ficam em `objects/<hash>`. Depois de gravar e verificar `catalogs/<hash>`, o publicador troca `current.json` com uma escrita condicional.
+3. O servidor da Margem na Vercel valida a sessão e lê o R2 diretamente pela API S3, com permissão somente de leitura. O navegador recebe o conteúdo protegido pelo site, sem acesso às chaves do R2. Cada instância verifica a versão ativa na primeira requisição após 15 segundos de cache.
 
-Os projetos de referência foram importados dos commits locais [eShopOnWeb](books/csharp/eshop-on-web/project/) (`8ad2c7e`) e [MyMeetings](books/csharp/mymeetings/project/) (`195a276`). As licenças originais estão nas respectivas pastas. Execute os comandos de cada projeto dentro da sua própria pasta. As alterações locais fora desses commits continuam nos clones de origem.
+## Antes de editar
 
-## Conferir uma edição
+Use Node.js 26. Mantenha os dois repositórios lado a lado. Em uma instalação nova, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/books#desenvolvimento-local) para instalar as dependências e configurar o login local. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. O trabalho local dispensa credenciais do R2.
 
-Mantenha o leitor e `margem-library` em pastas vizinhas. Na pasta do leitor, com Node 26, instale as dependências com `npm ci` e execute `npm run check`. Para pré-visualizar, configure a senha e a chave de sessão no leitor e rode `npm run dev`. Cada edição precisa de sumário e ao menos um capítulo.
+```text
+pasta-de-trabalho/
+├── books/                    código do leitor e package.json
+└── margem-library/           execute aqui os comandos deste guia
+    └── books/                categorias e livros
+```
 
-## Publicar
+Na raiz de `margem-library`, confira `git status -sb`. Se houver trabalho em andamento, preserve-o antes de trocar de branch ou restaurar arquivos. Continue quando não houver alterações pendentes.
 
-Faça push na `main` deste repositório. A ação **Validar e publicar acervo** testa as páginas com uma revisão fixa do leitor. Ao atualizar o formato do catálogo ou o validador, atualize também `READER_REVISION` em [acervo.yml](.github/workflows/acervo.yml). Alterações no código de trabalho executam os testes dos projetos correspondentes. A execução manual também pode testar ambos. Pull requests só validam.
+```sh
+git switch main
+git pull --ff-only origin main
+```
 
-A CI usa `READER_READ_KEY` para o checkout de leitura do site. A publicação usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY` com permissão **Object Read & Write** apenas no bucket privado da biblioteca. Configure `R2_BUCKET` por último. Sem essa variável, o workflow apenas valida. A Vercel usa credenciais próprias, só de leitura.
+## Adicionar um livro
 
-A publicação envia arquivos novos por hash e atualiza o índice ativo no fim. As pastas de trabalho dos projetos ficam apenas no Git. Se o conteúdo do catálogo for idêntico, a publicação não regrava nada. Em uma instância ativa, aguarde até 15 segundos e recarregue a página. Para restaurar o conteúdo, reverta o commit na main. A CI publica a versão corrigida sem novo deploy do leitor.
+### 1. Escolha a categoria e crie a pasta
+
+O leitor reconhece [Go](books/go/), [C# e .NET](books/csharp/), [Arquitetura](books/architecture/), [Infraestrutura](books/infrastructure/), [IA](books/ai/) e [Banco de Dados](books/databases/). Antes de usar uma nova categoria ou um novo idioma, atualize o [modelo do leitor](https://github.com/caranguejo-mg/books/blob/main/src/library/model.ts).
+
+O exemplo fictício **Filas em Go** usa uma pasta curta, sem espaços. Substitua os nomes pelos do livro que você vai cadastrar.
+
+```sh
+mkdir -p books/go/filas-em-go/pt-br
+```
+
+### 2. Preencha os metadados
+
+Crie `books/go/filas-em-go/book.json` com os três campos obrigatórios.
+
+```json
+{
+  "name": "Filas em Go",
+  "edition": "1ª edição",
+  "publication": "2026-12-16"
+}
+```
+
+Use o formato `1ª edição`, `2ª edição` etc. A data aceita `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. O leitor combina os três campos para gerar o identificador do livro na URL. Para manter duas edições distintas, crie pastas separadas com identificadores diferentes. As traduções da mesma edição compartilham o `book.json`.
+
+### 3. Escreva o sumário e o primeiro capítulo
+
+Cada pasta de idioma precisa de um arquivo chamado exatamente `Sumário.md`, inclusive em `en/`, e de pelo menos um outro arquivo `.md`. Coloque os capítulos diretamente na pasta do idioma. O sumário deve conter links relativos para os capítulos na ordem de leitura.
+
+Em `pt-br/Sumário.md`, use o título do livro como primeiro título de nível 1. Nos destinos dos links, escreva `%20` para cada espaço e `%C3%A1` para `á`.
+
+```markdown
+# Filas em Go
+
+- **Autora:** Ana Silva
+
+1. [Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)
+```
+
+Em `pt-br/01 - Primeiro consumidor.md`, escreva o capítulo.
+
+```markdown
+# Primeiro consumidor
+
+Neste capítulo, vamos ler uma mensagem da fila e confirmar o processamento.
+
+[Voltar ao sumário](Sum%C3%A1rio.md)
+```
+
+Todo `.md` na pasta do idioma entra no catálogo, mesmo sem link no sumário. Guarde rascunhos fora dela. Ao adicionar uma tradução, crie `en/` ou `pt-br/` ao lado do outro idioma. Se os identificadores dos capítulos coincidirem, a troca de idioma abre o mesmo capítulo. Caso contrário, abre o sumário da outra edição.
+
+### 4. Inclua o livro na ordem da categoria
+
+Em [`books/go/Ordem de leitura.md`](books/go/Ordem%20de%20leitura.md), insira o link na posição desejada. O caminho começa na pasta do livro.
+
+```markdown
+- [Filas em Go](filas-em-go/pt-br/Sum%C3%A1rio.md)
+```
+
+### 5. Acrescente os recursos opcionais
+
+| Caminho dentro do livro | Como usar |
+| --- | --- |
+| `pt-br/imagens/capa.webp` | Capa reconhecida pelo catálogo. Mantenha esse nome exato. |
+| `pt-br/imagens/fila-01.png` | Na página, use `![Fluxo da fila](imagens/fila-01.png)`. São aceitos GIF, PNG, JPG, JPEG e WebP. |
+| `pt-br/arquivos/exemplo-01.tar.gz` | Para oferecer um download, use `[Baixar exemplo](arquivos/exemplo-01.tar.gz)`. Confira o conteúdo do pacote antes de incluí-lo. |
+| `project/` | Código de trabalho privado ao lado das pastas de idioma. Fica fora do R2. |
+
+As mesmas regras valem para `en/`. Em `imagens/` e `arquivos/`, use arquivos diretamente na pasta, sem subpastas ou links simbólicos. Comece os nomes por letra ou número. Use letras sem acentos de A a Z, números e hífens. Imagens também aceitam pontos e sublinhados. Para anexos, use a extensão `.tar.gz`. **Todos os arquivos aceitos em `imagens/` e `arquivos/` são publicados**, mesmo sem link no texto.
+
+Selecione os arquivos do exemplo e siga para [Validar e publicar](#validar-e-publicar). Inclua separadamente as imagens ou os anexos que criou.
+
+```sh
+git add -- books/go/filas-em-go/book.json \
+  'books/go/filas-em-go/pt-br/Sumário.md' \
+  'books/go/filas-em-go/pt-br/01 - Primeiro consumidor.md' \
+  'books/go/Ordem de leitura.md'
+```
+
+## Atualizar um livro
+
+1. Abra a pasta do idioma. Para corrigir o [sumário do MyMeetings](books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md), edite `books/csharp/mymeetings/pt-br/Sumário.md`.
+2. Preserve `name`, `edition`, `publication` e os nomes dos capítulos para manter os links salvos. Ao criar um capítulo, inclua o link no sumário. Ao remover ou renomear um arquivo, atualize as referências e confira as âncoras.
+3. Para trocar uma figura ou um pacote, substitua o arquivo no idioma correto. Para atualizar o projeto de trabalho, edite `project/`. Se o leitor precisar da nova versão, gere e revise também o anexo em `arquivos/`.
+4. Revise e selecione apenas as alterações relacionadas. Para a correção de sumário, use os comandos abaixo e siga para [Validar e publicar](#validar-e-publicar).
+
+```sh
+git diff -- 'books/csharp/mymeetings/pt-br/Sumário.md'
+git add -- 'books/csharp/mymeetings/pt-br/Sumário.md'
+```
+
+## Restaurar um livro
+
+Comece pela [preparação da branch](#antes-de-editar). Identifique a alteração no histórico e escolha **uma** das opções abaixo. Os comandos usam o MyMeetings como exemplo.
+
+```sh
+git log --oneline -- books/csharp/mymeetings/
+```
+
+### Desfazer uma alteração inteira
+
+Use esta opção se o commit contiver somente o que você quer desfazer. Substitua `SHA_DA_ALTERACAO` pelo identificador do commit que introduziu a mudança. Confira todos os arquivos com `git show --stat SHA_DA_ALTERACAO`. Se o commit afetar outros livros ou o projeto de trabalho, use a opção de recuperação por caminho.
+
+```sh
+git revert --no-commit SHA_DA_ALTERACAO
+```
+
+A reversão fica preparada para revisão. Em caso de conflito, resolva-o antes de prosseguir ou use `git revert --abort` para cancelar a reversão em andamento.
+
+### Recuperar apenas um arquivo ou livro
+
+Se o commit também mudou outros livros, selecione o caminho exato. Substitua `SHA_DA_VERSAO_BOA` pelo identificador da versão que deve voltar. Essa operação substitui as mudanças posteriores nos caminhos selecionados. Confira o diff antes de continuar.
+
+```sh
+arquivo='books/csharp/mymeetings/pt-br/Sumário.md'
+git diff SHA_DA_VERSAO_BOA HEAD -- "$arquivo"
+```
+
+Se essa for a versão desejada, execute no mesmo terminal os comandos abaixo. O último deve terminar sem exibir diferenças.
+
+```sh
+git restore --source=SHA_DA_VERSAO_BOA --staged --worktree -- "$arquivo"
+git diff --cached --exit-code SHA_DA_VERSAO_BOA -- "$arquivo"
+```
+
+Para restaurar todo o conteúdo de leitura do MyMeetings, que tem apenas a edição em português, use estes caminhos no lugar do arquivo individual. Isso preserva `project/`. Em um livro bilíngue, inclua também a pasta `en/`. Se o livro tinha sido removido, recoloque o link em `Ordem de leitura.md` e selecione essa alteração com `git add`.
+
+```sh
+git diff --stat SHA_DA_VERSAO_BOA HEAD -- books/csharp/mymeetings/book.json books/csharp/mymeetings/pt-br/
+git restore --source=SHA_DA_VERSAO_BOA --staged --worktree -- \
+  books/csharp/mymeetings/book.json books/csharp/mymeetings/pt-br/
+```
+
+Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restauração cria um novo commit e preserva o histórico. Evite force push, alterações manuais em `current.json` e exclusão de objetos do R2.
+
+## Validar e publicar
+
+1. Confira os arquivos selecionados e execute os testes com o leitor vizinho.
+
+   ```sh
+   git status -sb
+   git diff --cached --stat
+   git diff --cached
+   npm --prefix ../books run check
+   ```
+
+   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../books run dev` e abra [a Margem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, a ordem, os metadados ou o sumário.
+
+2. Com os testes aprovados, adapte a mensagem à operação e envie a mudança. Prefira um commit por alteração que possa precisar de reversão independente.
+
+   ```sh
+   git commit -m "Corrige o sumário do MyMeetings"
+   git push origin main
+   ```
+
+3. Abra [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml) e escolha a execução do seu commit. Confira se **Publicar no R2 privado** executou **Sincronizar objetos e ativar o catálogo** com sucesso. Se a publicação aparecer como `skipped`, a execução não atualizou a biblioteca.
+4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://go-margem.vercel.app), entre e confira a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
+
+### Interpretar o resultado
+
+- `id` identifica o catálogo pelo SHA-256. `uploaded` conta os objetos de conteúdo enviados e exclui o catálogo e o apontador.
+- `changed: true` indica que a versão ativa mudou. Alterar apenas metadados pode atualizar o catálogo com zero objetos de conteúdo enviados.
+- `changed: false` e `uploaded: 0` indicam que o catálogo já era idêntico. É o resultado esperado ao mudar apenas o README ou `project/`. Se você esperava ver um capítulo novo, confira se ele entrou no commit e está diretamente na pasta do idioma.
+- Se a publicação falhar, confira a etapa e o commit mais recente da `main`. Corrija o problema e publique a revisão atual. Para reprocessá-la sem outro commit, use **Run workflow** na `main` ou `gh workflow run acervo.yml --ref main` com o GitHub CLI autenticado.
+
+## Manutenção e privacidade
+
+Mantenha os dois repositórios privados. No bucket `margem-library`, mantenha `r2.dev` desativado e não associe domínios públicos. A [configuração do leitor](https://github.com/caranguejo-mg/books#configura%C3%A7%C3%A3o-de-produ%C3%A7%C3%A3o) descreve as permissões de cada serviço.
+
+- O [workflow](.github/workflows/acervo.yml) usa `READER_READ_KEY` para ler o repositório do site. `READER_REVISION` fixa o SHA do leitor, do validador e do publicador. Atualize essa revisão ao adotar mudanças nesses componentes.
+- O GitHub Actions usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY` do publicador, com **Object Read & Write** somente neste bucket. Configure `R2_BUCKET` por último. Sem ela, a publicação é pulada. A Vercel usa outro par, com **Object Read only**.
+
+### Projetos de referência
+
+[eShopOnWeb](books/csharp/eshop-on-web/project/) e [MyMeetings](books/csharp/mymeetings/project/) foram importados dos commits locais `8ad2c7e` e `195a276`, respectivamente. As licenças estão nas pastas dos projetos. Os clones de origem preservam as alterações locais externas a esses commits.
+
+Execute os comandos de cada projeto na própria pasta. Mudanças nesses projetos acionam seus testes específicos. Na execução manual, a opção **Testar os dois projetos de referência** permite verificar ambos.
