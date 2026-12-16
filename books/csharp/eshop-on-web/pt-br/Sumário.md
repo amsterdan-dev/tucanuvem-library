@@ -3,7 +3,7 @@
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil
 
-Vamos construir uma loja do zero e usar cada etapa para aprender a tomar decisões em outros backends. A história parte do [Circula](../C%23%20para%20Backends%20-%201%C2%AA%20edi%C3%A7%C3%A3o%20-%202026-12-14%20-%20PT-BR/Sum%C3%A1rio.md). Lá, duas pessoas tentavam retirar o mesmo exemplar. Aqui, dois compradores querem a última unidade de um produto. Nos dois casos, precisamos declarar a regra, identificar quem a garante e descobrir como verificar o resultado quando as operações concorrem.
+Vamos construir uma loja do zero e usar cada etapa para aprender a tomar decisões em outros backends. A história parte do [Circula](../../circula/pt-br/Sum%C3%A1rio.md). Lá, duas pessoas tentavam retirar o mesmo exemplar. Aqui, dois compradores querem a última unidade de um produto. Nos dois casos, precisamos declarar a regra, identificar quem a garante e descobrir como verificar o resultado quando as operações concorrem.
 
 A loja começa com uma resposta HTTP. Ganha catálogo, banco de dados, uma interface no navegador, contas e carrinho. Mais adiante, vai pedir que o comprador reconfirme um resumo alterado, reservar estoque, recuperar uma compra quando uma resposta se perde e enviar recibos mesmo quando o servidor de e-mail fica indisponível. O projeto de referência usa C#, ASP.NET Core, PostgreSQL e TanStack Start com SolidJS. Ele deriva do [eShopOnWeb da Microsoft](https://github.com/MicrosoftLearning/eShopOnWeb), distribuído sob licença MIT.
 
