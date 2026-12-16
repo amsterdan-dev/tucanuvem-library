@@ -1,0 +1,151 @@
+name: Validar e publicar acervo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: Testar os dois projetos de referência
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  READER_REVISION: 1e071d20dd4d9ca73f68a8717134de405a7b2681
+  BIBLIOTECA_DIR: ${{ github.workspace }}/acervo/books
+
+jobs:
+  validar:
+    name: Ler e validar todas as edições
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      shop: ${{ steps.changes.outputs.shop }}
+      meetings: ${{ steps.changes.outputs.meetings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: acervo
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        working-directory: acervo
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ALL: ${{ inputs.projects }}
+        run: |
+          changed() {
+            if [[ "$ALL" == true ]]; then echo true
+            elif [[ -z "$BASE" ]]; then echo false
+            elif git diff --quiet "$BASE" HEAD -- "books/csharp/$1/project/"; then echo false
+            else echo true
+            fi
+          }
+          echo "shop=$(changed eshop-on-web)" >> "$GITHUB_OUTPUT"
+          echo "meetings=$(changed mymeetings)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: caranguejo-mg/books
+          ref: ${{ env.READER_REVISION }}
+          path: leitor
+          ssh-key: ${{ secrets.READER_READ_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - working-directory: leitor
+        run: npm ci && npm run check
+
+  loja:
+    name: eShopOnWeb em Release
+    needs: validar
+    if: needs.validar.outputs.shop == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: books/csharp/eshop-on-web/project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: books/csharp/eshop-on-web/project/global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - run: dotnet restore Shop.slnx --locked-mode
+      - run: dotnet test Shop.slnx -c Release --no-restore
+      - run: npm ci && npm run build && npm run check
+
+  encontros:
+    name: MyMeetings em Release e Chromium
+    needs: validar
+    if: needs.validar.outputs.meetings == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: books/csharp/mymeetings/project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: books/csharp/mymeetings/project/global.json
+      - run: ./build.sh BuildAndUnitTests --configuration Release
+      - run: ./build.sh RunAllIntegrationTests --configuration Release
+      - run: make test-web
+
+  publicar:
+    name: Publicar no R2 privado
+    needs: [validar, loja, encontros]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      vars.R2_BUCKET != '' && needs.validar.result == 'success' &&
+      (needs.loja.result == 'success' || needs.loja.result == 'skipped') &&
+      (needs.encontros.result == 'success' || needs.encontros.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: margem-r2-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: acervo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: caranguejo-mg/books
+          ref: ${{ env.READER_REVISION }}
+          path: leitor
+          ssh-key: ${{ secrets.READER_READ_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - working-directory: leitor
+        run: npm ci --ignore-scripts
+      - name: Conferir o último commit da main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Sincronizar objetos e ativar o catálogo
+        working-directory: leitor
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/publish.mjs
