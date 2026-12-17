@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /work
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+python3 scripts/etapas.py "$work"
+if (( $# )); then
+    [[ $# == 1 && $1 =~ ^(0[1-9]|1[0-3])$ ]] || exit 2
+    mkdir -p etapas
+    mkdir "etapas/$1"
+    cp -R "$work/$1/." "etapas/$1/"
+    echo "Etapa $1 em etapas/$1"
+    exit 0
+fi
+
+export DOTNET_CLI_UI_LANGUAGE=en
+negative() {
+    local name=$1 signal=$2 rc=0 trace="$work/negative"
+    dotnet test --project tests/Checks --filter-class "${name%%.*}" > "$trace" 2>&1 || rc=$?
+    if [[ $rc != 2 ]] || ! grep -Fq "failed $name" "$trace" || ! grep -Fq "$signal" "$trace"; then
+        echo "A alteração deveria ser detectada por $name"
+        grep -E '^failed |^  Assert\.|^  (Actual|Expected):|error [A-Z]+[0-9]+:' "$trace" || :
+        exit 1
+    fi
+    echo "Defeito confirmado por $name"
+}
+
+counts=(0 4 11 15 20 30 35 38 40 43 46 51 61 63)
+for key in {01..13}; do
+    cd "$work/$key"
+    echo "Capítulo $key"
+    sh -n m
+    ./m help >/dev/null
+    if [[ -f scripts/rede.sh ]]; then bash -n scripts/rede.sh; fi
+    total=${counts[10#$key]}
+    dotnet build tests/Checks -warnaserror -v:q
+    dotnet test --project tests/Checks --no-build --minimum-expected-tests "$total" |
+        tee "$work/result"
+    grep -Fxq "  total: $total" "$work/result"
+    grep -Fxq "  succeeded: $total" "$work/result"
+    echo "OK $key com $total casos"
+    case "$key" in
+        01)
+            sed -i 's/return Results.Conflict()/return Results.Ok()/' src/Api/Program.cs
+            negative BalcaoTests.SegundoCliqueEncontraConflito 'Expected: Conflict' ;;
+        02)
+            sed -i 's/Reembolsada = true;/Reembolsada = false;/' src/Dominio/Despesa.cs
+            negative DespesaTests.SoUmaVezPeloValorOriginal 'Assert.True() Failure' ;;
+        03)
+            sed -i 's/!registro.TentarGravar(item)/registro.TentarGravar(item)/' src/Aplicacao/Solicitacoes/Solicitar.cs
+            negative SolicitarTests.PerdeuNaGravacao 'Expected: Repetido' ;;
+        04)
+            sed -i '/if (despesa.Titular != operador)/d' src/Aplicacao/Solicitacoes/Solicitar.cs
+            negative AcessoTests.ProtegeMesmoSemHttp 'Expected: Proibido' ;;
+        05)
+            sed -i 's/AllowDuplicateProperties = false/AllowDuplicateProperties = true/' src/Importacao/Importar.cs
+            negative ImportarTests.LinhaRuimNaoConsomeDespesa 'Assert.Equal() Failure' ;;
+        06)
+            sed -i 's/return falhou ? 3 : 0/return falhou ? 0 : 3/' src/Lote/Entrada.cs
+            negative EntradaTests.InformaResultadoPorLinha 'Expected: 3' ;;
+        07)
+            sed -i 's/cmd.ExecuteNonQuery() == 1/cmd.ExecuteNonQuery() >= 0/' src/Infra/Registro.cs
+            negative CanaisTests.LeituraAntigaNaoDuplica 'Assert.False() Failure' ;;
+        08)
+            sed -i 's/trilha.ExecuteNonQuery();/\/\/ auditoria omitida/' src/Infra/Registro.cs
+            negative AuditoriaTests.FalhaNoCarimboDesfazPagamento 'Assert.Throws() Failure' ;;
+        09)
+            sed -i 's/return 5;/return 3;/' src/Lote/Entrada.cs
+            negative FalhaTests.MantemLinhaConcluidaAntesDaFalha 'Expected: 5' ;;
+        10)
+            sed -i 's/LEFT JOIN auditoria/JOIN auditoria/' src/Infra/Extrato.cs
+            negative ExtratoTests.PagamentoAnteriorAAuditoriaContinuaVisivel 'Assert.Single() Failure' ;;
+        11)
+            sed -i 's/AND d.titular=\$pessoa/AND \$pessoa IS NOT NULL/' src/Infra/Pagamentos.cs
+            negative EmitirTests.SemPagamentoProprioNaoEmite 'Assert.Null() Failure' ;;
+        12)
+            sed -i '/<ItemGroup>/a\    <ProjectReference Include="../Infra/Infra.csproj" />' src/Importacao/Importacao.csproj
+            negative MapaTests.DeclaracoesDoProjeto 'Assert.Equal() Failure' ;;
+        13)
+            sed -i 's/IEmissor, DecimalBrasileiro/IEmissor, Simples/' src/Api/Program.cs
+            negative FormatoTests.HostEscolheuNovoFormato 'Assert.Equal() Failure' ;;
+    esac
+done
+echo 'Treze etapas reconstruídas e treze defeitos detectados.'

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base=http://api:8080
+curl -fsS --retry 18 --retry-delay 1 --retry-connrefused --max-time 5 "$base/pronto" |
+    jq -e '.servico == "reembolsos"'
+
+post() {
+    local codigo=$1 pessoa=$2 esperado=$3 status
+    status=$(curl -sS --max-time 8 -X POST -H "X-Operador: $pessoa" \
+        -o /tmp/resposta -w '%{http_code}' "$base/despesas/$codigo/reembolsos")
+    echo "$codigo $status"
+    test "$status" = "$esperado"
+}
+
+post 41 "" 401
+post 41 rui 403
+post 41 lia 200
+jq -e '.centavos == 4280' /tmp/resposta
+printf '%s\n' '{"despesa":41}' '{"despesa":43}' >"/tmp/turno A.jsonl"
+rc=0
+dotnet Lote.dll lia "/tmp/turno A.jsonl" >/tmp/saida || rc=$?
+test "$rc" = 3
+grep -Fx '1 41 Repetido' /tmp/saida
+grep -Fx '2 43 Registrado' /tmp/saida
+post 43 lia 409
+post 42 rui 200
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
+    jq -e 'length == 2 and (map(.centavos) | add) == 5150 and map(.canal) == ["Http","Arquivo"]'
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/43/comprovante" |
+    grep -Fx 'Despesa 43 | R$ 8,70'
+echo 'Uma vez por despesa, nas duas direções.'

@@ -1,0 +1,275 @@
+# 13. O fechamento do turno
+
+Paulo deixa a última prova para o fim da tarde. Um processo recebe requisições. Outro abre o arquivo do turno. Cada um tem a própria memória. Se desligarmos o computador de Lia, os dois ainda precisam concordar sobre o saldo.
+
+Faça a conta antes de olhar a automação. Lia registra a 41 pelo celular. O arquivo repete a 41 e registra a 43. O celular repete a 43. Rui registra a 42. Quais códigos, valores e canais devem aparecer para Lia?
+
+## Fixe os extremos do contrato
+
+Inclua uma rota de prontidão para o ensaio identificar o servidor. A aplicação já prepara o banco ao iniciar. Esta rota indica que o processo responde. Ela não exercita todas as dependências a cada consulta.
+
+**Em `src/Api/Program.cs`, substitua**
+
+```csharp
+    Results.Problem(statusCode: 500, title: "Falha ao processar a operação.")
+        .ExecuteAsync(contexto)));
+
+app.MapPost("/despesas/{codigo:int}/reembolsos", (int codigo, HttpRequest req, Solicitar caso) =>
+```
+
+**Por**
+
+```csharp
+    Results.Problem(statusCode: 500, title: "Falha ao processar a operação.")
+        .ExecuteAsync(contexto)));
+
+app.MapGet("/pronto", () => new { servico = "reembolsos" });
+
+app.MapPost("/despesas/{codigo:int}/reembolsos", (int codigo, HttpRequest req, Solicitar caso) =>
+```
+
+**Arquivo `tests/Checks/ContratoTests.cs`**
+
+```csharp
+using System.Net.Http.Json;
+using System.Text.Json;
+using Xunit;
+
+public class ContratoTests
+{
+    [Fact]
+    public async Task IdentificaServidor()
+    {
+        using var host = new Cenario();
+        using var http = host.CreateClient();
+        var dados = await http.GetFromJsonAsync<JsonElement>("/pronto",
+            TestContext.Current.CancellationToken);
+        Assert.Equal("reembolsos", dados.GetProperty("servico").GetString());
+    }
+
+    [Fact]
+    public async Task CorpoNaoAlteraValor()
+    {
+        using var host = new Cenario();
+        using var http = host.Cliente();
+        var ct = TestContext.Current.CancellationToken;
+        using var r = await http.PostAsJsonAsync("/despesas/41/reembolsos",
+            new { centavos = 1, operador = "rui" }, ct);
+        r.EnsureSuccessStatusCode();
+        var dados = await r.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(4280, dados.GetProperty("centavos").GetInt32());
+    }
+}
+```
+
+```bash
+# Máquina
+./m only ContratoTests
+./m build -warnaserror
+./m test --no-build --minimum-expected-tests 63
+```
+
+Dois casos novos completam 63. O POST recebe a identidade simulada pelo cabeçalho e o código pela rota. Não usa o corpo, mesmo se alguém mandar outro valor. O arquivo, por sua vez, recusa campos desconhecidos. As entradas têm políticas de formato distintas e protegem o mesmo valor de negócio. Se o contrato HTTP precisar rejeitar explicitamente qualquer corpo, acrescente essa exigência ao adaptador e ajuste o teste de contrato.
+
+## Publique dois executáveis para o ensaio local
+
+`dotnet publish` vai preparar os binários dentro da imagem de compilação. Nenhum comando deste capítulo envia imagens a um registro. Limite o contexto aos arquivos necessários e deixe os diretórios de compilação da bancada fora da construção.
+
+**Arquivo `.dockerignore`**
+
+```text
+**
+!global.json
+!src/
+!src/**/
+!src/**/*.csproj
+!src/**/*.cs
+**/bin/
+**/obj/
+!scripts/
+!scripts/rede.sh
+```
+
+**Arquivo `Dockerfile`**
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
+WORKDIR /work
+COPY global.json .
+COPY src/ src/
+RUN dotnet publish src/Api -c Release -o /out/api \
+    && dotnet publish src/Lote -c Release -o /out/lote
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS base
+WORKDIR /app
+RUN mkdir /dados && chown "$APP_UID" /dados
+ENV ArquivoReembolsos=/dados/ensaio.db
+
+FROM base AS client
+RUN apt-get update && apt-get install -y --no-install-recommends curl jq \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/lote .
+COPY scripts/rede.sh .
+USER $APP_UID
+ENTRYPOINT ["bash", "rede.sh"]
+
+FROM base AS api
+COPY --from=build /out/api .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Api.dll"]
+```
+
+A etapa `build` publica os dois programas em Release. A base de execução prepara `/dados` com o usuário que vai usar o arquivo. A imagem `api` recebe a aplicação web. A imagem `client` recebe o importador e as ferramentas para fazer as requisições do ensaio. Cada processo roda sem privilégios. O SDK fica no estágio de construção.
+
+**Arquivo `compose.rede.yaml`**
+
+```yaml
+services:
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+    volumes:
+      - dados:/dados
+  client:
+    build:
+      context: .
+      target: client
+    depends_on: [api]
+    volumes:
+      - dados:/dados
+volumes:
+  dados:
+networks:
+  default:
+    internal: true
+```
+
+A rede interna resolve `api` pelo nome do serviço. Dentro de `client`, localhost apontaria para o próprio cliente. Os dois montam o mesmo volume Docker local. SQLite precisa coordenar acessos ao mesmo arquivo. Esse arranjo de laboratório em um único computador não demonstra que seria seguro compartilhar um arquivo por uma rede de máquinas.
+
+**Arquivo `scripts/rede.sh`**
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+base=http://api:8080
+curl -fsS --retry 18 --retry-delay 1 --retry-connrefused --max-time 5 "$base/pronto" |
+    jq -e '.servico == "reembolsos"'
+
+post() {
+    local codigo=$1 pessoa=$2 esperado=$3 status
+    status=$(curl -sS --max-time 8 -X POST -H "X-Operador: $pessoa" \
+        -o /tmp/resposta -w '%{http_code}' "$base/despesas/$codigo/reembolsos")
+    echo "$codigo $status"
+    test "$status" = "$esperado"
+}
+
+post 41 "" 401
+post 41 rui 403
+post 41 lia 200
+jq -e '.centavos == 4280' /tmp/resposta
+printf '%s\n' '{"despesa":41}' '{"despesa":43}' >"/tmp/turno A.jsonl"
+rc=0
+dotnet Lote.dll lia "/tmp/turno A.jsonl" >/tmp/saida || rc=$?
+test "$rc" = 3
+grep -Fx '1 41 Repetido' /tmp/saida
+grep -Fx '2 43 Registrado' /tmp/saida
+post 43 lia 409
+post 42 rui 200
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
+    jq -e 'length == 2 and (map(.centavos) | add) == 5150 and map(.canal) == ["Http","Arquivo"]'
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/43/comprovante" |
+    grep -Fx 'Despesa 43 | R$ 8,70'
+echo 'Uma vez por despesa, nas duas direções.'
+```
+
+`depends_on` ordena a partida e o cliente volta a consultar a rota de prontidão enquanto o servidor inicializa. A função `post` lê o código sem tratar automaticamente todo 4xx como falha. A execução de lote captura o 3 esperado. Se o importador devolver zero diante da repetição, o ensaio precisa falhar.
+
+Antes de executar, reserve o nome `reembolsos-ensaio` para esta experiência. Se estiver ocupado, escolha outro nos dois comandos. Execute o segundo mesmo se o primeiro falhar.
+
+```bash
+# Máquina
+docker compose -p reembolsos-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+docker compose -p reembolsos-ensaio -f compose.rede.yaml down --volumes --rmi local
+```
+
+`-p` separa os recursos do ensaio dos de estudo e `-f` escolhe a composição. A saída de `client` encerra os serviços e determina o resultado. O segundo comando remove os containers, a rede, o volume descartável e as imagens locais do ensaio sem etiquetas personalizadas.
+
+Confira “Uma vez por despesa, nas duas direções.” e código zero no primeiro comando. Lia tem dois lançamentos. Os 4.280 centavos da 41 e os 870 da 43 somam R$ 51,50. Rui não entra na conta dela. O comprovante da 43 precisa dizer R$ 8,70.
+
+## Repita com isolamento
+
+**Em `m`, substitua**
+
+```bash
+    mapa) fixed "$@"; dev dotnet test --project tests/Checks --filter-class MapaTests --output Detailed --minimum-expected-tests 6 ;;
+    watch) fixed "$@"; dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5570 ;;
+    help|-h|--help)
+        cat <<'HELP'
+```
+
+**Por**
+
+```bash
+    mapa) fixed "$@"; dev dotnet test --project tests/Checks --filter-class MapaTests --output Detailed --minimum-expected-tests 6 ;;
+    watch) fixed "$@"; dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5570 ;;
+    wire) fixed "$@"
+        lab() { docker compose -p "reembolsos-rede-$$" -f compose.rede.yaml "$@"; }
+        trap 'lab down --volumes --rmi local' EXIT
+        lab up --build --abort-on-container-exit --exit-code-from client ;;
+    help|-h|--help)
+        cat <<'HELP'
+```
+
+**Em `m`, substitua**
+
+```bash
+  mapa                 Verificar as fronteiras internas
+  watch                Executar a API com recarga na porta interna 5570
+HELP
+        ;;
+```
+
+**Por**
+
+```bash
+  mapa                 Verificar as fronteiras internas
+  watch                Executar a API com recarga na porta interna 5570
+  wire                 Conferir os dois processos em Release
+HELP
+        ;;
+```
+
+O nome inclui `$$`, o número do processo do script. A função `lab` usa o mesmo nome para iniciar e encerrar. A ação em `EXIT` pede a limpeza ao sair. Se uma interrupção brusca impedir a limpeza, confira `docker compose ls` antes de mexer em um ensaio específico.
+
+```bash
+# Máquina
+./m help
+./m wire
+```
+
+## Exercício · A implementação esquecida
+
+Volte apenas a ligação de `IEmissor` em `Program.cs` para `Simples`. Execute `./m only EmitirTests` e depois `./m only FormatoTests`. Qual teste diferencia “existe um novo emissor” de “a API está usando o novo emissor”?
+
+**Resposta comentada.** A segunda via ainda existe e os dois formatadores continuam funcionando isoladamente. `HostEscolheuNovoFormato` encontra o texto anterior na resposta HTTP. Restaure `DecimalBrasileiro` e confira a suíte.
+
+```bash
+# Máquina
+./m test
+./m down
+```
+
+A parada preserva o volume `perfil` da bancada. Para voltar, use `./m up` e `./m watch` com o mesmo nome de projeto. Para descartar **todos os dados fictícios e o cache** desse projeto, confira o nome primeiro e só então use `docker compose down --volumes`.
+
+## A decisão que fica com você
+
+O financeiro quer reembolsos parciais. Em quatro linhas, identifique a regra que deixa de valer, diga quem decide se ainda há saldo, escolha a chave de uma tentativa e proponha uma disputa capaz de derrubar seu desenho.
+
+Uma resposta possível começa conservando o identificador da despesa e dando a cada solicitação um identificador estável. A regra passa a limitar a soma ao valor aprovado. Duas solicitações de R$ 30 podem ler ao mesmo tempo o saldo de R$ 42,80. O armazenamento precisa proteger a atualização de saldo junto do lançamento. Uma chave por solicitação impede repetições da mesma solicitação, mas sozinha não impede que duas solicitações diferentes excedam o saldo.
+
+Compare o alcance dessa mudança ao da troca do comprovante. Uma alteraria domínio, persistência e contratos de entrada. A outra custou dois arquivos de produção. Essa diferença é uma evidência melhor para defender as fronteiras do projeto do que o número de pastas na solução.
+
+[Voltar ao sumário](Sum%C3%A1rio.md)

@@ -1,0 +1,16 @@
+name: reembolsos
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ArquivoReembolsos: /state/student/reembolsos.db
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${REEMBOLSOS_PORT:-5570}:5570"
+volumes:
+  perfil:

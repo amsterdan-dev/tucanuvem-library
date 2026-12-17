@@ -1,0 +1,182 @@
+# Reembolsos · Clean Architecture em ASP.NET Core
+
+Projeto final dos [13 capítulos em português](../pt-br/Sum%C3%A1rio.md). Para construir aos poucos, acompanhe o livro em uma pasta vazia ou recupere o fim de uma etapa. Na referência pronta, os dois programas compartilham o arquivo de estudo da bancada.
+
+Uma corrida de Lia aparece no celular e no arquivo do turno. A prova é conseguir identificar qual entrada venceu, confirmar um único lançamento e obter a segunda via sem fazer outra solicitação. O sistema trabalha com dados fictícios e não transfere dinheiro.
+
+## Primeira partida
+
+Use editor, Bash e Docker com Compose para containers Linux. Reserve internet para o primeiro download das imagens e dos pacotes. Execute os comandos da máquina na raiz de `project/`. Se necessário, recupere a permissão com `chmod +x m`. Reserve um nome de Compose e uma porta livres. Mantenha os mesmos valores em A e B.
+
+```bash
+# Máquina A
+export COMPOSE_PROJECT_NAME=reembolsos-estudo
+export REEMBOLSOS_PORT=5570
+./m help
+./m up
+./m dotnet --version
+./m dotnet restore Reembolsos.slnx
+./m build -warnaserror
+./m test --no-build --minimum-expected-tests 63
+./m mapa
+./m watch
+```
+
+Confira o SDK 10.0.405, 63 casos no conjunto e seis verificações do mapa. A bancada cria um `.env` com os IDs de usuário e grupo se ele ainda não existir. O último comando mantém a API em execução. Ela aparece no loopback do computador. A porta interna continua sendo 5570 mesmo ao alterar a porta da máquina.
+
+## Envie a mesma despesa pelos dois canais
+
+Para reproduzir o primeiro turno, use um projeto com volume novo. No segundo terminal, entre na bancada para fazer o primeiro pedido.
+
+```bash
+# Máquina B
+export COMPOSE_PROJECT_NAME=reembolsos-estudo
+export REEMBOLSOS_PORT=5570
+docker compose exec dev bash
+```
+
+```bash
+# dev
+base=http://localhost:5570
+curl -fsS -X POST -H 'X-Operador: lia' "$base/despesas/41/reembolsos" | jq .
+exit
+```
+
+O valor esperado é 4.280 centavos. Execute o arquivo uma vez. Use o atalho ou a forma completa da tabela mais abaixo.
+
+```bash
+# Máquina B
+rc=0
+./m lote lia "amostras/turno A.jsonl" || rc=$?
+echo "$rc"
+./m shell
+```
+
+Confira a sequência `Repetido`, `Repetido`, `Proibido`, `Invalida` e `Registrado`. A saída 3 pede atenção ao relatório. Em uma segunda execução com a mesma base, a última linha também aparece como repetida.
+
+```bash
+# dev
+base=http://localhost:5570
+curl -sS -X POST -H 'X-Operador: lia' -o /dev/null -w '%{http_code}\n' "$base/despesas/43/reembolsos"
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" | jq .
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/43/comprovante"
+exit
+```
+
+Espere 409 na repetição da 43, duas linhas no extrato de Lia e “Despesa 43 | R$ 8,70” no comprovante. Se algo divergir, confira o nome do projeto Compose e o caminho `ArquivoReembolsos` nos dois processos. Interrompa a recarga com Ctrl+C em A.
+
+| Saída do importador | Decisão |
+| ---: | --- |
+| 0 | Nenhuma linha recusada |
+| 2 | Revisar a linha de comando ou a identidade simulada |
+| 3 | Conferir os resultados por linha |
+| 4 | Verificar o acesso ao arquivo |
+| 5 | Investigar a falha SQLite e conferir o que já foi gravado |
+
+## Comandos completos e atalhos
+
+O livro introduz cada operação antes de estender o script. Aqui você pode escolher a forma mais conveniente.
+
+| Comando na máquina | Atalho |
+| --- | --- |
+| `docker compose up -d --build --wait` com o `.env` preparado | `./m up` |
+| `docker compose exec dev bash` | `./m shell` |
+| `docker compose exec dev dotnet new classlib --dry-run -o "meu recibo"` | `./m dotnet new classlib --dry-run -o "meu recibo"` |
+| `docker compose exec dev dotnet build tests/Checks -warnaserror` | `./m build -warnaserror` |
+| `docker compose exec dev dotnet test --project tests/Checks` | `./m test` |
+| `docker compose exec dev dotnet test --project tests/Checks --filter-class CanaisTests --minimum-expected-tests 1` | `./m only CanaisTests` |
+| `docker compose exec dev dotnet run --project src/Lote -- lia "amostras/turno A.jsonl"` | `./m lote lia "amostras/turno A.jsonl"` |
+| `docker compose exec dev dotnet test --project tests/Checks --filter-class MapaTests --output Detailed --minimum-expected-tests 6` | `./m mapa` |
+| `docker compose exec dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5570` | `./m watch` |
+| `docker compose down` | `./m down` |
+
+`./m dotnet` repassa argumentos para a CLI. Em `./m shell` use diretamente `dotnet`. Para investigar uma divergência, filtre a classe e leia a primeira comparação da saída detalhada. Para consultar as dependências e os avisos do NuGet, use `./m dotnet list tests/Checks package --vulnerable --include-transitive`.
+
+## Pausa e isolamento
+
+`./m down` preserva o cache e `/state/student/reembolsos.db` no volume `perfil`. Retome com `./m up` e `./m watch` no projeto original. Para repetir o turno com outra base sem apagar a anterior, escolha outro nome de Compose. Para descartar **o banco e o cache** da bancada atual, confirme o nome antes de usar `docker compose down --volumes`.
+
+Cada servidor de teste aponta para um arquivo temporário exclusivo. No teste dos dois canais o importador recebe esse mesmo arquivo. O ensaio de rede usa outro volume, descartável. Nenhum serviço precisa do socket do Docker.
+
+## Continuar por um capítulo
+
+Mantenha a pasta `../pt-br` ao lado de `project/`. Com a bancada configurada e a imagem de desenvolvimento pronta, extraia uma etapa de `01` a `13`. O exemplo retoma o fim do capítulo 7 para começar a auditoria do capítulo 8.
+
+```bash
+# Máquina
+docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 07
+(
+  set -eu
+  cd etapas/07
+  export COMPOSE_PROJECT_NAME=reembolsos-canais
+  export REEMBOLSOS_PORT=5571
+  ./m up
+  ./m only CanaisTests
+  ./m down
+)
+```
+
+A rotina recusa um destino existente. Para preservar alterações, mantenha sua cópia fora de `etapas/`, pasta ignorada pelo Git. O subshell permite voltar à configuração original ao fim da atividade.
+
+## Mapa das provas
+
+| Capítulo | Total | Defeito introduzido em uma cópia |
+| --- | ---: | --- |
+| 01 | 4 | Responder sucesso ao segundo clique |
+| 02 | 11 | Não marcar a despesa reembolsada |
+| 03 | 15 | Inverter a interpretação da tentativa de gravar |
+| 04 | 20 | Esquecer a autorização na aplicação |
+| 05 | 30 | Aceitar duas chaves iguais na mesma linha |
+| 06 | 35 | Inverter os resultados do lote |
+| 07 | 38 | Aceitar uma escrita que não afetou nenhuma linha |
+| 08 | 40 | Omitir o comando de auditoria |
+| 09 | 43 | Confundir a interrupção técnica com uma recusa de negócio |
+| 10 | 46 | Excluir do extrato pagamentos anteriores à auditoria |
+| 11 | 51 | Receber o titular sem usá-lo no filtro |
+| 12 | 61 | Acrescentar uma referência de Importacao para Infra |
+| 13 | 63 | Ligar o emissor antigo ao servidor |
+
+## Reconstrução editorial
+
+A partir da pasta `project/`, reserve alguns minutos para a reconstrução. Os fontes e o texto ficam montados para leitura. O extrator reconhece somente marcadores de arquivo e substituições, confere os caminhos previstos e recusa trechos ambíguos. Os terminais impressos no Markdown não são executados pelo extrator.
+
+```bash
+# Máquina
+(
+  set -eu
+  export COMPOSE_PROJECT_NAME="reembolsos-editorial-$$"
+  trap 'docker compose down --volumes --rmi local' EXIT
+  docker compose run --rm --build --no-deps -T \
+    -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
+)
+```
+
+A rotina compara 47 arquivos com a referência, compila cada capítulo com avisos tratados como erros e exige o total de testes previsto. Depois altera uma cópia temporária e exige código 2, identificação do teste e sinal específico da falha.
+
+## Prova com executáveis Release
+
+Reserve um nome exclusivo. Execute a limpeza inclusive se o primeiro comando falhar.
+
+```bash
+# Máquina
+docker compose -p reembolsos-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+docker compose -p reembolsos-ensaio -f compose.rede.yaml down --volumes --rmi local
+```
+
+Como alternativa, `./m wire` escolhe o nome e solicita a limpeza na saída. O cliente em outro container testa a rota de prontidão, as recusas 401 e 403, as duas ordens de chegada dos lançamentos, o extrato e o recibo. Espere “Uma vez por despesa, nas duas direções.” e código zero. A disputa com tarefas e leituras da mesma fotografia fica em `FalhaTests`.
+
+## Limites do projeto
+
+O cabeçalho `X-Operador` e o argumento da CLI simulam identidades. Qualquer operador local pode escolher Lia ou Rui. A aplicação assume cadastro imutável, um lançamento integral por despesa e arquivos pequenos de treinamento. O piloto não inclui autenticação real, transferências bancárias, reembolsos parciais, migrações de produção ou testes de carga. A trilha guarda pagamentos confirmados e não registra todas as tentativas. O uso do mesmo SQLite em dois containers pressupõe um volume local na mesma máquina.
+
+## Ensaios de 17 de dezembro de 2026
+
+A bancada usou Linux amd64, Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.405, ASP.NET Core e Microsoft.Data.Sqlite 10.0.16, xUnit v3 4.0.4 e Node 26.14.0 no leitor.
+
+- Os 13 estados reconstruídos do Markdown coincidiram com as etapas desenvolvidas em sequência. Os 47 arquivos finais ensinados conferem com a referência. As configurações Compose e a sintaxe de 35 blocos de terminal do livro e do guia foram verificadas.
+- A primeira partida em pasta vazia e a cópia limpa passaram pelos testes. A cópia limpa executou os 63 casos antes e depois da retomada. O capítulo 7 extraído passou nos três testes de canais em outra bancada. Uma segunda extração recusou o destino existente.
+- Os comandos completos e os atalhos preservaram argumentos com espaços e produziram o mesmo relatório do lote com saída 3 na etapa 6. O filtro vazio terminou com saída 8 e as duas formas de verificar o mapa executaram seis casos. A consulta de dependências do NuGet não apontou pacotes vulneráveis nas fontes usadas na data.
+- O SDK informou dificuldade ao verificar workloads na primeira instalação. A compilação não exigiu cargas adicionais. O aviso do `dotnet watch` sobre o manifesto de arquivos estáticos não impediu a recarga do código C#. A resposta mudou de “Despesa” para “Gasto” e voltou. A retomada preservou o comprovante de R$ 8,70. Conferimos o usuário sem privilégios, os símbolos de depuração da API e o mesmo hash do banco de estudo antes e depois da suíte.
+- O comando completo de rede e `./m wire` reconheceram a segunda tentativa nos dois sentidos. O extrato de Lia conservou dois lançamentos, um por canal, com total de R$ 51,50.
+- A reconstrução editorial compilou as 13 etapas, conferiu os totais exatos em cada uma e detectou os 13 defeitos pelos testes previstos.
+- O leitor local passou nos 14 testes com acesso ao R2 desativado. Conferimos a busca, o sumário, os 13 capítulos e os 26 links internos em Chromium com largura de 360 px. Os 191 blocos renderizados coincidiram com o Markdown. O primeiro bloco de cada capítulo também foi copiado e comparado com a origem.

@@ -1,0 +1,10 @@
+**
+!global.json
+!src/
+!src/**/
+!src/**/*.csproj
+!src/**/*.cs
+**/bin/
+**/obj/
+!scripts/
+!scripts/rede.sh

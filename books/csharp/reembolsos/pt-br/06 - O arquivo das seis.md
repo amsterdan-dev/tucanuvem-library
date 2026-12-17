@@ -1,0 +1,251 @@
+# 6. O arquivo das seis
+
+Às seis, Paulo quer executar uma importação sem abrir o navegador. Precisa levar à filial uma lista das linhas recusadas. O agendador da empresa também precisa saber se deve chamar alguém.
+
+Desenhe duas saídas do programa. Numa, escreva o relatório que uma pessoa consegue ler. Na outra, um único inteiro para quem lançou o processo. O que fazer com um lote em que só uma linha falhou?
+
+## Um segundo ponto de partida
+
+Crie um executável com uma classe de entrada explícita. O projeto `Lote` conhece o adaptador que interpreta as linhas e a infraestrutura que fornecerá os dados. `Importacao` continua compilando sem conhecer arquivos físicos ou `Console`.
+
+**Arquivo `src/Lote/Lote.csproj`**
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Importacao/Importacao.csproj" />
+    <ProjectReference Include="../Infra/Infra.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+**Em `tests/Checks/Checks.csproj`, substitua**
+
+```xml
+    <ProjectReference Include="../../src/Infra/Infra.csproj" />
+    <ProjectReference Include="../../src/Importacao/Importacao.csproj" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+```
+
+**Por**
+
+```xml
+    <ProjectReference Include="../../src/Infra/Infra.csproj" />
+    <ProjectReference Include="../../src/Importacao/Importacao.csproj" />
+    <ProjectReference Include="../../src/Lote/Lote.csproj" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+```
+
+**Em `Reembolsos.slnx`, substitua**
+
+```xml
+  <Project Path="src/Infra/Infra.csproj" />
+  <Project Path="src/Importacao/Importacao.csproj" />
+</Solution>
+```
+
+**Por**
+
+```xml
+  <Project Path="src/Infra/Infra.csproj" />
+  <Project Path="src/Importacao/Importacao.csproj" />
+  <Project Path="src/Lote/Lote.csproj" />
+</Solution>
+```
+
+**Arquivo `src/Lote/Entrada.cs`**
+
+```csharp
+using Aplicacao.Solicitacoes;
+using Importacao;
+using Infra;
+
+namespace Lote;
+
+public static class Entrada
+{
+    public static int Main(string[] args) =>
+        Rodar(args, () => new Memoria(), Console.Out);
+
+    public static int Rodar(string[] args, Func<IRegistro> criar, TextWriter saida)
+    {
+        if (args.Length != 2 || args[0] is not ("lia" or "rui"))
+        {
+            saida.WriteLine("Informe lia ou rui e um arquivo.");
+            return 2;
+        }
+
+        try
+        {
+            using var arquivo = File.OpenText(args[1]);
+            var importar = new Importar(new Solicitar(criar()));
+            var falhou = false;
+            foreach (var linha in importar.Executar(arquivo, args[0]))
+            {
+                var nome = linha.Resultado?.ToString() ?? "Invalida";
+                saida.WriteLine($"{linha.Numero} {linha.Codigo?.ToString() ?? "-"} {nome}");
+                falhou |= linha.Resultado != Situacao.Registrado;
+            }
+            return falhou ? 3 : 0;
+        }
+        catch (Exception erro) when (erro is IOException or UnauthorizedAccessException)
+        {
+            saida.WriteLine("Falha de acesso ao arquivo.");
+            return 4;
+        }
+    }
+}
+```
+
+`Main` escolhe as dependências reais dessa versão. `Rodar` aceita uma fábrica de registro e um destino de texto. A fábrica adia a abertura do registro até termos argumentos e um arquivo legível. Nos testes, `StringWriter` permite inspecionar a saída sem redirecionar o console global.
+
+| Saída | Significado nesta etapa |
+| ---: | --- |
+| 0 | Nenhuma linha recusada, inclusive arquivo vazio |
+| 2 | Argumentos ausentes ou identidade desconhecida |
+| 3 | Pelo menos uma linha inválida ou recusada |
+| 4 | Falha de acesso ao arquivo |
+
+O número 3 diz que é preciso ler o relatório. A variável `falhou` conserva qualquer recusa anterior, mesmo quando a última linha é válida. Uma repetição pode ser a confirmação de que o trabalho já estava feito. O setor decidiu mostrá-la ao operador.
+
+**Arquivo `tests/Checks/EntradaTests.cs`**
+
+```csharp
+using Infra;
+using Lote;
+using Xunit;
+
+public class EntradaTests
+{
+    [Theory]
+    [InlineData("lia", 0, "1 41 Registrado")]
+    [InlineData("rui", 3, "1 41 Proibido")]
+    [InlineData("ana", 2, "Informe lia ou rui")]
+    public void InformaResultadoPorLinha(string quem, int codigo, string trecho)
+    {
+        var caminho = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(caminho, """{"despesa":41}""");
+            using var saida = new StringWriter();
+            var rc = Entrada.Rodar([quem, caminho], () => new Memoria(), saida);
+            Assert.Equal(codigo, rc);
+            Assert.Contains(trecho, saida.ToString());
+        }
+        finally { File.Delete(caminho); }
+    }
+
+    [Fact]
+    public void ArquivoAusenteNaoAbreRegistro()
+    {
+        var caminho = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Assert.Equal(4, Entrada.Rodar(["lia", caminho],
+            () => throw new InvalidOperationException(), TextWriter.Null));
+    }
+
+    [Fact]
+    public void FaltaCaminho() =>
+        Assert.Equal(2, Entrada.Rodar(["lia"], () => new Memoria(), TextWriter.Null));
+}
+```
+
+**Arquivo `amostras/turno A.jsonl`**
+
+```text
+{"despesa":41}
+{"despesa":41}
+{"despesa":42}
+{}
+{"despesa":43}
+```
+
+## Duas execuções que deveriam divergir
+
+O exemplo pressupõe um terminal interativo. O lote mistura linhas válidas e inválidas de propósito.
+
+```bash
+# Máquina
+./m only EntradaTests
+./m test
+docker compose exec dev dotnet run --project src/Lote -- lia "amostras/turno A.jsonl"
+echo $?
+```
+
+Confira cinco casos novos e 35 no total. `dotnet run` compila e executa o projeto. Depois do separador `--` vêm os argumentos do programa. As aspas conservam o caminho com espaço. Confira o código imediatamente, pois o próximo comando o substituirá.
+
+```text
+1 41 Registrado
+2 41 Repetido
+3 42 Proibido
+4 - Invalida
+5 43 Registrado
+```
+
+A saída é 3. Vamos repassar os dois argumentos pelo atalho e usar a repetição como experimento.
+
+**Em `m`, substitua**
+
+```bash
+        [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    help|-h|--help)
+        cat <<'HELP'
+```
+
+**Por**
+
+```bash
+        [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    lote)
+        [ "$#" -eq 2 ] || { echo 'Use ./m lote pessoa arquivo' >&2; exit 2; }
+        dev dotnet run --project src/Lote -- "$@" ;;
+    help|-h|--help)
+        cat <<'HELP'
+```
+
+**Em `m`, substitua**
+
+```bash
+  test [opções]       Executar a suíte em dev
+  only Classe         Executar uma classe e exigir pelo menos um teste
+HELP
+        ;;
+```
+
+**Por**
+
+```bash
+  test [opções]       Executar a suíte em dev
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  lote pessoa arquivo  Processar um arquivo JSON Lines
+HELP
+        ;;
+```
+
+```bash
+# Máquina
+./m help
+./m lote lia "amostras/turno A.jsonl"
+echo $?
+```
+
+Em um script com `set -e`, capture a saída diferente de zero com `rc=0` seguido de `./m lote lia "amostras/turno A.jsonl" || rc=$?`. Assim você ainda poderá examinar `$rc` e decidir como prosseguir.
+
+O primeiro e o quinto registros voltaram a aparecer como novos. Os programas executam a mesma regra. Cada um ganhou uma memória vazia. Nem o volume que guarda o cache do SDK nem o fato de estarmos dentro do mesmo container transforma um dicionário em armazenamento compartilhado.
+
+## Exercício · Uma execução verde demais
+
+Inverta os números da expressão `falhou ? 3 : 0`, rode `./m only EntradaTests` e restaure o código. Depois explique por que um agendador não deveria usar só a existência do relatório como sinal de sucesso.
+
+**Resposta comentada.** Um arquivo de Rui contendo a despesa 41 produz uma linha legível com `Proibido`. A inversão devolve zero mesmo assim. O relatório e a saída atendem a consumidores diferentes. Precisamos testar os dois.
+
+**A seguir** · [7. Uma chave compartilhada](07%20-%20Uma%20chave%20compartilhada.md)

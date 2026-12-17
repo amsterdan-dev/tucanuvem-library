@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/Api/Api.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
+  <Project Path="src/Dominio/Dominio.csproj" />
+  <Project Path="src/Aplicacao/Aplicacao.csproj" />
+  <Project Path="src/Infra/Infra.csproj" />
+  <Project Path="src/Importacao/Importacao.csproj" />
+  <Project Path="src/Lote/Lote.csproj" />
+</Solution>

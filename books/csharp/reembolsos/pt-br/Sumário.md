@@ -1,0 +1,44 @@
+# Clean Architecture em ASP.NET Core
+
+- **Edição:** 1ª edição, 17 de dezembro de 2026
+- **Idioma:** Português do Brasil
+
+Uma corrida de táxi custou R$ 42,80. Lia pediu o reembolso pelo celular. À noite, o financeiro importou o arquivo do turno. Quanto entrou no extrato de Lia?
+
+**Reembolsos** é o projeto deste livro. Você vai colocar a mesma despesa no caminho de dois programas, provocar uma falha no meio da gravação e descobrir o custo de trocar uma dependência. Vamos usar a Regra da Dependência de Clean Architecture para decidir o que cada parte do código pode conhecer.
+
+## Como estudar
+
+Comece em uma pasta vazia. Você vai precisar de um editor, Bash e Docker com Compose para containers Linux. Reserve internet para a primeira partida. SDK, SQLite, testes e clientes HTTP rodam nos containers. É útil já saber escrever classes e testes em C# e reconhecer as partes de uma requisição HTTP.
+
+- **Arquivo** indica um arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Faça as substituições em sequência.
+- **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal dentro do container. A e B distinguem sessões simultâneas. Ensinamos cada comando completo antes de automatizá-lo em `./m`. O atalho `./m dotnet` mantém a CLI livre.
+- Os capítulos se acumulam. Antes de conferir uma resposta, anote sua previsão e execute o exemplo. Restaure cada experiência antes de avançar. O número indicado em cada capítulo é o total de casos até aquele ponto.
+- Se tiver acesso à pasta `project/`, seu README explica como extrair o fim de qualquer capítulo. Todo o código necessário para o estudo está aqui.
+
+O sistema trabalha com despesas fictícias previamente aprovadas. Neste livro, “reembolsar” significa registrar o lançamento interno. Não há transferência bancária. A identidade dos participantes é simulada. Use apenas dados fictícios em ambiente local.
+
+## Parte I · O botão e a regra
+
+- [1. Dois pedidos para a mesma corrida](01%20-%20Dois%20pedidos%20para%20a%20mesma%20corrida.md) · Comece com um endpoint e reproduza o clique repetido. **4 testes.**
+- [2. Onde mora a decisão](02%20-%20Onde%20mora%20a%20decis%C3%A3o.md) · Retire a decisão de negócio da rota e teste-a sem servidor. **11 testes.**
+- [3. A seta que volta](03%20-%20A%20seta%20que%20volta.md) · Compare o caminho das chamadas com as referências entre projetos. **15 testes.**
+
+## Parte II · Uma segunda entrada
+
+- [4. Lia consegue pedir a despesa de Rui](04%20-%20Lia%20consegue%20pedir%20a%20despesa%20de%20Rui.md) · Decida quem pode pedir o reembolso e onde conferir a permissão. **20 testes.**
+- [5. Uma linha tenta mudar o preço](05%20-%20Uma%20linha%20tenta%20mudar%20o%20pre%C3%A7o.md) · Leia um arquivo linha a linha sem copiar a regra. **30 testes.**
+- [6. O arquivo das seis](06%20-%20O%20arquivo%20das%20seis.md) · Dê ao importador um programa próprio e investigue dois sucessos indevidos. **35 testes.**
+
+## Parte III · Uma única gravação
+
+- [7. Uma chave compartilhada](07%20-%20Uma%20chave%20compartilhada.md) · Ligue os dois processos ao mesmo SQLite e inverta a ordem de chegada. **38 testes.**
+- [8. Quem carimbou a ficha](08%20-%20Quem%20carimbou%20a%20ficha.md) · Faça a auditoria e o pagamento sobreviverem juntos. **40 testes.**
+- [9. O lote parou na segunda linha](09%20-%20O%20lote%20parou%20na%20segunda%20linha.md) · Provoque uma falha técnica e descubra até onde o lote avançou. **43 testes.**
+
+## Parte IV · Quanto custa mudar
+
+- [10. Quanto Lia tem a receber](10%20-%20Quanto%20Lia%20tem%20a%20receber.md) · Compare uma leitura direta com uma escrita protegida. **46 testes.**
+- [11. A segunda via](11%20-%20A%20segunda%20via.md) · Separe a emissão do comprovante da autorização de acesso. **51 testes.**
+- [12. Quanto custa mudar um recibo](12%20-%20Quanto%20custa%20mudar%20um%20recibo.md) · Troque o formato, meça o impacto e viole uma fronteira de propósito. **61 testes.**
+- [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md) · Execute os dois programas publicados numa rede isolada. **63 testes.**

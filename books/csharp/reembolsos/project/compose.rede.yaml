@@ -1,0 +1,21 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+    volumes:
+      - dados:/dados
+  client:
+    build:
+      context: .
+      target: client
+    depends_on: [api]
+    volumes:
+      - dados:/dados
+volumes:
+  dados:
+networks:
+  default:
+    internal: true
