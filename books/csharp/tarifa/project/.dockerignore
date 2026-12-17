@@ -1,0 +1,11 @@
+**
+!global.json
+!src/
+src/**
+!src/Tarifa/
+!src/Booth/
+src/*/**
+!src/Tarifa/*.csproj
+!src/Tarifa/*.cs
+!src/Booth/*.csproj
+!src/Booth/*.cs

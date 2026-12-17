@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Tarifa/Tarifa.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
+  <Project Path="src/Booth/Booth.csproj" />
+</Solution>
