@@ -1,0 +1,72 @@
+using System.Net;
+using System.Text.Json;
+using Fluxo;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+public class TriagemTests
+{
+    [Theory]
+    [InlineData("invalido")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"Versao\":2}")]
+    public async Task SeparaSemPerderCorpo(string corpo)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var lab = new Laboratorio();
+        using var remoto = new Parceiro();
+        await using var mq = await Corretor.Criar(ct);
+        var fila = mq.Fila;
+        await fila.Publicar(fila.Nome, corpo, ct);
+        var consumidor = new Consumidor(lab.Banco, fila, remoto.Transporte);
+        Assert.Equal("separado", await consumidor.Passo(ct));
+        Assert.Equal("vazio", await consumidor.Passo(ct));
+        var erro = await fila.Obter(fila.Erros, ct);
+        Assert.Equal(corpo, erro!.Corpo);
+        await fila.Confirmar(erro, ct);
+    }
+
+    [Fact]
+    public void CampoNovoNaoMudaOContrato()
+    {
+        var a = new Aviso(Guid.NewGuid(), "Oi", true);
+        var corpo = JsonSerializer.Serialize(new { Versao = 1, Aviso = a, Cor = "azul" });
+        Assert.Equal(a, Contrato.Ler(corpo));
+        Assert.Throws<JsonException>(() => Contrato.Ler(JsonSerializer.Serialize(new Evento(2, a))));
+        var incompleto = new { Versao = 1, Aviso = new { a.Id, a.Texto } };
+        Assert.Throws<JsonException>(() => Contrato.Ler(JsonSerializer.Serialize(incompleto)));
+    }
+
+    private sealed class Falha : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReporSoQuandoSeguro(bool chave)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var lab = new Laboratorio();
+        using var remoto = new Parceiro();
+        await using var mq = await Corretor.Criar(ct);
+        var fila = mq.Fila;
+        var a = lab.Novo(chave);
+        lab.Banco.Registrar(a);
+        await new Publicador(lab.Banco, fila).Passo(ct);
+        var rede = new ServiceCollection().AdicionarEnvio(new Uri("http://local/"));
+        rede.AddHttpClient(chave ? "seguro" : "simples").ConfigurePrimaryHttpMessageHandler(() => new Falha());
+        using var servicos = rede.BuildServiceProvider();
+        var ruim = new Consumidor(lab.Banco, fila, servicos.GetRequiredService<Transporte>());
+        Assert.Equal(chave ? "separado" : "incerto", await ruim.Passo(ct));
+
+        var triagem = new Triagem(fila);
+        Assert.Equal(chave ? "reposto" : "vazio", await triagem.Reprocessar(a.Id, ct));
+        var volta = new Consumidor(lab.Banco, fila, remoto.Transporte);
+        Assert.Equal(chave ? "enviado" : "vazio", await volta.Passo(ct));
+        if (chave) Assert.Equal(1, (await remoto.Conferir(a.Id, ct)).Efeitos);
+    }
+}

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Provedor/Provedor.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
+  <Project Path="src/Fluxo/Fluxo.csproj" />
+  <Project Path="src/Central/Central.csproj" />
+</Solution>

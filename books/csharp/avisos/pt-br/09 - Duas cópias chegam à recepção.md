@@ -1,0 +1,339 @@
+# 9. Duas cópias chegam à recepção
+
+A primeira mensagem pede “Consulta às nove”. A segunda tem o mesmo ID e o mesmo texto. Ambas podem chegar com `Reentregue` falso. Antes de fazer HTTP, consulte a memória durável do consumidor, a **inbox**, que aqui chamaremos de `entrada`.
+
+## Quem assume o risco de repetir
+
+Acrescente uma tabela. A central chama `Preparar` em cada execução, então a estrutura nova aparece no arquivo existente. `Reservar` tenta inserir o ID antes de enviar. O êxito da inserção autoriza a primeira tentativa. Em caso de conflito, compare o aviso inteiro e consulte o estado registrado.
+
+**Em `src/Fluxo/Banco.cs`, substitua**
+
+```csharp
+                id TEXT PRIMARY KEY REFERENCES pedidos(id),
+                corpo TEXT NOT NULL, publicado INTEGER NOT NULL DEFAULT 0
+            );
+            """;
+```
+
+**Por**
+
+```csharp
+                id TEXT PRIMARY KEY REFERENCES pedidos(id),
+                corpo TEXT NOT NULL, publicado INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS entrada(
+                id TEXT PRIMARY KEY, texto TEXT NOT NULL, seguro INTEGER NOT NULL,
+                estado TEXT NOT NULL
+            );
+            """;
+```
+
+**Arquivo `src/Fluxo/Entrada.cs`**
+
+```csharp
+namespace Fluxo;
+
+public sealed record Registro(Aviso Aviso, string Estado);
+public sealed class IdentidadeDivergente : Exception;
+
+public sealed partial class Banco
+{
+    public Registro? Consultar(Guid id)
+    {
+        using var db = Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT texto,seguro,estado FROM entrada WHERE id=$id";
+        cmd.Parameters.AddWithValue("$id", id.ToString());
+        using var linha = cmd.ExecuteReader();
+        if (!linha.Read()) return null;
+        var aviso = new Aviso(id, linha.GetString(0), linha.GetBoolean(1));
+        return new Registro(aviso, linha.GetString(2));
+    }
+
+    public string Reservar(Aviso aviso)
+    {
+        using var db = Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO entrada(id,texto,seguro,estado) VALUES ($id,$texto,$chave,$estado)
+            ON CONFLICT(id) DO NOTHING
+            """;
+        cmd.Parameters.AddWithValue("$id", aviso.Id.ToString());
+        cmd.Parameters.AddWithValue("$texto", aviso.Texto);
+        cmd.Parameters.AddWithValue("$chave", aviso.ComChave);
+        cmd.Parameters.AddWithValue("$estado", aviso.ComChave ? "enviando" : "incerto");
+        if (cmd.ExecuteNonQuery() == 1) return "enviar";
+        var anterior = Consultar(aviso.Id)!;
+        if (anterior.Aviso != aviso) throw new IdentidadeDivergente();
+        return anterior.Estado == "enviando" ? "enviar" : anterior.Estado;
+    }
+
+    public void Concluir(Guid id)
+    {
+        using var db = Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "UPDATE entrada SET estado='concluido' WHERE id=$id";
+        cmd.Parameters.AddWithValue("$id", id.ToString());
+        if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Reserva ausente.");
+    }
+}
+```
+
+| Estado encontrado em uma cópia | Próxima ação | Motivo |
+| --- | --- | --- |
+| `enviando` | Enviar com a mesma chave | O fornecedor reconhece a repetição |
+| `incerto` | Interromper o reenvio | O fornecedor pode já ter agido |
+| `concluido` | Confirmar a entrega | O sucesso foi gravado |
+
+Sem chave, gravamos `incerto` **antes** da primeira chamada. Uma queda logo depois da reserva pode deixar pendente uma operação que nem saiu. Escolhemos aceitar a investigação manual para evitar duplicatas automáticas.
+
+## Posicione o ACK
+
+Assuma por enquanto que o corpo é um evento nosso. Primeiro reserve, depois chame o provedor. Só grave a conclusão após o sucesso. A seguir confirme a entrega no broker. Uma falha antes do ACK deixa o item disponível para reentrega quando o canal fechar.
+
+**Arquivo `src/Fluxo/Consumidor.cs`**
+
+```csharp
+using System.Text.Json;
+
+namespace Fluxo;
+
+public sealed class Consumidor(Banco banco, Fila fila, Transporte transporte)
+{
+    public async Task<string> Passo(CancellationToken ct, Action<string>? marco = null)
+    {
+        var entrega = await fila.Obter(fila.Nome, ct);
+        if (entrega is null) return "vazio";
+        var aviso = JsonSerializer.Deserialize<Evento>(entrega.Corpo)!.Aviso;
+        var acao = banco.Reservar(aviso);
+        if (acao == "enviar")
+        {
+            await transporte.Enviar(aviso, ct);
+            marco?.Invoke("aceito");
+            banco.Concluir(aviso.Id);
+            marco?.Invoke("gravado");
+            acao = "enviado";
+        }
+        await fila.Confirmar(entrega, ct);
+        return acao;
+    }
+}
+```
+
+**Em `src/Central/Comandos.cs`, substitua**
+
+```csharp
+using Fluxo;
+
+```
+
+**Por**
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Fluxo;
+
+```
+
+**Em `src/Central/Comandos.cs`, substitua**
+
+```csharp
+            return 0;
+        }
+        return 2;
+    }
+```
+
+**Por**
+
+```csharp
+            return 0;
+        }
+        var endereco = Environment.GetEnvironmentVariable("Provedor") ?? "http://localhost:5580/";
+        using var servicos = new ServiceCollection().AdicionarEnvio(new Uri(endereco)).BuildServiceProvider();
+        var transporte = servicos.GetRequiredService<Transporte>();
+        if (args is ["consumir"] or ["consumir", "aceito" or "gravado"])
+        {
+            await using var fila = await Fila.Conectar("avisos", ct);
+            var acao = await new Consumidor(banco, fila, transporte).Passo(ct, Cortar);
+            Console.WriteLine(acao);
+            return 0;
+        }
+        if (args is ["estado", var valor] && Guid.TryParse(valor, out var chave))
+        {
+            Console.WriteLine(banco.Consultar(chave)?.Estado ?? "ausente");
+            return 0;
+        }
+        return 2;
+    }
+```
+
+O auxiliar liga os dois clientes à mesma aplicação de teste. Interrompemos em `aceito`, quando a resposta já chegou, ou em `gravado`, com o estado local concluído. O [consumidor idempotente](https://microservices.io/patterns/communication-style/idempotent-consumer.html) reconhece o que já registrou. Para o intervalo anterior à gravação, precisa da cooperação do fornecedor ou de uma decisão explícita de parar.
+
+**Arquivo `tests/Checks/Parceiro.cs`**
+
+```csharp
+using System.Net.Http.Json;
+using Fluxo;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+public sealed class Parceiro : IDisposable
+{
+    private readonly WebApplicationFactory<Program> host = new();
+    private readonly ServiceProvider servicos;
+    public Transporte Transporte => servicos.GetRequiredService<Transporte>();
+
+    public Parceiro()
+    {
+        var rede = new ServiceCollection().AdicionarEnvio(new Uri("http://local/"));
+        foreach (var nome in new[] { "simples", "seguro" })
+            rede.AddHttpClient(nome).ConfigurePrimaryHttpMessageHandler(() => host.Server.CreateHandler());
+        servicos = rede.BuildServiceProvider();
+    }
+
+    public async Task<Historico> Conferir(Guid id, CancellationToken ct)
+    {
+        using var http = host.CreateClient();
+        return (await http.GetFromJsonAsync<Historico>($"/historico/{id}", ct))!;
+    }
+
+    public void Dispose()
+    {
+        servicos.Dispose();
+        host.Dispose();
+    }
+}
+```
+
+**Arquivo `tests/Checks/EntradaTests.cs`**
+
+```csharp
+using Fluxo;
+using Xunit;
+
+public class EntradaTests
+{
+    [Theory]
+    [InlineData(true, "aceito", 2, "concluido")]
+    [InlineData(true, "gravado", 1, "concluido")]
+    [InlineData(false, "aceito", 1, "incerto")]
+    [InlineData(false, "gravado", 1, "concluido")]
+    public async Task InterrupcaoAntesDoAck(bool chave, string ponto, int tentativas, string estado)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var lab = new Laboratorio();
+        using var parceiro = new Parceiro();
+        await using var mq = await Corretor.Criar(ct);
+        var a = lab.Novo(chave);
+        lab.Banco.Registrar(a);
+        await new Publicador(lab.Banco, mq.Fila).Passo(ct);
+        var cliente = new Consumidor(lab.Banco, mq.Fila, parceiro.Transporte);
+        await Assert.ThrowsAsync<Interrupcao>(() => cliente.Passo(ct, marco =>
+        {
+            if (marco == ponto) throw new Interrupcao();
+        }));
+        await mq.Reabrir(ct);
+        var volta = new Consumidor(new Banco(lab.Caminho), mq.Fila, parceiro.Transporte);
+        Assert.NotEqual("vazio", await volta.Passo(ct));
+        Assert.Equal("vazio", await volta.Passo(ct));
+        Assert.Equal(estado, lab.Banco.Consultar(a.Id)!.Estado);
+        var h = await parceiro.Conferir(a.Id, ct);
+        Assert.Equal(tentativas, h.Tentativas);
+        Assert.Equal(1, h.Efeitos);
+    }
+
+    [Fact]
+    public void MesmoIdComOutroTextoFalha()
+    {
+        using var lab = new Laboratorio();
+        var a = lab.Novo();
+        lab.Banco.Reservar(a);
+        Assert.Throws<IdentidadeDivergente>(() => lab.Banco.Reservar(a with { Texto = "Troca" }));
+    }
+}
+```
+
+```bash
+# Máquina
+./m only EntradaTests
+./m test
+```
+
+Espere 35 casos. Observe a combinação com chave e queda em `aceito`. A segunda chamada de HTTP chega. O efeito continua único.
+
+## Veja o histórico ao vivo
+
+Retome as duas cópias do capítulo anterior. Se partiu de fila vazia, refaça o roteiro do capítulo 8 antes de continuar. Abra duas sessões no mesmo projeto Compose. Em A, inicie o servidor com recarga. `--urls` usa todas as interfaces do contêiner para alcançar o mapeamento local. Aguarde o anúncio da porta. O SDK desta bancada pode avisar que não encontrou o manifesto de arquivos estáticos. A API só expõe rotas de dados. Confirme o funcionamento de `/pronto` antes de prosseguir. Se surgir um aviso sobre a substituição da porta 8080, confira que o endereço efetivo termina em 5580.
+
+```bash
+# Máquina A
+docker compose exec dev dotnet watch --project src/Provedor run --no-launch-profile -- --urls http://0.0.0.0:5580
+```
+
+```bash
+# Máquina B
+./m central consumir
+./m central consumir
+./m shell
+```
+
+```bash
+# dev
+curl -fsS http://localhost:5580/historico/10000000-0000-0000-0000-000000000001 | jq .
+curl -fsS http://localhost:5580/pronto
+exit
+```
+
+Espere `enviado`, `concluido`, uma tentativa e um efeito. Altere `Results.Ok("avisos")` para `Results.Ok("teste")` em `Program.cs`. Consulte `/pronto` de novo em `./m shell`. Restaure o arquivo e confirme a volta de “avisos”. Essa experiência pode reiniciar o servidor e zerar o histórico. Use Ctrl+C em A.
+
+Acrescente o atalho e volte a iniciar o servidor em A. Deixe-o ativo para a conciliação.
+
+**Em `m`, substitua**
+
+```bash
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    central) dev dotnet run --project src/Central -- "$@" ;;
+    help|-h|--help)
+        cat <<'HELP'
+```
+
+**Por**
+
+```bash
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    central) dev dotnet run --project src/Central -- "$@" ;;
+    provedor) fixed "$@"; dev dotnet watch --project src/Provedor run --no-launch-profile -- --urls http://0.0.0.0:5580 ;;
+    help|-h|--help)
+        cat <<'HELP'
+```
+
+**Em `m`, substitua**
+
+```bash
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  central [argumentos]  Rodar a central de avisos
+HELP
+        ;;
+```
+
+**Por**
+
+```bash
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  central [argumentos]  Rodar a central de avisos
+  provedor              Acompanhar o servidor HTTP na porta interna 5580
+HELP
+        ;;
+```
+
+```bash
+# Máquina A
+./m provedor
+```
+
+**Desafio.** Se outro corpo reutilizar o ID concluído, basta responder `concluido`?
+
+**Resposta comentada.** Não. Isso esconderia uma intenção diferente. `MesmoIdComOutroTextoFalha` exige a identificação do conflito. Por enquanto ele interrompe o comando. No capítulo 11 daremos um destino separado a esse corpo.
+
+**A seguir** · [10. O recibo que chegou tarde](10%20-%20O%20recibo%20que%20chegou%20tarde.md)

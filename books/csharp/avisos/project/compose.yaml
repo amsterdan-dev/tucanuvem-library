@@ -1,0 +1,34 @@
+name: avisos
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      FILA_CHAVE: ${FILA_CHAVE:-}
+      ArquivoAvisos: /state/student/avisos.db
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${AVISOS_PORT:-5580}:5580"
+    depends_on:
+      broker:
+        condition: service_healthy
+  broker:
+    image: rabbitmq:4.4.2-alpine
+    hostname: broker
+    environment:
+      RABBITMQ_DEFAULT_USER: aluno
+      RABBITMQ_DEFAULT_PASS: ${FILA_CHAVE:-}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 8s
+      retries: 20
+    volumes:
+      - mensagens:/var/lib/rabbitmq
+volumes:
+  mensagens:
+  perfil:

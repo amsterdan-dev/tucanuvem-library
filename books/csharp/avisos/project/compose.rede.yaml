@@ -1,0 +1,33 @@
+services:
+  provedor:
+    build:
+      context: .
+      target: api
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+  client:
+    build:
+      context: .
+      target: client
+    environment:
+      Provedor: http://provedor:8080/
+      FILA_CHAVE: ${FILA_CHAVE:?gere a chave}
+    depends_on:
+      broker:
+        condition: service_healthy
+      provedor:
+        condition: service_started
+  broker:
+    image: rabbitmq:4.4.2-alpine
+    hostname: broker
+    environment:
+      RABBITMQ_DEFAULT_USER: aluno
+      RABBITMQ_DEFAULT_PASS: ${FILA_CHAVE:?gere a chave}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 8s
+      retries: 20
+networks:
+  default:
+    internal: true
