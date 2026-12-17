@@ -13,6 +13,7 @@ stop() {
 trap 'stop; rm -r -- "$dir"' EXIT
 dotnet build src/Pauta.Api -warnaserror -o "$dir/app"
 for host in minimal mvc; do
+    touch "$dir/$host.log"
     ConnectionStrings__Pauta='' ASPNETCORE_ENVIRONMENT=Development dotnet "$dir/app/Pauta.Api.dll" \
         --urls http://127.0.0.1:0 --Pauta:Host="$host" > "$dir/$host.log" 2>&1 &
     pid=$!

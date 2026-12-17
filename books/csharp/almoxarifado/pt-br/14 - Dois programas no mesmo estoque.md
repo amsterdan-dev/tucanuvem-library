@@ -94,6 +94,8 @@ Aqui repetimos de propósito. Em uma execução encontramos 26 linhas, cinco lot
 
 É fácil provar que a nova versão lê os próprios dados. A parte interessante é receber uma peça do programa antigo, mudar a prateleira pelo novo e registrar a saída pelo antigo. Vamos ainda simular a repetição do pedido na versão nova.
 
+Cada versão recebe um arquivo de log antes de iniciar. O comando `touch` cria o arquivo vazio. Se deixarmos essa tarefa para o processo em segundo plano, o leitor da porta pode tentar abrir o arquivo antes de ele existir. Enquanto o log está vazio, a espera continua.
+
 **Arquivo `scripts/convivencia.sh`**
 
 ```bash
@@ -110,6 +112,7 @@ finish() {
 trap finish EXIT
 dotnet build src/Estoque -warnaserror -o "$tmp/atual"
 start() {
+    touch "$tmp/$2.log"
     dotnet "$1" --urls http://127.0.0.1:0 > "$tmp/$2.log" 2>&1 &
     pids+=("$!")
     for i in {1..250}; do

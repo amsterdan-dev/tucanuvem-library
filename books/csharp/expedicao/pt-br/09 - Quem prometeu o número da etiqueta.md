@@ -188,6 +188,8 @@ O número exato é uma exigência forte. Vale neste cenário de primeira etiquet
 
 O script reserva uma pasta, pede ao Kestrel uma porta livre e lê o endereço anunciado. `diff -u` marca com sinais de menos e de mais as linhas que saem e entram. Se houver diferença, o Bash para antes de executar o pacto. A limpeza encerra somente o processo que acabamos de iniciar. Guardamos o pacto apenas durante a prova local.
 
+O `touch` cria o log vazio antes de iniciar a API. Experimente prever o que acontece se o processo que lê o endereço chegar primeiro. Com o arquivo já criado, ele recebe uma linha vazia e tenta outra vez. Sem o arquivo, `sed` falharia e encerraria o teste antes da verificação do contrato.
+
 **Arquivo `scripts/contract.sh`**
 
 ```bash
@@ -200,6 +202,7 @@ cleanup() {
 }
 trap cleanup EXIT
 dotnet build src/Shipping -warnaserror
+touch "$work/log"
 ASPNETCORE_ENVIRONMENT=Development dotnet src/Shipping/bin/Debug/net10.0/Shipping.dll \
     --urls http://127.0.0.1:0 >"$work/log" 2>&1 &
 pid=$!

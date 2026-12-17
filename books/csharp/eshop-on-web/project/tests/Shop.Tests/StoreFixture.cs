@@ -20,19 +20,33 @@ namespace Shop.Tests;
 
 public sealed class StoreFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer database = new PostgreSqlBuilder("postgres:18.7-alpine").Build();
+    private PostgreSqlContainer? database;
     private WebApplicationFactory<Program> app = null!;
     public const string Password = "an independent test password";
 
     public async ValueTask InitializeAsync()
     {
-        await database.StartAsync();
+        string connection;
+        if (Environment.GetEnvironmentVariable("LAB_DB_KEY") is { Length: > 0 } key)
+        {
+            // Um banco por fixture, criado pelas migrations no cluster efêmero do Compose.
+            connection = new Npgsql.NpgsqlConnectionStringBuilder
+            {
+                Host = "db", Username = "lab", Password = key, Database = $"teste_{Guid.NewGuid():N}"
+            }.ConnectionString;
+        }
+        else
+        {
+            database = new PostgreSqlBuilder("postgres:18.7-alpine").Build();
+            await database.StartAsync();
+            connection = database.GetConnectionString();
+        }
         app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Shop"] = database.GetConnectionString(), ["Shop:SandboxPayments"] = "true",
+                ["ConnectionStrings:Shop"] = connection, ["Shop:SandboxPayments"] = "true",
                 ["Notifications:RunWorker"] = "false"
             }));
         });
@@ -151,6 +165,6 @@ public sealed class StoreFixture : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         if (app is not null) await app.DisposeAsync();
-        await database.DisposeAsync();
+        if (database is not null) await database.DisposeAsync();
     }
 }

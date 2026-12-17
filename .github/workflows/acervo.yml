@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       projects:
-        description: Testar os dois projetos de referência
+        description: Testar todos os projetos de C# e .NET
         type: boolean
         default: false
 
@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       publish: ${{ steps.changes.outputs.publish }}
+      livros: ${{ steps.changes.outputs.livros }}
       shop: ${{ steps.changes.outputs.shop }}
       meetings: ${{ steps.changes.outputs.meetings }}
     steps:
@@ -40,20 +41,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           ALL: ${{ inputs.projects }}
         run: |
+          if [[ -n "$BASE" ]] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=0000000000000000000000000000000000000000
+          fi
           publish=$(bash .github/precisa-publicar.sh "$BASE" HEAD)
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           if [[ "$publish" == false ]]; then
             echo "Sem mudanças fora da documentação. Publicação no R2 dispensada."
           fi
-          changed() {
-            if [[ "$ALL" == true ]]; then echo true
-            elif [[ -z "$BASE" ]]; then echo false
-            elif git diff --quiet "$BASE" HEAD -- "books/csharp/$1/project/"; then echo false
-            else echo true
-            fi
-          }
-          echo "shop=$(changed eshop-on-web)" >> "$GITHUB_OUTPUT"
-          echo "meetings=$(changed mymeetings)" >> "$GITHUB_OUTPUT"
+          bash .github/selecionar-livros.sh "${BASE:-manual}" HEAD "${ALL:-false}" >> "$GITHUB_OUTPUT"
+          bash .github/testar-selecao.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: caranguejo-mg/books
@@ -68,12 +65,32 @@ jobs:
       - working-directory: leitor
         run: npm ci && npm run check
 
+  livros:
+    name: Reconstruir ${{ matrix.livro }}
+    needs: validar
+    if: needs.validar.outputs.livros != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        livro: ${{ fromJSON(needs.validar.outputs.livros) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Conferir texto e testar as etapas
+        env:
+          LIVRO: ${{ matrix.livro }}
+        run: bash .github/validar-livro.sh "$LIVRO"
+
   loja:
     name: eShopOnWeb em Release
     needs: validar
     if: needs.validar.outputs.shop == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: books/csharp/eshop-on-web/project
@@ -81,6 +98,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Reconstruir o tutorial em Docker
+        working-directory: .
+        run: bash .github/validar-livro.sh eshop-on-web
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: books/csharp/eshop-on-web/project/global.json
@@ -91,13 +111,14 @@ jobs:
       - run: dotnet restore Shop.slnx --locked-mode
       - run: dotnet test Shop.slnx -c Release --no-restore
       - run: npm ci && npm run build && npm run check
+      - run: bash scripts/test-web.sh
 
   encontros:
     name: MyMeetings em Release e Chromium
     needs: validar
     if: needs.validar.outputs.meetings == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: books/csharp/mymeetings/project
@@ -105,6 +126,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Reconstruir o tutorial em Docker
+        working-directory: .
+        run: bash .github/validar-livro.sh mymeetings
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: books/csharp/mymeetings/project/global.json
@@ -114,13 +138,14 @@ jobs:
 
   publicar:
     name: Publicar no R2 privado
-    needs: [validar, loja, encontros]
+    needs: [validar, livros, loja, encontros]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.validar.outputs.publish == 'true' &&
       vars.R2_BUCKET != '' && needs.validar.result == 'success' &&
-      (needs.loja.result == 'success' || needs.loja.result == 'skipped') &&
-      (needs.encontros.result == 'success' || needs.encontros.result == 'skipped')
+      (needs.livros.result == 'success' || (needs.validar.outputs.livros == '[]' && needs.livros.result == 'skipped')) &&
+      (needs.loja.result == 'success' || (needs.validar.outputs.shop == 'false' && needs.loja.result == 'skipped')) &&
+      (needs.encontros.result == 'success' || (needs.validar.outputs.meetings == 'false' && needs.encontros.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:

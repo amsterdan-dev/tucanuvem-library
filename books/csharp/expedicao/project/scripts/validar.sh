@@ -60,9 +60,12 @@ for stage in {01..18}; do
         07)
             bash -n scripts/rede.sh
             dotnet publish src/Shipping -c Release --no-restore -o "$tmp/app"
+            # Crie o arquivo antes do fork. O pai pode chegar ao sed antes do filho.
+            : > "$tmp/server"
             dotnet "$tmp/app/Shipping.dll" --urls http://127.0.0.1:0 > "$tmp/server" 2>&1 &
             pid=$!
-            for i in {1..100}; do
+            for i in {1..300}; do
+                kill -0 "$pid" 2>/dev/null || { echo "A API parou antes de abrir a porta." >&2; exit 1; }
                 url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\).*/\1/p' "$tmp/server")
                 if [[ -n $url ]]; then break; fi
                 sleep 0.1

@@ -168,6 +168,8 @@ Quem chama `smoke.sh`? O próximo script junta as ferramentas que você já usou
 4. Conferir o documento OpenAPI, executar duas rodadas e provocar um erro de configuração. Se os dois endereços forem iguais, o teste deve parar.
 5. Ao sair, encerrar os processos e remover a cópia. A prontidão será conferida automaticamente quando acrescentarmos `DatabaseReadiness.cs` no próximo capítulo.
 
+O `touch` cria um arquivo vazio antes de iniciar cada instância. Como os processos avançam em paralelo, a primeira leitura pode ocorrer antes de a API escrever no log. Nesse caso, o laço espera e tenta outra vez.
+
 **Arquivo `scripts/integracao.sh`**
 
 ```bash
@@ -200,6 +202,7 @@ dotnet ef database update --project src/Circula.Infrastructure --startup-project
 
 start() {
     local log="$work/$1.log" pid url i
+    touch "$log"
     (
         cd src/Circula.Api
         exec dotnet bin/Debug/net10.0/Circula.Api.dll --urls http://127.0.0.1:0
@@ -223,7 +226,9 @@ start SECOND_BASE
 export BASE SECOND_BASE
 for url in "$BASE" "$SECOND_BASE"; do
     if [[ -f src/Circula.Api/DatabaseReadiness.cs ]]; then
-        curl -fsS --max-time 15 "$url/health/ready" > /dev/null
+        # O primeiro acesso ao banco pode ficar pronto depois de /health/live.
+        curl -fsS --retry 8 --retry-delay 1 --retry-max-time 30 --max-time 15 \
+            "$url/health/ready" > /dev/null
     fi
     curl -fsS --max-time 15 -H "Authorization: Bearer $READ_TOKEN" "$url/openapi/v1.json" |
         jq -e '

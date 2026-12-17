@@ -186,10 +186,7 @@ public sealed class Parceiro : IDisposable
 
     public Parceiro()
     {
-        var rede = new ServiceCollection().AdicionarEnvio(new Uri("http://local/"));
-        foreach (var nome in new[] { "simples", "seguro" })
-            rede.AddHttpClient(nome).ConfigurePrimaryHttpMessageHandler(() => host.Server.CreateHandler());
-        servicos = rede.BuildServiceProvider();
+        servicos = RedeDeTeste.Ligar(host);
     }
 
     public async Task<Historico> Conferir(Guid id, CancellationToken ct)

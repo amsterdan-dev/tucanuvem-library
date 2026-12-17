@@ -57,6 +57,7 @@ for stage in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
         dotnet ef database update --project src/Estoque --no-build
     fi
     dll=src/Estoque/bin/Debug/net10.0/Estoque.dll
+    touch server.log
     dotnet "$dll" --urls http://127.0.0.1:0 >server.log 2>&1 &
     pid=$!
     base=

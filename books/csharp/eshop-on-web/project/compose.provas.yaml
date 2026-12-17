@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_DB: provas
+      POSTGRES_PASSWORD: ${LAB_DB_KEY:?Use ./m test}
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lab", "-d", "provas"]
+      interval: 2s
+      timeout: 4s
+      retries: 40
+  tests:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    init: true
+    user: "1000:1000"
+    volumes:
+      - .:/origem:ro
+    environment:
+      HOME: /tmp/home
+      DOTNET_CLI_HOME: /tmp/home
+      DOTNET_PROCESSOR_COUNT: "2"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: "false"
+      LAB_DB_KEY: ${LAB_DB_KEY:?Use ./m test}
+    entrypoint: ["bash", "/origem/scripts/test-release.sh"]

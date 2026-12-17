@@ -7,6 +7,7 @@ cleanup() {
 }
 trap cleanup EXIT
 dotnet build src/Shipping -warnaserror
+touch "$work/log"
 ASPNETCORE_ENVIRONMENT=Development dotnet src/Shipping/bin/Debug/net10.0/Shipping.dll \
     --urls http://127.0.0.1:0 >"$work/log" 2>&1 &
 pid=$!

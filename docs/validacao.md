@@ -1,0 +1,85 @@
+# Como provar que o livro continua executável
+
+Uma alteração no capítulo 4 pode quebrar a montagem do capítulo 11, mesmo que o código de referência continue passando. Por isso a unidade de validação é o livro inteiro. A [revisão didática](didatica.md) também verifica explicações, alternativas e resultados observados pelo leitor. Os testes automatizados cobrem apenas parte dessa revisão.
+
+## Rodar na máquina de revisão
+
+Na raiz do acervo, com Bash, Docker Engine e Compose v2, escolha a pasta de um livro. Execute em uma cópia limpa que você tenha revisado, sem apontar para o ambiente pessoal do aluno. A primeira execução baixa imagens e dependências. Não carregue credenciais da Margem.
+
+```bash
+bash .github/validar-livro.sh ingressos
+```
+
+O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Compose com nome próprio e encerra os recursos daquele ensaio. A saída zero indica sucesso. Procure a última etapa, o número de testes e o sinal de cada defeito previsto. Em caso de erro, repita a etapa com o roteiro do README do projeto. Não use limpeza global do Docker. Uma interrupção abrupta pode exigir a limpeza manual **do nome de projeto mostrado no log**.
+
+| Livros | O que é exercitado |
+| --- | --- |
+| Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
+| Almoxarifado | Reconstrução com PostgreSQL, transações, disputas, migrations e snapshot. |
+| Expedição, Arquivo, Tarifa, Cotador, Oficina e Reembolsos | `scripts/validar.sh` no ambiente do próprio projeto, etapas e verificações específicas. Os testes vermelhos de TDD têm resultado previsto. |
+| Avisos, Vitrine e Ingressos | Banco ou broker do ensaio, cache quando aplicável, perfil de leitura do Ingressos, reconstrução e casos de falha. |
+| eShopOnWeb e MyMeetings | Montagem independente com trechos selecionados e anexos, compilação e testes de backend. Consulte a [auditoria](auditoria-estudos.md) para interpretar os limites. |
+
+Nos dois estudos de caso, confira também a solução de referência. Entre em `books/csharp/eshop-on-web/project` ou `books/csharp/mymeetings/project`. O README apresenta os comandos completos de Docker e depois `./m test`, `./m web`, `./m dotnet --version` e `./m shell`. A CI preserva as provas de referência em executores hospedados, com ferramentas instaladas pelos jobs. Elas complementam a reconstrução do livro.
+
+O leitor tem sua própria validação de tipos, build, catálogo e testes. Confira o SHA fixado em `READER_REVISION` e siga a [seção 4 do guia](../AGENTS.md#4-validar-mesmo-com-apenas-este-repositório). Uma prova de projeto isolada não valida o catálogo.
+
+## Seleção no GitHub Actions
+
+O [workflow](../.github/workflows/acervo.yml) chama o [seletor](../.github/selecionar-livros.sh) usando o estado do Git. Em PR ele compara a base com o merge proposto. Em push ele compara o início com o fim do envio, inclusive exclusões e as duas pontas de renomeações. Se a base se perdeu, testa todos. A seleção considera qualquer arquivo em `books/csharp/<pasta>/` que tenha `project/`, inclusive `book.json`, texto em qualquer idioma, imagens, anexos e código.
+
+- O [teste do seletor](../.github/testar-selecao.sh) trabalha em um Git temporário. Rode `bash .github/testar-selecao.sh`. Para prever uma comparação **de commits**, execute `bash .github/selecionar-livros.sh HEAD^ HEAD`. Para listar todos, `bash .github/selecionar-livros.sh manual HEAD true`. Esses comandos não disparam o Actions.
+- O resultado separa a loja, o MyMeetings e a matriz dos demais projetos. Alterações no workflow, seletor, executor ou receitas dos estudos de caso selecionam todos os projetos. Uma mudança restrita a este guia não seleciona nenhum. A remoção de um projeto mantendo o livro exige corrigir a perda da referência.
+- Cada elemento da [matriz](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations) recebe um executor. A falha de uma prova permite concluir as outras. A etapa de publicação exige sucesso de cada grupo selecionado. Só aceita grupo pulado quando o seletor o dispensou. Confira também o [filtro de publicação](../.github/precisa-publicar.sh).
+- **Nunca use a execução manual da main para testar localmente.** Ela pode atualizar o R2 inclusive sem mudança recente de conteúdo. A opção `projects` inclui todos os projetos. Em PR a publicação fica desligada. O código de `project/` fica fora dos arquivos distribuídos.
+
+## Acrescentar um livro
+
+1. Comece pelo [mapa de provas](didatica.md). Crie um projeto independente. Registre a receita de recuperação, os comandos completos e as versões no README. Mantenha o projeto alinhado ao último estado reproduzido pelo leitor.
+2. Ofereça `compose.editorial.yaml` com um serviço `livro` que execute a prova completa, ou `compose.yaml` com serviço `dev` e `scripts/validar.sh`. Neste segundo modelo, o executor monta `/work` e `/pt-br` para leitura. Gere os estados em uma pasta temporária. Acrescente ao executor a preparação de dependências se precisar de banco, broker, perfil ou migração. Defina senhas efêmeras. Não monte o socket Docker.
+3. Reconstrua cada capítulo pelo texto e pelos anexos. Compare arquivos com a referência, execute o comportamento e confirme a assinatura do erro proposto. Alterar um teste para aceitar qualquer falha invalida a prova. Confira também CLI, atalhos, ambiente de execução e reinício.
+4. Rode a receita inteira. Em cópia descartável, introduza um defeito na aula mantendo o projeto intacto. O processo deve terminar com erro e dizer qual etapa falhou. Desfaça o defeito e prove a recuperação. Um livro de C# com projeto entra na descoberta automaticamente. Para outra categoria com código, estenda a seleção, a receita e os testes de roteamento.
+
+## Alterar um dos dois estudos de caso
+
+Os registros JSON em [casos](../.github/casos/) guardam SHA-256 dos blocos de cada capítulo e dos pacotes. Uma mudança de prosa já aciona a prova. Uma mudança em bloco ou pacote também exige revisão do registro. O [reconstrutor](../.github/casos/reconstruir.py) usa índices explícitos para os arquivos iniciais e lê os anexos como dados. Não interpreta comandos Bash extraídos do texto. Cada etapa aplica apenas o delta, preservando arquivos gerados, inclusive migrations. A [compilação](../.github/casos/compilar.sh) usa comandos revisados em contêiner separado.
+
+Leia o diff do capítulo, liste o conteúdo de cada pacote alterado e revise os arquivos extraídos antes de aceitar código. Verifique a ordem dos blocos e atualize a receita quando necessário. O hash detecta uma alteração desde a última conferência. Ele não comprova a correção do material. Após essa revisão, gere uma prévia na raiz do acervo. Escolha o valor de `livro` conforme a tarefa.
+
+```bash
+livro=mymeetings
+registro=".github/casos/$livro.json"
+previa=$(mktemp)
+bash .github/casos/verificar.sh "$livro" --registrar >"$previa" && diff -u "$registro" "$previa"
+```
+
+O `diff` devolve 1 quando encontrou diferenças. Em caso de erro de geração, interrompa. Aceite somente as diferenças que conferiu. Depois substitua o registro e refaça a reconstrução.
+
+```bash
+cp "$previa" "$registro"
+bash .github/validar-livro.sh "$livro"
+```
+
+Inclua a receita e o registro no diff do livro. Não regenere registros na CI para fazer passar uma prova vermelha.
+
+## Resultados locais de 17 de dezembro de 2026
+
+O seletor enumerou 12 livros na matriz e os dois estudos de caso nos jobs próprios. O teste de seleção e a verificação estática do YAML com actionlint passaram. A revisão fixada do leitor, `e68a6a07b54abd9d4ecb593531bfae75e02f7d6f`, passou no `npm run check` em Node 26 no Docker, com 14 testes. O catálogo da cópia local continha 37 livros, 14 de C# e .NET, sem arquivos de `project/`. A execução local não exercitou o serviço do GitHub nem o R2.
+
+| Livro | Evidência da execução em Docker |
+| --- | --- |
+| Circula | 18 etapas e prova entre instâncias. A verificação de prontidão agora admite que o banco termine de subir depois da API. |
+| Pauta | 16 etapas e prova concorrente em PostgreSQL com um vencedor e uma precondição recusada. |
+| Almoxarifado | 16 etapas. As seis migrations e o snapshot conferem após normalizar os horários de geração. |
+| Expedição | 18 etapas e 37 testes na última. O roteiro cria o log antes de iniciar o processo filho. A prova de contrato detectou peso incorreto mesmo sem mudança de esquema. |
+| Arquivo | 12 etapas e 18 testes na última. |
+| Tarifa | 48 estados de TDD conferidos, inclusive as falhas previstas. O último tem 50 casos. |
+| Cotador | 13 etapas e 59 casos na última. O defeito de arredondamento escapa no capítulo 11 e é detectado no 12. |
+| Oficina | 13 etapas, 60 casos na última e 13 defeitos detectados. |
+| Reembolsos | 13 etapas, 63 casos na última e 13 defeitos detectados. |
+| Avisos | 13 etapas, 52 casos na última e 13 defeitos detectados. O servidor de teste isola a contagem de efeitos das políticas de repetição, que têm provas próprias. |
+| Vitrine | 13 etapas, 44 casos na última e 13 defeitos detectados. |
+| Ingressos | 13 etapas, 49 casos na última e 13 defeitos detectados. |
+| eShopOnWeb e MyMeetings | [Auditoria de origem, capítulos, anexos e provas](auditoria-estudos.md). |
+
+Os números descrevem esta execução. Confira os roteiros existentes antes de reutilizá-los. Em máquinas com pouco espaço para redes Docker, rode um livro por vez e aguarde a limpeza do ensaio anterior.

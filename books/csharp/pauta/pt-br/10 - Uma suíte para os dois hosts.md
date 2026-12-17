@@ -126,6 +126,8 @@ ConnectionStrings__Pauta='' ASPNETCORE_ENVIRONMENT=Development dotnet "$dir/app/
 
 Procure `Now listening on`. Teste o endereço informado em B e pare essa cópia com Ctrl+C. O roteiro a seguir faz essa descoberta sozinho. Ele espera apenas um intervalo limitado e grava os logs de partida em uma pasta privada da rodada.
 
+Por que chamar `touch` antes de iniciar cada host? O shell pode chegar à leitura do endereço antes que o processo filho abra o arquivo de saída. Com o log já criado, o laço lê um arquivo vazio e tenta novamente até aparecer a porta.
+
 **Arquivo `scripts/contrato.sh`**
 
 ```bash
@@ -144,6 +146,7 @@ stop() {
 trap 'stop; rm -r -- "$dir"' EXIT
 dotnet build src/Pauta.Api -warnaserror -o "$dir/app"
 for host in minimal mvc; do
+    touch "$dir/$host.log"
     ConnectionStrings__Pauta='' ASPNETCORE_ENVIRONMENT=Development dotnet "$dir/app/Pauta.Api.dll" \
         --urls http://127.0.0.1:0 --Pauta:Host="$host" > "$dir/$host.log" 2>&1 &
     pid=$!

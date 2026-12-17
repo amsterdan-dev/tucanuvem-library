@@ -1,0 +1,68 @@
+# Coleção de C# e .NET da Margem
+
+**Decisão do autor em 17 de dezembro de 2026.** Os treze livros de 12 a 24 estão aprovados para a fila editorial, nesta ordem. Use este arquivo para retomar o planejamento. Os três próximos livros pedidos pelo professor terão temas informados pelo autor em separado. Não ocupe estes números com eles nem antecipe um tema. A fila registra intenção editorial. Publicações dependem de pedido específico.
+
+## Como retomar
+
+1. Consulte o pedido mais recente, o [padrão editorial](didatica.md) e o catálogo real. Confirme pasta, título, edição e projeto antes de criar algo. Atualize a situação aqui ao iniciar, concluir localmente ou publicar um livro. Registre o caminho e a evidência da entrega quando disponíveis.
+2. **Já publicados nesta trilha**, em ordem de criação, Pauta, Almoxarifado, Expedição, Arquivo, Tarifa, Cotador, Oficina, Reembolsos, Avisos, Vitrine e Ingressos. Circula é a introdução. eShopOnWeb e MyMeetings são estudos de caso à parte. A numeração organiza o trabalho editorial, sem determinar a ordenação do leitor.
+3. Defina o conflito inicial, a sequência de decisões e a prova de cada capítulo antes de escrever. Construa e valide uma etapa de cada vez. Cada título tem aplicação independente. Reaproveite ideias das leituras anteriores, sem exigir que o estudante deixe outro projeto ligado. Adote o [roteiro de validação](validacao.md).
+4. A referência da primeira série é .NET 10, ASP.NET Core 10 e PostgreSQL 18 quando necessário. Confira suporte, patches e mudanças de comportamento nas fontes oficiais a cada nova edição. Registre os ambientes efetivamente validados. A introdução de uma tecnologia exige uma justificativa e uma prova.
+
+## Segunda fase · fila aprovada
+
+Todos os itens a seguir estão planejados. Os nomes de projeto são os nomes de trabalho acordados.
+
+### 12. Virada — Publicação, CI/CD e infraestrutura de APIs .NET
+
+Uma API de agendamentos recebe solicitações durante uma atualização. Parta dos limites do recuo no Vitrine e do staging dos dois estudos de caso. Cubra Linux, redes, DNS, TLS, Kestrel, cabeçalhos encaminhados, proxy reverso, configuração, segredos, imagens em múltiplos estágios e verificação de dependências. Conduza o artefato por CI, registro, infraestrutura como código, balanceamento, migração compatível, blue-green, canário, feature flags e parada com requisições em andamento.
+
+**Prova.** Entregue uma regressão a parte dos clientes sob carga contínua. Compare o canário com o controle, interrompa a promoção por critérios mensuráveis e reverta automaticamente. Confira no banco os agendamentos aceitos, inclusive os que atravessaram a troca. Ensine primeiro com Docker local. Nuvem e domínio externo são extensões opcionais.
+
+### 13. Cofre — Segurança de APIs com ASP.NET Core
+
+Um serviço de documentos com PostgreSQL e armazenamento de objetos compatível com S3 recebe um upload válido de alguém autenticado. Que riscos permanecem? Modele ameaças, dados e fronteiras de confiança. Use OWASP API Security e ASVS para selecionar verificações de autorização por objeto e campo, validação de entrada e saída, SQL parametrizado, tratamento de conteúdo, proteção contra SSRF, XSS e CSRF, CORS, limites, criptografia, hashing, Data Protection, rotação de segredos e auditoria.
+
+**Prova.** Em ambiente isolado, valide o fluxo permitido e recusas de acesso entre pessoas, alterações de campos protegidos e consumo excessivo de recursos. Confira a ausência de efeitos indevidos em documentos, objetos e registros de auditoria.
+
+### 14. Esteira — Programação assíncrona, concorrência e internals do .NET
+
+Importe milhões de registros com memória limitada. Explique CLR, alocação e GC, threads, ThreadPool, Tasks, async/await, ValueTask, IAsyncEnumerable, cancelamento, paralelismo, exclusão mútua, SemaphoreSlim, coleções concorrentes, Channels, pressão de produtores e streaming. Investigue bloqueio, corrida e esgotamento de threads com dotnet-counters, dotnet-trace e dotnet-dump.
+
+**Prova.** Reproduza uma degradação sob carga, diferencie espera por I/O, fila de threads e pressão de memória, corrija a causa e repita com os mesmos dados. Compare pico de memória, vazão, latência, cancelamento e integridade das linhas.
+
+### 15. Conector — Design avançado de APIs e integrações públicas
+
+Uma plataforma de relatórios atende parceiros que atualizam seus sistemas em épocas diferentes. Desenvolva o contrato primeiro, gere SDKs a partir de OpenAPI, planeje compatibilidade, versionamento, descontinuação, paginação, filtros e ordenação. Modele lotes, falhas parciais, operações longas, progresso, webhooks assinados, repetição, deduplicação, cotas e documentação executável em um portal.
+
+**Prova.** Mantenha dois clientes em linguagens diferentes operacionais durante a mudança. Verifique o significado dos dados além da validade do esquema. Reenvie uma notificação após a perda da resposta e confira os efeitos.
+
+### 16. Condomínio — Aplicações SaaS e Multi-tenancy com ASP.NET Core
+
+Um SaaS de gestão de pequenas empresas precisa recuperar os dados de uma única organização. Resolva o contexto pela identidade, domínio e rota. Compare banco compartilhado e banco por cliente. Exercite filtros do EF Core, Row-Level Security do PostgreSQL, cache, arquivos, filas, tarefas, permissões, planos, assinaturas, cotas, provisionamento, migrações, exportação e exclusão.
+
+**Prova.** Sob uso simultâneo, confira isolamento em cada camada e restaure uma organização. Compare os dados, acesso e disponibilidade das vizinhas antes e depois.
+
+### 17. Viagem — Sistemas distribuídos e microsserviços com .NET
+
+Uma viagem depende de hospedagem, transporte e pagamento simulado. Comece com um monólito modular e justifique a extração de fronteiras. Ensine propriedade de dados, HTTP, gRPC, mensageria, descoberta de serviços, gateway, resiliência, consistência eventual, sagas orquestradas e coreografadas, compensações, rastreamento e testes distribuídos. Explore .NET Aspire com um percurso reproduzível no Docker.
+
+**Prova.** Indisponibilize um serviço após confirmação parcial. Recupere o processo após reinício, trate a falha de uma compensação e demonstre o estado de cada reserva e do pagamento.
+
+## Terceira fase · fila aprovada
+
+As provas abaixo detalham as propostas iniciais. Ajuste-as com o autor quando o domínio exigir.
+
+| Volume e título | Projeto próprio | Decisão e evidência esperada |
+| --- | --- | --- |
+| 18. Comunicação em tempo real com SignalR, WebSockets e SSE | **Central**, atendimento em tempo real | Escolher transporte por direção, custo e necessidade de retomada. Derrubar a conexão, reconectar em outra instância e recuperar mensagens autorizadas na ordem esperada. |
+| 19. Redis avançado e sistemas de cache distribuído | **Placar**, classificações de competições | Modelar rankings, expiração, invalidação, concorrência e falhas. Reconstruir após perda do cache e comparar posições, empates e pontuações com a fonte. |
+| 20. Busca e indexação com Elasticsearch ou OpenSearch | **Acervo**, mecanismo de busca independente da Margem | Trabalhar relevância, análise linguística, atualização e reindexação. Trocar o índice sob consultas, medir qualidade com um corpus fictício e reverter sem perder alterações. |
+| 21. GraphQL com ASP.NET Core | **Galeria**, catálogo de conteúdo | Evoluir o esquema com autorização, paginação, custos e carregamento em lote. Medir consultas SQL, limitar complexidade e manter um cliente anterior funcional. |
+| 22. Kubernetes para aplicações .NET | **Frota**, operação de serviços | Configurar cluster local em Docker, recursos, sondas, configurações, escalonamento e entregas. Simular perda de réplica e atualização defeituosa com tráfego e recuperação observáveis. |
+| 23. Processamento financeiro e consistência de dados | **Razão**, livro-razão de partidas dobradas | Modelar precisão, lançamentos, reversões, idempotência e conciliação com dados fictícios. Disputar débitos e repetir uma operação interrompida, comprovando o equilíbrio dos lançamentos. |
+| 24. Arquitetura evolutiva e modernização de sistemas legados | **Legado**, recuperação de uma aplicação existente | Começar com uma versão herdada executável, mapear dependências, escrever testes de caracterização e migrar por etapas. Comparar comportamento e reverter uma troca sem perder dados. |
+
+## Referências iniciais
+
+Para Virada, confronte [entregas seguras da Microsoft](https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/safe-deployments) com [canários no Google SRE](https://sre.google/workbook/canarying-releases/). Para Cofre, combine [OWASP API Security](https://owasp.org/API-Security/) e [ASVS](https://owasp.org/www-project-application-security-verification-standard/). Para Esteira, use o [diagnóstico do ThreadPool](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation). Para Conector, Condomínio e Viagem, consulte [operações assíncronas](https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply), [isolamento de dados](https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/approaches/storage-data) e [sagas](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga). Revise as fontes na preparação de cada volume.

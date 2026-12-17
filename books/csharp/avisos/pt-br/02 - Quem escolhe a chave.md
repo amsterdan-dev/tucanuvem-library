@@ -111,6 +111,8 @@ Leia `Enviar` de baixo para cima. `EnsureSuccessStatusCode` transforma uma respo
 
 Troque a parte que abriria a conexão por um manipulador ligado ao servidor de teste. Conservamos o código de serialização, a rota e a leitura de cabeçalhos. `http://local/` funciona aqui porque a chamada passa por esse manipulador. O capítulo final exercitará a rede.
 
+Neste teste, o que aconteceria se o cliente repetisse o envio enquanto contamos os efeitos? Seria difícil distinguir o segundo envio que pedimos de uma tentativa automática. `RedeDeTeste` liga os dois clientes diretamente ao servidor de teste. Assim, `PropagaIdentidade` mede a relação entre chave e efeito. No próximo capítulo, vamos usar a configuração real de `AdicionarEnvio` em `ResilienciaTests` para medir separadamente repetição, tempo limite e abertura do circuito.
+
 **Arquivo `tests/Checks/TransporteTests.cs`**
 
 ```csharp
@@ -120,6 +122,19 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
+internal static class RedeDeTeste
+{
+    public static ServiceProvider Ligar(WebApplicationFactory<Program> host)
+    {
+        var servicos = new ServiceCollection();
+        foreach (var nome in new[] { "simples", "seguro" })
+            servicos.AddHttpClient(nome, c => c.BaseAddress = new Uri("http://local/"))
+                .ConfigurePrimaryHttpMessageHandler(() => host.Server.CreateHandler());
+        servicos.AddSingleton<Transporte>();
+        return servicos.BuildServiceProvider();
+    }
+}
+
 public class TransporteTests
 {
     [Theory]
@@ -128,10 +143,7 @@ public class TransporteTests
     public async Task PropagaIdentidade(bool chave, int efeitos)
     {
         using var host = new WebApplicationFactory<Program>();
-        var servicos = new ServiceCollection().AdicionarEnvio(new Uri("http://local/"));
-        foreach (var nome in new[] { "simples", "seguro" })
-            servicos.AddHttpClient(nome).ConfigurePrimaryHttpMessageHandler(() => host.Server.CreateHandler());
-        using var escopo = servicos.BuildServiceProvider();
+        using var escopo = RedeDeTeste.Ligar(host);
         var envio = escopo.GetRequiredService<Transporte>();
         var aviso = new Aviso(Guid.NewGuid(), "Sala 7", chave);
         var ct = TestContext.Current.CancellationToken;
@@ -148,9 +160,7 @@ public class TransporteTests
     public async Task CancelamentoChegaAoCliente()
     {
         using var host = new WebApplicationFactory<Program>();
-        var servicos = new ServiceCollection().AdicionarEnvio(new Uri("http://local/"));
-        servicos.AddHttpClient("simples").ConfigurePrimaryHttpMessageHandler(() => host.Server.CreateHandler());
-        using var escopo = servicos.BuildServiceProvider();
+        using var escopo = RedeDeTeste.Ligar(host);
         var envio = escopo.GetRequiredService<Transporte>();
         using var limite = new CancellationTokenSource();
         limite.Cancel();

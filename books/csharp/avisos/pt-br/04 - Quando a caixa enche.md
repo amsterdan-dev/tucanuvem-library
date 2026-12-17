@@ -118,9 +118,7 @@ public class CaixaTests
     public async Task EntregaForaDaChamada()
     {
         using var host = new WebApplicationFactory<Program>();
-        var servicos = new ServiceCollection().AdicionarEnvio(new Uri("http://local/"));
-        servicos.AddHttpClient("seguro").ConfigurePrimaryHttpMessageHandler(() => host.Server.CreateHandler());
-        using var provedor = servicos.BuildServiceProvider();
+        using var provedor = RedeDeTeste.Ligar(host);
         var caixa = new Caixa(1);
         var a = Novo();
         using var plantao = new Plantao(caixa, provedor.GetRequiredService<Transporte>().Enviar);

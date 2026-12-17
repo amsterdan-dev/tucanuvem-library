@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+cmd=${1:-help}
+if (( $# )); then shift; fi
+case "$cmd" in
+    test)
+        (( $# == 0 )) || exit 2
+        export COMPOSE_PROJECT_NAME="prova-mymeetings-$$-$RANDOM"
+        export COMPOSE_DISABLE_ENV_FILE=1
+        LAB_DB_KEY=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+        export LAB_DB_KEY
+        lab() { docker compose -f compose.provas.yaml "$@"; }
+        trap 'lab down --volumes' EXIT
+        lab up --wait -d db
+        lab run --rm -T --no-deps tests
+        ;;
+    web)
+        (( $# == 0 )) || exit 2
+        exec bash scripts/test-web.sh ;;
+    dotnet|shell)
+        cli=(dotnet "$@")
+        if [[ $cmd == shell ]]; then cli=(bash "$@"); fi
+        terminal=()
+        if [[ -t 0 && -t 1 ]]; then terminal=(-it); else terminal=(-i); fi
+        exec docker run --rm "${terminal[@]}" --user "$(id -u):$(id -g)" \
+            -v "$PWD:/work" -w /work -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home \
+            mcr.microsoft.com/dotnet/sdk:10.0.405 "${cli[@]}" ;;
+    help|-h|--help) echo 'Uso: ./m test | ./m web | ./m dotnet [argumentos] | ./m shell' ;;
+    *) echo 'Consulte ./m help' >&2; exit 2 ;;
+esac

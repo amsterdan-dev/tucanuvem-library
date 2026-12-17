@@ -2,6 +2,37 @@
 
 Loja didática baseada no [eShopOnWeb da Microsoft](https://github.com/MicrosoftLearning/eShopOnWeb/tree/4306a451e8e376ab4c11bb68ceb894f55b3947f8). O catálogo de demonstração e as imagens foram adaptados do original, distribuído sob licença MIT.
 
+## Laboratório da Margem com Docker Compose
+
+Na pasta deste README, abra um terminal Bash. Isole a prova de backend com um nome único e uma chave temporária. O banco fica em memória, sem portas publicadas. O SDK recebe a origem para leitura e compila uma cópia descartável.
+
+```bash
+(
+  set -e
+  export COMPOSE_PROJECT_NAME="prova-eshop-on-web-$$-$RANDOM" COMPOSE_DISABLE_ENV_FILE=1
+  LAB_DB_KEY=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+  export LAB_DB_KEY
+  trap 'docker compose -f compose.provas.yaml down --volumes' EXIT
+  docker compose -f compose.provas.yaml up -d --wait db
+  docker compose -f compose.provas.yaml run --rm -T --no-deps tests
+)
+```
+
+`--wait` aguarda o banco. `--no-deps` inicia apenas o executor. `-T` dispensa terminal interativo. O subshell limita as variáveis e executa a limpeza mesmo em caso de erro. O script respeita os lockfiles e testa em Release. Cada fixture usa seu próprio banco. A interface tem provas separadas. Confira os totais e o código de saída antes de avançar. Para repetir a sequência, use `./m test`.
+
+Para exercitar a interface, rode `bash scripts/test-web.sh`. A prova sobe serviços em rede privada, espera a prontidão e usa Chromium para simular um cliente. Confira o resultado dos cenários e o encerramento dos serviços. O atalho equivalente é `./m web`. Leia o script para identificar a preparação dos dados e a limpeza. Não é preciso instalar navegador ou SDK na máquina.
+
+Para explorar a CLI, monte a pasta para escrita com seu usuário. As mudanças permanecem na máquina. Execute um comando ou abra uma sessão.
+
+```bash
+docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
+  -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet --version
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
+  -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home mcr.microsoft.com/dotnet/sdk:10.0.405 bash
+```
+
+O primeiro mostra a versão do SDK. O segundo mantém entrada e terminal ativos até `exit`. Os atalhos são `./m dotnet --version` e `./m shell`. Substitua `--version` pelos argumentos da CLI que queira aprender. `./m help` lista as opções. A rede das provas só existe durante `./m test`.
+
 ## Rodar a loja
 
 Para desenvolver, use Docker com Compose e OpenSSL. O Node.js e o SDK .NET ficam nos containers.
@@ -97,7 +128,7 @@ dotnet tool restore
 dotnet ef migrations add NomeDaMudanca --project src/Shop.Api --output-dir Persistence/Migrations
 ```
 
-Os testes .NET iniciam um PostgreSQL 18.7 descartável via Testcontainers. O Playwright usa a loja renderizada pelo build, via Compose, e recebe os links de cadastro e de redefinição de senha no Mailpit.
+No executor nativo, os testes .NET iniciam um PostgreSQL 18.7 descartável via Testcontainers. O Playwright usa a loja renderizada pelo build, via Compose, e recebe os links de cadastro e de redefinição de senha no Mailpit.
 
 ```bash
 dotnet test Shop.slnx -c Release

@@ -209,8 +209,12 @@ Mantenha os dois repositórios privados. No bucket `margem-library`, mantenha `r
 - O [workflow](.github/workflows/acervo.yml) usa `READER_READ_KEY` para ler o repositório do site. `READER_REVISION` fixa o SHA do leitor, do validador e do publicador. Atualize essa revisão ao adotar mudanças nesses componentes.
 - O GitHub Actions usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY` do publicador, com **Object Read & Write** somente neste bucket. Configure `R2_BUCKET` por último. Sem ela, a publicação é pulada. A Vercel usa outro par, com **Object Read only**. A [tabela de acessos](https://github.com/caranguejo-mg/books/blob/main/docs/operacao.md#quem-tem-acesso-a-quê) identifica cada consumidor.
 
+### Planejamento e escrita
+
+**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A prioridade imediata são as três encomendas do professor, com temas a informar pelo autor.
+
 ### Projetos de referência
 
 [eShopOnWeb](books/csharp/eshop-on-web/project/) e [MyMeetings](books/csharp/mymeetings/project/) foram importados dos commits locais `8ad2c7e` e `195a276`, respectivamente. As licenças estão nas pastas dos projetos. Os clones de origem preservam as alterações locais externas a esses commits.
 
-Execute os comandos de cada projeto na própria pasta. Mudanças nesses projetos acionam seus testes específicos. Na execução manual, a opção **Testar os dois projetos de referência** permite verificar ambos.
+Execute os comandos de cada projeto na própria pasta. Mudanças em qualquer parte de um livro de C# com projeto, inclusive no texto e nos anexos, selecionam os testes daquele livro. A opção manual **Testar todos os projetos de C# e .NET** inclui toda a coleção. Na `main` a execução manual pode publicar.

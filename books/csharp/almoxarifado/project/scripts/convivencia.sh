@@ -11,6 +11,7 @@ finish() {
 trap finish EXIT
 dotnet build src/Estoque -warnaserror -o "$tmp/atual"
 start() {
+    touch "$tmp/$2.log"
     dotnet "$1" --urls http://127.0.0.1:0 > "$tmp/$2.log" 2>&1 &
     pids+=("$!")
     for i in {1..250}; do

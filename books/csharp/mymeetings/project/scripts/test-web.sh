@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-MYMEETINGS_DB_PASSWORD="$(openssl rand -hex 24)"
+MYMEETINGS_DB_PASSWORD="$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)"
 export MYMEETINGS_DB_PASSWORD
-project="mymeetings-web-test-$(openssl rand -hex 8)"
+project="mymeetings-web-test-$$-$RANDOM"
 runner="$project-playwright"
 compose=(docker compose -p "$project" -f docker-compose.yml -f compose.test.yaml --profile test)
 

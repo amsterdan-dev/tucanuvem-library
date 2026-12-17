@@ -1,0 +1,41 @@
+services:
+  init:
+    image: !reset null
+  api:
+    image: !reset null
+    environment:
+      Shop__PublicOrigin: http://127.0.0.1:3000
+  mail:
+    ports: !reset []
+  storefront:
+    ports: !reset []
+    environment:
+      SHOP_PUBLIC_ORIGIN: http://127.0.0.1:3000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 10s
+      retries: 40
+  browser:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    network_mode: service:storefront
+    init: true
+    user: "1000:1000"
+    shm_size: 1gb
+    environment:
+      HOME: /tmp/home
+      ESHOP_URL: http://127.0.0.1:3000
+      ESHOP_MAIL_URL: http://mail:8025
+    volumes:
+      - .:/origem:ro
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        mkdir -p /tmp/home
+        cd "$$(mktemp -d)"
+        cp /origem/{package.json,package-lock.json,playwright.config.ts} .
+        mkdir -p apps/storefront tests
+        cp /origem/apps/storefront/package.json apps/storefront
+        cp -R /origem/tests/e2e tests/
+        npm ci --no-fund --no-audit
+        npm run test:e2e -- --workers=1

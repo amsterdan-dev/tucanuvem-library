@@ -4,7 +4,7 @@
 
 - Escolher a menor fronteira capaz de provar o comportamento que importa.
 - Verificar as dependências da Clean Architecture nos assemblies compilados.
-- Aplicar as migrations em PostgreSQL real com Testcontainers e chamar a API com `WebApplicationFactory`.
+- Aplicar as migrations em PostgreSQL real com Compose e chamar a API com `WebApplicationFactory`.
 - Controlar falhas de SMTP, leases e expiração sem depender da varredura real em cada teste de integração.
 - Percorrer cadastro, carrinho, checkout e recibo no Chromium com Playwright.
 
@@ -33,7 +33,7 @@ shop_sdk dotnet restore Shop.slnx --locked-mode
 
 ## Entenda o isolamento do banco de teste
 
-`StoreFixture` cria um PostgreSQL `18.7-alpine` para a classe de testes e deixa o Docker escolher sua porta. Recebe a string de conexão do container e configura a aplicação com ela. `WebApplicationFactory<Program>` inicia a pipeline real do ASP.NET Core no processo de teste. Ela fornece um `HttpClient` que pode enviar JSON, receber cookies e seguir a proteção antiforgery, sem que a API de teste precise publicar uma porta própria. O banco ainda é real. `DisposeAsync` libera a aplicação e o container ao acabar. [Testes de integração no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) · [Testcontainers para .NET](https://dotnet.testcontainers.org/)
+O Compose inicia um PostgreSQL 18.7 efêmero na rede privada. Cada instância de `StoreFixture` escolhe um banco com nome único no servidor `db`. As migrations criam a estrutura antes da primeira chamada. Assim, dois conjuntos de testes podem usar os mesmos identificadores sem dividir as compras. `WebApplicationFactory<Program>` inicia o ASP.NET Core no processo de teste. O `HttpClient` envia JSON e recebe cookies, inclusive para reproduzir a proteção antiforgery. Ao final, a fixture libera a aplicação e o Compose descarta o servidor e os dados. No executor com acesso direto ao Docker, sem `LAB_DB_KEY`, a mesma fixture usa Testcontainers para criar um servidor por instância. [Testes de integração no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) · [Testcontainers para .NET](https://dotnet.testcontainers.org/)
 
 ```csharp
 await database.StartAsync();
@@ -53,11 +53,26 @@ Em `OrderNoticeTests`, um `RecordingMailer` simula o SMTP e conta tentativas com
 ### 1. Observe a diferença entre unitário e integração
 
 ```bash
+export COMPOSE_PROJECT_NAME="loja-provas-$$-$RANDOM" COMPOSE_DISABLE_ENV_FILE=1
+LAB_DB_KEY=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+export LAB_DB_KEY
+lab() { docker compose -f compose.provas.yaml "$@"; }
+lab up -d --wait db
+lab run --rm --no-deps tests --configuration Release
+lab down --volumes
+unset LAB_DB_KEY COMPOSE_PROJECT_NAME COMPOSE_DISABLE_ENV_FILE
+```
+
+O nome único separa este ensaio da loja aberta no navegador. A chave aleatória dura só o ensaio. `--wait` espera o banco ficar saudável. `--no-deps` roda apenas o executor indicado, que trabalha sobre uma cópia da solução. Se algum passo falhar, rode a linha de encerramento antes de limpar as variáveis. Confira no código de `scripts/test-integration.sh` como `trap` garante a limpeza mesmo quando uma asserção falha.
+
+Para repetir, use o atalho a seguir. Primeiro rode o subconjunto sem banco. Depois compare com a execução completa.
+
+```bash
 bash scripts/test-integration.sh --unit --configuration Release
 bash scripts/test-integration.sh --configuration Release
 ```
 
-O primeiro comando executa os testes de domínio, aplicação e arquitetura. O segundo executa a solução toda, incluindo o PostgreSQL descartável. O script usa o SDK em Docker e, na execução completa, monta o socket do Docker local para o Testcontainers criar e remover os containers de teste. O socket dá acesso ao daemon. Use-o apenas para executar esta suíte de fontes conhecidas no seu laboratório ou em um executor dedicado. Se seu Docker Engine em Linux usa outro caminho de socket, informe `ESHOP_DOCKER_SOCKET`. A documentação também descreve opções de rede para Docker Desktop. [Testcontainers dentro de container](https://dotnet.testcontainers.org/dind/)
+O primeiro comando executa os testes de domínio, aplicação e arquitetura. O segundo executa a solução toda, incluindo o PostgreSQL descartável. O Docker fica sob controle do terminal da máquina. A aplicação em teste só precisa falar com o servidor na rede privada.
 
 Compare os totais do modo unitário e da suíte completa. No arquivo de testes do caso de uso, localize o cenário de reserva recusada e veja o que o teste de integração acrescenta. Abra `ExpiredReservationRejectsPaymentAndReturnsStockExactlyOnce`. Ele recusa o pagamento vencido antes de rodar a limpeza e dispara a limpeza duas vezes em paralelo. Assim a prova separa a regra do prazo da garantia de devolver a unidade uma vez.
 

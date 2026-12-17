@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Na CI, HEAD é o merge proposto do PR ou a ponta do push.
+set -euo pipefail
+base=${1:?Informe o SHA anterior, manual ou zeros}
+head=${2:-HEAD}
+all=${3:-false}
+[[ $all == true || $all == false ]] || exit 2
+git rev-parse --verify "$head^{commit}" >/dev/null
+declare -A projects=() touched=()
+out=$(mktemp)
+trap 'rm -f -- "$out"' EXIT
+git ls-tree -rd -z --name-only "$head" -- books/csharp/ >"$out"
+while IFS= read -r -d '' file; do
+    if [[ $file =~ ^books/csharp/([^/]+)/project$ ]]; then
+        book=${BASH_REMATCH[1]}
+        [[ $book =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo 'Identificador de projeto inválido' >&2; exit 1; }
+        projects[$book]=1
+    fi
+done <"$out"
+
+if [[ $base != manual && $all != true ]]; then
+    if [[ $base =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+        all=true
+    else
+        git diff --name-only -z --no-renames "$base" "$head" -- >"$out"
+        while IFS= read -r -d '' file; do
+            case "$file" in
+                .github/workflows/acervo.yml|.github/validar-livro.sh|.github/selecionar-livros.sh|.github/casos/*)
+                    all=true ;;
+                books/csharp/*/*)
+                    book=${file#books/csharp/}
+                    book=${book%%/*}
+                    [[ $book =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || continue
+                    touched[$book]=1
+                    if [[ -z ${projects[$book]:-} ]] && git cat-file -e "$base:books/csharp/$book/project" 2>/dev/null &&
+                        git cat-file -e "$head:books/csharp/$book/book.json" 2>/dev/null; then
+                        echo "O livro $book perdeu o projeto de referência." >&2
+                        exit 1
+                    fi ;;
+            esac
+        done <"$out"
+    fi
+fi
+
+shop=false
+meetings=false
+matrix=
+for book in "${!projects[@]}"; do
+    [[ $all == true || -n ${touched[$book]:-} ]] || continue
+    case "$book" in
+        eshop-on-web) shop=true ;;
+        mymeetings) meetings=true ;;
+        *) matrix+="${matrix:+,}\"$book\"" ;;
+    esac
+done
+printf 'shop=%s\nmeetings=%s\nlivros=[%s]\n' "$shop" "$meetings" "$matrix"

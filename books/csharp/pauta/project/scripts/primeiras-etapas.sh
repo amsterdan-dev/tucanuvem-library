@@ -3,6 +3,7 @@ set -euo pipefail
 stage=$1
 tmp=$(mktemp -d)
 dotnet build src/Pauta.Api -warnaserror -o "$tmp/app"
+touch "$tmp/server.log"
 dotnet "$tmp/app/Pauta.Api.dll" --urls http://127.0.0.1:0 > "$tmp/server.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; rm -r -- "$tmp"' EXIT

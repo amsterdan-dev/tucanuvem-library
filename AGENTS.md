@@ -6,6 +6,8 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 **Teste real de publicação** — use o [roteiro reversível do MyMeetings](#8-teste-reversível-do-mymeetings) para conferir R2, restauração e Vercel.
 
+**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A prioridade imediata são as três encomendas do professor, com temas a informar pelo autor.
+
 ## 1. Antes de escrever
 
 ```sh
@@ -166,14 +168,23 @@ Ao fim, descarte apenas a cópia temporária criada para o teste. A suíte verif
 
 ## 5. Projetos de estudo
 
-Somente para tarefas de software. Preserve as licenças e leia o README e `global.json` do projeto. Use um ambiente de teste com .NET SDK 10, Docker e as ferramentas do respectivo projeto. Execute os comandos **dentro da pasta indicada**. Verifique as versões e a sequência atuais no workflow antes de alterar dependências.
+**Padrão para os próximos livros com código.** O estudante deve conseguir completar o livro usando editor, terminal e Docker com Compose. Git é opcional para versionamento. A partir do primeiro capítulo, ofereça o ambiente de desenvolvimento em container, incluindo SDK, ferramentas da linguagem, clientes e dependências. Identifique nos blocos o terminal da máquina, o do container e as sessões simultâneas. Mostre como editar, executar, depurar, testar, parar e retomar o trabalho. Respeite permissões dos arquivos e separe os dados de estudo dos de integração.
+
+**Primeiro o comando completo, depois o atalho.** Para cada operação nova, identifique o terminal, mostre o comando copiável, explique por que é necessário, o papel dos argumentos e como reconhecer o resultado ou a falha. Só então ensine a acrescentar a parte recorrente ao script executável `./m` na raiz do projeto. Construa o arquivo desde o primeiro capítulo, atualize `./m help` em cada etapa e mantenha os comandos completos utilizáveis. Evite alterações globais de shell. Ao mostrar formas equivalentes de criar ou modificar algo, instrua o leitor a escolher uma delas.
+
+Mantenha acesso livre à CLI da linguagem no container, como `./m dotnet …` para .NET, e uma sessão interativa com `./m shell`. Explique como adaptar um comando da documentação, o que fica na máquina e o que chega ao SDK. Preserve argumentos, redirecionamentos e códigos de saída. Valide as duas formas, incluindo nomes com espaços e falhas. Acompanhe a evolução do script junto com o código de cada capítulo.
+
+Cada livro tem seu próprio projeto de referência em `project/`. Valide a construção em pasta vazia e o projeto pronto usando só Docker, inclusive migrations, testes e imagem de execução quando aplicáveis. Confira os estados intermediários e mantenha os arquivos necessários ao estudante no texto ou em anexos próprios. Não execute Markdown arbitrário. Use roteiros revisados, dados fictícios e ambientes locais isolados. Veja o [Circula](books/csharp/circula/project/README.md) como exemplo.
+
+Para os projetos existentes, preserve as licenças e leia o README e `global.json` quando houver. Execute os comandos **dentro da pasta indicada**. As receitas da loja e de MyMeetings abaixo correspondem aos respectivos workflows e ainda podem exigir ferramentas locais. Confira as versões antes de alterar dependências.
 
 | Projeto | Validação adicional |
 | --- | --- |
+| [Circula](books/csharp/circula/project/) | `docker compose -f compose.editorial.yaml run --build --rm livro` e `docker compose -p circula-ensaio -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from testes`. Encerre o ensaio com `docker compose -p circula-ensaio -f compose.test.yaml down`. Esta prova também integra a matriz do Actions. |
 | [eShopOnWeb](books/csharp/eshop-on-web/project/) | `dotnet restore Shop.slnx --locked-mode`, `dotnet test Shop.slnx -c Release --no-restore` e `npm ci && npm run build && npm run check` com Node 26 no Actions. |
 | [MyMeetings](books/csharp/mymeetings/project/) | `./build.sh BuildAndUnitTests --configuration Release`, `./build.sh RunAllIntegrationTests --configuration Release` e `make test-web` com Compose e Chromium. |
 
-Não execute comandos de limpeza global do Docker. Revise artefatos gerados. Alterar apenas o texto do livro dispensa esses testes específicos. Mudar `project/` aciona os testes do projeto afetado e pode executar o publicador, embora o código fique fora do R2.
+Não execute comandos de limpeza global do Docker. Revise artefatos gerados. Na raiz do acervo, rode `bash .github/validar-livro.sh pasta` para o livro alterado. Mudanças em capítulos, anexos e código selecionam a prova correspondente no Actions. Os dois estudos de caso também preservam os testes de referência. O publicador ignora `project/` no catálogo.
 
 ## 6. Publicação, acessos e recuperação
 
@@ -184,7 +195,7 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 | Pull request para `main` | Validação e testes aplicáveis, sem publicação. |
 | Push na `main` só de documentação | Validação roda e **Publicar no R2 privado** fica `skipped`. Inclui `AGENTS.md`, `README.md`, Markdown na raiz e em `.github/` e tudo em `docs/` na raiz. |
 | Push na `main` com mudanças em `books/`, no filtro ou no YAML | Validação, testes específicos quando aplicáveis e publicação habilitada após aprovação. Markdown dentro de `books/` é conteúdo para o filtro. |
-| **Run workflow** na `main` | Pode escrever no R2 mesmo sem mudança recente de conteúdo. A opção `projects` acrescenta os dois testes de projeto. Não use como teste inofensivo. |
+| **Run workflow** na `main` | Pode escrever no R2 mesmo sem mudança recente de conteúdo. A opção `projects` acrescenta as provas de todos os projetos C# e .NET. Não use como teste inofensivo. |
 
 - O Actions usa `READER_READ_KEY` para ler o site. O publicador usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY`. A ausência de `R2_BUCKET` pula a publicação. O par `margem-github-publisher` tem leitura e escrita no bucket privado `margem-library`. A Vercel usa outro par, `margem-vercel-reader`, somente leitura. A chave `LIBRARY_READ_KEY` no repositório do site permite validar o leitor com este acervo.
 - Nunca imprima valores de credenciais, cookies ou arquivos de ambiente. Não reutilize chaves pessoais no Actions, não publique o bucket e não habilite `r2.dev` ou domínios públicos. Rotação, revogação e testes reais temporários precisam estar no escopo autorizado.

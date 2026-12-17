@@ -4,8 +4,8 @@
 
 - Ler o desenho de integração contínua do MyMeetings original e reconhecer as decisões que usamos nesta edição.
 - Encadear os testes do backend, a verificação de contrato e a jornada no navegador.
-- Usar os mesmos alvos de Make na máquina e nos jobs do GitHub Actions.
-- Executar o workflow localmente em um checkout limpo.
+- Relacionar os scripts de teste da máquina aos alvos Make dos jobs do GitHub Actions.
+- Validar a definição do workflow e reproduzir a sequência de provas em uma cópia limpa.
 - Introduzir uma dependência proibida e conferir por que a etapa de interface fica bloqueada.
 
 ## Que evidência deve acompanhar uma mudança?
@@ -54,42 +54,29 @@ Na raiz de `mymeetings-livro` do capítulo 23, baixe o [anexo incremental do cap
 ```bash
 tar -tzf mymeetings-capitulo-24-pipeline-ci.tar.gz
 tar -xzf mymeetings-capitulo-24-pipeline-ci.tar.gz
-make ci
+bash scripts/test-release.sh && bash scripts/test-web.sh
 ```
 
-O alvo `ci` chama `make test-release` e, se ele passar, `make test-web`. Procure no log os 50 testes de domínio, arquitetura e infraestrutura sem banco, os sete testes de integração com PostgreSQL e os três do Chromium. Localize também as comparações do OpenAPI e do cliente gerado e a execução do TypeScript. Os testes de corrida no job `release` cobrem as gravações concorrentes. A jornada em `web` cobre a tradução da recusa para a pessoa que está moderando.
+O operador `&&` só inicia a segunda prova quando a primeira devolve zero. Se você já usa Make, `make ci` é um atalho equivalente. O alvo `ci` chama `make test-release` e, se ele passar, `make test-web`. Procure no log os 50 testes de domínio, arquitetura e infraestrutura sem banco, os sete testes de integração com PostgreSQL e os três do Chromium. Localize também as comparações do OpenAPI e do cliente gerado e a execução do TypeScript. Os testes de corrida no job `release` cobrem as gravações concorrentes. A jornada em `web` cobre a tradução da recusa para a pessoa que está moderando.
 
-## Exercício 2 · Execute o workflow real com um checkout limpo
+## Exercício 2 · Confira o workflow em uma cópia limpa
 
-Para executar o YAML do GitHub Actions na sua máquina, instale o [act](https://nektosact.com/installation/index.html). Na validação deste roteiro usamos o act 0.2.99 e o actionlint 1.7.12. O actionlint valida a definição. O act executa a ordem dos jobs e seus comandos, usando o seu Docker para rodar o laboratório. [Runners locais no act](https://nektosact.com/usage/runners.html)
-
-Se a pasta do laboratório ainda estiver fora de um repositório Git, crie um repositório local nela. Se já estiver usando Git, faça um commit local da etapa no repositório do laboratório. A lista de arquivos abaixo tem os insumos que o runner precisa para reconstruir o projeto.
+Antes de confiar no resultado, imagine um erro que só aparece em outra máquina. Se um arquivo necessário existe apenas na sua pasta de trabalho, o que o executor recebe? Primeiro confira a definição do workflow. Na raiz do projeto, execute o analisador dentro do Docker.
 
 ```bash
-# Rode o git init apenas se a pasta ainda estiver fora de um repositório.
-git init -b main
-git add .github/workflows/mymeetings-ci.yml .dockerignore .gitignore .config \
-  Dockerfile Dockerfile.web Makefile MyMeetings.slnx global.json \
-  compose*.yaml apps/web contracts src tests scripts/*.py scripts/*.sh
-git commit -m "Configure a CI do MyMeetings"
+docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
+  rhysd/actionlint:1.7.9 .github/workflows/mymeetings-ci.yml
 ```
 
-A partir da raiz do laboratório, faça um clone local em pasta temporária e execute o workflow. O act usa o checkout local para representar a etapa de checkout e executa os jobs no host. O programa, o banco e o navegador continuam nos containers definidos pelo projeto.
+O volume dá acesso de leitura à árvore. `-w` define a raiz do repositório no contêiner. A análise local dispensa rede depois do download da imagem. O sucesso é silencioso. Em uma cópia, troque `needs: release` por `needs: releases` e confira o identificador inexistente. Desfaça a alteração e confirme a saída zero. [O que o actionlint verifica](https://github.com/rhysd/actionlint)
 
-```bash
-checkout="$(mktemp -d)"
-git clone --local . "$checkout/mymeetings"
-cd "$checkout/mymeetings"
+Reconstrua uma cópia descartável com os arquivos dos capítulos e seus anexos. Se você já usa Git, pode obter uma cópia só dos arquivos da revisão com `git clone --local . ../mymeetings-prova`. Edite somente a cópia no exercício seguinte. Antes da mudança, rode os dois scripts na ordem do exercício 1 para confirmar a linha de base.
 
-act workflow_dispatch -W .github/workflows/mymeetings-ci.yml \
-  -P ubuntu-24.04=-self-hosted --env COMPOSE_PROGRESS=plain
-```
-
-Se tiver o actionlint instalado, rode `actionlint .github/workflows/mymeetings-ci.yml` na mesma pasta. Na execução do act, confira que o log do job `release` termina com sucesso antes de começar o job `web`. O clone de trabalho é local e nasce apenas com arquivos versionados. Quando o laboratório estiver no GitHub, esses mesmos jobs aparecem na aba **Actions** em uma execução do workflow **MyMeetings CI**.
+O analisador verifica referências entre jobs e expressões. Os scripts experimentam os comandos do laboratório em sequência. Somente uma execução do Actions permite confirmar o checkout da revisão publicada, as permissões e os eventos que disparam os jobs. O exercício local dispensa conta, envio de código e instalação de um simulador.
 
 ## Exercício 3 · Confira se o segundo job depende do primeiro
 
-No clone do exercício anterior, abra `src/Modules/Payments/MyMeetings.Payments.Domain/MyMeetings.Payments.Domain.csproj` e insira provisoriamente o trecho do capítulo 22 dentro de `<Project>`.
+Na cópia do exercício anterior, abra `src/Modules/Payments/MyMeetings.Payments.Domain/MyMeetings.Payments.Domain.csproj` e insira provisoriamente o trecho do capítulo 22 dentro de `<Project>`.
 
 ```xml
 <ItemGroup>
@@ -97,6 +84,6 @@ No clone do exercício anterior, abra `src/Modules/Payments/MyMeetings.Payments.
 </ItemGroup>
 ```
 
-Repita o comando do act. O teste de arquitetura aponta `MyMeetings.Payments.Domain → MyMeetings.Meetings.Domain`, o job `release` termina com falha e o job `web` fica sem execução. Remova o bloco temporário e repita o workflow. Compare a falha em Release com a divergência de contrato que provocamos no capítulo 23. Em qual delas faz sentido procurar um log do job `web`?
+Repita `bash scripts/test-release.sh && bash scripts/test-web.sh`. Procure a falha de arquitetura `MyMeetings.Payments.Domain → MyMeetings.Meetings.Domain`. O segundo comando ficou de fora por causa do `&&`. No workflow, `needs` cumpre a mesma função para os jobs. Remova a referência do exercício, execute a sequência outra vez e confirme a passagem pelas duas provas.
 
 No [próximo capítulo](25%20-%20Acompanhe%20a%20proposta%20com%20OpenTelemetry.md), vamos usar OpenTelemetry para acompanhar a proposta até a aprovação e explorar os traces e as métricas no Grafana.
