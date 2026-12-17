@@ -1,0 +1,80 @@
+#!/bin/sh
+set -eu
+CDPATH= cd "$(dirname "$0")"
+
+compose_exec() {
+    if [ -t 0 ] && [ -t 1 ]; then
+        docker compose exec "$@"
+    else
+        docker compose exec -T "$@"
+    fi
+}
+
+fixed() {
+    [ "$#" -eq 0 ] || { echo "Consulte ./m help" >&2; exit 2; }
+}
+
+command=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+case "$command" in
+    up) fixed "$@"
+        if [ ! -e .env ]; then
+            password=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+            (umask 077; set -C; printf 'ALMOX_PASSWORD=%s\nDEV_UID=%s\nDEV_GID=%s\n' \
+                "$password" "$(id -u)" "$(id -g)" > .env)
+            unset password
+        fi
+        docker compose up -d --build --wait ;;
+    down) fixed "$@"; docker compose down ;;
+    shell) fixed "$@"; compose_exec dev bash ;;
+    dotnet) compose_exec dev dotnet "$@" ;;
+    sql) compose_exec db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque "$@" ;;
+    build) compose_exec dev dotnet build src/Estoque "$@" ;;
+    watch) fixed "$@"; compose_exec dev dotnet watch --project src/Estoque run --no-launch-profile -- --urls http://0.0.0.0:5096 ;;
+    run) fixed "$@"; compose_exec dev dotnet run --project src/Estoque --no-launch-profile -- --urls http://0.0.0.0:5096 ;;
+    ef) compose_exec dev dotnet ef "$@" --project src/Estoque ;;
+    race) fixed "$@"; compose_exec dev dotnet run --project src/Estoque --no-launch-profile -- --Experimento=disputa ;;
+    count) fixed "$@"; compose_exec dev dotnet run --project src/Estoque --no-launch-profile -- --Experimento=consultas ;;
+    test)
+        fixed "$@"
+        ALMOX_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+        export ALMOX_PASSWORD
+        trial() {
+            docker compose -p "almox-prova-$$" -f compose.yaml -f compose.prova.yaml "$@"
+        }
+        trap 'trial down --volumes --rmi local' 0
+        trial run --rm --build -T -v .:/work:ro dev bash scripts/preparar.sh
+        trial exec -T db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque < scripts/plano.sql
+        trial up -d --build api
+        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080
+        trial exec -T db sh -s < scripts/restaurar.sh
+        ;;
+    plan) fixed "$@"; compose_exec db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque < scripts/plano.sql ;;
+    load) fixed "$@"; compose_exec dev dotnet run --project src/Estoque --no-launch-profile -- --Experimento=relacoes ;;
+    isolate) fixed "$@"; compose_exec dev dotnet run --project src/Estoque --no-launch-profile -- --Experimento=isolamento ;;
+    fill) fixed "$@"; compose_exec dev dotnet run --project src/Estoque --no-launch-profile -- --Experimento=preencher ;;
+    coexist) fixed "$@"; compose_exec dev bash scripts/convivencia.sh ;;
+    recover) fixed "$@"; compose_exec db sh -s < scripts/restaurar.sh ;;
+    help|-h|--help)
+        cat <<'HELP'
+Uso: ./m comando [argumentos]
+  up | down | shell   Preparar, parar ou abrir a bancada
+  dotnet [opções]     Usar toda a CLI do SDK
+  sql [opções]        Abrir o psql ou passar um comando
+  build [opções]      Compilar a aplicação
+  watch               Acompanhar alterações no código
+  run                 Executar na porta interna 5096
+  ef [comando]        Executar dotnet ef no projeto Estoque
+  race                Disputar uma peça com duas conexões
+  count               Contar comandos da listagem
+  test                Validar num PostgreSQL descartável
+  plan                Comparar dois planos na mesma amostra
+  load                Comparar o carregamento de relações
+  isolate             Observar leituras e repetir a transação
+  fill                Preencher locais nulos em lotes
+  coexist             Confrontar a API anterior e a atual
+  recover             Ensaiar a restauração em outra base
+HELP
+        ;;
+    *) echo "Comando desconhecido. Consulte ./m help" >&2; exit 2 ;;
+esac

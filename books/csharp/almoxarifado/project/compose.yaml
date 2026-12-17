@@ -1,0 +1,33 @@
+name: almoxarifado
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: estoque
+      POSTGRES_DB: estoque
+      POSTGRES_PASSWORD: ${ALMOX_PASSWORD:?Prepare o arquivo .env}
+    volumes:
+      - dados:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "estoque", "-d", "estoque"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Estoque: Host=db;Database=estoque;Username=estoque;Password=${ALMOX_PASSWORD:?Prepare o arquivo .env}
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${ALMOX_PORT:-5096}:5096"
+volumes:
+  dados:
+  perfil:

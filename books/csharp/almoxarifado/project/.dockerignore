@@ -1,0 +1,5 @@
+**
+!global.json
+!src/Estoque/*.cs
+!src/Estoque/*.csproj
+!src/Estoque/Migrations/*.cs

@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Estoque: Host=db;Database=estoque;Username=estoque;Password=${ALMOX_PASSWORD:?Gere uma senha}
+    depends_on:
+      db:
+        condition: service_healthy
