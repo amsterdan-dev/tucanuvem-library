@@ -84,5 +84,3 @@ O código-base e as figuras identificadas como originais vêm de *Modular Monoli
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
-
-No capítulo 14, acompanhe como a última vaga do encontro afeta a ordem da lista de espera.
