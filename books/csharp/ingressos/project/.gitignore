@@ -1,0 +1,10 @@
+.env
+bin/
+obj/
+*.log
+TestResults/
+etapas/
+__pycache__/
+
+*.dump
+resultados/

@@ -1,0 +1,38 @@
+x-api: &api
+  build: .
+  environment: &env
+    ASPNETCORE_ENVIRONMENT: Laboratorio
+    ASPNETCORE_HTTP_PORTS: "8080"
+    BANCO_CHAVE: ${BANCO_CHAVE:-}
+    Dados: ingressos
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: aluno
+      POSTGRES_DB: ingressos
+      POSTGRES_PASSWORD: ${ADMIN_CHAVE:-}
+      BANCO_CHAVE: ${BANCO_CHAVE:-}
+    volumes:
+      - dados:/var/lib/postgresql
+      - ./db/inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "aluno", "-d", "ingressos"]
+      interval: 2s
+      timeout: 4s
+      retries: 40
+  a: *api
+  b: *api
+  c:
+    <<: *api
+    environment:
+      <<: *env
+      Dados: restauro
+  sonda:
+    build: ./dev
+networks:
+  default:
+    internal: true
+volumes:
+  dados:

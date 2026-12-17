@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /work
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+python3 scripts/etapas.py "$work"
+if (( $# )); then
+    [[ $# == 1 && $1 =~ ^(0[1-9]|1[0-3])$ ]] || exit 2
+    mkdir -p etapas
+    mkdir "etapas/$1"
+    cp -R "$work/$1/." "etapas/$1/"
+    echo "Etapa $1 em etapas/$1"
+    exit 0
+fi
+
+export DOTNET_CLI_UI_LANGUAGE=en
+negative() {
+    local name=$1 signal=$2 rc=0 trace="$work/negative"
+    dotnet test --project tests/Checks --filter-class "${name%%.*}" > "$trace" 2>&1 || rc=$?
+    if [[ $rc != 2 ]] || ! grep -Fq "failed $name" "$trace" || ! grep -Fq "$signal" "$trace"; then
+        echo "A alteração deveria ser detectada por $name"
+        grep -E '^failed |^  Assert\.|^  (Actual|Expected):|error [A-Z]+[0-9]+:' "$trace" || :
+        exit 1
+    fi
+    echo "Defeito confirmado por $name"
+}
+
+counts=(0 4 7 12 18 22 26 30 32 35 38 42 46 49)
+for key in {01..13}; do
+    cd "$work/$key"
+    echo "Capítulo $key"
+    sh -n m
+    ./m help >/dev/null
+    if [[ -f scripts/rede.sh ]]; then bash -n scripts/rede.sh; fi
+    total=${counts[10#$key]}
+    dotnet build tests/Checks -warnaserror -v:q
+    dotnet test --project tests/Checks --no-build --minimum-expected-tests "$total" |
+        tee "$work/result"
+    grep -Fxq "  total: $total" "$work/result"
+    grep -Fxq "  succeeded: $total" "$work/result"
+    echo "OK $key com $total casos"
+    case "$key" in
+        01)
+            sed -i 's/return Results.BadRequest()/return Results.Ok()/' src/Api/Program.cs
+            negative BilheteriaTests.ForaDaSala 'Expected: BadRequest' ;;
+        02)
+            sed -i 's/p.Esperada != sala.Count/p.Esperada > sala.Count/' src/Api/Escrita.cs
+            negative ModelosTests.OutraPoltrona 'Assert.Null() Failure' ;;
+        03)
+            sed -i 's/!ocupada || dona != alvo/!ocupada/' src/Api/Escrita.cs
+            negative HistoriaTests.TrocaDeDona 'Assert.Null() Failure' ;;
+        04)
+            sed -i 's/RespectRequiredConstructorParameters = true/RespectRequiredConstructorParameters = false/' src/Api/Linha.cs
+            negative FormatoTests.CampoFaltando 'Assert.Throws() Failure' ;;
+        05)
+            sed -i 's/ORDER BY versao/ORDER BY versao DESC/' src/Api/Banco.cs
+            negative BancoTests.Reabrir 'Assert.Equal() Failure' ;;
+        06)
+            sed -i 's/ExecuteNonQueryAsync(ct) == 1/ExecuteNonQueryAsync(ct) >= 0/' src/Api/Banco.cs
+            negative DisputaTests.OperacaoEmDuasPosicoes 'Assert.False() Failure' ;;
+        07)
+            sed -i 's/return original == p/return original.Operacao == p.Operacao/' src/Api/Bilheteria.cs
+            negative RepeticaoTests.CorpoAlterado 'Assert.Null() Failure' ;;
+        08)
+            sed -i 's/if (!await r.ReadAsync(ct)) return Consulta.Montar(\[\]);/if (!await r.ReadAsync(ct)) return Consulta.Montar(await banco.Listar(id, ct));/' src/Api/Projetor.cs
+            negative PainelTests.LeituraAtrasada 'Expected: 0' ;;
+        09)
+            sed -i 's/versao > \$2/versao >= $2/' src/Api/Banco.cs
+            negative MarcadorTests.SoDepois 'Assert.Single() Failure' ;;
+        10)
+            sed -i 's/mapa.Versao < v/mapa.Versao <= v/' src/Api/Program.cs
+            negative ReciboTests.Aguarda 'Expected: OK' ;;
+        11)
+            sed -i 's/Math.Max(pico, reservas - cancelamentos)/reservas - cancelamentos/' src/Api/Balanco.cs
+            negative TempoTests.MesmoMapaOutraSessaoDeVendas 'Assert.Equal() Failure' ;;
+        12)
+            sed -i 's/if (refazer) Escrita.Repor(fila);/if (!refazer) Escrita.Repor(fila);/' src/Api/Projetor.cs
+            negative ReparoTests.DesfazPrimeiraLinha 'Assert.Throws() Failure' ;;
+        13)
+            sed -i 's/RespectRequiredConstructorParameters = true/RespectRequiredConstructorParameters = false/' src/Api/Program.cs
+            negative ContratoTests.CamposObrigatorios 'Expected: BadRequest' ;;
+    esac
+done
+echo 'Treze etapas reconstruídas e treze defeitos detectados.'

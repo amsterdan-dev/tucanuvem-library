@@ -1,0 +1,42 @@
+# CQRS e Event Sourcing com C# e PostgreSQL
+
+- **Edição:** 1ª edição, 17 de dezembro de 2026
+- **Idioma:** Português do Brasil
+
+Dois guichês disputam a poltrona 3. Uma venda perde a resposta, o mapa continua verde e, depois de um cancelamento, outra pessoa ocupa o mesmo lugar. O que você precisa guardar para explicar quem tem direito à cadeira?
+
+Em **Ingressos**, você constrói uma API com C#, ASP.NET Core e PostgreSQL. Primeiro separa as decisões de escrita das consultas (CQRS). Depois faz do histórico de eventos a fonte para reconstruir a sessão (Event Sourcing). No fim, duas instâncias atendem a bilheteria e uma terceira recupera o mapa em outro banco.
+
+## Como estudar
+
+Comece em uma pasta vazia com editor de texto, Bash e Docker com Compose para contêineres Linux. Reserve acesso à internet para baixar imagens e pacotes. O SDK, os clientes HTTP, o PostgreSQL e as ferramentas de conferência rodam nos contêineres. É útil conhecer `async`, injeção de dependências, testes em C# e SQL básico.
+
+- **Arquivo** indica um arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Aplique os pares de cima para baixo.
+- **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal dentro da bancada. A e B são terminais simultâneos. Os comandos aparecem por extenso antes dos atalhos. Para explorar a CLI, use `./m dotnet`.
+- Execute os testes ao fim de cada etapa. Experimente a falha sugerida, observe a mensagem, restaure o trecho e volte à suíte completa. Os totais são cumulativos. O guia em `project/`, junto aos originais, permite recuperar qualquer etapa pelo próprio texto.
+- A sala tem quatro lugares e cada sessão nasce vazia. Use dados fictícios. O projeto estuda consistência e recuperação. Pagamento, autenticação, autorização de clientes e operação contínua de um trabalhador de projeção ficam fora do exercício. Mantenha a bancada local.
+
+## Parte I · A promessa da bilheteria
+
+- [1. Dois guichês e uma poltrona](01%20-%20Dois%20guich%C3%AAs%20e%20uma%20poltrona.md) · Suba a API e aprenda os comandos Docker antes de criar atalhos. **4 testes.**
+- [2. O lugar 2 continua livre](02%20-%20O%20lugar%202%20continua%20livre.md) · Separe comando e consulta usando o mesmo armazenamento. **7 testes.**
+- [3. A reserva que voltou do passado](03%20-%20A%20reserva%20que%20voltou%20do%20passado.md) · Recomponha a sessão e proteja a reserva contra um cancelamento antigo. **12 testes.**
+
+## Parte II · O histórico compartilhado
+
+- [4. O arquivo com a palavra assento](04%20-%20O%20arquivo%20com%20a%20palavra%20assento.md) · Leia dois formatos de evento e detecte registros incompatíveis. **18 testes.**
+- [5. Depois que o guichê fecha](05%20-%20Depois%20que%20o%20guich%C3%AA%20fecha.md) · Persista os fatos e limite permissões no PostgreSQL. **22 testes.**
+- [6. A única posição que sobrou](06%20-%20A%20%C3%BAnica%20posi%C3%A7%C3%A3o%20que%20sobrou.md) · Dispute uma posição do fluxo entre escritores concorrentes. **26 testes.**
+- [7. O recibo que não chegou](07%20-%20O%20recibo%20que%20n%C3%A3o%20chegou.md) · Recupere o resultado de um pedido após perder a resposta. **30 testes.**
+
+## Parte III · A tela da entrada
+
+- [8. O mapa que mente por alguns segundos](08%20-%20O%20mapa%20que%20mente%20por%20alguns%20segundos.md) · Prepare uma projeção que pode ficar atrás da venda. **32 testes.**
+- [9. Retomar da linha certa](09%20-%20Retomar%20da%20linha%20certa.md) · Retome o processamento em transação e investigue lacunas. **35 testes.**
+- [10. O que mostrar a quem acabou de comprar](10%20-%20O%20que%20mostrar%20a%20quem%20acabou%20de%20comprar.md) · Use o recibo para definir o quanto a leitura precisa estar atualizada. **38 testes.**
+
+## Parte IV · Investigação e recuperação
+
+- [11. Quatro cadeiras livres e duas vendas](11%20-%20Quatro%20cadeiras%20livres%20e%20duas%20vendas.md) · Consulte uma versão histórica e encontre o pico de ocupação. **42 testes.**
+- [12. A versão bate e o mapa está errado](12%20-%20A%20vers%C3%A3o%20bate%20e%20o%20mapa%20est%C3%A1%20errado.md) · Corrija uma projeção danificada e teste a reversão de uma falha. **46 testes.**
+- [13. A estreia em três servidores](13%20-%20A%20estreia%20em%20tr%C3%AAs%20servidores.md) · Dispute uma cadeira e restaure o histórico em outro banco. **49 testes.**

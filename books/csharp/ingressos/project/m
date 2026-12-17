@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+CDPATH= cd "$(dirname "$0")"
+
+dev() {
+    if [ -t 0 ] && [ -t 1 ]; then
+        docker compose exec dev "$@"
+    else
+        docker compose exec -T dev "$@"
+    fi
+}
+
+fixed() {
+    [ "$#" -eq 0 ] || { echo 'Consulte ./m help' >&2; exit 2; }
+}
+
+command=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+case "$command" in
+    up) fixed "$@"
+        if [ ! -f .env ]; then
+            (set -C; printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env)
+        fi
+        if ! grep -q '^BANCO_CHAVE=.' .env; then
+            chave=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+            printf 'BANCO_CHAVE=%s\n' "$chave" >> .env
+        fi
+        if ! grep -q '^ADMIN_CHAVE=.' .env; then
+            chave=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+            printf 'ADMIN_CHAVE=%s\n' "$chave" >> .env
+        fi
+        docker compose up -d --build --wait
+        for nome in ingressos provas; do
+            docker compose exec -T db psql -v ON_ERROR_STOP=1 -U aluno -d "$nome" < db/leitura.sql
+        done ;;
+    down) fixed "$@"; docker compose down ;;
+    shell) fixed "$@"; dev bash ;;
+    dotnet) dev dotnet "$@" ;;
+    build) dev dotnet build tests/Checks "$@" ;;
+    test) dev dotnet test --project tests/Checks "$@" ;;
+    only)
+        [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    watch) fixed "$@"; dev env StaticWebAssetsEnabled=false DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH=1 dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5600 ;;
+    rede) fixed "$@"; bash scripts/rede.sh ;;
+    help|-h|--help)
+        cat <<'HELP'
+Uso: ./m comando [argumentos]
+  up | down | shell   Iniciar, parar ou abrir a bancada
+  dotnet [opções]     Acessar a CLI do SDK
+  build [opções]      Compilar API e testes
+  test [opções]       Executar a suíte em dev
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  watch               Recarregar a API na porta 5600
+  rede                Ensaiar disputa e restauração em rede isolada
+HELP
+        ;;
+    *) echo "Comando desconhecido. Consulte ./m help" >&2; exit 2 ;;
+esac
