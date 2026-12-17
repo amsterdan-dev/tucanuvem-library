@@ -1,0 +1,302 @@
+# 9. A ficha e o recibo
+
+Rui carimba a ordem como liberada e anota o número no caderno da equipe. A caneta acaba entre as duas tarefas. No fim do dia, a ficha diz que o trabalho pode começar, mas o número não está na lista de liberações.
+
+Precisamos responder a duas perguntas diferentes. Como impedir que um atendente apague a decisão do outro? Como garantir que uma liberação confirmada tenha seu registro mesmo se algo falhar na segunda escrita?
+
+## Abra um arquivo de verdade
+
+Vamos usar SQLite com o provedor `Microsoft.Data.Sqlite`. Um arquivo temporário por exemplo permite fechar a conexão, voltar por outra e verificar o que ficou. O SQL explícito deixa visíveis as condições da escrita. O SDK e a biblioteca nativa chegam pelo ambiente Docker e pela restauração do pacote.
+
+**Arquivo `src/Dados/Dados.csproj`**
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Aplicacao/Aplicacao.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+</Project>
+```
+
+**Em `Oficina.slnx`, substitua**
+
+```xml
+  <Project Path="src/Orcamentos/Orcamentos.csproj" />
+  <Project Path="src/Aplicacao/Aplicacao.csproj" />
+</Solution>
+```
+
+**Por**
+
+```xml
+  <Project Path="src/Orcamentos/Orcamentos.csproj" />
+  <Project Path="src/Aplicacao/Aplicacao.csproj" />
+  <Project Path="src/Dados/Dados.csproj" />
+</Solution>
+```
+
+**Em `tests/Checks/Checks.csproj`, substitua**
+
+```xml
+    <ProjectReference Include="../../src/Orcamentos/Orcamentos.csproj" />
+    <ProjectReference Include="../../src/Aplicacao/Aplicacao.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+**Por**
+
+```xml
+    <ProjectReference Include="../../src/Orcamentos/Orcamentos.csproj" />
+    <ProjectReference Include="../../src/Aplicacao/Aplicacao.csproj" />
+    <ProjectReference Include="../../src/Dados/Dados.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+**Arquivo `src/Dados/Banco.cs`**
+
+```csharp
+using Microsoft.Data.Sqlite;
+
+namespace Dados;
+
+public sealed class Banco(string caminho)
+{
+    public SqliteConnection Abrir()
+    {
+        var opcoes = new SqliteConnectionStringBuilder
+        {
+            DataSource = caminho, Pooling = false, ForeignKeys = true
+        };
+        var conexao = new SqliteConnection(opcoes.ToString());
+        conexao.Open();
+        return conexao;
+    }
+
+    public void Preparar()
+    {
+        using var conexao = Abrir();
+        using var cmd = conexao.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS casos (
+                id TEXT PRIMARY KEY, versao INTEGER NOT NULL CHECK(versao > 0),
+                servico TEXT NOT NULL, centavos INTEGER NOT NULL,
+                aceita INTEGER NOT NULL, coberta INTEGER NOT NULL,
+                controle INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS liberacoes (
+                ordem TEXT PRIMARY KEY REFERENCES casos(id),
+                versao INTEGER NOT NULL CHECK(versao > 0)
+            );
+            """;
+        cmd.ExecuteNonQuery();
+    }
+}
+```
+
+`casos` conserva a última fotografia e seu controle. `liberacoes` conserva o número e a versão efetivamente liberada. A chave primária pela ordem expressa a escolha de encerrar o piloto na primeira liberação. Uma chave pela dupla permitiria liberar a mesma ordem duas vezes em versões diferentes.
+
+Ativamos chaves estrangeiras por conexão. Desligamos o reaproveitamento de conexões para dar ao arquivo de teste uma vida previsível. `CREATE TABLE IF NOT EXISTS` inicializa a bancada vazia. Alterar a definição de uma tabela existente exigiria uma migração.
+
+## Faça a comparação onde a escrita acontece
+
+**Arquivo `src/Dados/Arquivo.cs`**
+
+```csharp
+using Aplicacao;
+using Execucao;
+using Microsoft.Data.Sqlite;
+
+namespace Dados;
+
+public sealed class Arquivo(Banco banco) : IAtendimentos
+{
+    private static void Vincular(SqliteCommand cmd, Estado foto)
+    {
+        cmd.Parameters.AddWithValue("$id", foto.Id.ToString());
+        cmd.Parameters.AddWithValue("$v", foto.Versao);
+        cmd.Parameters.AddWithValue("$s", foto.Servico);
+        cmd.Parameters.AddWithValue("$c", foto.Centavos);
+        cmd.Parameters.AddWithValue("$a", foto.Aceita);
+        cmd.Parameters.AddWithValue("$g", foto.Coberta);
+    }
+
+    public void Incluir(Estado inicial)
+    {
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO casos(id, versao, servico, centavos, aceita, coberta, controle)
+            VALUES ($id, $v, $s, $c, $a, $g, 0)
+            """;
+        Vincular(cmd, inicial);
+        cmd.ExecuteNonQuery();
+    }
+
+    public Leitura Obter(Guid id)
+    {
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            SELECT versao, servico, centavos, aceita, coberta, controle
+            FROM casos WHERE id = $id
+            """;
+        cmd.Parameters.AddWithValue("$id", id.ToString());
+        using var row = cmd.ExecuteReader();
+        if (!row.Read()) throw new KeyNotFoundException();
+        var foto = new Estado(id, row.GetInt32(0), row.GetString(1),
+            row.GetInt32(2), row.GetBoolean(3), row.GetBoolean(4));
+        return new Leitura(foto, row.GetInt64(5));
+    }
+
+    public void Salvar(Leitura anterior, Estado atual, ReparoLiberado? fato)
+    {
+        if (anterior.Foto.Id != atual.Id) throw new ArgumentException(nameof(atual));
+        using var db = banco.Abrir();
+        using var tx = db.BeginTransaction();
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            UPDATE casos SET versao=$v, servico=$s, centavos=$c, aceita=$a, coberta=$g,
+                controle=controle+1
+            WHERE id=$id AND controle=$anterior
+            """;
+        Vincular(cmd, atual);
+        cmd.Parameters.AddWithValue("$anterior", anterior.Controle);
+        if (cmd.ExecuteNonQuery() != 1) throw new ConflitoDeGravacao();
+
+        if (fato is not null)
+        {
+            using var inserir = db.CreateCommand();
+            inserir.Transaction = tx;
+            inserir.CommandText = "INSERT INTO liberacoes(ordem, versao) VALUES ($id, $v)";
+            inserir.Parameters.AddWithValue("$id", fato.OrdemId.ToString());
+            inserir.Parameters.AddWithValue("$v", fato.Versao);
+            inserir.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+}
+```
+
+Leia a última parte primeiro. Para concluir a [transação local](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/transactions), as escritas necessárias precisam passar pela mesma conexão e receber a mesma transação. `Commit` encerra o trabalho. Se sairmos por exceção antes disso, o descarte da transação pendente desfaz as mudanças.
+
+Na primeira escrita, `WHERE id=$id AND controle=$anterior` equivale a “só aceito esta ficha se ainda estiver como a li”. Incrementar o controle na própria instrução impede que outro atendente grave com o valor antigo. Zero linhas dispara conflito. A inserção do fato vem depois dessa verificação.
+
+Os [parâmetros](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/parameters) separam o texto do serviço da instrução SQL. A descrição pode conter apóstrofo. Usamos chamadas síncronas porque o [provedor do SQLite executa os métodos assíncronos de forma síncrona](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/async). Isso ocupa a thread durante a operação. Meça o impacto antes de levar a escolha a uma API movimentada.
+
+## Consulte por outro balcão
+
+**Arquivo `tests/Checks/Laboratorio.cs`**
+
+```csharp
+using Aplicacao;
+using Dados;
+
+public sealed class Laboratorio : IDisposable
+{
+    private readonly string caminho = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
+    public Banco Banco { get; }
+
+    public Laboratorio()
+    {
+        Banco = new Banco(caminho);
+        Banco.Preparar();
+    }
+
+    public Recepcao Balcao() => new(new Arquivo(Banco));
+
+    public int[] VersoesLiberadas(Guid id)
+    {
+        using var db = Banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT versao FROM liberacoes WHERE ordem=$id";
+        cmd.Parameters.AddWithValue("$id", id.ToString());
+        using var linhas = cmd.ExecuteReader();
+        var lista = new List<int>();
+        while (linhas.Read()) lista.Add(linhas.GetInt32(0));
+        return lista.ToArray();
+    }
+
+    public void Dispose() => File.Delete(caminho);
+}
+```
+
+**Arquivo `tests/Checks/ArquivoTests.cs`**
+
+```csharp
+using Aplicacao;
+using Dados;
+using Execucao;
+using Orcamentos;
+using Xunit;
+
+public class ArquivoTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OutroBalcaoVeUmaLiberacao(bool aceitePrimeiro)
+    {
+        using var lab = new Laboratorio();
+        var id = lab.Balcao().Abrir(new Escopo("Caixa d'água", 25000)).Id;
+        var garantia = new Parecer(id.ToString(), 1, "AUT");
+        if (aceitePrimeiro) lab.Balcao().Aceitar(id, 1);
+        lab.Balcao().Receber(id, garantia);
+        lab.Balcao().Aceitar(id, 1);
+        lab.Balcao().Receber(id, garantia);
+
+        var salvo = new Arquivo(lab.Banco).Obter(id);
+        Assert.True(salvo.Foto.Liberada);
+        Assert.Equal("Caixa d'água", salvo.Foto.Servico);
+        Assert.Equal(2L, salvo.Controle);
+        Assert.Equal(1, Assert.Single(lab.VersoesLiberadas(id)));
+    }
+
+    [Fact]
+    public void AntigaNaoAutorizaANova()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var id = balcao.Abrir(new Escopo("Correia", 18000)).Id;
+        balcao.Receber(id, new Parecer(id.ToString(), 1, "AUT"));
+        balcao.Revisar(id, 1, new Escopo("Tensor", 18000));
+        balcao.Aceitar(id, 2);
+        Assert.Throws<ReferenciaIncompativel>(() =>
+            balcao.Receber(id, new Parecer(id.ToString(), 1, "AUT")));
+        Assert.Empty(lab.VersoesLiberadas(id));
+        balcao.Receber(id, new Parecer(id.ToString(), 2, "AUT"));
+        Assert.Equal(2, Assert.Single(lab.VersoesLiberadas(id)));
+    }
+
+    [Fact]
+    public void ConsultaInexistenteNaoCriaAtendimento()
+    {
+        using var lab = new Laboratorio();
+        Assert.Throws<KeyNotFoundException>(() => lab.Balcao().Consultar(Guid.NewGuid()));
+    }
+}
+```
+
+```bash
+# Máquina
+./m only ArquivoTests
+./m test
+```
+
+Confira quatro casos novos e 48 no conjunto. Na história da caixa d'água, a leitura usa outro repositório. O teste procura a descrição, o controle e a linha efetivamente inserida. Na troca para tensor ele também olha o caderno **antes** da confirmação correta.
+
+## Exercício · Uma caneta sem tinta
+
+Comente apenas `inserir.ExecuteNonQuery()`. A operação termina sem erro. Qual verificação percebe a perda?
+
+**Resposta comentada.** O estado final consta como liberado, mas `Assert.Single` encontra zero recibos. A transação garantiu que todas as instruções executadas fossem confirmadas juntas. Faltou executar uma delas. Desfaça a mudança. Agora vamos provocar uma falha durante a inserção.
+
+**A seguir** · [10. O último telefonema chega duas vezes](10%20-%20O%20%C3%BAltimo%20telefonema%20chega%20duas%20vezes.md)

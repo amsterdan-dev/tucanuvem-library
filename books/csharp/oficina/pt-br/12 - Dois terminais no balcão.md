@@ -1,0 +1,356 @@
+# 12. Dois terminais no balcão
+
+Rui abre o orçamento no computador. Bia consulta a ordem pelo tablet. Ambos veem um botão azul. Que informação precisa atravessar a rede para que um toque no tablet não aceite o serviço errado?
+
+## Faça o contrato contar a história
+
+| Pedido | Dado que pertence ao chamador | Resposta esperada |
+| --- | --- | --- |
+| POST `/atendimentos` | Serviço e centavos | 201 e endereço em Location |
+| GET `/atendimentos/{id}` | Identidade | 200 ou 404 |
+| POST `/atendimentos/{id}/revisoes` | Versão lida e novo escopo | 200 ou conflito |
+| POST `/atendimentos/{id}/aceites` | Versão lida pelo cliente | 200 ou conflito |
+| POST `/atendimentos/{id}/pareceres` | Referência, edição e código do parceiro | 200, conflito ou erro de entrada |
+| POST `/painel/atualizacoes` | Pedido de atualização, sem corpo | 200 e quantidade de cartões novos |
+| GET `/painel` | Nenhum filtro | 200 e lista atual |
+
+Vamos enviar intenções específicas. A API não aceita um campo para mandar liberar. Tampouco deve deduzir a versão a partir da última edição no banco. Isso esconderia uma tela desatualizada.
+
+**Arquivo `src/Api/Api.csproj`**
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Dados/Dados.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+**Em `Oficina.slnx`, substitua**
+
+```xml
+  <Project Path="src/Aplicacao/Aplicacao.csproj" />
+  <Project Path="src/Dados/Dados.csproj" />
+</Solution>
+```
+
+**Por**
+
+```xml
+  <Project Path="src/Aplicacao/Aplicacao.csproj" />
+  <Project Path="src/Dados/Dados.csproj" />
+  <Project Path="src/Api/Api.csproj" />
+</Solution>
+```
+
+**Em `tests/Checks/Checks.csproj`, substitua**
+
+```xml
+    <ProjectReference Include="../../src/Aplicacao/Aplicacao.csproj" />
+    <ProjectReference Include="../../src/Dados/Dados.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+**Por**
+
+```xml
+    <ProjectReference Include="../../src/Aplicacao/Aplicacao.csproj" />
+    <ProjectReference Include="../../src/Dados/Dados.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <ProjectReference Include="../../src/Api/Api.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+**Arquivo `src/Api/Program.cs`**
+
+```csharp
+using Aplicacao;
+using Dados;
+using Execucao;
+using Orcamentos;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton(services =>
+{
+    var config = services.GetRequiredService<IConfiguration>();
+    return new Banco(config["ArquivoOficina"] ?? Path.Combine(Path.GetTempPath(), "oficina.db"));
+});
+builder.Services.AddScoped<IAtendimentos, Arquivo>();
+builder.Services.AddScoped<Recepcao>();
+builder.Services.AddScoped<Painel>();
+var app = builder.Build();
+app.Services.GetRequiredService<Banco>().Preparar();
+
+app.MapGet("/pronto", () => new { servico = "oficina" });
+var casos = app.MapGroup("/atendimentos");
+casos.MapPost("/", (Pedido pedido, Recepcao balcao) => Executar(() =>
+{
+    var estado = balcao.Abrir(new Escopo(pedido.Servico, pedido.Centavos));
+    return Results.Created($"/atendimentos/{estado.Id}", estado);
+}));
+casos.MapGet("/{id:guid}", (Guid id, Recepcao balcao) =>
+    Executar(() => Results.Ok(balcao.Consultar(id))));
+casos.MapPost("/{id:guid}/aceites", (Guid id, Aceite entrada, Recepcao balcao) =>
+    Executar(() => Results.Ok(balcao.Aceitar(id, entrada.Versao))));
+casos.MapPost("/{id:guid}/pareceres", (Guid id, Parecer entrada, Recepcao balcao) =>
+    Executar(() => Results.Ok(balcao.Receber(id, entrada))));
+casos.MapPost("/{id:guid}/revisoes", (Guid id, Revisao entrada, Recepcao balcao) =>
+    Executar(() => Results.Ok(balcao.Revisar(id, entrada.Versao,
+        new Escopo(entrada.Servico, entrada.Centavos)))));
+
+app.MapGet("/painel", (Painel painel) => painel.Ler());
+app.MapPost("/painel/atualizacoes", (Painel painel) => new { novos = painel.Atualizar() });
+app.Run();
+
+static IResult Executar(Func<IResult> acao)
+{
+    try { return acao(); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (MensagemInvalida) { return Results.BadRequest(); }
+    catch (ArgumentException e) when (e.ParamName is "servico" or "centavos")
+    {
+        return Results.BadRequest();
+    }
+    catch (InvalidOperationException e) when (e is VersaoDivergente or
+        ReferenciaIncompativel or ReparoJaLiberado or ConflitoDeGravacao)
+    {
+        return Results.Conflict();
+    }
+}
+
+public sealed record Pedido(string Servico, int Centavos);
+public sealed record Aceite(int Versao);
+public sealed record Revisao(int Versao, string Servico, int Centavos);
+public partial class Program;
+```
+
+O contêiner de injeção de dependência compartilha `Banco`, que guarda um caminho e abre uma conexão por operação. O repositório, a recepção e o painel vivem no escopo da requisição. `Executar` traduz os erros conhecidos. Uma entrada inválida recebe 400. Versão divergente, referência incompatível, gravação concorrente e revisão após liberação recebem 409. Para investigar um 409, releia o atendimento antes de decidir se o pedido ainda faz sentido.
+
+Esta API de estudo **não autentica** as partes. Quem alcança o serviço pode simular o cliente e a garantia. Trabalhe com exemplos fictícios na máquina local. Uma integração real precisa validar o remetente, limitar suas permissões e definir como identificar mensagens e aberturas repetidas.
+
+## Dê um endereço ao arquivo da bancada
+
+**Em `compose.yaml`, substitua**
+
+```yaml
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    volumes:
+      - .:/work
+```
+
+**Por**
+
+```yaml
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ArquivoOficina: /state/student/oficina.db
+    volumes:
+      - .:/work
+```
+
+Recrie o serviço com `./m up`. O arquivo de desenvolvimento ficará em `/state/student/oficina.db`. O teste troca essa configuração por um nome temporário em cada servidor. `public partial class Program` permite que a [fábrica de testes do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) encontre o ponto de entrada.
+
+**Arquivo `tests/Checks/ApiTests.cs`**
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+public class ApiTests
+{
+    private sealed class Host : WebApplicationFactory<Program>
+    {
+        private readonly string arquivo = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+            builder.UseSetting("ArquivoOficina", arquivo);
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) File.Delete(arquivo);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RevisaEConfirmaSemMisturar(bool clientePrimeiro)
+    {
+        using var host = new Host();
+        using var http = host.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        using var inicio = await http.PostAsJsonAsync("/atendimentos",
+            new Pedido("Correia", 18000), ct);
+        Assert.Equal(HttpStatusCode.Created, inicio.StatusCode);
+        var caminho = inicio.Headers.Location!.ToString();
+        var foto = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        var referencia = foto.GetProperty("id").GetString();
+
+        async Task Enviar(string rota, object corpo, int esperado = 200)
+        {
+            using var resposta = await http.PostAsJsonAsync(caminho + rota, corpo, ct);
+            Assert.Equal(esperado, (int)resposta.StatusCode);
+        }
+
+        var antiga = new { referencia, edicao = 1, codigo = "AUT" };
+        var nova = new { referencia, edicao = 2, codigo = "AUT" };
+        await Enviar("/pareceres", antiga);
+        await Enviar("/revisoes", new Revisao(1, "Tensor", 18500));
+        await Enviar("/pareceres", antiga, 409);
+        await Enviar("/aceites", new Aceite(1), 409);
+        await Enviar("/pareceres", new { referencia, edicao = 2, codigo = "?" }, 400);
+        if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
+        else await Enviar("/pareceres", nova);
+        var meio = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.False(meio.GetProperty("liberada").GetBoolean());
+
+        await Enviar("/aceites", new Aceite(2));
+        await Enviar("/pareceres", nova);
+        await Enviar("/aceites", new Aceite(2));
+        await Enviar("/revisoes", new Revisao(2, "Filtro", 4200), 409);
+        var fim = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.True(fim.GetProperty("liberada").GetBoolean());
+        Assert.Equal(2, fim.GetProperty("versao").GetInt32());
+        var painel = await http.GetFromJsonAsync<JsonElement>("/painel", ct);
+        Assert.Equal(0, painel.GetArrayLength());
+        using var atualizar = await http.PostAsync("/painel/atualizacoes", null, ct);
+        atualizar.EnsureSuccessStatusCode();
+        var lista = await http.GetFromJsonAsync<JsonElement>("/painel", ct);
+        Assert.Equal(1, lista.GetArrayLength());
+        Assert.Equal(2, lista[0].GetProperty("versao").GetInt32());
+    }
+
+    [Fact]
+    public async Task DistingueEntradaInvalidaDeAusencia()
+    {
+        using var host = new Host();
+        using var http = host.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        using var invalido = await http.PostAsJsonAsync("/atendimentos", new Pedido("", 0), ct);
+        using var ausente = await http.GetAsync($"/atendimentos/{Guid.NewGuid()}", ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, ausente.StatusCode);
+    }
+}
+```
+
+```bash
+# Máquina
+./m up
+./m only ApiTests
+./m test
+```
+
+São três casos HTTP e 58 no total. A fábrica monta a aplicação no processo do teste. Agora abra dois terminais na raiz do projeto com as mesmas variáveis de Compose. No primeiro, espere o servidor anunciar que está ouvindo.
+
+```bash
+# Máquina A
+docker compose exec dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5560
+```
+
+`--no-launch-profile` dispensa um perfil de IDE. Depois de `--` os argumentos vão para a aplicação. O processo escuta nas interfaces do container. A publicação do Compose limita o acesso pelo computador a `127.0.0.1`. No segundo terminal, entre na bancada.
+
+```bash
+# Máquina B
+docker compose exec dev bash
+```
+
+```bash
+# dev
+base=http://localhost:5560
+curl -fsS "$base/pronto" | jq .
+resposta=$(curl -fsS -H 'Content-Type: application/json' \
+    -d '{"servico":"Correia","centavos":18000}' "$base/atendimentos")
+id=$(echo "$resposta" | jq -er .id)
+caminho="$base/atendimentos/$id"
+curl -fsS -H 'Content-Type: application/json' \
+    -d '{"versao":1}' "$caminho/aceites" | jq .
+parecer=$(jq -nc --arg id "$id" '{referencia:$id,edicao:1,codigo:"AUT"}')
+curl -fsS -H 'Content-Type: application/json' \
+    -d "$parecer" "$caminho/pareceres" | jq .
+curl -fsS "$caminho" | jq .
+```
+
+`curl -d` envia o corpo por POST. `jq -er` extrai o identificador sem aspas e acusa uma resposta sem valor. `--arg` inclui a referência como string JSON. Observe `aceita` verdadeira com `liberada` falsa na primeira decisão. Na segunda, `coberta` e `liberada` também ficam verdadeiras.
+
+## Separe uma falha do servidor de uma falha de recarga
+
+Em nosso ensaio no Linux, `dotnet watch` informou `Failed to read` ao procurar `staticwebassets.development.json`. Esta API só atende requisições HTTP de dados. Para descobrir se a mensagem afetou a aula, verificamos três coisas. A compilação terminou com sucesso, `/pronto` respondeu com o nome esperado e uma edição do código C# mudou a resposta sem reiniciar o comando. Se o primeiro acesso falhar, volte ao terminal A e confira o endereço e os erros de inicialização antes de testar a recarga.
+
+## Exercício · Um código de resposta importa
+
+Altere apenas o texto de `/pronto` de `"oficina"` para `"oficina-teste"`. Aguarde a recarga e consulte no segundo terminal. Se a mudança não aparecer, confira se o primeiro terminal ainda está acompanhando os arquivos e se você salvou o `Program.cs` na mesma pasta montada em `/work`. Restaure o texto e repita a consulta antes de sair.
+
+```bash
+# dev
+curl -fsS "$base/pronto" | jq .
+```
+
+```bash
+# dev
+exit
+```
+
+Encerre o acompanhamento com Ctrl+C no primeiro terminal. Troque temporariamente `Results.Conflict()` por `Results.BadRequest()` e execute `./m only ApiTests`.
+
+**Resposta comentada.** Na recarga, o primeiro valor muda e depois volta a “oficina”. Na segunda experiência, a proposta antiga continua impedida de liberar, mas o consumidor perde a indicação de conflito. As duas sequências esperam 409 e recebem 400. Restaure a tradução e confira a classe.
+
+Guarde o atalho de acompanhamento. Use `./m shell` no segundo terminal para repetir a experiência e encerre o acompanhamento antes do próximo capítulo.
+
+**Em `m`, substitua**
+
+```bash
+        [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    revisoes) fixed "$@"; dev dotnet test --project tests/Checks --filter-class RevisaoTests --output Detailed --minimum-expected-tests 5 ;;
+    help|-h|--help)
+```
+
+**Por**
+
+```bash
+        [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    watch) fixed "$@"; dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5560 ;;
+    revisoes) fixed "$@"; dev dotnet test --project tests/Checks --filter-class RevisaoTests --output Detailed --minimum-expected-tests 5 ;;
+    help|-h|--help)
+```
+
+**Em `m`, substitua**
+
+```bash
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  revisoes            Mostrar os cinco casos de revisão em detalhe
+HELP
+        ;;
+```
+
+**Por**
+
+```bash
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  revisoes            Mostrar os cinco casos de revisão em detalhe
+  watch               Rodar a API com recarga na porta interna 5560
+HELP
+        ;;
+```
+
+```bash
+# Máquina A
+./m watch
+```
+
+**A seguir** · [13. Bia devolve a chave](13%20-%20Bia%20devolve%20a%20chave.md)

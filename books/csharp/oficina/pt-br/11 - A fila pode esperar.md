@@ -1,0 +1,143 @@
+# 11. A fila pode esperar
+
+— A ficha diz que sim, mas o carro ainda não apareceu na televisão.
+
+O painel da equipe atualiza entre uma chamada e outra. Bia quer saber se precisa telefonar de novo para o cliente. Antes de escrever código, responda onde ela deve conferir a autorização e por quanto tempo o painel pode ficar desatualizado.
+
+## Duas perguntas, dois formatos
+
+A decisão de liberar exige a fotografia atual e as regras da ordem. A tela da equipe precisa apenas de número e versão, um cartão por liberação. Vamos tornar o atraso visível com uma atualização manual. O painel deste exercício é um registro de liberações. Ele ainda não acompanha início ou conclusão dos serviços.
+
+A solução mais curta seria consultar `liberacoes` diretamente. Com poucos dados e a mesma necessidade de atualização, eu começaria por aí. Bia propôs um ensaio para quando a tela puder ficar desconectada. Vamos simular uma cópia de leitura separada e medir o que ela obriga a fazer.
+
+**Em `src/Dados/Banco.cs`, substitua**
+
+```csharp
+                versao INTEGER NOT NULL CHECK(versao > 0)
+            );
+            """;
+        cmd.ExecuteNonQuery();
+```
+
+**Por**
+
+```csharp
+                versao INTEGER NOT NULL CHECK(versao > 0)
+            );
+            CREATE TABLE IF NOT EXISTS painel (
+                ordem TEXT PRIMARY KEY, versao INTEGER NOT NULL
+            );
+            """;
+        cmd.ExecuteNonQuery();
+```
+
+**Arquivo `src/Dados/Painel.cs`**
+
+```csharp
+namespace Dados;
+
+public sealed record Cartao(Guid Ordem, int Versao);
+
+public sealed class Painel(Banco banco)
+{
+    public int Atualizar()
+    {
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO painel(ordem, versao)
+            SELECT ordem, versao FROM liberacoes WHERE true
+            ON CONFLICT(ordem) DO NOTHING
+            """;
+        return cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<Cartao> Ler()
+    {
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT ordem, versao FROM painel ORDER BY ordem";
+        using var row = cmd.ExecuteReader();
+        var lista = new List<Cartao>();
+        while (row.Read()) lista.Add(new Cartao(Guid.Parse(row.GetString(0)), row.GetInt32(1)));
+        return lista;
+    }
+}
+```
+
+`Atualizar` lê os recibos confirmados. O [UPSERT do SQLite](https://www.sqlite.org/lang_upsert.html) ignora uma ordem já inserida. O `WHERE true` evita a ambiguidade entre a palavra ON de uma junção e o começo da cláusula de conflito após um SELECT. A chave por ordem continua válida porque a liberação é definitiva.
+
+O retorno conta cartões inseridos nessa passagem. Cada execução percorre a origem toda. Se o volume crescer, mediremos esse custo antes de criar um marcador incremental. Nesse caso precisaríamos garantir também que uma falha entre gravar o cartão e avançar o marcador não perdesse trabalho.
+
+**Arquivo `tests/Checks/PainelTests.cs`**
+
+```csharp
+using Aplicacao;
+using Dados;
+using Orcamentos;
+using Xunit;
+
+public class PainelTests
+{
+    [Fact]
+    public void PainelPodeAtrasarSemDesfazerDecisao()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var painel = new Painel(lab.Banco);
+        var id = balcao.Abrir(new Escopo("Tensor", 18500)).Id;
+        balcao.Aceitar(id, 1);
+        Assert.Equal(0, painel.Atualizar());
+        balcao.Receber(id, new Parecer(id.ToString(), 1, "AUT"));
+
+        Assert.True(balcao.Consultar(id).Liberada);
+        Assert.Empty(painel.Ler());
+        Assert.Equal(1, painel.Atualizar());
+        Assert.Equal(0, painel.Atualizar());
+        Assert.Equal(new Cartao(id, 1), Assert.Single(painel.Ler()));
+    }
+
+    [Fact]
+    public void ReconstroiSomenteLiberacoesConfirmadas()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var painel = new Painel(lab.Banco);
+        var id = balcao.Abrir(new Escopo("Correia", 18000)).Id;
+        balcao.Revisar(id, 1, new Escopo("Tensor", 18500));
+        balcao.Receber(id, new Parecer(id.ToString(), 2, "AUT"));
+        balcao.Aceitar(id, 2);
+        balcao.Abrir(new Escopo("Bomba", 40000));
+        painel.Atualizar();
+        using var db = lab.Banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "DELETE FROM painel";
+        cmd.ExecuteNonQuery();
+        Assert.Empty(painel.Ler());
+        Assert.Equal(1, painel.Atualizar());
+        Assert.Equal(new Cartao(id, 2), Assert.Single(painel.Ler()));
+    }
+}
+```
+
+```bash
+# Máquina
+./m only PainelTests
+./m test
+```
+
+Confira dois casos e 55 no total. Pare na primeira leitura vazia depois da cobertura. Naquele instante a ordem já está liberada. A próxima atualização bem-sucedida faz o painel convergir. Sem alguém para acioná-la, o atraso pode ser indefinido. Um prazo de um minuto exigiria agendamento, observação do atraso e ação quando a atualização falhasse.
+
+## O que dá para reconstruir
+
+No segundo caso apagamos apenas a projeção de um banco temporário. Ela volta a partir dos recibos. Experimente reconstruir a descrição do primeiro orçamento a partir dos mesmos dados. Falta informação.
+
+Separar o modelo de escrita do de leitura é a ideia de [CQRS](https://martinfowler.com/bliki/CQRS.html). Aqui os dois usam o mesmo arquivo. Para [Event Sourcing](https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing), a sequência de eventos persistidos precisaria ser a fonte para reconstruir o estado. A oficina conserva o estado atual e os recibos de liberação. Nunca registrou todas as revisões. A existência de uma classe chamada `ClienteAceitou` não resolve essa lacuna.
+
+## Exercício · Atualizar duas vezes
+
+Troque `DO NOTHING` por `DO UPDATE SET versao=excluded.versao`. Observe a contagem na segunda passagem. Depois desfaça a troca.
+
+**Resposta comentada.** Continua existindo um único cartão, mas a segunda execução afeta uma linha. A interface prometeu contar entradas novas. Verificar apenas o tamanho final da lista deixaria passar a mudança de significado. Bia pode consultar o atendimento agora e atualizar o painel depois.
+
+**A seguir** · [12. Dois terminais no balcão](12%20-%20Dois%20terminais%20no%20balc%C3%A3o.md)

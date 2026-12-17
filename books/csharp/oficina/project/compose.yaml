@@ -1,0 +1,16 @@
+name: oficina
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ArquivoOficina: /state/student/oficina.db
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${OFICINA_PORT:-5560}:5560"
+volumes:
+  perfil:

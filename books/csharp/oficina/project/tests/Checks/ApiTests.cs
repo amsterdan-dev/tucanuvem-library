@@ -1,0 +1,84 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+public class ApiTests
+{
+    private sealed class Host : WebApplicationFactory<Program>
+    {
+        private readonly string arquivo = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+            builder.UseSetting("ArquivoOficina", arquivo);
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) File.Delete(arquivo);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RevisaEConfirmaSemMisturar(bool clientePrimeiro)
+    {
+        using var host = new Host();
+        using var http = host.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        using var inicio = await http.PostAsJsonAsync("/atendimentos",
+            new Pedido("Correia", 18000), ct);
+        Assert.Equal(HttpStatusCode.Created, inicio.StatusCode);
+        var caminho = inicio.Headers.Location!.ToString();
+        var foto = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        var referencia = foto.GetProperty("id").GetString();
+
+        async Task Enviar(string rota, object corpo, int esperado = 200)
+        {
+            using var resposta = await http.PostAsJsonAsync(caminho + rota, corpo, ct);
+            Assert.Equal(esperado, (int)resposta.StatusCode);
+        }
+
+        var antiga = new { referencia, edicao = 1, codigo = "AUT" };
+        var nova = new { referencia, edicao = 2, codigo = "AUT" };
+        await Enviar("/pareceres", antiga);
+        await Enviar("/revisoes", new Revisao(1, "Tensor", 18500));
+        await Enviar("/pareceres", antiga, 409);
+        await Enviar("/aceites", new Aceite(1), 409);
+        await Enviar("/pareceres", new { referencia, edicao = 2, codigo = "?" }, 400);
+        if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
+        else await Enviar("/pareceres", nova);
+        var meio = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.False(meio.GetProperty("liberada").GetBoolean());
+
+        await Enviar("/aceites", new Aceite(2));
+        await Enviar("/pareceres", nova);
+        await Enviar("/aceites", new Aceite(2));
+        await Enviar("/revisoes", new Revisao(2, "Filtro", 4200), 409);
+        var fim = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.True(fim.GetProperty("liberada").GetBoolean());
+        Assert.Equal(2, fim.GetProperty("versao").GetInt32());
+        var painel = await http.GetFromJsonAsync<JsonElement>("/painel", ct);
+        Assert.Equal(0, painel.GetArrayLength());
+        using var atualizar = await http.PostAsync("/painel/atualizacoes", null, ct);
+        atualizar.EnsureSuccessStatusCode();
+        var lista = await http.GetFromJsonAsync<JsonElement>("/painel", ct);
+        Assert.Equal(1, lista.GetArrayLength());
+        Assert.Equal(2, lista[0].GetProperty("versao").GetInt32());
+    }
+
+    [Fact]
+    public async Task DistingueEntradaInvalidaDeAusencia()
+    {
+        using var host = new Host();
+        using var http = host.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        using var invalido = await http.PostAsJsonAsync("/atendimentos", new Pedido("", 0), ct);
+        using var ausente = await http.GetAsync($"/atendimentos/{Guid.NewGuid()}", ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, ausente.StatusCode);
+    }
+}

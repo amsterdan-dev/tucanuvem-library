@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+  client:
+    build: ./dev
+    depends_on: [api]
+    volumes:
+      - ./scripts/rede.sh:/proof/rede.sh:ro
+    command: ["bash", "/proof/rede.sh"]
+networks:
+  default:
+    internal: true
