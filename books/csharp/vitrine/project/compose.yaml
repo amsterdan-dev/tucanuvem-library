@@ -1,0 +1,59 @@
+name: vitrine
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      BANCO_CHAVE: ${BANCO_CHAVE:-}
+      REDIS_CHAVE: ${REDIS_CHAVE:-}
+      Dados: vitrine
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${VITRINE_PORT:-5590}:5590"
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: aluno
+      POSTGRES_DB: vitrine
+      POSTGRES_PASSWORD: ${BANCO_CHAVE:-}
+    volumes:
+      - dados:/var/lib/postgresql
+      - ./db/inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "aluno", "-d", "vitrine"]
+      interval: 2s
+      timeout: 4s
+      retries: 40
+  carga:
+    image: grafana/k6:2.4.0
+    profiles: [medir]
+    environment:
+      ALVO: http://dev:5590
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./carga:/scripts:ro
+    command: ["run", "--quiet", "/scripts/busca.js"]
+  redis:
+    image: redis:8.6.10-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_CHAVE:-}
+    command: ["sh", "-ec", 'exec redis-server --save "" --appendonly no --requirepass "$$REDISCLI_AUTH"']
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+    tmpfs:
+      - /data
+volumes:
+  dados:
+  perfil:

@@ -1,0 +1,25 @@
+using Xunit;
+
+public class ConferenciaTests
+{
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task DetectaDano(int loja)
+    {
+        var itens = (await new Amostra().Ler(loja, TestContext.Current.CancellationToken))
+            .Select(p => p with { Revisao = 1 }).ToArray();
+        Assert.True(Conferencia.Confere(loja, itens));
+        Assert.False(Conferencia.Confere(loja, itens.Reverse().ToArray()));
+        Assert.False(Conferencia.Confere(loja, itens[..4]));
+        itens[2] = itens[2] with { Centavos = 99999 };
+        Assert.False(Conferencia.Confere(loja, itens));
+    }
+
+    [Fact]
+    public void RejeitaVersaoAntiga()
+    {
+        var antigos = Enumerable.Range(1, 5).Select(i => new Item(i, 1000 + i)).ToArray();
+        Assert.False(Conferencia.Confere(1, antigos));
+    }
+}

@@ -1,0 +1,8 @@
+**
+!global.json
+!src/
+!src/**/
+!src/**/*.csproj
+!src/**/*.cs
+**/bin/
+**/obj/

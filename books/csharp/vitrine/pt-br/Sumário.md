@@ -1,0 +1,42 @@
+# Desempenho, observabilidade e operação de APIs
+
+- **Edição:** 1ª edição, 17 de dezembro de 2026
+- **Idioma:** Português do Brasil
+
+Uma loja reclama de lentidão. A média parece ótima. Depois da correção, o site fica rápido e começa a mostrar um preço antigo. O que você apresentaria para convencer a equipe de que pode abrir a vitrine de novo?
+
+**Vitrine** é uma API em C# e ASP.NET Core para duas lojas. Você vai conduzir o plantão com Bia, medir a experiência do cliente, reproduzir uma regressão e recuperar o serviço depois de uma alteração de dados. A prova final combina conteúdo, latência e uma restauração em outro banco.
+
+## Como estudar
+
+Comece em uma pasta vazia com editor, Bash e Docker com Compose para contêineres Linux. Reserve internet para baixar imagens e pacotes. O SDK, os clientes, o PostgreSQL, o Redis e o k6 rodam no Docker. É útil conhecer testes em C#, `async`, injeção de dependências e consultas SQL simples.
+
+- **Arquivo** indica arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Faça as substituições de cima para baixo.
+- **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal no contêiner de desenvolvimento. A e B são sessões simultâneas. Construiremos os atalhos depois dos comandos completos e manteremos `./m dotnet` disponível.
+- Faça uma previsão antes de rodar a experiência. Guarde os resultados e restaure as alterações experimentais antes de avançar. Os testes se acumulam. Com a pasta `project/` ao lado do texto, também é possível recuperar o fim de cada capítulo pelo guia do projeto.
+- O estoque simula uma dependência com atraso controlado. Use os dados fictícios e os serviços locais do livro. As medições são exemplos de laboratório. Toda implantação, carga e restauração do roteiro acontece em ambiente Docker local.
+
+## Parte I · A promessa ao cliente
+
+- [1. A loja que a média escondeu](01%20-%20A%20loja%20que%20a%20m%C3%A9dia%20escondeu.md) · Monte a API em Docker e defina a primeira página correta. **4 testes.**
+- [2. Quanto atraso cabe no orçamento](02%20-%20Quanto%20atraso%20cabe%20no%20or%C3%A7amento.md) · Calcule indicador, meta, orçamento de erros e percentil. **11 testes.**
+- [3. Siga uma busca pelo servidor](03%20-%20Siga%20uma%20busca%20pelo%20servidor.md) · Relacione logs estruturados, métricas e traces com OpenTelemetry. **14 testes.**
+
+## Parte II · A busca que ficou lenta
+
+- [4. O que o banco realmente leu](04%20-%20O%20que%20o%20banco%20realmente%20leu.md) · Consulte vinte mil produtos no PostgreSQL e leia o plano de execução. **18 testes.**
+- [5. Cinquenta clientes de laboratório](05%20-%20Cinquenta%20clientes%20de%20laborat%C3%B3rio.md) · Reproduza uma regressão de latência com k6. **21 testes.**
+- [6. Dez viagens para buscar cinco produtos](06%20-%20Dez%20viagens%20para%20buscar%20cinco%20produtos.md) · Localize a espera e compare o processamento em lote. **23 testes.**
+- [7. Uma vaga no pool](07%20-%20Uma%20vaga%20no%20pool.md) · Investigue filas, cancelamento e alocações. **26 testes.**
+
+## Parte III · O preço de responder depressa
+
+- [8. Rápida e com o preço de ontem](08%20-%20R%C3%A1pida%20e%20com%20o%20pre%C3%A7o%20de%20ontem.md) · Separe cache frio, quente e desatualizado com HybridCache. **30 testes.**
+- [9. Um Redis e duas memórias](09%20-%20Um%20Redis%20e%20duas%20mem%C3%B3rias.md) · Reproduza a divergência entre duas instâncias usando Redis. **32 testes.**
+- [10. Uma API viva pode estar indisponível](10%20-%20Uma%20API%20viva%20pode%20estar%20indispon%C3%ADvel.md) · Teste prontidão, vivacidade e limites de concorrência. **35 testes.**
+
+## Parte IV · O plantão de Bia
+
+- [11. A prova em uma rede isolada](11%20-%20A%20prova%20em%20uma%20rede%20isolada.md) · Publique a imagem Release em um laboratório descartável. **39 testes.**
+- [12. Voltar sem perder a coluna](12%20-%20Voltar%20sem%20perder%20a%20coluna.md) · Faça uma migração compatível, recue e valide a correção. **41 testes.**
+- [13. O preço que sobreviveu à restauração](13%20-%20O%20pre%C3%A7o%20que%20sobreviveu%20%C3%A0%20restaura%C3%A7%C3%A3o.md) · Restaure outro banco e conduza o plantão até a decisão final. **44 testes.**

@@ -1,0 +1,4 @@
+BEGIN;
+SET LOCAL lock_timeout = '2s';
+ALTER TABLE produto ADD COLUMN IF NOT EXISTS revisao int NOT NULL DEFAULT 1;
+COMMIT;

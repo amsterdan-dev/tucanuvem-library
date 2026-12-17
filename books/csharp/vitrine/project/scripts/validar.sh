@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /work
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+python3 scripts/etapas.py "$work"
+if (( $# )); then
+    [[ $# == 1 && $1 =~ ^(0[1-9]|1[0-3])$ ]] || exit 2
+    mkdir -p etapas
+    mkdir "etapas/$1"
+    cp -R "$work/$1/." "etapas/$1/"
+    echo "Etapa $1 em etapas/$1"
+    exit 0
+fi
+
+export DOTNET_CLI_UI_LANGUAGE=en
+negative() {
+    local name=$1 signal=$2 rc=0 trace="$work/negative"
+    dotnet test --project tests/Checks --filter-class "${name%%.*}" > "$trace" 2>&1 || rc=$?
+    if [[ $rc != 2 ]] || ! grep -Fq "failed $name" "$trace" || ! grep -Fq "$signal" "$trace"; then
+        echo "A alteração deveria ser detectada por $name"
+        grep -E '^failed |^  Assert\.|^  (Actual|Expected):|error [A-Z]+[0-9]+:' "$trace" || :
+        exit 1
+    fi
+    echo "Defeito confirmado por $name"
+}
+
+counts=(0 4 11 14 18 21 23 26 30 32 35 39 41 44)
+for key in {01..13}; do
+    cd "$work/$key"
+    echo "Capítulo $key"
+    sh -n m
+    ./m help >/dev/null
+    if [[ -f scripts/rede.sh ]]; then bash -n scripts/rede.sh; fi
+    total=${counts[10#$key]}
+    dotnet build tests/Checks -warnaserror -v:q
+    dotnet test --project tests/Checks --no-build --minimum-expected-tests "$total" |
+        tee "$work/result"
+    grep -Fxq "  total: $total" "$work/result"
+    grep -Fxq "  succeeded: $total" "$work/result"
+    echo "OK $key com $total casos"
+    case "$key" in
+        01)
+            sed -i 's/return Results.BadRequest()/return Results.Ok()/' src/Api/Program.cs
+            negative BuscaTests.RecusaLoja 'Expected: BadRequest' ;;
+        02)
+            sed -i 's/Ms < 250/Ms <= 250/' src/Api/Janela.cs
+            negative JanelaTests.JulgaResposta 'Assert.Equal() Failure' ;;
+        03)
+            sed -i 's/var resultado = "erro"/var resultado = "ok"/' src/Api/Sinais.cs
+            negative SinaisTests.MedeMesmoNaFalha 'Assert.Equal() Failure' ;;
+        04)
+            sed -i 's/LIMIT 5/LIMIT 4/' src/Api/Catalogo.cs
+            negative BancoTests.Recorte 'Assert.Equal() Failure' ;;
+        05)
+            sed -i 's/if (loja == 1)/if (loja == 2)/' src/Api/Estoque.cs
+            negative OfertaTests.ContaViagens 'Assert.Equal() Failure' ;;
+        06)
+            sed -i 's/if (lote)/if (!lote)/' src/Api/Estoque.cs
+            negative LoteTests.MesmosItens 'Assert.Equal() Failure' ;;
+        07)
+            sed -i 's/await fonte.OpenConnectionAsync(ct)/await fonte.OpenConnectionAsync(CancellationToken.None)/' src/Api/Catalogo.cs
+            negative RecursosTests.DesisteNaFila 'Assert.ThrowsAny() Failure' ;;
+        08)
+            sed -i 's/:busca:v1:{loja}/:busca:v1/' src/Api/Guardada.cs
+            negative CacheTests.LojasSeparadas 'Expected: 1002' ;;
+        09)
+            sed -i 's/o.InstanceName = "vitrine:";/o.InstanceName = Guid.NewGuid().ToString();/' src/Api/Compartilhar.cs
+            negative RedisTests.DuasMemorias 'Assert.Equal() Failure' ;;
+        10)
+            sed -i 's/RejectionStatusCode = 429/RejectionStatusCode = 503/' src/Api/Program.cs
+            negative OperacaoTests.RecusaExcesso 'Expected: TooManyRequests' ;;
+        11)
+            sed -i 's/("local" or "redis" or "off")/("local" or "redis" or "off" or "redsi")/' src/Api/Program.cs
+            negative PerfilTests.FalhaAoIniciar 'Assert.Throws() Failure' ;;
+        12)
+            sed -i 's/edicao.Colunas/new Edicao(false).Colunas/' src/Api/Prontidao.cs
+            negative EdicaoTests.SemMigracao 'Expected: ServiceUnavailable' ;;
+        13)
+            sed -i 's/itens.SequenceEqual/itens.OrderBy(p => p.Codigo).SequenceEqual/' src/Api/Conferencia.cs
+            negative ConferenciaTests.DetectaDano 'Assert.False() Failure' ;;
+    esac
+done
+echo 'Treze etapas reconstruídas e treze defeitos detectados.'
