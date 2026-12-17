@@ -1,0 +1,16 @@
+name: cotador
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      LedgerPath: /state/student/cotador.db
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${COTADOR_PORT:-5550}:5550"
+volumes:
+  perfil:

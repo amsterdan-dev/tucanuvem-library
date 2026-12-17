@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Freight/Freight.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
+  <Project Path="src/Desk/Desk.csproj" />
+</Solution>

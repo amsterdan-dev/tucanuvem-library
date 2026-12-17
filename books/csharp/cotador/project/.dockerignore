@@ -1,0 +1,11 @@
+**
+!global.json
+!src/
+src/**
+!src/Freight/
+!src/Desk/
+src/*/**
+!src/Freight/*.csproj
+!src/Freight/*.cs
+!src/Desk/*.csproj
+!src/Desk/*.cs
