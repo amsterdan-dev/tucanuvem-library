@@ -187,11 +187,23 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
 3. Abra [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml) e escolha a execução do seu commit. Confira se **Publicar no R2 privado** executou **Sincronizar objetos e ativar o catálogo** com sucesso. Se a publicação aparecer como `skipped`, a execução não atualizou a biblioteca.
 4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://go-margem.vercel.app), entre e confira a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
 
+### Quando a publicação é pulada
+
+O [filtro do workflow](.github/precisa-publicar.sh) compara o início e o fim de cada push na `main`. **Ler e validar todas as edições** continua executando. **Publicar no R2 privado** fica como `skipped` se não houver diferenças ou se todas estiverem nos caminhos abaixo.
+
+- Arquivos `.md` ou `.mdx` na raiz, incluindo `README.md`, e os nomes `README`, `README.txt`, `README.rst` e `README.adoc`.
+- Qualquer arquivo em `docs/` na raiz, inclusive imagens.
+- Arquivos `.md` ou `.mdx` em `.github/`.
+
+Arquivos Markdown em `books/` fazem parte do acervo. Se o push também alterar um capítulo, um sumário ou qualquer outro arquivo fora dessa lista, o workflow mantém a publicação após a validação. Mover um capítulo para `docs/` conta como remoção do capítulo.
+
+Se um push de documentação chegar enquanto uma publicação anterior está em andamento, essa publicação pode concluir. Se uma publicação anterior falhou, use **Run workflow** na `main` para tentar novamente. A execução manual sempre permite a publicação após a validação.
+
 ### Interpretar o resultado
 
 - `id` identifica o catálogo pelo SHA-256. `uploaded` conta os objetos de conteúdo enviados e exclui o catálogo e o apontador.
 - `changed: true` indica que a versão ativa mudou. Alterar apenas metadados pode atualizar o catálogo com zero objetos de conteúdo enviados.
-- `changed: false` e `uploaded: 0` indicam que o catálogo já era idêntico. É o resultado esperado ao mudar apenas o README ou `project/`. Se você esperava ver um capítulo novo, confira se ele entrou no commit e está diretamente na pasta do idioma.
+- `changed: false` e `uploaded: 0` indicam que o catálogo já era idêntico. É o resultado esperado ao mudar apenas `project/` ou repetir a publicação do mesmo acervo. Se você esperava ver um capítulo novo, confira se ele entrou no commit e está diretamente na pasta do idioma.
 - Se a publicação falhar, confira a etapa e o commit mais recente da `main`. Corrija o problema e publique a revisão atual. Para reprocessá-la sem outro commit, use **Run workflow** na `main` ou `gh workflow run acervo.yml --ref main` com o GitHub CLI autenticado.
 
 ## Manutenção e privacidade
