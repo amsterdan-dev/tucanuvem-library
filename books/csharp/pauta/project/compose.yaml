@@ -1,0 +1,15 @@
+name: pauta
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    volumes:
+      - .:/work
+      - dev-home:/state
+    ports:
+      - "127.0.0.1:${PAUTA_HTTP_PORT:-5094}:5094"
+volumes:
+  dev-home:

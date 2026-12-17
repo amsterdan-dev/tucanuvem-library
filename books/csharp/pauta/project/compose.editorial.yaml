@@ -1,0 +1,10 @@
+services:
+  livro:
+    build: ./dev
+    init: true
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    volumes:
+      - .:/work:ro
+      - ../pt-br:/pt-br:ro
+    command: ["bash", "scripts/validar-etapas.sh"]

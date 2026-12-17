@@ -1,0 +1,64 @@
+#!/bin/sh
+set -eu
+CDPATH= cd "$(dirname "$0")"
+
+dev() {
+    if [ -t 0 ] && [ -t 1 ]; then
+        docker compose exec dev "$@"
+    else
+        docker compose exec -T dev "$@"
+    fi
+}
+
+sem_argumentos() {
+    if [ "$#" -ne 0 ]; then
+        echo "Argumento inesperado. Consulte ./m help" >&2
+        exit 2
+    fi
+}
+
+acao=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+case "$acao" in
+    up)     sem_argumentos "$@"; docker compose up -d --build --wait ;;
+    down)   sem_argumentos "$@"; docker compose down ;;
+    shell)  sem_argumentos "$@"; dev bash ;;
+    dotnet) dev dotnet "$@" ;;
+    build)  dev dotnet build src/Pauta.Api "$@" ;;
+    run)    sem_argumentos "$@"
+            dev dotnet run --project src/Pauta.Api --no-launch-profile -- --urls http://0.0.0.0:5094 ;;
+    watch)  sem_argumentos "$@"
+            dev dotnet watch --project src/Pauta.Api run --no-launch-profile -- --urls http://0.0.0.0:5094 ;;
+    mvc)    sem_argumentos "$@"
+            dev dotnet run --project src/Pauta.Api --no-launch-profile -- --urls http://0.0.0.0:5094 --Pauta:Host=mvc ;;
+    test)
+        if [ "${1:-}" = integration ]; then
+            shift
+            sem_argumentos "$@"
+            PAUTA_PG_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+            export PAUTA_PG_PASSWORD
+            pg() {
+                docker compose -p "pauta-ensaio-$$" -f compose.pg.yaml "$@"
+            }
+            trap 'pg down --volumes --rmi local' 0
+            pg up --build --abort-on-container-exit --exit-code-from testes
+        else
+            sem_argumentos "$@"
+            dev bash scripts/contrato.sh
+        fi
+        ;;
+    help|-h|--help)
+        cat <<'HELP'
+Uso: ./m comando [argumentos]
+  up | down | shell     Iniciar, encerrar ou abrir o Bash
+  dotnet [argumentos]   Executar qualquer comando do SDK
+  build [opções]        Compilar a API
+  run                   Iniciar a API na porta interna 5094
+  watch                 Acompanhar alterações na API
+  mvc                   Executar a variante com controllers
+  test                  Testar as duas formas de expor a API
+  test integration      Disputar uma edição em duas APIs com PostgreSQL
+HELP
+        ;;
+    *) echo "Comando desconhecido: $acao. Consulte ./m help" >&2; exit 2 ;;
+esac

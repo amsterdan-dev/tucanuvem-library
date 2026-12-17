@@ -1,0 +1,41 @@
+x-api: &api
+  build: .
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment: &env
+    ASPNETCORE_ENVIRONMENT: Production
+    ASPNETCORE_HTTP_PORTS: 8080
+    ConnectionStrings__Pauta: Host=postgres;Database=pauta;Username=pauta;Password=${PAUTA_PG_PASSWORD:?Gere a senha do ensaio}
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: pauta
+      POSTGRES_USER: pauta
+      POSTGRES_PASSWORD: ${PAUTA_PG_PASSWORD:?Gere a senha do ensaio}
+    volumes:
+      - db:/var/lib/postgresql
+      - ./sql/001.sql:/docker-entrypoint-initdb.d/001.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pauta", "-d", "pauta"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  minimal:
+    <<: *api
+  mvc:
+    <<: *api
+    environment:
+      <<: *env
+      Pauta__Host: mvc
+  testes:
+    build: ./dev
+    init: true
+    depends_on: [minimal, mvc]
+    volumes:
+      - ./scripts:/work/scripts:ro
+    command: ["bash", "scripts/dupla.sh"]
+volumes:
+  db:

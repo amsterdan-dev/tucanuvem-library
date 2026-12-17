@@ -1,0 +1,9 @@
+bin/
+obj/
+.env
+.env.*
+*.key
+*.pfx
+*.log
+__pycache__/
+/etapas/
