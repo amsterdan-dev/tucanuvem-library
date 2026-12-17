@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      publish: ${{ steps.changes.outputs.publish }}
       shop: ${{ steps.changes.outputs.shop }}
       meetings: ${{ steps.changes.outputs.meetings }}
     steps:
@@ -39,6 +40,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           ALL: ${{ inputs.projects }}
         run: |
+          publish=$(bash .github/precisa-publicar.sh "$BASE" HEAD)
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          if [[ "$publish" == false ]]; then
+            echo "Sem mudanças fora da documentação. Publicação no R2 dispensada."
+          fi
           changed() {
             if [[ "$ALL" == true ]]; then echo true
             elif [[ -z "$BASE" ]]; then echo false
@@ -111,6 +117,7 @@ jobs:
     needs: [validar, loja, encontros]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      needs.validar.outputs.publish == 'true' &&
       vars.R2_BUCKET != '' && needs.validar.result == 'success' &&
       (needs.loja.result == 'success' || needs.loja.result == 'skipped') &&
       (needs.encontros.result == 'success' || needs.encontros.result == 'skipped')
@@ -123,6 +130,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: acervo
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -137,10 +145,21 @@ jobs:
           package-manager-cache: false
       - working-directory: leitor
         run: npm ci --ignore-scripts
-      - name: Conferir o último commit da main
+      - name: Conferir alterações posteriores na main
+        working-directory: acervo
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            # Um push só de documentação não terá outro job de publicação.
+            if ! git cat-file -e "$latest^{commit}" 2>/dev/null; then
+              git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "$latest"
+            fi
+            git merge-base --is-ancestor "$GITHUB_SHA" "$latest"
+            pending=$(bash .github/precisa-publicar.sh "$GITHUB_SHA" "$latest")
+            test "$pending" = false
+          fi
       - name: Sincronizar objetos e ativar o catálogo
         working-directory: leitor
         env:
