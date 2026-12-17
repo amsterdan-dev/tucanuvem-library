@@ -33,7 +33,6 @@ margem-library/
 │   └── workflows/acervo.yml       valida, testa projetos e sincroniza o R2
 └── books/
     └── <categoria>/
-        ├── Ordem de leitura.md    prioridade dos livros na categoria
         └── <pasta-do-livro>/
             ├── book.json          identidade compartilhada pelas traduções
             ├── pt-br/             português
@@ -54,7 +53,8 @@ margem-library/
 - Cada subpasta de livro precisa de `book.json` e ao menos uma edição em `pt-br/` ou `en/`. Use UTF-8 e respeite maiúsculas, espaços e acentos. Categorias e idiomas desconhecidos podem ser ignorados silenciosamente. Acrescentar suporte requer primeiro um leitor compatível.
 - **Identidade.** Exemplo válido de `book.json` em uma linha — `{"name":"Filas em Go","edition":"1ª edição","publication":"2026"}`. Use a data real em `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. Os três campos formam o identificador da URL. Evite duplicatas após normalizar caixa, acentos e pontuação. Uma nova edição bibliográfica ganha outra pasta. Traduções da mesma edição compartilham os metadados.
 - **Ficha.** O primeiro título `#` do sumário e uma linha como `- **Autora:** Ana Silva` alimentam o cartão. A preferência é pelo sumário em português. Preserve a autoria, o ISBN e as referências existentes. A capa usa `imagens/capa.webp`. Com capas nos dois idiomas, a última processada pelo indexador prevalece.
-- **Ordem.** Em `Ordem de leitura.md`, siga o padrão da categoria, como `[Filas em Go](filas-em-go/pt-br/Sum%C3%A1rio.md)`. A primeira referência à pasta define a prioridade. Livros sem essa referência ficam no fim do catálogo. Em cada idioma, inclusive inglês, use o nome exato `Sumário.md` e pelo menos mais um `.md` diretamente nessa pasta. O sumário vem primeiro, depois aberturas como `00 - Introdução.md`, capítulos citados na ordem dos links e demais Markdown por nome.
+- **Catálogo.** O indexador encontra os livros pelas pastas e os ordena automaticamente pelo título exibido, inclusive nos filtros por categoria. Não crie listas manuais para cadastrar livros.
+- **Capítulos.** Em cada idioma, inclusive inglês, use o nome exato `Sumário.md` e pelo menos mais um `.md` diretamente nessa pasta. O sumário vem primeiro, depois aberturas como `00 - Introdução.md`, capítulos citados na ordem dos links e demais Markdown por nome.
 - **Links.** Use nomes normais no disco e destinos relativos codificados no Markdown, como `[Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)`. O rótulo aparece na navegação. O nome do arquivo gera o identificador do capítulo. O título de seção afeta a âncora. Evite colisões com outros capítulos e com `sumario`.
 - **Visibilidade.** Todo `.md` diretamente na pasta de idioma e todo recurso aceito podem chegar ao leitor mesmo sem link no sumário. Deixe rascunhos, cópias antigas e arquivos auxiliares fora das pastas publicáveis. Não crie links simbólicos.
 
@@ -62,12 +62,12 @@ margem-library/
 
 | Pedido | Procedimento | Resultado a conferir |
 | --- | --- | --- |
-| [Adicionar](README.md#adicionar-um-livro) | Crie uma pasta inédita dentro da categoria, o JSON, o idioma, o sumário e um capítulo. Insira a entrada na ordem da categoria. Selecione também os recursos novos. | Título, autoria, categoria, idioma, capa, sumário, primeiro capítulo e volta. |
-| [Atualizar](README.md#atualizar-um-livro) | Edite só a edição solicitada. Mantenha o estilo, os blocos de código, as notas, os links e os nomes estáveis. Para reordenar, ajuste os links do sumário. | Diff pequeno, texto correto, navegação anterior e próxima, referências e âncoras. |
-| Traduzir | Crie o idioma irmão, mantenha o JSON compartilhado e confira a ordem da categoria. Preserve os identificadores dos capítulos quando possível. | A mudança de idioma abre o mesmo identificador quando ele existe. Caso contrário abre o outro sumário. |
+| [Adicionar](README.md#adicionar-um-livro) | Crie uma pasta inédita dentro da categoria, o JSON, o idioma, o sumário e um capítulo. Selecione também os recursos novos. | Título, autoria, categoria, idioma, capa, sumário, primeiro capítulo e volta. |
+| [Atualizar](README.md#atualizar-um-livro) | Edite só a edição solicitada. Mantenha o estilo, os blocos de código, as notas, os links e os nomes estáveis. Para reordenar capítulos, ajuste os links do sumário. | Diff pequeno, texto correto, navegação anterior e próxima, referências e âncoras. |
+| Traduzir | Crie a pasta do outro idioma ao lado da edição existente e mantenha o JSON compartilhado. Preserve os identificadores dos capítulos quando possível. | A mudança de idioma abre o mesmo identificador quando ele existe. Caso contrário abre o outro sumário. |
 | Trocar figura ou capa | Use `imagens/` com GIF, PNG, JPG, JPEG ou WebP reais. Comece o nome por letra ou número ASCII e use apenas letras ASCII, números, ponto, hífen ou sublinhado. | Confira o tipo real e abra a imagem. Exemplo de referência, `![Fluxo](imagens/fluxo-01.png)`. |
 | Oferecer download | Em `arquivos/` use nomes como `exemplo-01.tar.gz`, com letras minúsculas ASCII, números e hífens, começando por letra ou número. Revise o pacote com `tar -tvzf` antes de incluí-lo. | Sem caminhos absolutos, travessia por `..`, links perigosos, chaves, `.env`, `.git` ou dados pessoais. Teste o download. |
-| Renomear ou retirar | Confira o escopo e os links de entrada antes. Procure o nome original e o codificado com `git grep -n -F`. Ajuste os links, sumário e ordem afetados. | Sem referências quebradas. Remover o link sozinho deixa o arquivo acessível. Preserve favoritos quando possível. |
+| Renomear ou retirar | Confira o escopo e os links de entrada antes. Procure o nome original e o codificado com `git grep -n -F`. Ajuste os links e sumários afetados. | Sem referências quebradas. Remover o link sozinho deixa o arquivo acessível. Preserve favoritos quando possível. |
 | Alterar o site, login ou formato | O código fica no [repositório do leitor](https://github.com/caranguejo-mg/books). Não crie uma cópia aqui. Consulte a seção 6 para mudanças nos dois repositórios. | Leitor compatível antes de publicar conteúdo que exija o novo formato. |
 
 Em `imagens/` e `arquivos/` não use subpastas ou arquivos ocultos. Um pacote é independente de `project/`. Não compacte o projeto inteiro automaticamente.
@@ -97,7 +97,7 @@ git diff --cached --stat
 git diff --cached --exit-code "$boa" -- "$arquivo"
 ```
 
-Para recuperar o livro, selecione explicitamente `book.json` e as pastas dos idiomas desejados. Preserve `project/` e traduções fora do pedido. Se necessário, recupere apenas a entrada do livro na ordem da categoria. Para desfazer um commit comum **inteiramente** indesejado, examine `git show --stat SHA_RUIM` e use `git revert --no-commit SHA_RUIM`. Em conflito, preserve trabalho alheio e resolva antes de enviar. Veja [os dois procedimentos](README.md#restaurar-um-livro). A restauração passa pela mesma validação e publicação de uma edição.
+Para recuperar o livro, selecione explicitamente `book.json` e as pastas dos idiomas desejados. Preserve `project/` e traduções fora do pedido. Para desfazer um commit comum **inteiramente** indesejado, examine `git show --stat SHA_RUIM` e use `git revert --no-commit SHA_RUIM`. Em conflito, preserve trabalho alheio e resolva antes de enviar. Veja [os dois procedimentos](README.md#restaurar-um-livro). A restauração passa pela mesma validação e publicação de uma edição.
 
 ## 4. Validar mesmo com apenas este repositório
 
@@ -118,7 +118,6 @@ const meta = JSON.parse(ler('../book.json'))
 assert.ok(typeof meta.name === 'string' && meta.name.trim(), 'Falta o nome do livro')
 assert.match(meta.edition, /^\d+ª edição$/)
 assert.match(meta.publication, /^\d{4}(-\d{2}){0,2}$/)
-assert.ok(ler('../../Ordem de leitura.md').trim(), 'Ordem vazia')
 assert.ok(ler('Sumário.md').trim(), 'Sumário vazio')
 const itens = readdirSync(pasta, { withFileTypes: true })
 assert.ok(!itens.some(item => item.isSymbolicLink()), 'Link simbólico na edição')
@@ -128,7 +127,7 @@ console.log(pasta, textos.length, 'páginas incluindo o sumário')
 JS
 ```
 
-Confira também a entrada na ordem, os links e arquivos afetados e os destinos após decodificar espaços e acentos. Uma contagem correta não prova que o site abre os capítulos. Para documentação isolada confira caminhos, links e se o filtro reconhece o commit. Em todos os casos revise os arquivos selecionados.
+Confira também os arquivos afetados e os destinos dos links após decodificar espaços e acentos. Uma contagem correta não prova que o site abre os capítulos. Para documentação isolada confira caminhos, links e se o filtro reconhece o commit. Em todos os casos revise os arquivos selecionados.
 
 ```sh
 git status -sb
@@ -198,7 +197,7 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 1. Use `git add --` com os caminhos exatos da tarefa. Confira `git diff --cached --stat`, `git diff --cached --check` e o diff selecionado em ambiente privado. Preserve arquivos alheios e evite `git add .`. Não envie segredos, dependências ou resultados de testes.
 2. Faça commit e envio conforme o escopo do pedido. Uma solicitação de revisão não autoriza publicar um teste temporário. Para publicação autorizada na `main`, confirme branch, remoto, commits pendentes e validação. Use `git push origin main` sem forçar. Identifique a execução pelo SHA, por exemplo após o push da `main` com `gh run list -R caranguejo-mg/margem-library -w acervo.yml -e push --commit "$(git rev-parse HEAD)" -L 3`.
 3. Em [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml), confira **Ler e validar todas as edições** e os testes aplicáveis. Para documentação, confirme a mensagem de dispensa e o job pulado. Para conteúdo, confira **Publicar no R2 privado → Sincronizar objetos e ativar o catálogo**.
-4. `changed: true` indica catálogo ativado. `uploaded` conta objetos de conteúdo enviados, podendo ser zero após mudança de metadados. `changed: false` indica catálogo idêntico. `skipped` indica que o job não rodou. Se esperava uma alteração, confira o commit, a pasta, o idioma, a ordem e os arquivos selecionados.
+4. `changed: true` indica catálogo ativado. `uploaded` conta objetos de conteúdo enviados, podendo ser zero após mudança de metadados. `changed: false` indica catálogo idêntico. `skipped` indica que o job não rodou. Se esperava uma alteração, confira o commit, a pasta, o idioma e os arquivos selecionados.
 5. Após publicar, aguarde cerca de 15 segundos e recarregue a página exata com sessão válida. O servidor verifica o catálogo na primeira requisição após esse intervalo. Confira capítulo e recursos afetados. Uma execução verde sozinha não comprova o resultado visual.
 6. Informe o que mudou, os testes executados e qualquer limitação de acesso. Se houve envio, inclua commit, link da execução e resultado da publicação. Se não verificou a página autenticada, declare isso. Para afirmar que não houve deploy, confira também o histórico da Vercel no intervalo.
 

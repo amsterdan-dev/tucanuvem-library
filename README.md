@@ -36,6 +36,8 @@ git pull --ff-only origin main
 
 O leitor reconhece [Go](books/go/), [C# e .NET](books/csharp/), [Arquitetura](books/architecture/), [Infraestrutura](books/infrastructure/), [IA](books/ai/) e [Banco de Dados](books/databases/). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e atualize a revisão fixa](https://github.com/caranguejo-mg/books/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
 
+O catálogo encontra os livros pelas pastas e os exibe automaticamente em ordem alfabética pelo título. Basta criar os arquivos do livro na categoria correta.
+
 O exemplo fictício **Filas em Go** usa uma pasta curta, sem espaços. Substitua os nomes pelos do livro que você vai cadastrar.
 
 ```sh
@@ -58,7 +60,7 @@ Use o formato `1ª edição`, `2ª edição` etc. A data aceita `AAAA`, `AAAA-MM
 
 ### 3. Escreva o sumário e o primeiro capítulo
 
-Cada pasta de idioma precisa de um arquivo chamado exatamente `Sumário.md`, inclusive em `en/`, e de pelo menos um outro arquivo `.md`. Coloque os capítulos diretamente na pasta do idioma. O sumário deve conter links relativos para os capítulos na ordem de leitura.
+Cada pasta de idioma precisa de um arquivo chamado exatamente `Sumário.md`, inclusive em `en/`, e de pelo menos um outro arquivo `.md`. Coloque os capítulos diretamente na pasta do idioma. O sumário deve conter links relativos para os capítulos na sequência desejada.
 
 Em `pt-br/Sumário.md`, use o título do livro como primeiro título de nível 1. Nos destinos dos links, escreva `%20` para cada espaço e `%C3%A1` para `á`.
 
@@ -82,15 +84,7 @@ Neste capítulo, vamos ler uma mensagem da fila e confirmar o processamento.
 
 Todo `.md` na pasta do idioma entra no catálogo, mesmo sem link no sumário. Guarde rascunhos fora dela. Ao adicionar uma tradução, crie `en/` ou `pt-br/` ao lado do outro idioma. Se os identificadores dos capítulos coincidirem, a troca de idioma abre o mesmo capítulo. Caso contrário, abre o sumário da outra edição.
 
-### 4. Inclua o livro na ordem da categoria
-
-Em [`books/go/Ordem de leitura.md`](books/go/Ordem%20de%20leitura.md), insira o link na posição desejada. O caminho começa na pasta do livro. A primeira referência à pasta define a prioridade. Um livro sem entrada continua disponível e aparece depois dos livros com prioridade.
-
-```markdown
-- [Filas em Go](filas-em-go/pt-br/Sum%C3%A1rio.md)
-```
-
-### 5. Acrescente os recursos opcionais
+### 4. Acrescente os recursos opcionais
 
 | Caminho dentro do livro | Como usar |
 | --- | --- |
@@ -106,8 +100,7 @@ Selecione os arquivos do exemplo e siga para [Validar e publicar](#validar-e-pub
 ```sh
 git add -- books/go/filas-em-go/book.json \
   'books/go/filas-em-go/pt-br/Sumário.md' \
-  'books/go/filas-em-go/pt-br/01 - Primeiro consumidor.md' \
-  'books/go/Ordem de leitura.md'
+  'books/go/filas-em-go/pt-br/01 - Primeiro consumidor.md'
 ```
 
 ## Atualizar um livro
@@ -156,7 +149,7 @@ git restore --source=SHA_DA_VERSAO_BOA --staged --worktree -- "$arquivo"
 git diff --cached --exit-code SHA_DA_VERSAO_BOA -- "$arquivo"
 ```
 
-Para restaurar todo o conteúdo de leitura do MyMeetings, que tem apenas a edição em português, use estes caminhos no lugar do arquivo individual. Isso preserva `project/`. Em um livro bilíngue, inclua também a pasta `en/`. Se o livro tinha sido removido, recoloque o link em `Ordem de leitura.md` e selecione essa alteração com `git add`.
+Para restaurar todo o conteúdo de leitura do MyMeetings, que tem apenas a edição em português, use estes caminhos no lugar do arquivo individual. Isso preserva `project/`. Em um livro bilíngue, inclua também a pasta `en/`.
 
 ```sh
 git diff --stat HEAD SHA_DA_VERSAO_BOA -- books/csharp/mymeetings/book.json books/csharp/mymeetings/pt-br/
@@ -178,7 +171,7 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    npm --prefix ../books run check
    ```
 
-   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../books run dev` e abra [a Margem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, a ordem, os metadados ou o sumário.
+   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../books run dev` e abra [a Margem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, os metadados ou o sumário.
 
 2. Com os testes aprovados, adapte a mensagem à operação e envie a mudança. Prefira um commit por alteração que possa precisar de reversão independente.
 
