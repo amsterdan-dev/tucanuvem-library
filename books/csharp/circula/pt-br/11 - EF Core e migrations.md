@@ -14,15 +14,18 @@ Em um escopo HTTP, os dois adaptadores usam o mesmo contexto scoped. Um contexto
 
 ## Dependências e mapeamento
 
-Na raiz, rode os comandos abaixo. Os comandos `dotnet tool` mantêm a versão de `dotnet-ef` no manifesto da solução. EF Core e o provider usam a série 10. A referência direta a Relational mantém o runtime do EF Core no mesmo patch usado pela ferramenta de migrations. A dependência Design está no projeto de inicialização porque é ele que a ferramenta executa para descobrir a configuração.
+Na máquina, reabra `docker compose exec dev bash` depois da mudança do Compose. Na raiz `/work`, rode os comandos abaixo. Os comandos `dotnet tool` mantêm a versão de `dotnet-ef` no manifesto da solução. EF Core e o provider usam a série 10. A referência direta a Relational mantém o runtime do EF Core no mesmo patch usado pela ferramenta de migrations. A dependência Design está no projeto de inicialização porque é ele que a ferramenta executa para descobrir a configuração.
 
 ```bash
+# dev A
 dotnet add src/Circula.Infrastructure package Npgsql.EntityFrameworkCore.PostgreSQL --version 10.0.4
 dotnet add src/Circula.Infrastructure package Microsoft.EntityFrameworkCore.Relational --version 10.0.16
 dotnet add src/Circula.Api package Microsoft.EntityFrameworkCore.Design --version 10.0.16
 dotnet new tool-manifest
 dotnet tool install dotnet-ef --version 10.0.16
 ```
+
+Consegue traduzir a primeira linha para a máquina sem criar outra opção no script? Ela fica `./m dotnet add src/Circula.Infrastructure package Npgsql.EntityFrameworkCore.PostgreSQL --version 10.0.4`. Confira no editor qual `.csproj` recebeu a dependência. Se o pacote já está lá, prossiga.
 
 **Arquivo `src/Circula.Infrastructure/CirculaDb.cs`**
 
@@ -100,7 +103,7 @@ public sealed class PostgresBookStore(CirculaDb db) : IBookStore
 
 ## Encaminhe as decisões de empréstimo ao banco
 
-Compare os dois adaptadores. O catálogo cadastra um exemplar com `SaveChangesAsync`. Empréstimos ainda precisa distinguir ausência do exemplar e disputa por uma retirada ativa. A consulta de existência ajuda a dar a resposta `404`. A exclusividade é verificada no INSERT pelo índice parcial. O caminho de devolução usa uma única instrução condicional que permite observar quantas linhas mudaram.
+Compare os dois adaptadores. O catálogo cadastra um exemplar com `SaveChangesAsync`. O adaptador de empréstimos também precisa distinguir a ausência do exemplar de uma disputa por uma retirada ativa. A consulta de existência ajuda a dar a resposta `404`. A exclusividade é verificada no INSERT pelo índice parcial. O caminho de devolução usa uma única instrução condicional que permite observar quantas linhas mudaram.
 
 **Arquivo `src/Circula.Infrastructure/Circulation/PostgresLoanStore.cs`**
 
@@ -181,6 +184,7 @@ var connection = builder.Configuration.GetConnectionString("Circula")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:Circula.");
 
 builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<CirculaDb>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IBookStore, PostgresBookStore>();
@@ -191,32 +195,80 @@ builder.Services.AddScoped<CirculationUseCases>();
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.MapCatalog();
+app.MapCatalog(secure: false);
 app.Run();
 ```
 
-Use o terminal da raiz da solução. Variáveis exportadas chegam aos processos filhos, então qualquer outro terminal usado para iniciar o servidor precisa da mesma configuração.
+A partir deste capítulo, `ConnectionStrings__Circula` vem do serviço `dev` e usa `postgres` como host. O endereço `127.0.0.1` aqui levaria de volta ao próprio container de desenvolvimento. Em uma pasta que você construiu passo a passo, gere a primeira migration abaixo. Se estiver usando o projeto pronto, pule os dois comandos `migrations add` e a edição do índice. Os arquivos já estão na solução.
 
 ```bash
-export ConnectionStrings__Circula='Host=127.0.0.1;Port=55432;Database=circula;Username=circula;Password=circula_local'
+# dev A
 dotnet ef migrations add InitialCreate --project src/Circula.Infrastructure --startup-project src/Circula.Api --output-dir Migrations
 dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
 dotnet ef migrations list --project src/Circula.Infrastructure --startup-project src/Circula.Api
 dotnet test Circula.slnx
 ```
 
+### Qual projeto o EF usa?
+
+O EF precisa localizar as migrations e construir a aplicação para obter a configuração. `--project` aponta para o projeto que recebe os arquivos. `--startup-project` escolhe o host que registra o contexto. Confira o histórico mais uma vez, agora a partir da máquina.
+
+```bash
+# Máquina
+docker compose exec dev dotnet ef migrations list --project src/Circula.Infrastructure --startup-project src/Circula.Api
+```
+
+Esses dois caminhos se repetem na criação, na aplicação e na consulta. Deixe a operação livre e acrescente os caminhos uma vez.
+
+**Acrescente em `m`**
+
+```sh
+    ef)     dev dotnet ef "$@" --project src/Circula.Infrastructure \
+                --startup-project src/Circula.Api ;;
+```
+
+**Ajuda de `m`**
+
+```text
+  ef [argumentos]         Usar o EF com Infrastructure e a API
+```
+
+Rode `./m ef migrations list` na máquina e compare os nomes. Na próxima vez que precisar aplicar o esquema, use `./m ef database update`. Para experimentar outro host ou passar opções à aplicação depois de `--`, use `./m dotnet ef` com os argumentos completos. Se já gerou `InitialCreate`, prossiga sem criá-la de novo.
+
 ### Observe a primeira migration e a linha gravada
+
+Em um banco vazio, o primeiro `database update` pode registrar um erro ao consultar `__EFMigrationsHistory` antes de criar essa tabela. Confira o resultado completo. Neste laboratório, a execução prossegue com `Applying migration` e `Done.`. Exija que o comando termine com sucesso e que `migrations list` mostre `InitialCreate` aplicada. Se parar no erro, confira a porta, o banco e as permissões antes de continuar.
+
+No projeto de referência, restaure a ferramenta com `dotnet tool restore` e execute a linha `dotnet ef database update` do bloco acima. O serviço `dev` já fornece o ambiente `Development`. Para observar uma mudança por vez, construa a versão deste capítulo em outra pasta e use um banco separado.
 
 A primeira execução gera a migration e o snapshot em `src/Circula.Infrastructure/Migrations`. Revise os arquivos gerados e adicione-os ao Git do projeto do Circula. Repetir a construção em outro checkout com os arquivos preservados requer `dotnet tool restore` e `database update`. Use `migrations add` para criar uma mudança nova de schema. Aplicar a mesma migration duas vezes consulta o histórico e evita duplicar o trabalho. O host Web não migra o banco no startup. Em produção o deploy controla esse passo separadamente.
 
-Inicie o servidor pelo capítulo 8 e cadastre um exemplar como no capítulo 9B. Antes de emprestar, observe a linha que a API acabou de inserir.
+Em **dev A**, inicie a API.
 
 ```bash
+# dev A
+dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
+```
+
+No B, faça **um** cadastro e guarde o ID. Se repetir esse POST depois de reiniciar, criará outro exemplar e perderá a oportunidade de testar a persistência do primeiro.
+
+```bash
+# dev B
+BASE=http://127.0.0.1:5086
+BOOK_ID=$(curl -fsS -H 'Content-Type: application/json' \
+  -d '{"title":"O mapa da lua"}' "$BASE/books" | jq -er '.id')
+curl -i "$BASE/books/$BOOK_ID"
+```
+
+Antes de emprestar, observe a linha que a API acabou de inserir.
+
+```bash
+# Máquina
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
   -c 'SELECT id, title FROM books ORDER BY id'
 ```
 
-Compare o ID e o título com o JSON do cadastro. Reinicie a API, repita o GET com o mesmo ID e confira que a linha continua disponível. Agora refaça o empréstimo e a devolução do capítulo 9B com o banco em uso.
+Compare o ID e o título com o JSON. Reinicie apenas o processo A. Em B, repita `curl -i "$BASE/books/$BOOK_ID"` e confira o `200`. No capítulo 9B, a mesma experiência terminou em `404`. Agora refaça o empréstimo e a devolução do capítulo 9B com o banco em uso.
 
 ### Gere uma segunda migration sem apagar os dados
 
@@ -228,15 +280,31 @@ loan.HasIndex(item => item.BorrowedAt)
 ```
 
 ```bash
+# dev A
 dotnet ef migrations add IndexLoansByBorrowedAt \
   --project src/Circula.Infrastructure --startup-project src/Circula.Api --output-dir Migrations
 dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
 dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
+```
+
+Volte ao terminal da máquina para consultar o histórico.
+
+```bash
+# Máquina
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
   -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
   -c "SELECT indexname FROM pg_indexes WHERE tablename = 'loans' AND indexname = 'ix_loans_borrowed_at'" \
   -c 'SELECT count(*) AS exemplares FROM books'
 ```
+
+De volta a `dev`, confira se o modelo que vai para a próxima etapa corresponde ao snapshot.
+
+```bash
+# dev A
+dotnet ef migrations has-pending-model-changes --project src/Circula.Infrastructure --startup-project src/Circula.Api
+```
+
+Essa verificação compara o código ao snapshot. O histórico consultado no banco responde a outra pergunta, quais migrations foram aplicadas ali.
 
 A nova migration é gerada a partir da diferença entre o mapeamento atual e o snapshot anterior. Abra o método `Up` para encontrar a criação do índice e o `Down` para ver a remoção correspondente. A primeira atualização registra as alterações no histórico. A segunda consulta o histórico e não repete a criação. Confira as duas migrations, um único índice com esse nome e o exemplar preservado. Em uma tabela pequena, o planner ainda pode preferir uma leitura sequencial. O índice prepara um caminho alternativo, que o banco decide quando usar.
 

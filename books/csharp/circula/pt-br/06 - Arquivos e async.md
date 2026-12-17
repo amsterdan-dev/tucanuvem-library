@@ -11,6 +11,7 @@
 A bibliotecária recebe um arquivo UTF-8 com um título por linha. Em disco o arquivo tem bytes. O leitor aplica uma codificação para entregar texto. A cada linha, vamos aparar espaços e ignorar as vazias. Comece vendo a versão síncrona, na qual a chamada que lê a próxima linha ocupa a thread até conseguir completar.
 
 ```bash
+# dev
 printf 'O mapa da lua\n\nContos da biblioteca\n' > entrada.txt
 ```
 
@@ -46,10 +47,11 @@ catch (UnauthorizedAccessException error)
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/06-leitura.cs
 ```
 
-`ReadLine()` devolve `null` ao chegar ao fim. Uma linha em branco no meio é uma string vazia. O padrão `is { } line` verifica se o retorno tem valor e, se tiver, o guarda em `line`. O caminho relativo `entrada.txt` é resolvido a partir da pasta em que o processo roda. Por isso executamos o exemplo a partir da raiz.
+`ReadLine()` devolve `null` ao chegar ao fim. Uma linha em branco no meio é uma string vazia. O padrão `is { } line` verifica se o retorno tem valor e, se tiver, o guarda em `line`. Procure `entrada.txt` no editor. O arquivo criado pelo Bash aparece na pasta do computador porque `/work` está montada no container. O caminho relativo `entrada.txt` é resolvido a partir da pasta em que o processo roda. Por isso executamos o exemplo a partir da raiz.
 
 `using var reader` pede que o leitor seja descartado no fim do bloco, inclusive se a leitura lançar. O compilador usa uma construção equivalente a proteger a região de uso com `try/finally` para executar `Dispose` na saída. Descartar o objeto libera os recursos associados ao arquivo. Esse instante depende do escopo de uso, enquanto recuperar a memória gerenciada é uma tarefa do garbage collector. O livro também usa `using System.Text;`, que tem outro papel, o de importar nomes do namespace. [Instrução using](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/using)
 
@@ -83,6 +85,7 @@ static async Task<string> ReadTitleAsync(CancellationToken ct)
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/06-cancelamento.cs
 ```
 
@@ -97,7 +100,7 @@ A CLI recebe o caminho pelo argumento, converte cada linha aproveitável num `Bo
 ```csharp
 using Circula.Domain.Catalog;
 
-if (args.Length != 1)
+if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
 {
     Console.Error.WriteLine("Uso: Circula.Cli CAMINHO_DO_ARQUIVO");
     return 2;
@@ -127,6 +130,11 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
     Console.Error.WriteLine("Importação cancelada.");
     return 130;
 }
+catch (InvalidDataException error)
+{
+    Console.Error.WriteLine(error.Message);
+    return 2;
+}
 catch (IOException error)
 {
     Console.Error.WriteLine($"Falha de I/O: {error.Message}");
@@ -137,7 +145,6 @@ catch (UnauthorizedAccessException error)
     Console.Error.WriteLine($"Sem acesso ao arquivo: {error.Message}");
     return 1;
 }
-
 finally
 {
     Console.CancelKeyPress -= onInterrupt;
@@ -146,9 +153,17 @@ finally
 static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToken ct)
 {
     var books = new List<Book>();
+    int lineNumber = 0;
     await foreach (var line in File.ReadLinesAsync(path, ct))
     {
+        lineNumber++;
         var title = line.Trim();
+        if (title.Length > 200 || title.Contains('\0'))
+        {
+            throw new InvalidDataException(
+                $"Linha {lineNumber} inválida. Use até 200 unidades UTF-16 e remova caracteres nulos.");
+        }
+
         if (title.Length > 0)
         {
             books.Add(new Book(Guid.NewGuid(), title));
@@ -160,6 +175,7 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
 ```
 
 ```bash
+# dev
 printf 'O mapa da lua\n\nContos da biblioteca\n' > entrada.txt
 dotnet run --project src/Circula.Cli -- entrada.txt
 dotnet run --project src/Circula.Cli -- ausente.txt
@@ -173,8 +189,31 @@ O `catch` de I/O cobre, por exemplo, um arquivo que deixou de existir. O de aces
 
 `Task.Run` agenda trabalho na *thread pool*, útil quando há um motivo para deslocar trabalho de CPU. Aqui a API de arquivo já oferece I/O assíncrono. Esperar com `.Result` manteria uma thread presa durante a espera e mudaria a forma como algumas exceções chegam ao chamador. Vamos manter a sequência assíncrona com `await`.
 
+### Um caminho com espaços
+
+Crie no editor uma cópia de `entrada.txt` chamada `caixa de livros.txt`. Quantos argumentos a aplicação deve receber? Compare as duas chamadas.
+
+```bash
+# Máquina
+docker compose exec dev dotnet run --project src/Circula.Cli -- "caixa de livros.txt"
+./m cli "caixa de livros.txt"
+```
+
+As duas devem importar os mesmos dois títulos. As aspas no terminal agrupam as três palavras. Dentro do script, `"$@"` mantém esse caminho como um só argumento a cada passagem de função. Tire as aspas apenas na chamada e observe a validação de `args.Length`. Você consegue explicar por que o erro acontece antes de o programa procurar o arquivo?
+
 ## Exercício
 
-Acrescente o número da linha à mensagem de erro quando um título passar de 200 caracteres. Decida se a CLI deve ignorar aquela linha ou devolver um erro antes de imprimir o resultado de qualquer outra. Essa decisão aparece de outro modo na API, onde um erro de contrato tem resposta HTTP e uma falha inesperada fica nos logs.
+O arquivo tem um título válido, uma linha vazia e um título longo. A primeira linha aparecerá na saída? A falha será na linha 2 ou 3? O formato `%0201d` imprime o número 1 preenchido com zeros à esquerda até ocupar 201 posições.
+
+```bash
+# dev
+printf 'Primeiro título\n\n%0201d\n' 1 > lote-invalido.txt
+dotnet run --project src/Circula.Cli -- lote-invalido.txt
+echo $?
+```
+
+Espere `Linha 3 inválida`, código `2` e nenhum título impresso. A contagem avança antes de ignorar linhas vazias. Repita com `%0200d`. Agora o lote tem dois exemplares. O limite usa `string.Length`, como no capítulo 2B. Um emoji como 📚 consome duas unidades. Um caractere nulo também invalida o título, como veremos no cadastro HTTP.
+
+Como você mudaria o programa para manter as linhas válidas e relatar todas as rejeitadas? Compare o que a bibliotecária precisaria saber antes de reenviar o arquivo. Aqui a CLI apenas lista o lote na memória. Ela ainda não grava no catálogo da API.
 
 No [próximo capítulo](07%20-%20Testes%20de%20dominio.md) vamos transformar as regras do empréstimo em testes que rodam sempre que o código mudar.

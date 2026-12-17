@@ -10,11 +10,14 @@
 
 A API deve saber se a credencial é válida e depois se autoriza a operação. **Autenticação** cria uma identidade a partir de credenciais validadas. **Autorização** usa essa identidade para decidir acesso. Um leitor autenticado pode consultar o catálogo e recibos no ambiente desta biblioteca. A função `librarian` permite cadastrar exemplares, emprestar e devolver. O código de membro no pedido identifica quem retirou a cópia. Ele não é a identidade do operador que está fazendo a chamada.
 
+A partir daqui, confira `app.MapCatalog(secure: true)`. No capítulo 9B exigimos uma escolha explícita nesse ponto. Omitir o argumento impede a compilação. Passar `false` deixa o catálogo aberto mesmo que o middleware esteja registrado. A primeira chamada sem token é o teste para esse erro.
+
 No laboratório, `dotnet user-jwts` emite tokens assinados com uma chave local e configura emissor e audiência de desenvolvimento para o projeto. Em produção, receberemos tokens de um emissor autorizado via OIDC e validaremos assinatura, emissor, audiência e validade no middleware. A aplicação não publica um endpoint que assina tokens. Use HTTPS para proteger o token em trânsito e trate o header `Authorization` como credencial. A role aceita depende do contrato com o emissor. Aqui produção espera a claim individual ou em array configurada em `Auth:RoleClaim`, com valor padrão `role`.
 
 O pacote JWT traz dependências transitivas. Fixamos `Microsoft.Bcl.Cryptography` em `10.0.16` para garantir que o restore selecione um patch com a correção publicada em dezembro de 2026. Use `dotnet list package --vulnerable --include-transitive` para verificar o grafo restaurado depois de futuras atualizações. [Aviso oficial de segurança](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)
 
 ```bash
+# dev A
 dotnet add src/Circula.Api package Microsoft.Bcl.Cryptography --version 10.0.16
 dotnet add src/Circula.Api package Microsoft.AspNetCore.Authentication.JwtBearer --version 10.0.16
 dotnet add src/Circula.Api package Microsoft.AspNetCore.OpenApi --version 10.0.16
@@ -48,6 +51,7 @@ if (!development && (!Uri.TryCreate(authority, UriKind.Absolute, out var issuer)
 }
 
 builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<CirculaDb>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IBookStore, PostgresBookStore>();
@@ -137,23 +141,29 @@ OIDC descreve a autenticação do usuário e a descoberta do provedor. OAuth def
 
 ## Gere credenciais locais e confira
 
-Use Bash e também instale `curl` e `jq` para os testes. Os dois tokens têm a mesma audiência da API de desenvolvimento. Ao rodar cada comando em um terminal novo, exporte também a string de conexão do capítulo 11 onde for iniciar a API.
+Pare a API antiga. No **terminal B**, na raiz da solução, gere as duas credenciais antes de iniciar o servidor. Mantenha esse terminal aberto. Quem vai enviar o token é o cliente `curl`. O processo da API precisa da configuração de validação gravada pela ferramenta, não das variáveis com os tokens.
+
+`dotnet user-jwts` pode alterar o `.csproj` e `appsettings.Development.json` na pasta montada. O SDK guarda as chaves no volume do usuário do container. Se você trocar de projeto Compose ou perder esse volume, gere os tokens de novo e reinicie o servidor. Faça o exercício em uma cópia de trabalho. Evite imprimir tokens, anexar cabeçalhos a relatórios ou usar `curl -v` nas chamadas autenticadas.
 
 ```bash
-export READ_TOKEN="$(dotnet user-jwts create --project src/Circula.Api --name reader --audience circula-local --output token)"
-export WRITE_TOKEN="$(dotnet user-jwts create --project src/Circula.Api --name librarian --role librarian --audience circula-local --output token)"
-export ASPNETCORE_ENVIRONMENT=Development
+# dev B
+READ_TOKEN="$(dotnet user-jwts create --project src/Circula.Api --name reader --audience circula-local --output token)"
+WRITE_TOKEN="$(dotnet user-jwts create --project src/Circula.Api --name librarian --role librarian --audience circula-local --output token)"
+export READ_TOKEN WRITE_TOKEN
 ```
 
-Inicie o servidor em um terminal com `ASPNETCORE_ENVIRONMENT=Development` e a string de conexão configurados.
+Em **dev A**, o Compose já configurou `Development` e a conexão. O comando explicita o ambiente para mostrar o que mudará ao trocar de emissor. Use `--no-launch-profile` para manter a configuração do laboratório.
 
 ```bash
-dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://127.0.0.1:5086
+# dev A
+export ASPNETCORE_ENVIRONMENT=Development
+dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
 ```
 
 No terminal onde os tokens estão presentes, rode as chamadas abaixo. A primeira deve retornar `401`, a segunda `403`, a terceira `201` e a última deve imprimir `true`, confirmando o esquema, as respostas de autorização e o acesso anônimo à verificação de saúde.
 
 ```bash
+# dev B
 BASE=http://127.0.0.1:5086
 curl -i "$BASE/books"
 curl -i -w '\n' -X POST "$BASE/books" -H "Authorization: Bearer $READ_TOKEN" -H 'Content-Type: application/json' -d '{"title":"Um livro"}'
@@ -166,9 +176,11 @@ curl -fsS "$BASE/openapi/v1.json" -H "Authorization: Bearer $READ_TOKEN" | jq -e
 '
 ```
 
+Se alguém remover a exigência de uma permissão no código, o que um documento OpenAPI salvo ontem consegue impedir? O JSON sozinho não barra requisições. Por isso você verificou tanto o contrato quanto os códigos HTTP. Na primeira resposta, procure `WWW-Authenticate: Bearer`. Na segunda, a credencial já foi aceita, mas a pessoa não tem permissão para a operação.
+
 OpenAPI descreve métodos, caminhos e representações em um documento que outras ferramentas conseguem ler. O JSON está disponível apenas no ambiente `Development` para este projeto. A documentação produzida pelo framework parte dos metadados dos handlers e deve ser conferida ao mudar o contrato. As verificações HTTP ainda definem se o servidor cumpre o que descreve.
 
-Os transformers publicam o esquema Bearer e descrevem `401` e `403`. Eles leem a metadata dos endpoints para deixar a verificação de saúde anônima no contrato. As policies aplicam as permissões em runtime. [Personalizar OpenAPI](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-10.0)
+Os transformers publicam o esquema Bearer e descrevem `401` e `403`. Eles leem os metadados dos endpoints para deixar a verificação de saúde anônima no contrato. As policies aplicam as permissões em runtime. [Personalizar OpenAPI](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-10.0)
 
 ## Laboratório com Keycloak
 
@@ -245,54 +257,98 @@ Vamos obter tokens de duas aplicações registradas em um emissor real. Uma só 
 
 Os dois clientes recebem a audiência `circula`. O mapper de escrita inclui `role=librarian` apenas no access token do segundo cliente. Os segredos foram escolhidos para este emissor isolado, na máquina local. Em ambiente compartilhado, guarde segredos em um gerenciador e atribua as permissões conforme a política da organização.
 
-Em Linux ou WSL, com Docker, OpenSSL, curl e jq, crie um certificado temporário. Os arquivos ficam em diretório privado, com leitura do arquivo da chave permitida ao processo do container via bind mount. O host expõe somente a porta HTTPS na interface local.
+## Isole o emissor na rede do laboratório
 
-```bash
-KEYCLOAK_LAB=$(mktemp -d)
-openssl req -x509 -nodes -newkey rsa:3072 -sha256 -days 2 \
-  -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' \
-  -keyout "$KEYCLOAK_LAB/localhost.key" -out "$KEYCLOAK_LAB/localhost.crt"
-chmod a+r "$KEYCLOAK_LAB/localhost.key"
-docker run --rm --detach --name circula-issuer \
-  -p 127.0.0.1:58443:8443 \
-  --mount "type=bind,src=$PWD/laboratorio/keycloak/circula-realm.json,dst=/opt/keycloak/data/import/circula-realm.json,readonly" \
-  --mount "type=bind,src=$KEYCLOAK_LAB/localhost.crt,dst=/run/circula/localhost.crt,readonly" \
-  --mount "type=bind,src=$KEYCLOAK_LAB/localhost.key,dst=/run/circula/localhost.key,readonly" \
-  quay.io/keycloak/keycloak:26.8.2 start-dev --import-realm \
-  --hostname=https://localhost:58443 \
-  --https-certificate-file=/run/circula/localhost.crt \
-  --https-certificate-key-file=/run/circula/localhost.key
+Pare a API em A. O projeto ganha um arquivo Compose complementar. O serviço `certificado` cria uma chave e um certificado de dois dias para o nome `issuer`. Só esse serviço curto prepara o volume como administrador. A chave fica com o usuário do Keycloak, que recebe o volume em modo de leitura. O arquivo que volta para o projeto é o certificado público.
+
+**Arquivo `compose.oidc.yaml`**
+
+```yaml
+services:
+  certificado:
+    build: ./dev
+    user: "0:0"
+    volumes:
+      - tls:/tls
+    command:
+      - bash
+      - -ec
+      - |
+        umask 077
+        openssl req -x509 -nodes -newkey rsa:3072 -sha256 -days 2 \
+          -subj '/CN=issuer' -addext 'subjectAltName=DNS:issuer' \
+          -keyout /tls/issuer.key -out /tls/issuer.crt
+        chown 1000:0 /tls/issuer.key /tls/issuer.crt
+        cat /tls/issuer.crt
+
+  issuer:
+    image: quay.io/keycloak/keycloak:26.8.2
+    volumes:
+      - tls:/tls:ro
+      - ./laboratorio/keycloak/circula-realm.json:/opt/keycloak/data/import/circula-realm.json:ro
+    command:
+      - start-dev
+      - --import-realm
+      - --hostname=https://issuer:8443
+      - --https-certificate-file=/tls/issuer.crt
+      - --https-certificate-key-file=/tls/issuer.key
+
+volumes:
+  tls:
 ```
 
-Na inicialização, use `docker logs circula-issuer` para acompanhar a importação. Espere o discovery responder e confira se o `issuer` anunciado é o que vamos configurar na API.
+Na máquina, mantenha `dev` e `postgres` rodando e acrescente o emissor. O primeiro `-f` informa a base. O segundo inclui os dois serviços deste laboratório. A imagem do gerador usa o mesmo Dockerfile da bancada.
 
 ```bash
-ISSUER=https://localhost:58443/realms/circula
-curl -fsS --cacert "$KEYCLOAK_LAB/localhost.crt" \
-  "$ISSUER/.well-known/openid-configuration" | jq -e --arg issuer "$ISSUER" '.issuer == $issuer'
+# Máquina
+docker compose -f compose.yaml -f compose.oidc.yaml build certificado
+docker compose -f compose.yaml -f compose.oidc.yaml run --rm -T certificado > laboratorio/keycloak/issuer.crt
+docker compose -f compose.yaml -f compose.oidc.yaml up -d issuer
+docker compose -f compose.yaml -f compose.oidc.yaml logs --follow issuer
+```
 
-read_token=$(curl -fsS --cacert "$KEYCLOAK_LAB/localhost.crt" \
+Quando `up -d` devolve o terminal, o processo pode ainda estar importando o realm. Aguarde a mensagem `Listening on` com `https://0.0.0.0:8443` nos logs antes de consultar o emissor. Ctrl+C encerra o acompanhamento dos logs. O emissor continua em segundo plano. Se o certificado expirar, remova o serviço `issuer` como no fim da seção e repita o bloco.
+
+Em B, confira se o emissor anunciado é exatamente o que a API vai validar. O endereço só é resolvido de dentro da rede do Compose. `--cacert` indica qual certificado aceitar para esta chamada.
+
+```bash
+# dev B
+ISSUER=https://issuer:8443/realms/circula
+CA=/work/laboratorio/keycloak/issuer.crt
+openssl x509 -in "$CA" -noout -subject
+curl -fsS --cacert "$CA" \
+  "$ISSUER/.well-known/openid-configuration" | jq -e --arg issuer "$ISSUER" '.issuer == $issuer'
+```
+
+Procure `CN = issuer` e `true`. Se o DNS funcionar mas a conexão for recusada, confira a inicialização do Keycloak. Se houver erro de certificado, confira o nome e o prazo antes de tentar de novo.
+
+Em seguida, obtenha os dois tokens no mesmo terminal. Os nomes em minúsculas separam as credenciais do Keycloak das que o SDK criou. Se os tokens expirarem durante a experiência, repita este bloco.
+
+```bash
+# dev B
+read_token=$(curl -fsS --cacert "$CA" \
   --user circula-reader:circula-reader-lab -d grant_type=client_credentials \
   "$ISSUER/protocol/openid-connect/token" | jq -er '.access_token')
-write_token=$(curl -fsS --cacert "$KEYCLOAK_LAB/localhost.crt" \
+write_token=$(curl -fsS --cacert "$CA" \
   --user circula-writer:circula-writer-lab -d grant_type=client_credentials \
   "$ISSUER/protocol/openid-connect/token" | jq -er '.access_token')
-printf '%s/localhost.crt\n' "$KEYCLOAK_LAB"
 ```
 
-Pare a API anterior. Em outro terminal, mantenha a string de conexão do capítulo 11 e substitua `CAMINHO_DO_CERTIFICADO` pelo caminho impresso. Em Linux, `SSL_CERT_FILE` permite confiar nesse certificado para o processo do exercício. A API escuta HTTP só no loopback do laboratório. Em homologação e produção, sirva a API por HTTPS com certificado confiável.
+Em **dev A**, execute o mesmo código com a configuração `Production`. As variáveis abaixo só valem para este processo. O caminho absoluto resolve o certificado mesmo quando o diretório da API é diferente do terminal. O emissor usa HTTPS. A porta HTTP da API está publicada só no loopback da máquina para o exercício. Um serviço real precisa de HTTPS também na entrada da API.
 
 ```bash
+# dev A
 ASPNETCORE_ENVIRONMENT=Production \
-Auth__Authority=https://localhost:58443/realms/circula \
+Auth__Authority=https://issuer:8443/realms/circula \
 Auth__Audience=circula \
-SSL_CERT_FILE=CAMINHO_DO_CERTIFICADO \
-dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://127.0.0.1:5086
+SSL_CERT_FILE=/work/laboratorio/keycloak/issuer.crt \
+dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
 ```
 
 No terminal dos tokens, confronte as permissões.
 
 ```bash
+# dev B
 curl -i -H "Authorization: Bearer $read_token" http://127.0.0.1:5086/books
 curl -i -H "Authorization: Bearer $read_token" -H 'Content-Type: application/json' \
   -d '{"title":"Catálogo do laboratório"}' http://127.0.0.1:5086/books
@@ -302,12 +358,44 @@ curl -i -H "Authorization: Bearer $write_token" -H 'Content-Type: application/js
 
 Espere `200`, `403` e `201`. Para observar a validação de audiência, reinicie a API com `Auth__Audience=outra-api`. A leitura com o mesmo token deve receber `401` antes da avaliação da role. Encerre a API e limpe o emissor e os arquivos temporários.
 
+Em B, remova os tokens da sessão e o certificado público da pasta de trabalho.
+
 ```bash
-docker stop circula-issuer
-rm -- "$KEYCLOAK_LAB/localhost.crt" "$KEYCLOAK_LAB/localhost.key"
-rmdir -- "$KEYCLOAK_LAB"
+# dev B
+unset read_token write_token READ_TOKEN WRITE_TOKEN
+rm -- "$CA"
 ```
 
-O capítulo 15 volta aos tokens de `dotnet user-jwts` em `Development` para testar a API e o banco de maneira independente do emissor. [Keycloak em container](https://www.keycloak.org/server/containers) · [TLS no Keycloak](https://www.keycloak.org/server/enabletls) · [Service accounts e mappers](https://www.keycloak.org/docs/latest/server_admin/)
+Na máquina, pare e remova apenas o serviço do emissor. O próximo ensaio gera outro par de chaves no volume `tls`.
+
+```bash
+# Máquina
+docker compose -f compose.yaml -f compose.oidc.yaml rm -fs issuer
+```
+
+### Reutilize a combinação de arquivos
+
+Cada comando do laboratório escolheu a configuração base e a do emissor, nessa ordem. Se omitir o segundo arquivo, o Compose desconhece `issuer`. Antes de outra rodada, verifique quais serviços a combinação define. A opção `--services` lista só os nomes.
+
+```bash
+# Máquina
+docker compose -f compose.yaml -f compose.oidc.yaml config --services
+```
+
+**Acrescente em `m`**
+
+```sh
+    oidc)   docker compose -f compose.yaml -f compose.oidc.yaml "$@" ;;
+```
+
+**Ajuda de `m`**
+
+```text
+  oidc [argumentos]       Usar o Compose com o emissor local
+```
+
+Compare com `./m oidc config --services`. Quando repetir o laboratório, `./m oidc build certificado`, `./m oidc run --rm -T certificado > laboratorio/keycloak/issuer.crt`, `./m oidc up -d issuer` e `./m oidc logs --follow issuer` mantêm a sequência original. O redirecionamento continua na máquina. Ele grava o certificado público no arquivo que o cliente usa. Encerre com `./m oidc rm -fs issuer`.
+
+No capítulo 15, o container de testes gera seus próprios tokens com `dotnet user-jwts` em `Development`. Ele funciona mesmo depois de encerrar o emissor. [Keycloak em container](https://www.keycloak.org/server/containers) · [TLS no Keycloak](https://www.keycloak.org/server/enabletls) · [Service accounts e mappers](https://www.keycloak.org/docs/latest/server_admin/)
 
 [Validar JWT bearer no ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0) · [Tokens de desenvolvimento com dotnet user-jwts](https://learn.microsoft.com/aspnet/core/security/authentication/jwt-authn?view=aspnetcore-10.0) · [OpenAPI no ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview?view=aspnetcore-10.0)

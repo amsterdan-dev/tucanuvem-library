@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Circula: "Host=postgres;Database=circula;Username=circula;Password=circula_local"
+      Auth__Authority: https://issuer.invalid
+      Auth__Audience: circula
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Information
+    ports:
+      - "127.0.0.1:${CIRCULA_RELEASE_PORT:-5088}:8080"

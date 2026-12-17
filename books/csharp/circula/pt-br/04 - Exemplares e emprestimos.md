@@ -44,6 +44,7 @@ sealed record TitleLabel(string Title);
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/04-copia.cs
 ```
 
@@ -56,11 +57,14 @@ Duas cópias de um mesmo título podem sair em momentos diferentes. Um exemplar 
 Vamos separar o domínio em uma biblioteca de classes. A CLI usa o domínio por meio de uma referência de projeto. Quando tivermos HTTP e banco, o domínio continuará compilando sozinho.
 
 ```bash
+# dev
 dotnet new classlib --framework net10.0 --output src/Circula.Domain
 dotnet sln Circula.slnx add src/Circula.Domain/Circula.Domain.csproj
 dotnet add src/Circula.Cli reference src/Circula.Domain
 rm src/Circula.Domain/Class1.cs
 ```
+
+A primeira linha também poderia ser executada na máquina como `./m dotnet new classlib --framework net10.0 --output src/Circula.Domain`. Se já criou a biblioteca, evite repetir a criação. Observe que `new`, o modelo, o framework e a pasta continuam à vista. São essas escolhas que você vai reutilizar para criar outros projetos.
 
 O `namespace` dá nome ao agrupamento lógico dos tipos. Pasta e namespace combinam por convenção. O `using` permite escrever o nome curto dos tipos no arquivo que os usa. A referência no `.csproj` é que torna a assembly do domínio acessível à CLI. Posso ter um `using` correto e ainda precisar da referência do projeto.
 
@@ -125,13 +129,17 @@ Console.WriteLine($"{book.Title}: empréstimo ativo? {loan.IsActive}");
 sameLoan.Return(now.AddMinutes(10));
 loan.Return(now.AddMinutes(20));
 Console.WriteLine($"Devolvido em {loan.ReturnedAt:O}. Ativo? {loan.IsActive}");
+Console.WriteLine($"Preservou a primeira devolução? {loan.ReturnedAt == now.AddMinutes(10)}");
 ```
 
 ```bash
+# dev
 dotnet run --project src/Circula.Cli
 ```
 
 ## Identidade, igualdade e estado
+
+Faça uma linha do tempo. Na retirada, `IsActive` vale `True`. Aos dez minutos, `ReturnedAt` recebe um valor. Aos vinte, a segunda chamada encontra a data preenchida. O último `True` confirma que o horário ainda é o de dez minutos, qualquer que seja a hora no computador.
 
 A atribuição `sameLoan = loan` copia a referência ao empréstimo. Quando `sameLoan.Return` muda o objeto, `loan.IsActive` também passa a ler `false`. Uma segunda devolução mantém o primeiro timestamp. `Guid` e `DateTimeOffset` são tipos de valor. A cópia de um `Guid` conserva o mesmo identificador. Gerar um novo GUID cria outra identidade.
 
@@ -147,6 +155,6 @@ São duas regras distintas. Uma devolução não pode anteceder a retirada e um 
 
 ## Exercício
 
-Crie outro `Book` com o mesmo título e um novo `Guid`. Qual propriedade deve aparecer no recibo para que o sistema consiga distinguir as cópias? Teste uma devolução anterior a `BorrowedAt` em um empréstimo novo e observe a exceção.
+Crie outro `Book` com o mesmo título e um novo `Guid`. Qual propriedade deve aparecer no recibo para que o sistema consiga distinguir as cópias? Teste uma devolução anterior a `BorrowedAt` em um empréstimo novo e observe a exceção. Use outro empréstimo porque um objeto já devolvido sai de `Return` antes da comparação de horários. Desfaça a chamada que provoca a exceção.
 
 Siga para [coleções e LINQ](05%20-%20Colecoes%20e%20LINQ.md) para consultar vários exemplares de uma vez.

@@ -8,9 +8,12 @@
 
 ## Da demonstração para um contrato executável
 
+O xUnit será restaurado pelo SDK de `dev`. Na primeira execução, o NuGet baixa os pacotes. Se o restore falhar, confira a rede do container antes de investigar a regra de empréstimo.
+
 Na CLI vimos duas chamadas a `Return` com apenas uma mudança efetiva. Se alguém reorganizar a classe, precisamos de um teste que preserve esse comportamento. O teste usa valores de entrada conhecidos, chama o código real e examina os resultados. Um relógio fixo nos testes torna as datas repetíveis.
 
 ```bash
+# dev
 dotnet new xunit --framework net10.0 --output tests/Circula.Domain.Tests
 dotnet sln Circula.slnx add tests/Circula.Domain.Tests/Circula.Domain.Tests.csproj
 dotnet add tests/Circula.Domain.Tests reference src/Circula.Domain
@@ -48,6 +51,7 @@ public sealed class LoanTests
 ```
 
 ```bash
+# dev
 dotnet test Circula.slnx --filter FullyQualifiedName~RepeatedReturnKeepsTheFirstTimestamp
 ```
 
@@ -118,12 +122,50 @@ public sealed class LoanTests
 ```
 
 ```bash
+# dev
 dotnet test Circula.slnx
 ```
 
 Você deve observar cinco casos bem-sucedidos, pois os dois valores de `InlineData` contam separadamente. `Fact` define um teste sem parâmetros e `Theory` repete a mesma propriedade com dados variados. O SDK descobre os testes e executa um *runner*. O restore baixa as dependências NuGet, e as referências de projeto fazem o código de produção ser compilado para os testes.
 
 Leia primeiro o nome do teste que falhou. Depois compare esperado e obtido e identifique se a falha veio de uma asserção ou de uma exceção anterior a ela. A diferença muda onde você vai investigar.
+
+## Rode um teste sem perder o filtro
+
+Ao investigar a devolução repetida, queremos uma resposta rápida de um único teste. Na máquina, repita o filtro. Tire a opção `--filter` para conferir o conjunto.
+
+```bash
+# Máquina
+docker compose exec dev dotnet test Circula.slnx --filter FullyQualifiedName~RepeatedReturnKeepsTheFirstTimestamp
+```
+
+O nome da solução se repete. O filtro muda com a hipótese que queremos verificar. Deixe essa decisão com quem executa o teste. Insira o ramo antes de `help|-h|--help)` e a descrição antes do `HELP` final, como no capítulo 1.
+
+**Acrescente em `m`**
+
+```sh
+    test)   dev dotnet test Circula.slnx "$@" ;;
+```
+
+**Ajuda de `m`**
+
+```text
+  test [opções]           Executar os testes da solução
+```
+
+```bash
+# Máquina
+./m test --filter FullyQualifiedName~RepeatedReturnKeepsTheFirstTimestamp
+./m test
+```
+
+Confira a quantidade de testes executados em cada rodada. Para escolher um projeto em vez da solução, use o caminho livre. O comando `dotnet test tests/Circula.Domain.Tests` em **dev** vira `./m dotnet test tests/Circula.Domain.Tests` na máquina.
+
+## O que a falha ensina sobre o teste
+
+Imagine trocar `Assert.Equal(first, loan.ReturnedAt)` por `Assert.NotNull(loan.ReturnedAt)`. A versão com o defeito das 14h passaria? Sim. Ela continua tendo uma data. A asserção precisa distinguir a data correta de qualquer outra.
+
+Este exercício protege uma regra que já estava implementada. Para experimentar o ciclo de TDD, escolha uma regra nova e escreva primeiro um teste que falhe pelo motivo esperado. Implemente a menor mudança que o faz passar e reorganize o código com os testes verdes. Aqui basta restaurar o exemplo para seguir o livro.
 
 ## O que ainda não sabemos
 

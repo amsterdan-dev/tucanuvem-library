@@ -81,12 +81,15 @@ static void ListBooks(IEnumerable<Book> availableBooks)
 ```
 
 ```bash
+# dev
 dotnet run --project src/Circula.Cli
 ```
 
 `TryGetValue` verifica se a chave existe e fornece o exemplar pelo `out`. O dicionário neste exemplo foi criado de uma lista e é uma estrutura separada. Se adicionarmos outro exemplar só a `books`, teremos que atualizar ou reconstruir o índice por ID também. A mesma preocupação vale para `occupied`. Depois de devolver, removemos o ID do conjunto para tornar visível a diferença entre um snapshot e uma consulta executada novamente. Na API vamos tratar a mudança de estado num único lugar.
 
 `Func<Book, bool>` é um tipo de delegate para funções que recebem `Book` e retornam `bool`. A lambda `book => !occupied.Contains(book.Id)` cria essa função e acessa o conjunto que existe ao seu redor. `Where` recebe o predicado e mantém cada elemento para o qual ele devolve `true`. `Select` muda o tipo de cada elemento. Na criação do conjunto, ele transforma empréstimos em GUIDs. A assinatura conceitual de `Where` combina uma entrada percorrível `IEnumerable<T>` e um predicado `Func<T, bool>` para produzir outra sequência do mesmo tipo `T`.
+
+Ao repetir o experimento com `./m cli` na máquina, lembre-se de que cada chamada recria as coleções. Para investigar o momento da enumeração, compare os totais impressos **na mesma execução**.
 
 ## Quando a consulta lê o estado?
 
@@ -96,8 +99,20 @@ Materializar com `ToArray()` ou `ToList()` estabiliza quais elementos fazem part
 
 `OrderBy` ordena na enumeração e `ThenBy` acrescenta o desempate. É por isso que a listagem final imprime `Contos da biblioteca` antes de `O mapa da lua` com o comparador escolhido. No código que usa EF Core, `IQueryable<T>` poderá representar filtros que o provider traduz para SQL. Uma expressão válida para LINQ em memória pode não ter tradução SQL. O capítulo de consultas mostra onde vale materializar para que o banco continue fazendo o trabalho que lhe cabe. [Consultas LINQ](https://learn.microsoft.com/en-us/dotnet/csharp/linq/get-started/introduction-to-linq-queries)
 
+## Descubra de onde vem o dado desatualizado
+
+Comente só `occupied.Remove(first.Id);`. O empréstimo já foi devolvido. Quantos exemplares `query.Count()` vai encontrar? Rode a CLI de novo.
+
+| Estado | `loan.IsActive` | `beforeReturn.Length` | `query.Count()` |
+| --- | --- | --- | --- |
+| Antes da devolução | `True` | 1 | 1 |
+| Depois, sem atualizar o conjunto | `False` | 1 | 1 |
+| Depois, com o conjunto atualizado | `False` | 1 | 2 |
+
+A lambda volta a consultar `occupied`. Esse conjunto foi preenchido uma única vez e não acompanha sozinho a propriedade `IsActive`. Restaure a linha antes do exercício.
+
 ## Exercício
 
-Adicione uma segunda cópia de `O mapa da lua` e outro empréstimo ativo para essa cópia. Use `query.GroupBy(book => book.Title)` depois da devolução. Cada grupo tem um título em `Key` e uma contagem com `Count()`. Compare com os totais de `books` para descobrir por que uma biblioteca pode ter duas cópias e exibir só uma disponível.
+Adicione uma segunda cópia de `O mapa da lua` e outro empréstimo ativo para essa cópia. Acrescente os novos itens a `books` e `loans` antes de construir `byId` e `occupied`. Use `query.GroupBy(book => book.Title)` depois da devolução. Cada grupo tem um título em `Key` e uma contagem com `Count()`. Compare com os totais de `books` para descobrir por que uma biblioteca pode ter duas cópias e exibir só uma disponível.
 
 No [próximo capítulo](06%20-%20Arquivos%20e%20async.md), os títulos chegam de um arquivo.

@@ -2,6 +2,8 @@
 
 ## Verifique o que você construiu
 
+Faça uma rodada sem consultar a solução. Se você desligou tudo, comece com `docker compose up -d dev postgres` na máquina. Entre com `docker compose exec dev bash` e confira se `pwd` mostra `/work`. Em cada etapa, registre o dado de entrada, o resultado que você prevê e o que observou. Quando os dois últimos divergirem, tente localizar a primeira decisão que explica a diferença.
+
 | Ao terminar | Faça este teste |
 | --- | --- |
 | [Instalação e fundamentos](01%20-%20Ferramentas%20e%20primeiro%20programa.md) | Gere o primeiro build, acompanhe as mudanças de saldo e explique por que o código de saída depende da entrada. |
@@ -21,9 +23,20 @@
 
 **Exemplares e títulos.** No capítulo 4, o recibo precisa do ID do exemplar. No capítulo 5, contar por título agrupa cópias físicas distintas. Quando todos os exemplares de um título estão emprestados, o título desaparece do agrupamento da lista de disponíveis. Se a tela precisar mostrar `0`, inicialize a lista de totais a partir de todos os livros e junte aos disponíveis.
 
-**Importação.** No capítulo 6, incremente o contador antes de aparar a linha, inclusive para linhas vazias. Se a escolha for rejeitar o lote, valide antes de publicar o resultado. O método só devolve a lista ao terminar. Se você escrevesse linhas conforme lê, algumas já poderiam ter sido impressas quando o erro chegasse.
+**Importação.** No capítulo 6, a terceira linha excede o limite. A CLI sai com `2` sem imprimir o primeiro título. Para aceitar um lote parcial, acumule os títulos válidos e os números das linhas recusadas separadamente. Informe as duas contagens para a bibliotecária saber o que precisa corrigir. Ao testar, inclua uma linha em branco antes do erro.
 
 **Concorrência e resposta.** No capítulo 13, a API pode informar criação quando o PostgreSQL confirmou a escrita. Confirmar cedo abriria espaço para prometer um empréstimo que depois falhou. A competição pelos registros é resolvida no índice único. A perda de resposta depois do commit é possível e dá motivo para discutir chaves idempotentes.
+
+## Desafio final · A devolução que chegou atrasada
+
+Uma bibliotecária devolveu o exemplar e perdeu a conexão antes de ver a resposta. Outro leitor já conseguiu retirá-lo. Quando a conexão volta, o primeiro terminal repete a devolução. Desenhe o estado esperado antes de abrir `scripts/smoke.sh`.
+
+1. Anote um `bookId` e dois IDs de empréstimo, A e B.
+2. Escreva a URL que o terminal deve repetir e preveja o código HTTP.
+3. Escolha o que ler depois para provar que B continuou ativo e que A manteve a data original.
+4. Localize as condições correspondentes em `Loan.Return`, `MemoryCatalog.ReturnAsync` e `PostgresLoanStore.ReturnAsync`. O que mudaria se o filtro usasse só o ID do exemplar?
+
+**Conferência.** O terminal repete `PUT /loans/{A}/return` e recebe `204`. Consulte os dois recibos. Compare o `returnedAt` de A com a primeira devolução e confirme que o de B continua nulo. Se o comando procurasse o empréstimo ativo pelo exemplar, poderia encerrar B. A identidade na URL é parte da proteção. No capítulo 15, procure as comparações de `first_return`, `second_return` e `new_id`.
 
 ## Diagnóstico das etapas de backend
 
@@ -37,12 +50,42 @@
 | `403` com token | O acesso ao endpoint exigiu uma autorização adicional. Compare a claim de role do token com a policy `circulation-write`. |
 | Smoke test recebe `201` nos dois servidores | Confira se ambos apontam ao mesmo PostgreSQL e se o índice único parcial existe nesse banco. |
 | `/health/live` dá `200` e `/health/ready` dá `503` | O processo atende. Confira a conexão e as tabelas usadas pelo teste de prontidão. |
+| O teste pede `400` para `offset=x` e recebe `500` em desenvolvimento | Confira `ThrowOnBadRequest` no host e compare o ambiente dos servidores. |
+| O nome `postgres`, `issuer` ou `api` não resolve | Confira em qual container está o cliente e quais serviços estão ligados à mesma rede. Use os arquivos Compose do capítulo em questão. |
+| `dotnet` não encontrado | Execute `docker compose exec dev bash` na máquina e confira `pwd`. |
+| O editor não consegue salvar os arquivos | Compare `id` em `dev` com o usuário da máquina. Revise `DEV_UID` e `DEV_GID` do capítulo 1. |
+| Uma alteração não aparece na API | Confira a pasta montada e se iniciou `dotnet watch`. O serviço `api` do capítulo 16 exige reconstruir a imagem. |
+| O emissor não responde | Aguarde a importação do realm e use `https://issuer:8443` dentro de `dev`. |
 
 **Consulta e ordem.** No capítulo 12, inserir um item antes da posição que o offset pula pode deslocar um item da primeira página para a segunda. O cursor usa a última chave da página anterior e continua a partir dela.
 
 **Commit ou rollback.** No capítulo 13, a tentativa B pode aguardar a decisão de A. Com o commit de A, o índice rejeita a escrita de B. Com o rollback de A, a escrita de B pode prosseguir. Essa observação pertence ao experimento de banco. O smoke do capítulo 15 verifica o resultado visto pelo cliente.
 
 **Migração e prontidão.** No capítulo 16, repetir a aplicação do SQL não repete a criação do schema porque a migration já está no histórico. Um processo vivo com schema ausente deve continuar retornando `200` no liveness, enquanto o readiness falha ao consultar as tabelas.
+
+## Retome o trabalho no dia seguinte
+
+1. Saia dos terminais de `dev` com `exit`. Na máquina, use `docker compose down`. Seus arquivos continuam na pasta do editor.
+2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres` e abra `docker compose exec dev bash`.
+3. Em `dev`, rode `dotnet test Circula.slnx`. Inicie o serviço do capítulo 16. Gere credenciais de desenvolvimento como no capítulo 14 se as anteriores tiverem expirado. Consulte um ID anotado antes da pausa.
+
+Se o ID desapareceu, compare o nome do projeto Compose e o volume do banco. Os dados da integração do capítulo 15 pertencem a outro projeto e são descartáveis.
+
+### A mesma rotina pelo script
+
+Todos os atalhos abaixo partem da **máquina**. Confira `./m help` na sua etapa. Se uma tarefa ainda não tem atalho, o comando do SDK continua disponível em `dev` ou por `./m dotnet`.
+
+| O que você quer verificar | Comando em `dev` | Atalho na máquina |
+| --- | --- | --- |
+| Compilação da solução | `dotnet build Circula.slnx` | `./m build` |
+| Importação da lista | `dotnet run --project src/Circula.Cli -- entrada.txt` | `./m cli entrada.txt` |
+| Testes da solução | `dotnet test Circula.slnx` | `./m test` |
+| Ferramentas do manifesto | `dotnet tool restore` | `./m dotnet tool restore` |
+| Histórico do banco | `dotnet ef migrations list --project src/Circula.Infrastructure --startup-project src/Circula.Api` | `./m ef migrations list` |
+
+Antes de repetir essa rotina, use `./m up`. Para atender requisições, escolha `./m run` ou `./m watch`. Outro terminal com `./m shell` mantém as variáveis dos seus pedidos HTTP. Encerre os serviços opcionais como nos capítulos 14 e 16 e use `./m down` para a bancada. O ensaio de `./m test integration` tem seu próprio ciclo de vida.
+
+**Se um atalho falhar**, reproduza a operação por extenso. Se o comando funciona em `dev`, confirme a pasta, os argumentos e as aspas no ramo correspondente de `m`. Se as duas formas falham, compare o primeiro diagnóstico do SDK com o guia acima.
 
 ## Glossário de consulta
 

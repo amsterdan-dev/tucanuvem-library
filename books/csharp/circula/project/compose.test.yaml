@@ -1,0 +1,27 @@
+services:
+  banco-teste:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: circula
+      POSTGRES_USER: circula
+      POSTGRES_PASSWORD: circula_local
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U circula -d circula"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  testes:
+    build: ./dev
+    init: true
+    depends_on:
+      banco-teste:
+        condition: service_healthy
+    volumes:
+      - .:/fonte:ro
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Circula: "Host=banco-teste;Database=circula;Username=circula;Password=circula_local"
+    command: ["bash", "/fonte/scripts/integracao.sh"]

@@ -10,7 +10,7 @@
 
 O endpoint `/health/live` prova que o processo atende. Se o PostgreSQL cair, o processo pode continuar vivo e tentar se recuperar. A prontidão da API deve falhar enquanto não consegue consultar a base. Um orquestrador pode tirar temporariamente essa instância do tráfego. Reiniciar continuamente uma API saudável quando o banco caiu atrapalharia a recuperação.
 
-A verificação a seguir guarda pouco trabalho. Ela confirma que o usuário do banco consegue executar consultas nas duas tabelas. A aplicação das migrations ainda é uma responsabilidade do deploy. Não execute uma consulta longa, uma mutação ou a sincronização de todo o catálogo num endpoint de saúde.
+A verificação a seguir faz duas consultas curtas. Ela confirma que o usuário do banco consegue executar consultas nas duas tabelas. A aplicação das migrations ainda é uma responsabilidade do deploy. Não execute uma consulta longa, uma mutação ou a sincronização de todo o catálogo num endpoint de saúde.
 
 **Arquivo `src/Circula.Api/DatabaseReadiness.cs`**
 
@@ -46,22 +46,59 @@ O segundo vem imediatamente antes de `app.Run();`.
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 ```
 
-Rode a API e consulte os dois endpoints. Com o banco disponível, ambos respondem `200`. Ao parar apenas o banco de laboratório com `docker compose stop postgres`, o readiness responde `503`, enquanto o liveness continua `200`. Suba o banco com `docker compose up -d --wait` e confirme que o readiness volta sem reiniciar o processo Web.
+Retome a bancada do capítulo 10. O projeto de integração tinha seu próprio banco. Na máquina, confirme que os dois serviços de estudo estão de pé.
+
+```bash
+# Máquina
+docker compose up -d --wait dev postgres
+docker compose exec dev bash
+```
+
+Dentro de A, mantenha a conexão que o Compose forneceu. Se o banco já estiver atualizado, o EF apenas confirma o histórico.
+
+```bash
+# dev A
+dotnet tool restore
+dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
+dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
+```
+
+**Preveja a falha.** Se o processo perder a conexão, qual dessas duas chamadas ainda consegue responder sem abrir uma sessão SQL? No terminal B, repita o par antes de parar o banco, enquanto ele estiver parado e depois da recuperação.
+
+```bash
+# dev B
+curl -i http://127.0.0.1:5086/health/live
+curl -i http://127.0.0.1:5086/health/ready
+```
+
+Com o banco disponível, ambos respondem `200`. Na máquina, pare só o serviço do PostgreSQL e repita as duas chamadas em B.
+
+```bash
+# Máquina
+docker compose stop postgres
+```
+
+O processo atende em `/health/live` com `200`, mas `/health/ready` responde `503`. Recupere o banco e tente de novo. A prontidão deve voltar a `200` sem reiniciar a API. Pare o servidor em A com Ctrl+C.
+
+```bash
+# Máquina
+docker compose up -d --wait postgres
+```
 
 ## Da saída do build à imagem
 
-`dotnet publish` organiza os artefatos necessários para executar a aplicação. A imagem usa um SDK para gerar a saída e um runtime ASP.NET Core para executar. Essa é uma publicação dependente de framework. O runtime fica na imagem e recebe as atualizações daquela linha. O processo roda como usuário de aplicação e escuta na porta 8080.
+`dotnet publish` organiza os artefatos necessários para executar a aplicação. A imagem usa um SDK para gerar a saída e um runtime ASP.NET Core para executar. Essa é uma publicação dependente de framework. Fixamos as versões desta edição para o ensaio. Para incorporar correções, atualize as imagens base, reconstrua a imagem da API e repita os testes. O processo roda como usuário de aplicação e escuta na porta 8080.
 
 **Arquivo `Dockerfile`**
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /work
 COPY global.json .
 COPY src/ src/
 RUN dotnet publish src/Circula.Api/Circula.Api.csproj -c Release -o /publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
 COPY --from=build /publish .
 ENV ASPNETCORE_HTTP_PORTS=8080
@@ -76,35 +113,60 @@ ENTRYPOINT ["dotnet", "Circula.Api.dll"]
 **
 !global.json
 !src/
-!src/**
+!src/**/
+!src/**/*.csproj
+!src/**/*.cs
+!src/Circula.Api/appsettings.json
 **/bin
 **/obj
 **/appsettings.Development.json
 **/Properties/launchSettings.json
 ```
 
-Com a pasta de trabalho chamada `circula`, o Compose usa por padrão a rede `circula_default`. Se você escolheu outro nome de projeto com `-p`, use o prefixo correspondente ao da sua rede. Pare o servidor host da porta 5086 antes de rodar o container nessa porta.
+No capítulo 1 usamos uma imagem com o SDK e o código montado para editar. Agora vamos construir uma segunda imagem, com a aplicação já compilada. O arquivo na raiz controla essa publicação. O de `dev/` continua sendo o ambiente de estudo. Preveja qual deles precisaria ser reconstruído para servir uma mudança em `Program.cs`.
 
-```bash
-docker build -t circula:local .
-docker run --rm --name circula-api --network circula_default \
-  -p 127.0.0.1:5086:8080 \
-  -e 'ConnectionStrings__Circula=Host=postgres;Database=circula;Username=circula;Password=circula_local' \
-  -e 'Auth__Authority=https://issuer.invalid' \
-  -e 'Auth__Audience=circula' circula:local
+**Arquivo `compose.api.yaml`**
+
+```yaml
+services:
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Circula: "Host=postgres;Database=circula;Username=circula;Password=circula_local"
+      Auth__Authority: https://issuer.invalid
+      Auth__Audience: circula
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Information
+    ports:
+      - "127.0.0.1:${CIRCULA_RELEASE_PORT:-5088}:8080"
 ```
 
-`issuer.invalid` é um placeholder para verificar a inicialização e os endpoints anônimos do container local. Em um ambiente de uso real, configure o emissor HTTPS, a audiência que ele entrega e, se necessário, o nome da claim de role. Use o gestor de segredos da plataforma para a string de conexão. O DNS `postgres` vem da rede do Compose. Dentro do container, `127.0.0.1` apontaria para o próprio container da API.
+O segundo arquivo adiciona `api` à rede da bancada. O Compose mantém o banco existente. Na máquina, construa a imagem local. O comando não envia a imagem a um registro.
 
 ```bash
-curl -i http://127.0.0.1:5086/health/live
-curl -i http://127.0.0.1:5086/health/ready
-curl -i http://127.0.0.1:5086/books
+# Máquina
+docker compose -f compose.yaml -f compose.api.yaml up -d --build api
+```
+
+O nome `issuer.invalid` é um marcador para testar inicialização, saúde e rejeição de acesso anônimo. Ele não emite tokens. Para validar identidades, use o ensaio HTTPS do capítulo 14. Em um ambiente compartilhado, configure o emissor e a audiência corretos e use o gerenciador de segredos da plataforma.
+
+Em `dev`, o nome do serviço e a porta interna formam `http://api:8080`. No navegador do computador, a porta publicada é `http://127.0.0.1:5088`. Você pode mudar só essa última com `CIRCULA_RELEASE_PORT` no `.env`. Use `curl` de dentro de `dev` para confirmar as três respostas.
+
+```bash
+# dev B
+curl -i http://api:8080/health/live
+curl -i http://api:8080/health/ready
+curl -i http://api:8080/books
 ```
 
 Espere `200`, `200` e `401`. Para conferir operações protegidas com identidade real em ambiente de homologação, apresente um token destinado à API, teste uma identidade só de leitura e outra com role de escrita. Em produção o documento OpenAPI continua fora das rotas mapeadas.
 
 ## Como colocar uma mudança em serviço
+
+Os passos abaixo descrevem uma entrega para a equipe. Neste laboratório, execute apenas o ensaio local do script SQL nos blocos a seguir.
 
 1. Rode testes de domínio e aplicação, e ensaie o smoke test em um PostgreSQL vazio.
 2. Gere e revise o script SQL da migration. Aplique com uma credencial reservada à mudança de schema. O usuário de runtime precisa das permissões das operações que a API realiza.
@@ -112,6 +174,7 @@ Espere `200`, `200` e `401`. Para conferir operações protegidas com identidade
 4. Observe erros e latência antes de concluir o deploy. Ao alterar schema enquanto versões coexistem, faça uma mudança expansiva primeiro, migre o tráfego e só depois retire campos antigos.
 
 ```bash
+# dev A
 ASPNETCORE_ENVIRONMENT=Development dotnet ef migrations script --idempotent \
   --project src/Circula.Infrastructure --startup-project src/Circula.Api \
   --output circula-migrate.sql
@@ -120,37 +183,75 @@ ASPNETCORE_ENVIRONMENT=Development dotnet ef migrations script --idempotent \
 Para ensaiar também a **aplicação** do SQL, crie um banco descartável dentro da instância local. Use um nome livre, como `circula_migration_check`. Se o `createdb` indicar que esse nome já está em uso, escolha outro e substitua nas chamadas seguintes antes de continuar.
 
 ```bash
+# Máquina
+(
+set -e
 docker compose exec -T postgres createdb -U circula circula_migration_check < /dev/null
 for rodada in 1 2; do
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula \
-    -d circula_migration_check < circula-migrate.sql || break
+    -d circula_migration_check < circula-migrate.sql
 done
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula \
   -d circula_migration_check -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' < /dev/null
 docker compose exec -T postgres dropdb -U circula circula_migration_check < /dev/null
+)
 ```
+
+Os parênteses e `set -e` interrompem só o bloco se um comando falhar. Assim, se o nome já existir, nenhum SQL ou `dropdb` será executado nele. Se uma aplicação falhar depois da criação, investigue a cópia do ensaio antes de removê-la.
 
 O histórico deve ter exatamente duas linhas, uma para `InitialCreate` e outra para `IndexLoansByBorrowedAt`. O redirecionamento `<` envia o SQL ao `psql` dentro do container. A segunda rodada lê o histórico e pula as operações já aplicadas. O banco de desenvolvimento principal fica separado desse ensaio.
 
-Idempotência no script significa aplicar de acordo com o histórico de migrations, não recuperar de qualquer mudança manual no schema. Revise o script e ensaie antes de aplicá-lo. A geração do script configura o host em Development no seu terminal. Isso não altera o ambiente de publicação.
+Idempotência no script significa aplicar de acordo com o histórico de migrations, não recuperar de qualquer mudança manual no schema. Revise o script e ensaie antes de aplicá-lo. A geração do script configura o host em Development dentro de `dev`. Isso não altera o ambiente de publicação.
 
 Os logs do ASP.NET Core já mostram eventos de roteamento e status. Use categorias e níveis para preservar os sinais relevantes. Um log estruturado guarda campos como identificador da requisição, operação e duração, permitindo buscar as requisições afetadas por um erro. Exporte métricas que respondam perguntas da operação, por exemplo distribuição de latência, taxa de respostas 5xx e conflitos de retirada. Tokens, strings de conexão e códigos de leitores ficam fora dos logs. Traces distribuídos ganham valor quando a investigação precisar seguir a mesma requisição entre componentes e serviços. O .NET expõe `Activity` e `Meter`, e OpenTelemetry pode exportar esses sinais quando houver um coletor escolhido.
 
 ## Siga uma requisição pelos logs
 
-Com o container da API em execução, abra um terminal para observar os logs. Em outro, chame a prontidão e o catálogo sem token.
+Na máquina, acompanhe os logs do serviço publicado localmente. Em `dev`, chame a prontidão e o catálogo sem token.
 
 ```bash
-docker logs --follow circula-api
+# Máquina
+docker compose -f compose.yaml -f compose.api.yaml logs --follow api
 ```
 
 ```bash
-curl -i http://127.0.0.1:5086/health/ready
-curl -i http://127.0.0.1:5086/books
+# dev B
+curl -i http://api:8080/health/ready
+curl -i http://api:8080/books
 ```
 
-Compare os status `200` e `401` com as chamadas que você acabou de fazer. A primeira passa pelo health check, que consulta o banco. A segunda é barrada na autenticação antes do caso de uso. Se o nível padrão do template ocultar requisições do framework, recrie o container acrescentando `-e 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information'` antes do nome da imagem no comando `docker run`. Esse ajuste afeta só a categoria que registra o início e o fim das requisições. Provocar uma falha de prontidão com o banco parado também permite relacionar o código `503` às mensagens do health check.
+Compare os status `200` e `401` com as chamadas que você acabou de fazer. A primeira passa pelo health check, que consulta o banco. A segunda é barrada na autenticação antes do caso de uso. O arquivo `compose.api.yaml` ativou o nível `Information` para `Microsoft.AspNetCore.Hosting.Diagnostics`. Esse ajuste afeta só a categoria que registra o início e o fim das requisições. Provocar uma falha de prontidão com o banco parado também permite relacionar o código `503` às mensagens do health check.
 
-Encerre os processos locais com Ctrl+C. `docker compose down` encerra o banco do laboratório e mantém seu volume para a próxima sessão.
+Use Ctrl+C para parar de acompanhar os logs e remova apenas a API publicada localmente. Mantenha `dev` para o apêndice. Ao concluir o livro, `docker compose down` na máquina encerra os demais serviços e mantém os volumes de estudo.
+
+```bash
+# Máquina
+docker compose -f compose.yaml -f compose.api.yaml rm -fs api
+```
+
+## Qual API escreveu o log?
+
+Para repetir esta inspeção, primeiro confira o conjunto de serviços na máquina.
+
+```bash
+# Máquina
+docker compose -f compose.yaml -f compose.api.yaml config --services
+```
+
+A lista inclui `api`. A aplicação é o processo principal desse serviço, por isso os logs agora aparecem no Compose. Assim como fizemos com o emissor, fixe os arquivos e mantenha livre a operação.
+
+**Acrescente em `m`**
+
+```sh
+    image)  docker compose -f compose.yaml -f compose.api.yaml "$@" ;;
+```
+
+**Ajuda de `m`**
+
+```text
+  image [argumentos]      Usar o Compose com a imagem da API
+```
+
+Compare a lista com `./m image config --services`. Na próxima rodada, `./m image up -d --build api` inicia a imagem e `./m image logs --follow api` acompanha as requisições. Encerre a leitura com Ctrl+C e remova o serviço com `./m image rm -fs api`. A API de `./m run` usa o SDK em `dev` e escreve diretamente no terminal que a iniciou.
 
 [Health checks do ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0) · [Aplicar migrations em produção](https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying) · [Imagens oficiais do .NET](https://learn.microsoft.com/dotnet/core/docker/container-images)

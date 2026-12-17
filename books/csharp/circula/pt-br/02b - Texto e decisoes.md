@@ -36,6 +36,7 @@ Console.WriteLine($"Elementos de texto em e + acento: {new StringInfo(decomposed
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/02b-texto.cs
 ```
 
@@ -85,7 +86,10 @@ O `||` aplica curto-circuito. Se a conversão falha, a primeira parcela, `!int.T
 
 ## Confira o contrato da CLI
 
+Faça uma previsão por linha. No Bash, rode cada comando separadamente e use `echo $?` imediatamente depois. Se colar o bloco inteiro de uma vez, verá só o código da última chamada. Use um terminal interativo sem `set -e` para observar também as recusas.
+
 ```bash
+# dev
 dotnet run --project src/Circula.Cli
 dotnet run --project src/Circula.Cli -- 2
 dotnet run --project src/Circula.Cli -- 0
@@ -94,7 +98,29 @@ dotnet run --project src/Circula.Cli -- 2147483648
 dotnet run --project src/Circula.Cli -- 1 2
 ```
 
-Rode `echo $?` depois de cada comando. O código `0` indica sucesso, `1` indica uma quantidade válida que supera o saldo e `2` indica que a entrada foi recusada. O separador `--` envia os argumentos seguintes para a aplicação. Diagnósticos de entrada vão para `Console.Error` e as respostas de negócio aqui vão para a saída padrão. Cada comando inicia um novo processo e começa com o saldo original.
+| Argumento | Última decisão alcançada | Saída do processo |
+| --- | --- | --- |
+| Nenhum | Usa 1 e separa o exemplar | `0` |
+| `2` | A entrada é válida e falta estoque | `1` |
+| `0` | A conversão funciona e a quantidade falha na regra de positividade | `2` |
+| `abc` ou `2147483648` | A conversão falha por formato ou por intervalo | `2` |
+| `1 2` | Há argumentos demais, antes de qualquer conversão | `2` |
+
+O código `0` indica sucesso, `1` indica uma quantidade válida que supera o saldo e `2` indica que a entrada foi recusada. O separador `--` envia os argumentos seguintes para a aplicação. Diagnósticos de entrada vão para `Console.Error` e as respostas de negócio aqui vão para a saída padrão. Cada comando inicia um novo processo e começa com o saldo original.
+
+### O mesmo erro chega à máquina?
+
+No terminal da máquina, repita a entrada inválida. Compare com a linha de `abc` na tabela.
+
+```bash
+# Máquina
+docker compose exec dev dotnet run --project src/Circula.Cli -- abc
+echo $?
+./m cli abc
+echo $?
+```
+
+Espere `2` nas duas tentativas. `./m cli` já inclui o separador `--`. O processo do Circula recusou a entrada, o Compose devolveu o resultado e o script terminou com o mesmo código. Essa propriedade vai permitir que uma falha de teste interrompa uma automação.
 
 ## Exercício
 

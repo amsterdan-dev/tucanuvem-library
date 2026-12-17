@@ -1,0 +1,11 @@
+**
+!global.json
+!src/
+!src/**/
+!src/**/*.csproj
+!src/**/*.cs
+!src/Circula.Api/appsettings.json
+**/bin
+**/obj
+**/appsettings.Development.json
+**/Properties/launchSettings.json

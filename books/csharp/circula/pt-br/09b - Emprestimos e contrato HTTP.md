@@ -15,11 +15,11 @@ A tabela é o contrato que vamos preservar durante a troca de armazenamento. O p
 | Operação | Sucesso | Respostas previstas |
 | --- | --- | --- |
 | `GET /books?offset=0&limit=20` | 200 com um array | 400 para limites inválidos |
-| `POST /books` | 201 com o exemplar e `Location` | 400 para título vazio ou longo |
+| `POST /books` | 201 com o exemplar e `Location` | 400 para título vazio, longo ou com caractere nulo |
 | `GET /books/{id}` | 200 | 404 |
 | `POST /books/{id}/loans` | 201 com recibo e `Location` | 400, 404, 409 |
 | `GET /loans/{id}` | 200 com recibo | 404 |
-| `PUT /loans/{id}/return` | 204, inclusive em repetição | 404 ou 409 se o relógio anteceder a retirada |
+| `PUT /loans/{id}/return` | 204, inclusive em repetição | 404 se ausente, 409 se o relógio anteceder uma retirada ativa |
 
 **Arquivo `src/Circula.Application/Circulation/CirculationUseCases.cs`**
 
@@ -188,6 +188,10 @@ Se B entrar primeiro, B ganha. A ordem específica pode variar, e o resultado es
 
 Crie o arquivo abaixo. Os handlers foram agrupados por recurso e agora cobrem todo o contrato. Observe os limites. Um JSON inválido é problema de transporte e binding. Uma retirada recusada porque o exemplar saiu é um resultado de negócio. `ProblemDetails` é a representação HTTP usada para informar a falha ao cliente.
 
+Observe os dois `FindAsync` em `MemoryCatalog`. Eles recebem os mesmos argumentos. O retorno por si só não permite distinguir duas sobrecargas em C#. Por isso escrevemos `ILoanStore.FindAsync` de forma explícita. Uma chamada por `IBookStore` procura um exemplar. Pelo contrato `ILoanStore`, a chamada procura o recibo.
+
+Antes de copiar o arquivo, encontre os dois grupos de rotas e os três comandos que vão exigir permissão de escrita. Vamos chamar `MapCatalog(secure: false)` apenas no laboratório local até o capítulo 13. A partir do 14, usaremos `true`.
+
 **Arquivo `src/Circula.Api/Endpoints.cs`**
 
 ```csharp
@@ -202,7 +206,7 @@ public sealed record CreateLoan(string? MemberCode);
 
 public static class Endpoints
 {
-    public static void MapCatalog(this IEndpointRouteBuilder app, bool secure = false)
+    public static void MapCatalog(this IEndpointRouteBuilder app, bool secure)
     {
         var books = app.MapGroup("/books");
         var loans = app.MapGroup("/loans");
@@ -314,6 +318,7 @@ using Circula.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MemoryCatalog>();
 builder.Services.AddSingleton<IBookStore>(services => services.GetRequiredService<MemoryCatalog>());
@@ -324,7 +329,7 @@ builder.Services.AddScoped<CirculationUseCases>();
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.MapCatalog();
+app.MapCatalog(secure: false);
 app.Run();
 ```
 
@@ -336,9 +341,10 @@ Os middlewares no início do pipeline capturam falhas inesperadas ou preenchem r
 
 ## Exercite a API
 
-Pare o host do capítulo 9A, inicie a versão nova pelo comando do capítulo 8 e use outro terminal para as chamadas. Instale `jq` para extrair IDs do JSON. No primeiro comando, `curl -f` falha se o HTTP indicar erro e `jq -e` falha se faltar um ID válido como valor JSON. Você também pode ler os IDs manualmente e atribuí-los às variáveis.
+Pare o servidor do capítulo 9A, inicie a versão nova em A pelo comando do capítulo 8 e use B para as chamadas. Se preferir os atalhos, na máquina rode `./m run` em A e `./m shell` em B. Mantenha B aberto para reutilizar os IDs. O `jq` da imagem de desenvolvimento extrai os IDs do JSON. No primeiro comando, `curl -f` falha se o HTTP indicar erro e `jq -e` falha se faltar um ID válido como valor JSON. Você também pode ler os IDs manualmente e atribuí-los às variáveis.
 
 ```bash
+# dev B
 BASE=http://127.0.0.1:5086
 BOOK_ID=$(curl -fsS -H 'Content-Type: application/json' \
   -d '{"title":"O mapa da lua"}' "$BASE/books" | jq -er '.id')
@@ -354,4 +360,26 @@ curl -i -X PUT "$BASE/loans/$LOAN_ID/return"
 curl -i "$BASE/loans/$LOAN_ID"
 ```
 
-A segunda tentativa de retirada recebe `409`. Ambas as devoluções retornam `204`. O último `GET` mostra a data de devolução. Pare e suba o processo e consulte o mesmo exemplar. O novo processo usa um dicionário vazio. O [capítulo 10](10%20-%20PostgreSQL%20e%20SQL.md) começa justamente com essa diferença entre memória e persistência.
+A segunda tentativa de retirada recebe `409`. Ambas as devoluções retornam `204`. O último `GET` mostra a data de devolução. O código do leitor fica fora do recibo. Confira se `bookId` é o ID do exemplar e se `id` é o ID do empréstimo.
+
+## Dois balcões, um processo
+
+As chamadas anteriores aconteceram em sequência. Agora que o exemplar foi devolvido, dispare duas tentativas no mesmo terminal. Deixe o bloco terminar antes de reiniciar a API.
+
+```bash
+# dev B
+retirar() {
+  curl -sS -o /dev/null -w 'HTTP %{http_code}\n' \
+    -H 'Content-Type: application/json' \
+    -d "{\"memberCode\":\"$1\"}" "$BASE/books/$BOOK_ID/loans"
+}
+retirar A &
+pid_a=$!
+retirar B &
+pid_b=$!
+wait "$pid_a" "$pid_b"
+```
+
+Espere um `201` e um `409`, em qualquer ordem. Dois conflitos podem indicar que havia uma retirada ativa antes da disputa. Os pedidos partiram em segundo plano, mas o sistema operacional escolhe quando cada um chega ao servidor. Aqui o `lock` cobre a consulta e a inserção no mesmo processo. O que acontece se os balcões falarem com processos diferentes?
+
+Pare e suba o processo e repita `curl -i "$BASE/books/$BOOK_ID"`. Espere `404`. O novo processo usa um dicionário vazio. O [capítulo 10](10%20-%20PostgreSQL%20e%20SQL.md) começa justamente com essa diferença entre memória e persistência.

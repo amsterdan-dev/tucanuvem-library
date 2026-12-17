@@ -1,0 +1,69 @@
+#!/bin/sh
+set -eu
+CDPATH= cd "$(dirname "$0")"
+
+dev() {
+    if [ -t 0 ] && [ -t 1 ]; then
+        docker compose exec dev "$@"
+    else
+        docker compose exec -T dev "$@"
+    fi
+}
+
+sem_argumentos() {
+    if [ "$#" -ne 0 ]; then
+        echo "Argumento inesperado. Consulte ./m help" >&2
+        exit 2
+    fi
+}
+
+acao=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+
+case "$acao" in
+    up)     sem_argumentos "$@"; docker compose up -d --build --wait ;;
+    down)   sem_argumentos "$@"; docker compose down ;;
+    shell)  sem_argumentos "$@"; dev bash ;;
+    dotnet) dev dotnet "$@" ;;
+    build)  dev dotnet build Circula.slnx "$@" ;;
+    cli)    dev dotnet run --project src/Circula.Cli -- "$@" ;;
+    test)
+        if [ "${1:-}" = integration ]; then
+            shift
+            sem_argumentos "$@"
+            ensaio() {
+                docker compose -p "circula-ensaio-$$" -f compose.test.yaml "$@"
+            }
+            trap 'ensaio down --rmi local' 0
+            ensaio up --build --abort-on-container-exit --exit-code-from testes
+        else
+            dev dotnet test Circula.slnx "$@"
+        fi
+        ;;
+    run)    sem_argumentos "$@"
+            dev dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086 ;;
+    watch)  sem_argumentos "$@"
+            dev dotnet watch --project src/Circula.Api run --no-launch-profile -- --urls http://0.0.0.0:5086 ;;
+    logs)   docker compose logs "$@" ;;
+    ef)     dev dotnet ef "$@" --project src/Circula.Infrastructure \
+                --startup-project src/Circula.Api ;;
+    oidc)   docker compose -f compose.yaml -f compose.oidc.yaml "$@" ;;
+    image)  docker compose -f compose.yaml -f compose.api.yaml "$@" ;;
+    help|-h|--help)
+        cat <<'HELP'
+Uso: ./m comando [argumentos]
+  up | down | shell       Iniciar, encerrar ou abrir o Bash em dev
+  dotnet [argumentos]     Usar a CLI do .NET em /work
+  build [opções]          Compilar a solução
+  cli [argumentos]        Executar o programa de console
+  test [opções]           Executar os testes da solução
+  run | watch             Iniciar a API uma vez ou acompanhar alterações
+  logs [opções] [serviço] Consultar os logs do Compose
+  ef [argumentos]         Usar o EF com Infrastructure e a API
+  oidc [argumentos]       Usar o Compose com o emissor local
+  test integration        Testar a API com PostgreSQL descartável
+  image [argumentos]      Usar o Compose com a imagem da API
+HELP
+        ;;
+    *) echo "Comando desconhecido: $acao. Consulte ./m help" >&2; exit 2 ;;
+esac

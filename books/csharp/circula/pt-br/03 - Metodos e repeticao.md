@@ -8,7 +8,7 @@
 
 ## De uma tentativa para várias
 
-Em uma execução, vamos simular leitores chegando em sequência. Cada argumento representa uma tentativa. Uma quantidade inválida encerra a execução com código `2`. Uma quantidade válida que não cabe no saldo apenas recusa aquela tentativa. Assim, a próxima pessoa ainda pode usar o saldo que sobrou.
+Em uma execução, vamos simular leitores chegando em sequência. Cada argumento representa uma tentativa. Uma quantidade inválida encerra a execução com código `2`. Uma quantidade válida que não cabe no saldo apenas recusa aquela tentativa. Assim, a próxima pessoa ainda pode usar o saldo que sobrou. Mudamos o contrato do capítulo 2B. Agora `0` diz que a fila chegou ao fim, mesmo que um dos pedidos tenha sido recusado. Antes de executar `1 2 1` e `1 abc 1`, anote em qual fila o terceiro pedido terá sua vez.
 
 **Arquivo `src/Circula.Cli/Program.cs`**
 
@@ -55,9 +55,12 @@ static int RemainingAfterLend(int available, int quantity)
 O bloco de cada método tem seu escopo. Uma variável declarada dentro do `foreach` pertence ao bloco do loop. `available` foi declarada antes dele e carrega o saldo entre as iterações. A chamada de `RemainingAfterLend` calcula um novo valor. Só quando o chamador o atribui à variável externa o saldo muda.
 
 ```bash
+# dev
 dotnet run --project src/Circula.Cli -- 1 2 1
 dotnet run --project src/Circula.Cli -- 1 abc 1
 ```
+
+Na máquina, `./m cli 1 2 1` entrega três argumentos ao mesmo processo. O que muda se você rodar `./m cli 1` três vezes? Observe quando o programa cria o saldo inicial.
 
 | Tentativa com `1 2 1` | Saldo antes | Decisão | Saldo depois |
 | --- | --- | --- | --- |
@@ -93,6 +96,7 @@ while (available > 0)
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/03-lacos.cs
 ```
 
@@ -100,7 +104,7 @@ dotnet run --file laboratorio/03-lacos.cs
 
 ## Valor, ref e out
 
-Em uma chamada comum, a variável do chamador e o parâmetro são posições diferentes. Para um `int`, o método recebe uma cópia do número. Com `ref`, o método pode ler e alterar a própria variável do chamador. Com `out`, o método precisa atribuir um valor antes do retorno normal. `TryParse` usa a volta de dois resultados. O booleano informa se a leitura foi bem-sucedida, e `out` fornece o valor.
+Em uma chamada comum, a variável do chamador e o parâmetro são posições diferentes. Para um `int`, o método recebe uma cópia do número. Com `ref`, o método pode ler e alterar a própria variável do chamador. Com `out`, o método precisa atribuir um valor antes do retorno normal. `TryParse` devolve um booleano e escreve um inteiro em `out`. Consulte o booleano antes de usar o número. Tanto `"0"` quanto `"abc"` deixam zero em `quantity`, mas só o primeiro texto foi convertido com sucesso.
 
 **Arquivo `laboratorio/03-parametros.cs`**
 
@@ -128,6 +132,7 @@ static void DecrementReference(ref int number)
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/03-parametros.cs
 ```
 

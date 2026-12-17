@@ -1,0 +1,31 @@
+services:
+  certificado:
+    build: ./dev
+    user: "0:0"
+    volumes:
+      - tls:/tls
+    command:
+      - bash
+      - -ec
+      - |
+        umask 077
+        openssl req -x509 -nodes -newkey rsa:3072 -sha256 -days 2 \
+          -subj '/CN=issuer' -addext 'subjectAltName=DNS:issuer' \
+          -keyout /tls/issuer.key -out /tls/issuer.crt
+        chown 1000:0 /tls/issuer.key /tls/issuer.crt
+        cat /tls/issuer.crt
+
+  issuer:
+    image: quay.io/keycloak/keycloak:26.8.2
+    volumes:
+      - tls:/tls:ro
+      - ./laboratorio/keycloak/circula-realm.json:/opt/keycloak/data/import/circula-realm.json:ro
+    command:
+      - start-dev
+      - --import-realm
+      - --hostname=https://issuer:8443
+      - --https-certificate-file=/tls/issuer.crt
+      - --https-certificate-key-file=/tls/issuer.key
+
+volumes:
+  tls:

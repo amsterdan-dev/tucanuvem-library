@@ -27,11 +27,21 @@ public Task<Book[]> ListAsync(int offset, int limit, CancellationToken ct)
 }
 ```
 
-Guarde o SQL exibido ao pedir `/books?offset=0&limit=2`. O `OrderBy`, o `Skip` e o `Take` ainda são descrições de consulta quando chamamos `ToQueryString()`. A enumeração assíncrona executa a consulta. Se carregar com `ToListAsync` antes de aplicar `Skip` e `Take`, as linhas já vieram pela conexão e a paginação ocorrerá sobre a lista em memória. Compare o SQL e a quantidade de linhas que precisariam atravessar a rede nos dois casos. Os parâmetros e aliases do SQL gerado podem diferir do exemplo manual abaixo.
-
-Inspecione o plano do banco na tabela da migration. Primeiro rode algumas chamadas de criação do capítulo 9B para ter dados. O alvo do PostgreSQL é selecionar um plano barato para os dados reais, então numa tabela pequena o otimizador pode até preferir uma leitura sequencial.
+Reinicie a API em A como no capítulo 8 ou use `./m watch` na máquina para acompanhar as mudanças. Em B, abra `./m shell` na máquina e rode a consulta dentro de `dev`.
 
 ```bash
+# dev B
+curl -i 'http://127.0.0.1:5086/books?offset=0&limit=2'
+```
+
+Em qual janela apareceu o SQL? O cliente em B recebeu a resposta HTTP. O `Console.WriteLine` foi executado pelo processo da API em A.
+
+Guarde o SQL exibido ao pedir `/books?offset=0&limit=2`. O `OrderBy`, o `Skip` e o `Take` ainda são descrições de consulta quando chamamos `ToQueryString()`. A enumeração assíncrona executa a consulta. Se carregar com `ToListAsync` antes de aplicar `Skip` e `Take`, as linhas já vieram pela conexão e a paginação ocorrerá sobre a lista em memória. Compare o SQL e a quantidade de linhas que precisariam atravessar a rede nos dois casos. Os parâmetros e aliases do SQL gerado podem diferir do exemplo manual abaixo.
+
+Em um terminal da máquina, inspecione o plano do banco na tabela da migration. Primeiro rode algumas chamadas de criação do capítulo 9B para ter dados. O alvo do PostgreSQL é selecionar um plano barato para os dados reais, então numa tabela pequena o otimizador pode até preferir uma leitura sequencial.
+
+```bash
+# Máquina
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula <<'SQL'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, title FROM books ORDER BY id OFFSET 0 LIMIT 2;
@@ -49,6 +59,26 @@ A consulta do recibo usa `Select(... new LoanReceipt(...))`, então o adaptador 
 
 `AsNoTracking` evita cadastrar no *change tracker* entidades que só serão lidas. Por padrão o EF rastreia entidades para identificar mudanças e persistir quando `SaveChangesAsync` roda. Rastreamento traz conveniência em fluxos de alteração e custo de memória em consultas grandes. Projeções puras em DTOs, como o recibo, também reduzem o volume transferido. Para comparar o SQL gerado em uma depuração local, `ToQueryString()` mostra a consulta antes da execução.
 
+## Conte as entidades que o contexto guarda
+
+Quando a API devolve dois exemplares, quantos ficam registrados no contexto? Cadastre pelo menos dois e substitua temporariamente `ListAsync` mais uma vez. A palavra `async` na assinatura permite examinar o resultado após o `await`.
+
+```csharp
+public async Task<Book[]> ListAsync(int offset, int limit, CancellationToken ct)
+{
+    var page = await db.Books.AsNoTracking()
+        .OrderBy(book => book.Id).Skip(offset).Take(limit).ToArrayAsync(ct);
+    Console.WriteLine($"Rastreados = {db.ChangeTracker.Entries<Book>().Count()}");
+    return page;
+}
+```
+
+1. Reinicie o host e chame `curl -i 'http://127.0.0.1:5086/books?offset=0&limit=2'`. Confira dois livros no JSON e `Rastreados = 0` no servidor.
+2. Remova apenas `.AsNoTracking()`, reinicie e repita a mesma chamada. Agora espere `Rastreados = 2` com os mesmos dados. Cada requisição começou com um contexto novo.
+3. Reponha o método do capítulo 11. Ele mantém a leitura sem rastreamento e remove a saída de diagnóstico.
+
+A projeção de recibos cria apenas DTOs com campos escalares. Nesse caso, o EF nem precisa materializar uma entidade `Loan` para rastrear. [Consultas com e sem rastreamento](https://learn.microsoft.com/ef/core/querying/tracking)
+
 ## Uma página estável e um limite
 
 A API retorna até 100 exemplares e exige uma ordem determinística. `id` é único, então duas linhas não empatam. Evite prometer que esse GUID indica a ordem de chegada. Se a tela precisar mostrar os itens recentes, acrescente um campo de criação e use `Id` para desempatar.
@@ -60,6 +90,7 @@ Com offset, o cliente pede que o banco ignore as primeiras N linhas. Em volumes 
 `ORDER BY id` define a ordem, mas as páginas são consultas separadas. Em uma sessão descartável, simule o catálogo ordenado com IDs pequenos para prever a posição de uma nova entrada.
 
 ```bash
+# Máquina
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula <<'SQL'
 CREATE TEMP TABLE demo_pages (id integer PRIMARY KEY);
 INSERT INTO demo_pages VALUES (10), (20), (30), (40);
@@ -74,13 +105,16 @@ A primeira página contém 10 e 20. Com a chegada do 15, a segunda página por o
 
 ## Confira
 
-Use a configuração do capítulo 11 para iniciar a API e experimente os limites. Observe como um inteiro que viola a regra passa pelo binder e recebe um erro de validação do endpoint, enquanto `offset=x` é recusado ao converter o parâmetro.
+Em dev A, use o comando do capítulo 11 para iniciar a API. Em dev B, experimente os limites. Observe como um inteiro que viola a regra passa pelo binder e recebe um erro de validação do endpoint, enquanto `offset=x` é recusado ao converter o parâmetro.
 
 ```bash
+# dev B
 curl -i 'http://127.0.0.1:5086/books?offset=0&limit=2'
 curl -i 'http://127.0.0.1:5086/books?offset=2&limit=2'
 curl -i 'http://127.0.0.1:5086/books?limit=101'
 curl -i 'http://127.0.0.1:5086/books?offset=x'
 ```
+
+Espere `200` nas duas primeiras chamadas, mesmo se a segunda página estiver vazia. As últimas retornam `400`. Procure `errors.pagination` na resposta de `limit=101`. Em `offset=x`, a conversão falha antes do handler, por isso o erro não contém a mensagem personalizada da paginação.
 
 [Consultas eficientes com EF Core](https://learn.microsoft.com/ef/core/performance/efficient-querying) · [Paginação no EF Core](https://learn.microsoft.com/ef/core/querying/pagination)

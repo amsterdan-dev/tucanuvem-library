@@ -8,7 +8,7 @@
 
 ## O primeiro caminho completo
 
-No capítulo 8, o exemplar já existia no código. Agora o cliente envia um título. Vamos fazer primeiro o cadastro e a consulta por ID, com cinco passos que você pode seguir no Zed.
+No capítulo 8, o exemplar já existia no código. Agora o cliente envia um título. Vamos fazer primeiro o cadastro e a consulta por ID, com cinco passos que você pode seguir no editor.
 
 1. O ASP.NET Core escolhe o handler do `POST /books` e lê o JSON em `CreateBook`.
 2. O handler entrega o título a `CatalogUseCases.RegisterAsync`.
@@ -19,6 +19,7 @@ No capítulo 8, o exemplar já existia no código. Agora o cliente envia um tít
 O HTTP decide como traduzir o resultado em resposta. O caso de uso decide o que precisa ser feito para cadastrar. Para compreender Clean Architecture, observe as dependências no código-fonte. A chamada sai do caso de uso para um objeto concreto em tempo de execução, mas a referência no código da aplicação aponta para a interface que a aplicação declara. A infraestrutura referencia esta interface para implementá-la. Assim, a troca do armazenamento no capítulo 11 terá um lugar específico.
 
 ```bash
+# dev A
 dotnet new classlib --framework net10.0 --output src/Circula.Application
 dotnet new classlib --framework net10.0 --output src/Circula.Infrastructure
 rm src/Circula.Application/Class1.cs src/Circula.Infrastructure/Class1.cs
@@ -36,7 +37,9 @@ dotnet add src/Circula.Api reference src/Circula.Application src/Circula.Infrast
 | Infrastructure | Implementações em memória e PostgreSQL | Application |
 | Api | Contrato HTTP e composição das dependências | Application e Infrastructure |
 
-O sentido da dependência é a ideia da **Clean Architecture** que vamos usar. `ILoanStore` existe na aplicação e descreve a operação que ela precisa. Quem implementa o contrato é um adaptador externo. O domínio pode ser testado sem carregar o ASP.NET Core ou um provider de banco. O host conhece os adaptadores só para compor o programa. A pasta do código expressa essa decisão, e as referências entre projetos ajudam o compilador a preservá-la.
+A tabela mostra referências **diretas**. A API ainda consegue usar `Book` porque os projetos do SDK recebem também as referências transitivas. Siga o caminho `Api → Application → Domain`. Remover o vínculo direto não torna `Book` invisível. Para inspecionar o que acabou de mudar, abra os quatro arquivos `.csproj` e procure `ProjectReference`.
+
+O sentido da dependência é a ideia da **Clean Architecture** que vamos usar. `IBookStore` existe na aplicação e descreve a operação que ela precisa. Quem implementa o contrato é um adaptador externo. O domínio pode ser testado sem carregar o ASP.NET Core ou um provider de banco. O host conhece os adaptadores só para compor o programa. A pasta do código expressa essa decisão, e as referências entre projetos ajudam o compilador a preservá-la.
 
 **Arquivo `src/Circula.Application/Catalog/CatalogUseCases.cs`**
 
@@ -133,6 +136,7 @@ using Circula.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton<IBookStore, MemoryCatalog>();
 builder.Services.AddScoped<CatalogUseCases>();
 
@@ -167,11 +171,14 @@ public sealed record CreateBook(string? Title);
 
 `AddSingleton<IBookStore, MemoryCatalog>()` ensina ao contêiner de dependências qual tipo usar quando alguém pedir `IBookStore`. Há uma instância de armazenamento por processo. Por isso um `GET` iniciado depois do `POST` vê o mesmo dicionário. `CatalogUseCases` é *scoped*, isto é, uma requisição tem seu próprio escopo. O caso de uso recebe o armazenamento pelo construtor. No handler, o ASP.NET Core resolve o caso de uso pelo registro, o token pela requisição e o objeto de entrada pelo corpo JSON.
 
+Há dois caminhos até uma resposta `400`. Se o cliente nem terminar o JSON, o ASP.NET Core não consegue construir `CreateBook`. A opção `ThrowOnBadRequest = false` permite devolver `400` diretamente nessa etapa. Em `Development`, uma exceção de leitura capturada pelo nosso tratamento genérico de falhas poderia acabar em `500`. Se o JSON for válido, o caso de uso ainda pode recusar um título em branco. [Comportamento de ThrowOnBadRequest](https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.routing.routehandleroptions.throwonbadrequest?view=aspnetcore-10.0)
+
 ## Confira antes de avançar
 
-Pare a API anterior e inicie esta versão com o comando do capítulo 8. Em outro terminal, rode:
+Pare a API anterior e inicie esta versão com o comando do capítulo 8. Na máquina, você pode usar `./m run`. O processo novo começa com outro catálogo em memória. Use a sessão B de `dev` para comparar as duas entradas.
 
 ```bash
+# dev B
 BASE=http://127.0.0.1:5086
 curl -sS -i -H 'Content-Type: application/json' \
   -d '{"title":"  O mapa da lua  "}' "$BASE/books"
@@ -180,5 +187,12 @@ curl -sS -i -H 'Content-Type: application/json' \
 ```
 
 A primeira resposta é `201`, com o título já aparado. Copie o caminho do cabeçalho `Location`, acrescente ao endereço base e faça um `GET`. Você deve receber `200` com o mesmo ID. A segunda chamada retorna `400` com um campo `errors.title`. Coloque um breakpoint em `RegisterAsync` ou leia o código seguindo os cinco passos iniciais. Em qual deles a validação encerrou a tentativa?
+
+Mantenha o ponto de interrupção e envie um JSON incompleto. Você deve receber `400` sem entrar em `RegisterAsync`. Na tentativa com o título em branco, a execução chegou até o passo 3. O mesmo status pode vir de lugares diferentes.
+
+```bash
+# dev B
+curl -i -H 'Content-Type: application/json' -d '{"title":' "$BASE/books"
+```
 
 No [capítulo 9B](09b%20-%20Emprestimos%20e%20contrato%20HTTP.md) vamos adicionar a regra de empréstimo e explicar como as duas áreas compartilham o mesmo armazenamento em memória.

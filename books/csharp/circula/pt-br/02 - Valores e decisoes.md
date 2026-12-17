@@ -15,7 +15,7 @@ Em `var available = 1;`, o compilador infere `int` a partir do literal. O tipo c
 
 ## Inteiros com e sem sinal
 
-Um byte contém oito bits. Cada bit pode representar dois estados, então oito bits permitem 256 combinações. Um inteiro **sem sinal** usa essas combinações de 0 a 255. Um inteiro **com sinal** usa parte delas para representar negativos. Para N bits, há 2 elevado a (N − 1) valores negativos e a mesma quantidade de valores a partir de zero. Para 8 bits com sinal, isso significa 128 valores de −128 a −1 e 128 de 0 a 127.
+Um byte contém oito bits. Cada bit pode representar dois estados, então oito bits permitem 256 combinações. Um inteiro **sem sinal** de oito bits usa essas combinações de 0 a 255. Um inteiro **com sinal** usa parte delas para representar negativos. Para N bits, há 2 elevado a (N − 1) valores negativos e a mesma quantidade de valores a partir de zero. Para 8 bits com sinal, isso significa 128 valores de −128 a −1 e 128 de 0 a 127.
 
 | Bits | Com sinal e intervalo | Sem sinal e intervalo |
 | --- | --- | --- |
@@ -28,7 +28,14 @@ Um byte contém oito bits. Cada bit pode representar dois estados, então oito b
 
 ## Ampliação, redução e overflow
 
-Antes de rodar, tente prever o resultado de cada linha. Vamos colocar os laboratórios em `laboratorio/` na raiz da solução, fora da árvore de código da CLI. `dotnet run --file` compila um programa pequeno a partir de um único arquivo com o SDK do .NET 10. Os arquivos criados nessa pasta são independentes uns dos outros.
+Abra `docker compose exec dev bash` na máquina se ainda não estiver em `/work`. Antes de rodar, tente prever o resultado de cada linha. Vamos colocar os laboratórios em `laboratorio/` na raiz da solução, fora da árvore de código da CLI. `dotnet run --file` compila um programa pequeno a partir de um único arquivo com o SDK do .NET 10. Os arquivos criados nessa pasta são independentes uns dos outros.
+
+```bash
+# dev
+mkdir -p laboratorio
+```
+
+Há duas prateleiras no exemplo. Para o exercício, altere `shelfNumber`. Anote o que espera ver com `255`, `256` e `260` antes de executar cada versão.
 
 **Arquivo `laboratorio/02a-inteiros.cs`**
 
@@ -47,8 +54,8 @@ var total = first + second;
 Console.WriteLine($"int: {int.MinValue} a {int.MaxValue}");
 Console.WriteLine($"nint: {IntPtr.Size * 8} bits");
 Console.WriteLine($"Prateleira {shelfAsInt}, rede {totalAcrossBranches}");
-Console.WriteLine($"260 em byte sem checagem: {wrapped}");
-Console.WriteLine($"200 + 100: {total} ({total.GetType().Name})");
+Console.WriteLine($"{shelfNumber} em byte sem checagem: {wrapped}");
+Console.WriteLine($"{first} + {second}: {total} ({total.GetType().Name})");
 
 try
 {
@@ -56,7 +63,7 @@ try
 }
 catch (OverflowException)
 {
-    Console.WriteLine("260 não cabe em byte.");
+    Console.WriteLine($"{shelfNumber} não cabe em byte.");
 }
 
 int maximum = int.MaxValue;
@@ -73,14 +80,17 @@ catch (OverflowException)
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/02a-inteiros.cs
 ```
+
+Para repetir o laboratório na máquina, use `./m dotnet run --file laboratorio/02a-inteiros.cs`. O `--file` escolhe um arquivo C# isolado. Já `./m cli` seleciona o projeto do Circula. Antes de rodar, descubra em qual dos dois programas está o cast que você quer observar.
 
 Todo `short` cabe num `int`, então o compilador aceita a ampliação sem cast. Um `int` pode exceder a faixa de `byte`, então a redução exige `(byte)`. Com `unchecked`, os bits que excedem o destino são descartados. Como 260 equivale a 256 mais 4, sobra `4`. Com `checked`, o mesmo cast lança `OverflowException`. A soma de dois `byte` é feita em `int`, por isso 200 mais 100 dá `300 (Int32)`. Essa promoção acontece antes de guardar o resultado. O `L` no literal de três bilhões explicita que ele é `long`, e os sublinhados separam dígitos para leitura.
 
 No segundo experimento, somar 1 a `int.MaxValue` em `unchecked` dá `int.MinValue`. A versão `checked` lança a exceção antes que o resultado possa ser impresso. Aqui os valores passam por variáveis para observar o comportamento durante a execução. Se declarar `const int maximum = int.MaxValue`, a expressão constante `checked(maximum + 1)` passa a dar erro de compilação. As próximas etapas voltam a tratar exceções com mais calma.
 
-`int.TryParse("2147483648", out _)` retorna `false`. Aqui a falha acontece ao converter o **texto** para a faixa de `int`. O cast anterior começa com um **valor numérico** e tenta representá-lo em outro tipo. [Conversões numéricas](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/numeric-conversions) · [checked e unchecked](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/checked-and-unchecked)
+No próximo capítulo, vamos experimentar a conversão de texto com `int.TryParse`. A chamada `int.TryParse("2147483648", out _)` retorna `false`. Aqui a falha acontece ao converter o **texto** para a faixa de `int`. O cast anterior começa com um **valor numérico** e tenta representá-lo em outro tipo. [Conversões numéricas](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/numeric-conversions) · [checked e unchecked](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/checked-and-unchecked)
 
 ## Divisão, aproximação e dinheiro
 
@@ -110,6 +120,7 @@ Console.WriteLine($"Multa arredondada: {Math.Round(1.245m, 2, MidpointRounding.T
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/02a-medidas.cs
 ```
 

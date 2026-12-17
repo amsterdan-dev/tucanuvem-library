@@ -1,0 +1,14 @@
+{
+  "name": "Circula",
+  "dockerComposeFile": "../compose.yaml",
+  "service": "dev",
+  "runServices": ["dev"],
+  "workspaceFolder": "/work",
+  "overrideCommand": false,
+  "updateRemoteUserUID": false,
+  "shutdownAction": "none",
+  "customizations": {
+    "zed": { "extensions": ["csharp"] },
+    "vscode": { "extensions": ["ms-dotnettools.csharp"] }
+  }
+}

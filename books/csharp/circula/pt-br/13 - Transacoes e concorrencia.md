@@ -19,6 +19,7 @@ Uma criação com POST tem outro contrato. Se a resposta de criação se perder,
 Use um banco de laboratório, como o do capítulo 10, com a API parada. Crie uma tabela pequena compartilhada pelas duas sessões. Uma tabela temporária serviria para uma sessão só, então usamos um schema descartável.
 
 ```bash
+# Máquina
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula <<'SQL'
 CREATE SCHEMA laboratorio_concorrencia;
 CREATE TABLE laboratorio_concorrencia.retiradas (
@@ -31,9 +32,10 @@ CREATE UNIQUE INDEX ix_laboratorio_retirada_ativa
 SQL
 ```
 
-Abra dois terminais e rode o mesmo comando de conexão em ambos. Os blocos SQL seguintes são para colar **dentro do psql**, uma sessão de cada vez.
+Abra dois terminais da máquina na pasta do Compose e rode o mesmo comando de conexão em ambos. Os blocos SQL seguintes são para colar **dentro do psql**, uma sessão de cada vez.
 
 ```bash
+# Máquina
 docker compose exec postgres psql -U circula -d circula
 ```
 
@@ -75,7 +77,7 @@ DROP TABLE laboratorio_concorrencia.retiradas;
 DROP SCHEMA laboratorio_concorrencia;
 ```
 
-Os registros restantes têm IDs `1` e `4`. A disputa acontece porque o índice precisa saber o destino da escrita concorrente antes de aceitar ou rejeitar a próxima. No Circula, o adaptador traduz a violação do índice específico em conflito HTTP. A diferença entre esse laboratório e o smoke test do capítulo 15 é o controle do tempo. Aqui deixamos A aberta de propósito, de modo que podemos observar B esperando. [Verificações de unicidade no PostgreSQL](https://www.postgresql.org/docs/18/index-unique-checks.html)
+Saia com `\q` em cada sessão. Os registros restantes antes da limpeza têm IDs `1` e `4`. A disputa acontece porque o índice precisa saber o destino da escrita concorrente antes de aceitar ou rejeitar a próxima. No Circula, o adaptador traduz a violação do índice específico em conflito HTTP. A diferença entre esse laboratório e o smoke test do capítulo 15 é o controle do tempo. Aqui deixamos A aberta de propósito, de modo que podemos observar B esperando. [Verificações de unicidade no PostgreSQL](https://www.postgresql.org/docs/18/index-unique-checks.html)
 
 ## Onde entra a transação explícita
 
@@ -85,9 +87,14 @@ Observe a estrutura do nosso código. A aplicação chama o port de empréstimo 
 
 ## Teste de caso de uso sem banco
 
-O teste abaixo usa um *fake* que registra a entidade entregue pelo caso de uso. No primeiro cenário o port precisa ficar intocado. No segundo, verificamos o código e o horário recebidos sem depender do relógio da máquina. Isso mostra o que chega à fronteira de armazenamento. O teste a seguir prova que Empréstimos valida o código antes de chamar o port. Em seguida verifica que o caso de uso normaliza a entrada e usa um relógio injetado. O teste do PostgreSQL ainda será necessário para comprovar o índice.
+Saia do `psql` antes de voltar a `dev` com `docker compose exec dev bash`. Os próximos comandos usam o SDK da imagem.
+
+`RecordingStore` faz o papel de um espião de teste. Ele guarda o empréstimo que recebeu. Se o código do leitor for inválido, o que você espera encontrar em `Received`? Se for válido, quais espaços devem desaparecer?
+
+O relógio devolve `Now` mais sete ticks, ou 700 nanossegundos. O caso de uso corta a fração menor que um microssegundo antes de chamar o adaptador. Esperamos `Now` tanto na entidade quanto no recibo. Um relógio que já devolvesse um instante redondo deixaria passar a remoção desse ajuste. A garantia de exclusividade continua dependendo do teste com o banco.
 
 ```bash
+# dev
 dotnet new xunit --framework net10.0 --output tests/Circula.Application.Tests
 dotnet sln Circula.slnx add tests/Circula.Application.Tests/Circula.Application.Tests.csproj
 dotnet add tests/Circula.Application.Tests reference src/Circula.Application
@@ -131,12 +138,14 @@ public sealed class CirculationTests
         var received = Assert.IsType<Loan>(store.Received);
         Assert.Equal("LEITOR-42", received.MemberCode);
         Assert.Equal(bookId, received.BookId);
+        Assert.Equal(BorrowStatus.Created, result.Status);
+        Assert.Equal(Now, received.BorrowedAt);
         Assert.Equal(Now, result.Receipt?.BorrowedAt);
     }
 
     private sealed class FixedClock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow() => Now.AddTicks(7);
     }
 
     private sealed class RecordingStore : ILoanStore
@@ -159,13 +168,18 @@ public sealed class CirculationTests
 ```
 
 ```bash
+# dev
 dotnet test Circula.slnx
 dotnet list src/Circula.Domain/Circula.Domain.csproj reference
 dotnet list src/Circula.Application/Circula.Application.csproj reference
 dotnet list src/Circula.Api/Circula.Api.csproj reference
 ```
 
-Somados aos cinco testes de domínio, devem passar sete casos. Examine a direção das referências. Dentro da API, somente a composição em `Program.cs` importa os adaptadores. Endpoints usam os casos de uso e não consultam tabela alguma. Esse limite ajuda a revisar mudanças e a escrever testes com um banco real nas partes que precisam da garantia real.
+Somados aos cinco testes de domínio, devem passar sete casos. Para conferir se o teste de precisão tem utilidade, troque temporariamente `return utc.AddTicks(-(utc.Ticks % 10));` por `return utc;` em `GetCurrentTime`. Repita o teste e procure os sete ticks a mais. Restaure o ajuste antes de prosseguir.
+
+Na máquina, `./m test` verifica o comportamento. Para descobrir as dependências de um único projeto, repita a consulta com `./m dotnet list src/Circula.Application/Circula.Application.csproj reference`. Qual saída mudaria se alguém adicionasse ao projeto de aplicação uma referência à infraestrutura sem usá-la em nenhuma classe?
+
+Examine a direção das referências. Dentro da API, somente a composição em `Program.cs` importa os adaptadores. Endpoints usam os casos de uso e não consultam tabela alguma. Esse limite ajuda a revisar mudanças e a escrever testes com um banco real nas partes que precisam da garantia real.
 
 ## Exercício
 

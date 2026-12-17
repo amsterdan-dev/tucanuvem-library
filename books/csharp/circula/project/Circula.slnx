@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Circula.Api/Circula.Api.csproj" />
+    <Project Path="src/Circula.Application/Circula.Application.csproj" />
+    <Project Path="src/Circula.Cli/Circula.Cli.csproj" />
+    <Project Path="src/Circula.Domain/Circula.Domain.csproj" />
+    <Project Path="src/Circula.Infrastructure/Circula.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Circula.Application.Tests/Circula.Application.Tests.csproj" />
+    <Project Path="tests/Circula.Domain.Tests/Circula.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

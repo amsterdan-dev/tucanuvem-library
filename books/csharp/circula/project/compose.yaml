@@ -1,0 +1,32 @@
+name: circula
+services:
+  dev:
+    build: ./dev
+    init: true
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Circula: "Host=postgres;Database=circula;Username=circula;Password=circula_local"
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    volumes:
+      - .:/work
+      - dev-home:/state
+    ports:
+      - "127.0.0.1:${CIRCULA_HTTP_PORT:-5086}:5086"
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: circula
+      POSTGRES_USER: circula
+      POSTGRES_PASSWORD: circula_local
+    volumes:
+      - circula-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U circula -d circula"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  dev-home:
+  circula-data:

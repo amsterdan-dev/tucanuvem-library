@@ -11,6 +11,7 @@
 Agora outra aplicação pode pedir dados ao Circula. A CLI chamou métodos com argumentos já na memória. O cliente HTTP envia bytes pela rede. O Kestrel recebe a requisição, o roteamento escolhe um endpoint e o ASP.NET Core converte tipos ou serializa o resultado. A URL que identifica um recurso e a representação entregue ao cliente podem evoluir separadamente do código que guarda o estado.
 
 ```bash
+# dev A
 dotnet new web --framework net10.0 --output src/Circula.Api
 dotnet sln Circula.slnx add src/Circula.Api/Circula.Api.csproj
 dotnet add src/Circula.Api reference src/Circula.Domain
@@ -34,12 +35,21 @@ app.Run();
 ```
 
 ```bash
-dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://127.0.0.1:5086
+# dev A
+dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
 ```
 
-Deixe o processo aberto e use outro terminal na raiz da solução. `--no-launch-profile` permite controlar endereço e ambiente com o próprio comando. O endereço usa a interface de loopback e só aceita conexões locais.
+Deixe o servidor em **dev A**. Abra outro terminal na máquina e use o comando abaixo para entrar no mesmo container. Vamos chamar essa sessão de **dev B**.
 
 ```bash
+# Máquina · segundo terminal
+docker compose exec dev bash
+```
+
+`--no-launch-profile` deixa o endereço e o ambiente sob nosso controle. O Kestrel escuta nas interfaces do container com `0.0.0.0`. De B, chame `127.0.0.1:5086`, porque os dois terminais compartilham a mesma rede interna. Para abrir no navegador da máquina, o Compose publica a porta apenas em `127.0.0.1`. Se você alterou `CIRCULA_HTTP_PORT`, use esse valor no navegador e mantenha 5086 em B.
+
+```bash
+# dev B
 curl -i http://127.0.0.1:5086/
 curl -i http://127.0.0.1:5086/books/e53a85f2-82cb-4a15-9e10-0c05fa8f7151
 curl -i http://127.0.0.1:5086/books/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
@@ -48,11 +58,58 @@ curl -i http://127.0.0.1:5086/books/lua
 
 Observe `200` com texto na primeira chamada e `200` com JSON na segunda. `curl -i` mostra os cabeçalhos. Em `MapGet`, a chave do valor da rota tem o nome do parâmetro `id`. A restrição `:guid` limita o casamento da rota a valores de GUID. Um GUID bem formado sem exemplar entra no handler e recebe `404`. `lua` não casa a rota, então recebe `404` por outro caminho. O cliente vê o mesmo status e o lugar da decisão é diferente.
 
-A resposta JSON, produzida pelo `System.Text.Json` com as opções Web, tem propriedades como `id` e `title` em *camel case*. O cliente entende o contrato sem precisar conhecer `record` ou assemblies. O servidor encaminha várias requisições simultâneas. A variável `moon` é compartilhada e o exemplo só lê; esse detalhe vira central assim que passarmos a modificar coleções.
+A resposta JSON, produzida pelo `System.Text.Json` com as opções Web, tem propriedades como `id` e `title` em *camel case*. O cliente entende o contrato sem precisar conhecer `record` ou assemblies. O servidor encaminha várias requisições simultâneas. A variável `moon` é compartilhada e o exemplo só lê. Esse detalhe vira central assim que passarmos a modificar coleções.
+
+## Edite sem sair da API
+
+Pare o servidor em A com Ctrl+C. Inicie o monitor na mesma sessão.
+
+```bash
+# dev A
+dotnet watch --project src/Circula.Api run --no-launch-profile -- --urls http://0.0.0.0:5086
+```
+
+No editor, troque o texto da rota `/` de `Circula` para `Circula em Docker` e salve. Aguarde o aviso em A. Em B, repita `curl -i http://127.0.0.1:5086/`. O texto mudou? O editor salvou na pasta montada, o monitor detectou a alteração e o runtime aplicou a mudança. Algumas edições exigem reiniciar a aplicação. Se o monitor pedir confirmação, aceite o reinício. Restaure o texto, encerre o monitor com Ctrl+C e use de novo `dotnet run` para o restante do capítulo.
+
+A opção `DOTNET_USE_POLLING_FILE_WATCHER` da imagem faz o monitor verificar periodicamente os arquivos. Isso ajuda quando o sistema de arquivos montado não transmite os eventos do editor. [dotnet watch](https://learn.microsoft.com/dotnet/core/tools/dotnet-watch)
+
+## Quem fica com o terminal?
+
+Em **dev A**, você já iniciou o servidor de duas maneiras. Leia as formas completas na máquina. Escolha uma delas na próxima partida. Se a API já está rodando, continue com ela.
+
+```bash
+# Máquina
+docker compose exec dev dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
+```
+
+```bash
+# Máquina
+docker compose exec dev dotnet watch --project src/Circula.Api run --no-launch-profile -- --urls http://0.0.0.0:5086
+```
+
+O projeto, a porta interna e a decisão de ignorar o perfil de lançamento são iguais nos dois casos. Vamos guardar esses valores e continuar escolhendo entre uma execução simples e o monitor de mudanças.
+
+**Acrescente em `m`**
+
+```sh
+    run)    sem_argumentos "$@"
+            dev dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086 ;;
+    watch)  sem_argumentos "$@"
+            dev dotnet watch --project src/Circula.Api run --no-launch-profile -- --urls http://0.0.0.0:5086 ;;
+```
+
+**Ajuda de `m`**
+
+```text
+  run | watch             Iniciar a API uma vez ou acompanhar alterações
+```
+
+Use `./m run` ou `./m watch` na **máquina**. Esse terminal assume o papel de A até você pressionar Ctrl+C. Em outro terminal da máquina, `./m shell` abre **dev B** para o `curl`. Se precisar mudar as opções do SDK, mantenha a chamada completa da linha que escolheu e troque apenas `docker compose exec dev dotnet` por `./m dotnet`.
 
 ## Acompanhe uma requisição
 
 ```bash
+# dev B
 curl -v 'http://127.0.0.1:5086/books/e53a85f2-82cb-4a15-9e10-0c05fa8f7151'
 ```
 
@@ -76,6 +133,13 @@ Na chamada com GUID válido e inexistente, o log mostra `Consultando o exemplar`
 
 ## Experimento
 
-Rode o servidor e tente acessar a mesma URL com `curl -i -X POST`. A rota existe para `GET`, então o roteamento responde `405 Method Not Allowed`. Repare na diferença entre endpoint desconhecido e operação indisponível para esse método. Pare o servidor com Ctrl+C antes de trocar os arquivos no [capítulo 9A](09%20-%20Contrato%20HTTP%20e%20modulos.md).
+Use o GUID do exemplar que existe e mude somente o método. Antes de executar, escolha entre `404` e `405`.
+
+```bash
+# dev B
+curl -i -X POST http://127.0.0.1:5086/books/e53a85f2-82cb-4a15-9e10-0c05fa8f7151
+```
+
+A rota existe para `GET`, então o roteamento responde `405 Method Not Allowed`. Procure o cabeçalho `Allow`. Se usar `/books/lua`, a restrição de GUID ainda impede que essa rota seja selecionada. Repare na diferença entre endpoint desconhecido e operação indisponível para esse método. Pare o servidor com Ctrl+C antes de trocar os arquivos no [capítulo 9A](09%20-%20Contrato%20HTTP%20e%20modulos.md).
 
 [Minimal APIs no ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis?view=aspnetcore-10.0)

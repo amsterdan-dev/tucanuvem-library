@@ -8,34 +8,51 @@
 
 ## Teste o que precisa de infraestrutura real
 
-Os testes xUnit continuaram rápidos porque carregam apenas as partes internas. Agora queremos testar o sistema tal como o cliente o vê. Vamos iniciar dois processos ASP.NET Core apontando para a mesma base de laboratório. Assim, os catálogos em memória ou os locks locais seriam incapazes de passar na disputa. O teste usa requisições HTTP e verifica as respostas como um cliente.
+Os testes xUnit continuaram rápidos porque carregam apenas as partes internas. Agora queremos testar o sistema tal como o cliente o vê. Vamos iniciar dois processos ASP.NET Core apontando para a mesma base de laboratório. Assim, os catálogos em memória ou os locks locais seriam incapazes de passar na disputa. Antes de rodar, anote sua previsão. Se A emprestar o livro, B deverá conseguir devolvê-lo? Se o leitor o levar de novo e o primeiro pedido de devolução chegar atrasado, qual empréstimo deve continuar ativo? O script vai conferir os dois recibos.
 
-## Use um banco só para esta rodada
+## Separe os dados de estudo dos dados de teste
 
-Na raiz do projeto, suba um Compose com nome diferente do catálogo de trabalho. A porta publicada muda para 55433. O nome do projeto mantém volume, rede e container separados dos arquivos do laboratório principal.
+Imagine que o seu catálogo já tenha cem livros. Se o teste começar cadastrando outros dois, como saber se um colega conseguiria reproduzir a disputa com um banco vazio? Use um projeto Compose separado. Antes de executar os testes, anote o nome de um exemplar do catálogo de estudo para poder conferi-lo depois.
 
-```bash
-export CIRCULA_DB_PORT=55433
-export ConnectionStrings__Circula='Host=127.0.0.1;Port=55433;Database=circula;Username=circula;Password=circula_local'
-export ASPNETCORE_ENVIRONMENT=Development
-docker compose -p circula-integracao up -d --wait
-dotnet tool restore
-dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
+**Arquivo `compose.test.yaml`**
+
+```yaml
+services:
+  banco-teste:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: circula
+      POSTGRES_USER: circula
+      POSTGRES_PASSWORD: circula_local
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U circula -d circula"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  testes:
+    build: ./dev
+    init: true
+    depends_on:
+      banco-teste:
+        condition: service_healthy
+    volumes:
+      - .:/fonte:ro
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Circula: "Host=banco-teste;Database=circula;Username=circula;Password=circula_local"
+    command: ["bash", "/fonte/scripts/integracao.sh"]
 ```
 
-Os dois processos usam a mesma string de conexão de teste. Exporte `ConnectionStrings__Circula` e `ASPNETCORE_ENVIRONMENT=Development` também nos terminais que iniciarão a API. Pare qualquer instância anterior nas portas 5086 e 5087.
+O banco de teste mantém seus arquivos em `tmpfs`. Ao parar esse container, os dados da rodada desaparecem. Os serviços de teste não publicam portas. O container `testes` recebe a pasta do estudante em `/fonte`, somente para leitura. Ele cria uma cópia temporária para o SDK poder gerar chaves, alterar arquivos de configuração e compilar sem afetar seu trabalho.
 
-```bash
-# Terminal do servidor A
-dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://127.0.0.1:5086
-```
+O banco recebe o nome `banco-teste`. Os dois servidores ASP.NET Core rodam como **processos separados** dentro de `testes`. Cada um tem seu próprio estado em memória. O cliente também roda ali e usa `127.0.0.1` para falar com os servidores. Quem precisa atravessar a rede do Docker para acessar o PostgreSQL são os dois servidores.
 
-```bash
-# Terminal do servidor B
-dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://127.0.0.1:5087
-```
+## Escreva o teste como um cliente
 
-Use as credenciais geradas no laboratório de `dotnet user-jwts` do capítulo 14, presentes no terminal onde vai executar o script. A criação de um novo exemplar em cada rodada evita que os registros de tentativas anteriores interfiram.
+Crie a pasta `scripts`. Antes de ler a solução, escolha qual código HTTP deve aparecer uma única vez na disputa e qual campo precisa permanecer intacto depois de duas devoluções.
 
 **Arquivo `scripts/smoke.sh`**
 
@@ -47,6 +64,10 @@ set -euo pipefail
 : "${WRITE_TOKEN:?Gere o token librarian antes do teste.}"
 BASE=${BASE:-http://127.0.0.1:5086}
 SECOND_BASE=${SECOND_BASE:-http://127.0.0.1:5087}
+if [[ $BASE == "$SECOND_BASE" ]]; then
+    echo 'Use endereços distintos para as duas instâncias.' >&2
+    exit 1
+fi
 TMP="$(mktemp -d)"
 trap 'rm -r -- "$TMP"' EXIT
 
@@ -60,7 +81,7 @@ expect() {
     local actual
     actual=$(status "$@")
     if [[ $actual != "$expected" ]]; then
-        printf 'Esperava HTTP %s, recebi %s\n' "$expected" "$actual" >&2
+        printf '%s esperava HTTP %s, recebi %s\n' "${!#}" "$expected" "$actual" >&2
         return 1
     fi
 }
@@ -77,11 +98,21 @@ expect 401 -H 'Authorization: Bearer invalido' "$BASE/books"
 expect 404 "${reader[@]}" "$BASE/books/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"   "}' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
 
-curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d '{"title":"Exemplar do teste"}' \
-    "$BASE/books" > "$TMP/book.json"
+created=$(curl -sS --max-time 15 -o "$TMP/book.json" -D "$TMP/headers" -w '%{http_code}' \
+    "${writer[@]}" "${json[@]}" -d '{"title":"Exemplar do teste"}' "$BASE/books")
+if [[ $created != 201 ]]; then
+    echo "Cadastro esperava HTTP 201, recebi $created" >&2
+    exit 1
+fi
 book=$(jq -er '.id' "$TMP/book.json")
+tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
 expect 200 "${reader[@]}" "$SECOND_BASE/books/$book"
+expect 400 "${reader[@]}" "$BASE/books?limit=101"
+expect 400 "${reader[@]}" "$BASE/books?offset=x"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
+expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
 
 borrow() {
     local instance=$1 label=$2
@@ -108,6 +139,11 @@ else
     old_loan=$(jq -er '.id' "$TMP/b.json")
 fi
 
+expect 403 -X PUT "${reader[@]}" "$BASE/loans/$old_loan/return"
+curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/loans/$old_loan" |
+    jq -e --arg id "$old_loan" --arg book "$book" '
+        .id == $id and .bookId == $book and .returnedAt == null
+        and has("borrowedAt") and (has("memberCode") | not)' > /dev/null
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
 first_return=$(curl -fsS --max-time 15 "${reader[@]}" "$BASE/loans/$old_loan" | jq -er '.returnedAt')
 
@@ -122,15 +158,105 @@ expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$new_id/return"
 printf 'OK — autenticação, validação, retirada concorrente e devolução repetida\n'
 ```
 
+## Prepare a rodada
+
+Quem chama `smoke.sh`? O próximo script junta as ferramentas que você já usou nos capítulos 7, 11 e 14. Acompanhe as etapas antes de executá-lo.
+
+1. Copiar os fontes e criar dois tokens exclusivos deste container.
+2. Compilar a solução, executar os sete testes e conferir o modelo e o banco novo.
+3. Iniciar dois processos com porta `0`. O sistema escolhe portas livres. O script lê os endereços dos logs e aguarda as APIs responderem.
+4. Conferir o documento OpenAPI, executar duas rodadas e provocar um erro de configuração. Se os dois endereços forem iguais, o teste deve parar.
+5. Ao sair, encerrar os processos e remover a cópia. A prontidão será conferida automaticamente quando acrescentarmos `DatabaseReadiness.cs` no próximo capítulo.
+
+**Arquivo `scripts/integracao.sh`**
+
 ```bash
-dotnet test Circula.slnx
+#!/usr/bin/env bash
+set -euo pipefail
+
+# O SDK escreve na cópia. A pasta /fonte é somente para leitura.
+work=$(mktemp -d)
+pids=()
+cleanup() {
+    for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+    for pid in "${pids[@]}"; do wait "$pid" || true; done
+    rm -r -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+cd /fonte
+tar --exclude=bin --exclude=obj -cf - global.json dotnet-tools.json Circula.slnx \
+    src tests scripts | tar -xf - -C "$work"
+cd "$work"
+
+READ_TOKEN=$(dotnet user-jwts create --project src/Circula.Api --name reader --audience circula-local --output token)
+WRITE_TOKEN=$(dotnet user-jwts create --project src/Circula.Api --name librarian --role librarian --audience circula-local --output token)
+export READ_TOKEN WRITE_TOKEN
+dotnet tool restore
+dotnet build Circula.slnx -warnaserror
+dotnet test Circula.slnx --no-build
+dotnet ef migrations has-pending-model-changes --project src/Circula.Infrastructure --startup-project src/Circula.Api --no-build
+dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api --no-build
+
+start() {
+    local log="$work/$1.log" pid url i
+    (
+        cd src/Circula.Api
+        exec dotnet bin/Debug/net10.0/Circula.Api.dll --urls http://127.0.0.1:0
+    ) >"$log" 2>&1 &
+    pid=$!
+    pids+=("$pid")
+    for ((i=0; i<240; i++)); do
+        kill -0 "$pid" 2>/dev/null || break
+        url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\).*/\1/p' "$log" | head -1)
+        if [[ -n $url ]] && curl -fs --max-time 2 "$url/health/live" >/dev/null; then
+            printf -v "$1" '%s' "$url"
+            return
+        fi
+        sleep 0.25
+    done
+    echo "O servidor $1 não iniciou. Confira a configuração do capítulo 15." >&2
+    return 1
+}
+start BASE
+start SECOND_BASE
+export BASE SECOND_BASE
+for url in "$BASE" "$SECOND_BASE"; do
+    if [[ -f src/Circula.Api/DatabaseReadiness.cs ]]; then
+        curl -fsS --max-time 15 "$url/health/ready" > /dev/null
+    fi
+    curl -fsS --max-time 15 -H "Authorization: Bearer $READ_TOKEN" "$url/openapi/v1.json" |
+        jq -e '
+            .components.securitySchemes.Bearer.scheme == "bearer"
+            and (.paths["/books"].post.security | any(has("Bearer")))
+            and (.paths["/books"].post.responses | has("401") and has("403"))
+            and (.paths["/health/live"].get.security == null)
+        ' > /dev/null
+done
+echo 'OK — contrato OpenAPI nas duas instâncias.'
 bash scripts/smoke.sh
+bash scripts/smoke.sh
+if SECOND_BASE="$BASE" bash scripts/smoke.sh 2>"$work/guard"; then exit 1; fi
+grep -q 'endereços distintos' "$work/guard"
+echo 'OK — duas rodadas e recusa de endereço duplicado.'
 ```
+
+**Máquina.** Execute o comando a partir da raiz. Use um nome de projeto livre, diferente do nome da bancada. Se estiver em outra sessão de estudo, troque `circula-ensaio` nos dois comandos deste capítulo. Basta o Docker da máquina. Nenhum serviço de teste precisa controlar o Docker.
+
+```bash
+# Máquina
+docker compose -p circula-ensaio -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from testes
+echo $?
+```
+
+O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) vem do serviço `testes`. Aguarde `OK — duas rodadas e recusa de endereço duplicado.` e código `0`. Se a execução terminar com erro, localize a primeira falha nos logs antes de desmontar.
 
 | Verificação | O que ela prova |
 | --- | --- |
 | `401` sem token e com token inválido, e `403` como leitor tentando escrever | A política foi aplicada antes da operação |
 | `400` com título vazio e `404` para ID ausente | O contrato distingue validação de ausência |
+| Conferir `Location`, limites de página e código do leitor | O cadastro indica onde ler o recurso e a API recusa entradas inválidas |
+| Tentar retirar e devolver como leitor, depois consultar o recibo | As três escritas exigem permissão e o recibo omite `memberCode` |
 | Criar no servidor A e ler no B | Os processos compartilham a base no teste |
 | Receber `201` e `409` para o mesmo exemplar | As duas respostas preservam a exclusividade |
 | Repetir a devolução antiga sem alterar a nova retirada | A operação usa a identidade do empréstimo e mantém o primeiro instante |
@@ -141,10 +267,62 @@ O teste passa mesmo se, em certa máquina, o escalonador despachar uma requisiç
 
 ## Se falhar
 
-Se a resposta for `401` nas duas instâncias, confira que ambas foram iniciadas em `Development` com a mesma configuração de tokens que está no projeto. Uma resposta `403` na escrita aponta para a role. Se uma instância vê o exemplar e a outra recebe `404`, verifique se ambas apontam para o mesmo banco. Consulte o log do servidor para respostas `500`. A resposta HTTP contém um status, e o log preserva a causa útil para o operador.
+Se a chamada `offset=x` ou o JSON incompleto resultar em `500`, confira `ThrowOnBadRequest` no host do capítulo 14. Se obtiver `401` nas duas instâncias, confira a geração de tokens antes do build e o ambiente `Development`. Se só a escrita falhar com `403`, procure a role do segundo token. Se o servidor B devolver `404` para o exemplar criado em A, confirme a conexão com `banco-teste` em ambos.
 
-Pare as duas APIs. Se você criou a instância `circula-integracao` para este roteiro, descarte o volume dessa instância de teste.
+Para experimentar uma regressão, pense no que aconteceria se o teste repetisse a devolução com `new_id` no lugar de `old_loan`. A chamada ainda poderia retornar `204`. É a consulta do recibo seguinte que revelaria o erro.
+
+Remova os containers e a rede do ensaio. O projeto de estudo continua disponível. Repita a consulta ao exemplar que você escolheu no início.
 
 ```bash
-docker compose -p circula-integracao down --volumes
+# Máquina
+docker compose -p circula-ensaio -f compose.test.yaml down
 ```
+
+## Um atalho que também encerra o ensaio
+
+Se o teste falhar, o que deve acontecer com o banco temporário? Queremos liberar os recursos e devolver a falha a quem iniciou o ensaio. Na primeira rodada, fizemos isso em dois passos. Para rodadas independentes, podemos escolher um nome por execução. Veja a versão completa para uma nova rodada, em um terminal interativo.
+
+```bash
+# Máquina
+docker compose -p "circula-ensaio-$$" -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from testes
+echo $?
+docker compose -p "circula-ensaio-$$" -f compose.test.yaml down --rmi local
+```
+
+`$$` é o identificador do processo do shell. Use o mesmo terminal para as duas chamadas. `--exit-code-from testes` escolhe o resultado que interessa. Leia-o antes de `down`, pois `$?` muda a cada comando. `--rmi local` remove a imagem local gerada pelo Compose para o ensaio. A imagem nomeada do PostgreSQL permanece disponível.
+
+Em `m`, encontre a linha `test)` do capítulo 7 e **troque essa linha inteira** pelo trecho abaixo. Se deixar o ramo antigo antes do novo, o primeiro já atenderá qualquer chamada a `test`.
+
+**Substitua o ramo `test` de `m`**
+
+```sh
+    test)
+        if [ "${1:-}" = integration ]; then
+            shift
+            sem_argumentos "$@"
+            ensaio() {
+                docker compose -p "circula-ensaio-$$" -f compose.test.yaml "$@"
+            }
+            trap 'ensaio down --rmi local' 0
+            ensaio up --build --abort-on-container-exit --exit-code-from testes
+        else
+            dev dotnet test Circula.slnx "$@"
+        fi
+        ;;
+```
+
+**Ajuda de `m`**
+
+```text
+  test integration        Testar a API com PostgreSQL descartável
+```
+
+O primeiro `shift` do arquivo consumiu `test`. Se a palavra seguinte for `integration`, o segundo `shift` a consome. A função `ensaio` fixa o arquivo e o nome para as duas operações. `trap` registra a limpeza na saída do script, inclusive quando `set -e` interrompe a execução por falha no teste. O ramo `else` preserva os filtros do capítulo 7.
+
+```bash
+# Máquina
+./m test integration
+echo $?
+```
+
+Espere as duas disputas, a remoção dos containers e o código `0`. O ensaio pode rodar com a bancada desligada. Já `./m test` continua usando o SDK de `dev` e precisa da bancada ativa. Para investigar os containers depois de uma falha, escolha os comandos separados do início do capítulo e faça a limpeza após a inspeção.

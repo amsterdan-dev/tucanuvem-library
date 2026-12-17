@@ -5,9 +5,19 @@
 
 Aprenda C# enquanto constrói o **Circula**, um sistema de empréstimos para uma biblioteca de bairro. A primeira etapa roda no terminal. Aos poucos, o mesmo projeto ganha uma API HTTP, banco relacional, autenticação e uma imagem de aplicação. Cada capítulo começa com um mapa, explica os mecanismos e termina com um resultado que você pode observar.
 
-O ambiente usa **Zed**, **.NET CLI**, **C# 14** e **.NET 10 LTS**. O leitor escreve os arquivos e executa os comandos. Docker e PostgreSQL 18 entram na terceira parte. O livro foi escrito em português, com termos técnicos preservados em inglês quando ajudam a reconhecer ferramentas, APIs e documentação.
+Você precisa de **um editor de texto, um terminal e Docker com Compose**. O primeiro capítulo prepara uma bancada de desenvolvimento com C# 14 e .NET 10 LTS. Você edita os arquivos no computador e executa o código dentro do container. O PostgreSQL 18 entra na terceira parte. Git é opcional para guardar versões. O livro foi escrito em português, com termos técnicos preservados em inglês quando ajudam a reconhecer ferramentas, APIs e documentação.
 
 O Circula termina como um monólito modular em **Clean Architecture**. Catálogo e Empréstimos têm casos de uso separados. O domínio conhece as regras, a aplicação define os contratos de que depende, e os adaptadores implementam acesso ao banco e HTTP. A integração usa dois processos reais para testar o que muda quando o estado é compartilhado.
+
+## Como estudar com o Circula
+
+Comece numa pasta vazia. Cada bloco de terminal indica onde rodar. **Máquina** é o terminal que controla o Docker. **dev** é o Bash aberto com `docker compose exec dev bash`. As sessões A e B compartilham arquivos e rede. Cada uma tem suas próprias variáveis.
+
+A primeira vez que uma operação aparece, leia o comando completo e identifique o que ele muda. Ao longo dos capítulos, você vai construir um script chamado `m` para as tarefas que se repetem. Na máquina, `./m help` mostra os atalhos da etapa. Você sempre pode seguir com os comandos completos. O capítulo 1 mostra como levar qualquer exemplo da CLI do .NET para o container.
+
+Comece pelo capítulo 1. Os exemplos marcados **Arquivo** substituem o arquivo inteiro. Os experimentos temporários indicam o que alterar e quando restaurar. No fim de cada etapa, tente explicar o resultado antes de ler a explicação. Se travar, consulte o guia de diagnóstico do capítulo 18.
+
+Volte à mesma pergunta em três momentos. Quem decide qual leitor leva o último exemplar? No capítulo 3, acompanhe o saldo no terminal. No 9B, procure o trecho protegido pelo `lock`. Nos capítulos 13 e 15, compare a espera no banco com as respostas de dois servidores. O desafio final troca a ordem de chegada das mensagens e pede que você proteja o empréstimo seguinte.
 
 ## Sumário
 

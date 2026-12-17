@@ -16,6 +16,8 @@ Genéricos permitem preservar tipos em APIs de coleção e de execução assínc
 
 ## Veja uma cópia causada por boxing
 
+Se encerrou a bancada, use `docker compose up -d dev` e `docker compose exec dev bash` na máquina. Os dois programas deste apêndice usam apenas o SDK do container.
+
 **Arquivo `laboratorio/boxing.cs`**
 
 ```csharp
@@ -30,10 +32,13 @@ Console.WriteLine($"Mesmo valor: {boxed.Equals(anotherBox)}");
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/boxing.cs
 ```
 
 A variável passa a valer `3`. Cada conversão original para `object` guardou uma cópia de `2` em um objeto distinto. Por isso, a comparação de referências devolve `False`, e a comparação dos valores guardados devolve `True`. Um cast de `boxed` para `int` extrai o valor. Essa é uma razão para usar uma coleção genérica como `List<int>` ao armazenar muitos valores inteiros. A coleção trabalha diretamente com o tipo do elemento.
+
+Na máquina, repita a experiência com `./m dotnet run --file laboratorio/boxing.cs`. Preveja qual comparação mudaria se você trocasse `object anotherBox = count;` por `object anotherBox = boxed;`. Teste e restaure a linha original.
 
 ## Recursos liberados em momentos diferentes
 
@@ -43,7 +48,7 @@ Uma API com muitos dados pode alocar objetos por requisição. Priorize reduzir 
 
 ## Uma experiência com C# 14
 
-Execute este exemplo em uma pasta separada, fora de `src/`, para observar recursos de linguagem sem misturar outro ponto de entrada à API. O SDK .NET 10 permite compilar uma *file-based app* sem criar um `.csproj` manual. Os projetos do Circula ainda têm referências, migrations e testes próprios, por isso usam projetos normais.
+Execute este exemplo em `dev`, a partir de `/work`. Guarde o arquivo em `laboratorio/`, fora de `src/`, para observar recursos de linguagem sem misturar outro ponto de entrada à API. O SDK .NET 10 permite compilar uma *file-based app* sem criar um `.csproj` manual. Os projetos do Circula ainda têm referências, migrations e testes próprios, por isso usam projetos normais.
 
 **Arquivo `laboratorio/csharp14.cs`**
 
@@ -52,9 +57,15 @@ var shelf = new Shelf();
 shelf.Label = "  infantil  ";
 
 Shelf? missing = null;
-missing?.Label = "esta atribuição não acontece";
+missing?.Label = MakeLabel();
 
 Console.WriteLine(shelf.Label.Printable);
+
+static string MakeLabel()
+{
+    Console.WriteLine("O lado direito foi avaliado.");
+    return "  juvenil  ";
+}
 
 sealed class Shelf
 {
@@ -75,10 +86,11 @@ static class ShelfText
 ```
 
 ```bash
+# dev
 dotnet run --file laboratorio/csharp14.cs
 ```
 
-A saída é `[infantil]`. `field` torna acessível o campo gerado pelo compilador para a propriedade. A atribuição condicional com `?.` só avalia a direita se o receptor existir. O membro de extensão oferece uma propriedade computada para strings nesse escopo. Ele não altera o layout do tipo `string` nem tem acesso a detalhes internos da classe. No aplicativo, use essa sintaxe quando melhorar a leitura. Um método estático comum também expressaria esse formato claramente.
+A saída tem uma linha, `[infantil]`. Troque `Shelf? missing = null;` por `Shelf? missing = shelf;`. Antes de rodar, decida se a última linha ainda será `[infantil]`. Agora `MakeLabel` avisa que foi chamado e a última linha vira `[juvenil]`. As duas variáveis apontam para a mesma instância. Volte a usar `null` para encerrar. `field` torna acessível o campo gerado pelo compilador para a propriedade. A atribuição condicional com `?.` só avalia a direita se o receptor existir. O membro de extensão oferece uma propriedade computada para strings nesse escopo. Ele não altera o layout do tipo `string` nem tem acesso a detalhes internos da classe. No aplicativo, use essa sintaxe quando melhorar a leitura. Um método estático comum também expressaria esse formato claramente.
 
 O C# empregado aqui é o 14, padrão do target `net10.0`. C# 15 acompanha o .NET 11, que está em suporte em dezembro de 2026. Se quiser avaliar a migração, faça em um branch, atualize SDK e framework alvo com a matriz de suporte dos providers em mãos, confira o restore, e repita os testes e a publicação. Os projetos do livro usam a versão de linguagem inferida pelo framework. Assim, todos os capítulos compilam com a mesma base.
 
