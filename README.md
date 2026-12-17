@@ -2,17 +2,19 @@
 
 Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Margem](https://go-margem.vercel.app). O site fica em [`books`](https://github.com/caranguejo-mg/books). **Para publicar conteúdo, faça push na `main` de `margem-library`.** A atualização chega ao leitor sem novo deploy na Vercel.
 
-[Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar)
+[Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
 ## Arquitetura e publicação
 
-1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor. Pull requests só validam. Um push na `main` ou uma execução manual nessa branch pode publicar.
+1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor, inclusive em mudanças só de documentação. Pull requests para `main` só validam. No push para `main`, o [filtro](.github/precisa-publicar.sh) dispensa o publicador para documentação isolada. O Markdown em `books/` conta como conteúdo.
 2. O [publicador](https://github.com/caranguejo-mg/books/blob/main/scripts/publish.mjs) envia ao Cloudflare R2 privado um arquivo por hash SHA-256 ausente do catálogo ativo. Os arquivos ficam em `objects/<hash>`. Depois de gravar e verificar `catalogs/<hash>`, o publicador troca `current.json` com uma escrita condicional.
 3. O servidor da Margem na Vercel valida a sessão e lê o R2 diretamente pela API S3, com permissão somente de leitura. O navegador recebe o conteúdo protegido pelo site, sem acesso às chaves do R2. Cada instância verifica a versão ativa na primeira requisição após 15 segundos de cache.
 
 ## Antes de editar
 
-Use Node.js 26. Mantenha os dois repositórios lado a lado. Em uma instalação nova, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/books#desenvolvimento-local) para instalar as dependências e configurar o login local. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. O trabalho local dispensa credenciais do R2.
+**Só tem este repositório?** Você pode editar os originais e fazer a [conferência local da edição](AGENTS.md#conferência-local-sem-rede) com Node.js 26. Para a validação completa, o Actions usa a revisão do leitor definida em `READER_REVISION`. A [seção 4 do AGENTS.md](AGENTS.md#4-validar-mesmo-com-apenas-este-repositório) mostra como testar pelo pull request ou usar uma cópia temporária dessa revisão com acesso de leitura ao site.
+
+**Quer abrir o leitor no computador?** Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/books/blob/main/docs/primeiros-passos.md) e configure o login local. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. A edição e a validação local dispensam chaves do R2.
 
 ```text
 pasta-de-trabalho/
@@ -32,7 +34,7 @@ git pull --ff-only origin main
 
 ### 1. Escolha a categoria e crie a pasta
 
-O leitor reconhece [Go](books/go/), [C# e .NET](books/csharp/), [Arquitetura](books/architecture/), [Infraestrutura](books/infrastructure/), [IA](books/ai/) e [Banco de Dados](books/databases/). Antes de usar uma nova categoria ou um novo idioma, atualize o [modelo do leitor](https://github.com/caranguejo-mg/books/blob/main/src/library/model.ts).
+O leitor reconhece [Go](books/go/), [C# e .NET](books/csharp/), [Arquitetura](books/architecture/), [Infraestrutura](books/infrastructure/), [IA](books/ai/) e [Banco de Dados](books/databases/). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e atualize a revisão fixa](https://github.com/caranguejo-mg/books/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
 
 O exemplo fictício **Filas em Go** usa uma pasta curta, sem espaços. Substitua os nomes pelos do livro que você vai cadastrar.
 
@@ -82,7 +84,7 @@ Todo `.md` na pasta do idioma entra no catálogo, mesmo sem link no sumário. Gu
 
 ### 4. Inclua o livro na ordem da categoria
 
-Em [`books/go/Ordem de leitura.md`](books/go/Ordem%20de%20leitura.md), insira o link na posição desejada. O caminho começa na pasta do livro.
+Em [`books/go/Ordem de leitura.md`](books/go/Ordem%20de%20leitura.md), insira o link na posição desejada. O caminho começa na pasta do livro. A primeira referência à pasta define a prioridade. Um livro sem entrada continua disponível e aparece depois dos livros com prioridade.
 
 ```markdown
 - [Filas em Go](filas-em-go/pt-br/Sum%C3%A1rio.md)
@@ -97,7 +99,7 @@ Em [`books/go/Ordem de leitura.md`](books/go/Ordem%20de%20leitura.md), insira o 
 | `pt-br/arquivos/exemplo-01.tar.gz` | Para oferecer um download, use `[Baixar exemplo](arquivos/exemplo-01.tar.gz)`. Confira o conteúdo do pacote antes de incluí-lo. |
 | `project/` | Código de trabalho privado ao lado das pastas de idioma. Fica fora do R2. |
 
-As mesmas regras valem para `en/`. Em `imagens/` e `arquivos/`, use arquivos diretamente na pasta, sem subpastas ou links simbólicos. Comece os nomes por letra ou número. Use letras sem acentos de A a Z, números e hífens. Imagens também aceitam pontos e sublinhados. Para anexos, use a extensão `.tar.gz`. **Todos os arquivos aceitos em `imagens/` e `arquivos/` são publicados**, mesmo sem link no texto.
+As mesmas regras valem para `en/`. Em `imagens/` e `arquivos/`, use arquivos diretamente na pasta, sem subpastas ou links simbólicos. Comece por letra ou número. Imagens aceitam letras ASCII, números, hífens, pontos e sublinhados. Para anexos, use apenas letras ASCII minúsculas, números e hífens antes de `.tar.gz`. Confira o conteúdo do pacote com `tar -tvzf` antes de publicá-lo. **Todos os arquivos aceitos em `imagens/` e `arquivos/` são publicados**, mesmo sem link no texto.
 
 Selecione os arquivos do exemplo e siga para [Validar e publicar](#validar-e-publicar). Inclua separadamente as imagens ou os anexos que criou.
 
@@ -144,7 +146,7 @@ Se o commit também mudou outros livros, selecione o caminho exato. Substitua `S
 
 ```sh
 arquivo='books/csharp/mymeetings/pt-br/Sumário.md'
-git diff SHA_DA_VERSAO_BOA HEAD -- "$arquivo"
+git diff HEAD SHA_DA_VERSAO_BOA -- "$arquivo"
 ```
 
 Se essa for a versão desejada, execute no mesmo terminal os comandos abaixo. O último deve terminar sem exibir diferenças.
@@ -157,7 +159,7 @@ git diff --cached --exit-code SHA_DA_VERSAO_BOA -- "$arquivo"
 Para restaurar todo o conteúdo de leitura do MyMeetings, que tem apenas a edição em português, use estes caminhos no lugar do arquivo individual. Isso preserva `project/`. Em um livro bilíngue, inclua também a pasta `en/`. Se o livro tinha sido removido, recoloque o link em `Ordem de leitura.md` e selecione essa alteração com `git add`.
 
 ```sh
-git diff --stat SHA_DA_VERSAO_BOA HEAD -- books/csharp/mymeetings/book.json books/csharp/mymeetings/pt-br/
+git diff --stat HEAD SHA_DA_VERSAO_BOA -- books/csharp/mymeetings/book.json books/csharp/mymeetings/pt-br/
 git restore --source=SHA_DA_VERSAO_BOA --staged --worktree -- \
   books/csharp/mymeetings/book.json books/csharp/mymeetings/pt-br/
 ```
@@ -166,11 +168,12 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
 
 ## Validar e publicar
 
-1. Confira os arquivos selecionados e execute os testes com o leitor vizinho.
+1. Confira os arquivos selecionados. A última linha abaixo usa o leitor vizinho. Se ele estiver ausente ou em outra revisão, siga as [alternativas de validação](AGENTS.md#validação-completa).
 
    ```sh
    git status -sb
    git diff --cached --stat
+   git diff --cached --check
    git diff --cached
    npm --prefix ../books run check
    ```
@@ -191,13 +194,13 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
 
 O [filtro do workflow](.github/precisa-publicar.sh) compara o início e o fim de cada push na `main`. **Ler e validar todas as edições** continua executando. **Publicar no R2 privado** fica como `skipped` se não houver diferenças ou se todas estiverem nos caminhos abaixo.
 
-- Arquivos `.md` ou `.mdx` na raiz, incluindo `README.md`, e os nomes `README`, `README.txt`, `README.rst` e `README.adoc`.
+- Arquivos `.md` ou `.mdx` na raiz, incluindo `README.md` e `AGENTS.md`, e os nomes `README`, `README.txt`, `README.rst` e `README.adoc`.
 - Qualquer arquivo em `docs/` na raiz, inclusive imagens.
 - Arquivos `.md` ou `.mdx` em `.github/`.
 
 Arquivos Markdown em `books/` fazem parte do acervo. Se o push também alterar um capítulo, um sumário ou qualquer outro arquivo fora dessa lista, o workflow mantém a publicação após a validação. Mover um capítulo para `docs/` conta como remoção do capítulo.
 
-Se um push de documentação chegar enquanto uma publicação anterior está em andamento, essa publicação pode concluir. Se uma publicação anterior falhou, use **Run workflow** na `main` para tentar novamente. A execução manual sempre permite a publicação após a validação.
+Se um push de documentação chegar enquanto uma publicação anterior está em andamento, essa publicação pode concluir. Se uma publicação anterior falhou, corrija a causa antes de repetir. **Run workflow** na `main` do acervo pode publicar mesmo com as opções padrão. A opção `projects` acrescenta os testes dos dois projetos. No [workflow do site](https://github.com/caranguejo-mg/books/actions/workflows/validar-margem.yml), a execução manual padrão apenas valida e `redeploy` força a republicação na Vercel.
 
 ### Interpretar o resultado
 
@@ -211,7 +214,7 @@ Se um push de documentação chegar enquanto uma publicação anterior está em 
 Mantenha os dois repositórios privados. No bucket `margem-library`, mantenha `r2.dev` desativado e não associe domínios públicos. A [configuração do leitor](https://github.com/caranguejo-mg/books#configura%C3%A7%C3%A3o-de-produ%C3%A7%C3%A3o) descreve as permissões de cada serviço.
 
 - O [workflow](.github/workflows/acervo.yml) usa `READER_READ_KEY` para ler o repositório do site. `READER_REVISION` fixa o SHA do leitor, do validador e do publicador. Atualize essa revisão ao adotar mudanças nesses componentes.
-- O GitHub Actions usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY` do publicador, com **Object Read & Write** somente neste bucket. Configure `R2_BUCKET` por último. Sem ela, a publicação é pulada. A Vercel usa outro par, com **Object Read only**.
+- O GitHub Actions usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY` do publicador, com **Object Read & Write** somente neste bucket. Configure `R2_BUCKET` por último. Sem ela, a publicação é pulada. A Vercel usa outro par, com **Object Read only**. A [tabela de acessos](https://github.com/caranguejo-mg/books/blob/main/docs/operacao.md#quem-tem-acesso-a-quê) identifica cada consumidor.
 
 ### Projetos de referência
 
