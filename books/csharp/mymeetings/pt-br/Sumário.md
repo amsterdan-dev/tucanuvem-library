@@ -84,3 +84,5 @@ O código-base e as figuras identificadas como originais vêm de *Modular Monoli
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+Teste temporário da Margem MM-1797494121760.
