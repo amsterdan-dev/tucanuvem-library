@@ -1,0 +1,11 @@
+services:
+  api:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+  client:
+    build: ./dev
+    volumes:
+      - ./scripts/rede.sh:/prova/rede.sh:ro
+    command: ["bash", "/prova/rede.sh", "http://api:8080"]

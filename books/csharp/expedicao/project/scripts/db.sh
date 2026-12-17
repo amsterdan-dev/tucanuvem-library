@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LAB_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+test -n "$LAB_PASSWORD"
+dc() { docker compose -p "exp-db-$$" -f compose.lab.yaml "$@"; }
+sql() { dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres "$@"; }
+trap 'dc down --volumes --rmi local' EXIT
+dc up -d --wait db
+sql < sql/001-up.sql
+
+sql <<'SQL'
+BEGIN;
+INSERT INTO labels (request, shipment, grams) VALUES (gen_random_uuid(), gen_random_uuid(), 1);
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO labels (request, shipment, grams) VALUES (gen_random_uuid(), gen_random_uuid(), 0);
+        RAISE EXCEPTION 'Peso zero passou';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END $$;
+ROLLBACK;
+SQL
+test "$(sql -c 'SELECT count(*) FROM labels')" = 0
+dc up -d --build api
+dc run --rm --build -T client bash /proof/rede.sh http://api:8080
+test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=501')" = 1
+
+dc run --rm -T client python3 /proof/race.py
+test "$(sql -c 'SELECT count(*) FROM labels')" = 2
+test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=750')" = 1
+echo 'OK — restrição, rollback e concorrência'
+dc up -d --build partner gateway
+bash scripts/faults.sh "exp-db-$$"
+test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 804')" = 4
+echo 'OK — quatro remessas, quatro registros'
+dc up -d --wait broker
+bash scripts/messages.sh "exp-db-$$"
+test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=905')" = 1
+echo 'OK — uma emissão para duas entregas'

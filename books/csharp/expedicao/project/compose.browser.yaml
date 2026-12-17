@@ -1,0 +1,3 @@
+services:
+  browser:
+    build: ./labs/Browser

@@ -1,0 +1,46 @@
+x-server: &server
+  build: .
+  environment: &settings
+    ASPNETCORE_ENVIRONMENT: Lab
+    ASPNETCORE_URLS: https://+:8443
+    Kestrel__Certificates__Default__Path: /private/api.crt
+    Kestrel__Certificates__Default__KeyPath: /private/api.key
+    DataDir: /private/db
+    KeyDir: /private/keys
+  volumes:
+    - private:/private
+
+services:
+  init:
+    build: ./dev
+    user: "0:0"
+    volumes:
+      - private:/private
+      - exchange:/exchange
+      - ./scripts:/proof:ro
+    command: ["bash", "/proof/init.sh"]
+  seed:
+    <<: *server
+    volumes:
+      - private:/private
+      - exchange:/exchange:ro
+    command: ["invite-demo"]
+  api:
+    <<: *server
+  replica:
+    <<: *server
+  solo:
+    <<: *server
+    environment:
+      <<: *settings
+      KeyDir: /tmp/other
+  client:
+    build: ./dev
+    user: "1654:1654"
+    volumes:
+      - exchange:/exchange
+      - ./scripts:/proof:ro
+
+volumes:
+  private:
+  exchange:

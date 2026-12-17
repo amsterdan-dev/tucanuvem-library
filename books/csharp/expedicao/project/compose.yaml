@@ -1,0 +1,15 @@
+name: expedicao
+services:
+  dev:
+    build: ./dev
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    volumes:
+      - .:/work
+      - perfil:/state
+    ports:
+      - "127.0.0.1:${EXP_PORT:-5097}:5097"
+volumes:
+  perfil:

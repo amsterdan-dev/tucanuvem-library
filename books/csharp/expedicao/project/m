@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+CDPATH= cd "$(dirname "$0")"
+
+dev() {
+    if [ -t 0 ] && [ -t 1 ]; then
+        docker compose exec dev "$@"
+    else
+        docker compose exec -T dev "$@"
+    fi
+}
+
+fixed() {
+    [ "$#" -eq 0 ] || { echo 'Consulte ./m help' >&2; exit 2; }
+}
+
+command=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+case "$command" in
+    up) fixed "$@"
+        if [ ! -f .env ]; then
+            (set -C; printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env)
+        fi
+        docker compose up -d --build --wait ;;
+    down) fixed "$@"; docker compose down ;;
+    shell) fixed "$@"; dev bash ;;
+    dotnet) dev dotnet "$@" ;;
+    build) dev dotnet build tests/Checks "$@" ;;
+    test) dev dotnet test --project tests/Checks "$@" ;;
+    only)
+        [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
+        dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
+    watch) fixed "$@"; dev dotnet watch --project src/Shipping run --no-launch-profile -- --urls http://0.0.0.0:5097 ;;
+    run) fixed "$@"; dev dotnet run --project src/Shipping --no-launch-profile -- --urls http://0.0.0.0:5097 ;;
+    wire) fixed "$@"
+        trial() {
+            docker compose -p "exp-rede-$$" -f compose.prova.yaml "$@"
+        }
+        trap 'trial down --volumes --rmi local' 0
+        trial up -d --build api
+        trial run --rm --build -T client ;;
+    contract) fixed "$@"; dev bash scripts/contract.sh ;;
+    db) fixed "$@"; bash scripts/db.sh ;;
+    browser) fixed "$@"; bash scripts/browser.sh ;;
+    metrics) fixed "$@"; dev bash scripts/metrics.sh ;;
+    load) fixed "$@"; bash scripts/load.sh ;;
+    rehearse) fixed "$@"; bash scripts/rehearse.sh ;;
+    help|-h|--help)
+        cat <<'HELP'
+Uso: ./m comando [argumentos]
+  up | down | shell   Iniciar, parar ou abrir a bancada
+  dotnet [opções]     Acessar a CLI do SDK
+  build [opções]      Compilar API e testes
+  test [opções]       Executar a suíte em dev
+  only Classe         Executar uma classe e exigir pelo menos um teste
+  watch               Acompanhar alterações da API
+  run                 Iniciar a API na porta interna 5097
+  wire                Testar Release pela rede isolada
+  contract            Comparar OpenAPI e verificar o pacto local
+  db                  Ensaiar persistência e concorrência
+  browser             Percorrer o balcão no Chromium
+  metrics             Comparar cobertura e mutação em cópias
+  load                Medir repetições em rede isolada
+  rehearse            Ensaiar migração e reversão em banco novo
+HELP
+        ;;
+    *) echo "Comando desconhecido. Consulte ./m help" >&2; exit 2 ;;
+esac

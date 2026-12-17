@@ -1,0 +1,14 @@
+{
+  "fields": {
+    "grams": [
+      "integer",
+      "string"
+    ],
+    "number": [
+      "integer",
+      "string"
+    ],
+    "shipment": "string"
+  },
+  "result": "#/components/schemas/Label"
+}

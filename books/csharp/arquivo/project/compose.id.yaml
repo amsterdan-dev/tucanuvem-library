@@ -1,0 +1,30 @@
+services:
+  init:
+    volumes:
+      - authority:/authority
+      - desk:/desk
+    command: ["bash", "/proof/provider.sh"]
+  issuer:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ["start-dev", "--import-realm", "--http-enabled=false"]
+    environment:
+      KC_HOSTNAME: https://issuer:8443
+      KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/data/import/issuer.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/data/import/issuer.key
+      KC_LOG_LEVEL: warn
+    volumes:
+      - authority:/opt/keycloak/data/import:ro
+  api:
+    environment:
+      SSL_CERT_FILE: /private/issuer.crt
+  browser:
+    build: ./browser
+    user: "1654:1654"
+    environment:
+      HOME: /tmp
+      NODE_EXTRA_CA_CERTS: /exchange/trust.pem
+    volumes:
+      - desk:/exchange:ro
+volumes:
+  authority:
+  desk:

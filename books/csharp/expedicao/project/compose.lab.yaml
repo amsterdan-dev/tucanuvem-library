@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_PASSWORD: ${LAB_PASSWORD:?Use o laboratório}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+  api:
+    build: .
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Depot: Host=db;Database=postgres;Username=postgres;Password=${LAB_PASSWORD}
+  gateway:
+    build: .
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      Partner: http://partner:8090
+  partner:
+    build: ./dev
+    volumes:
+      - ./scripts:/proof:ro
+    command: ["python3", "/proof/partner.py"]
+  broker:
+    image: redis:8.6.10-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  client:
+    build: ./dev
+    volumes:
+      - ./scripts:/proof:ro

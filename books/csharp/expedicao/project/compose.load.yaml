@@ -1,0 +1,6 @@
+services:
+  load:
+    image: grafana/k6:1.8.3
+    command: ["run", "--no-usage-report", "/load.js"]
+    volumes:
+      - ./scripts/load.js:/load.js:ro
