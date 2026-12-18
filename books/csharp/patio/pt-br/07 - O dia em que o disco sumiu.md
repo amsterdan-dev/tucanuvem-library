@@ -1,0 +1,129 @@
+# 7. O dia em que o disco sumiu
+
+A última cópia aparece como concluída às 02h19. Às 17h o disco deixa de responder. A pergunta da oficina é se a jarra cadastrada às 10h voltou. O horário verde no painel é insuficiente para responder.
+
+## Transforme a perda em dois compromissos
+
+RPO, *recovery point objective*, é a perda tolerável de dados medida em tempo. RTO, *recovery time objective*, é o tempo aceitável para recuperar o serviço. Para a oficina vamos negociar, como exercício, até 24 horas de registros refeitos manualmente e duas horas para voltar a operar. Se uma encomenda paga não puder ser perdida, descarte essa premissa.
+
+Uma cópia lógica iniciada às 02h15 reflete um ponto consistente do banco próximo do início da leitura. Um cadastro posterior pode ficar de fora mesmo que o envio termine depois dele. Uma execução diária usa praticamente toda a folga de 24 horas. Uma única falha estoura a meta. Adiante o alerta e aumente a frequência conforme a margem exigida. Para minutos de perda, estude cópia física de base com arquivamento contínuo de WAL, o registro das alterações, e restauração até um instante escolhido. Esse caminho exige outro ensaio e verificação de continuidade.
+
+```mermaid
+flowchart LR
+  A[(tarefas)] --> DA[dump A]
+  B[(catalogo)] --> DB[dump B]
+  DA --> R[restic local]
+  DB --> R
+  F[Configuracao e segredos] --> R
+  R -->|SFTP cifrado| C[Cofre separado]
+  C --> V[Servidor limpo]
+  K[Chave guardada fora] --> V
+  V --> T[Consulta e escrita pelos apps]
+```
+
+Cada `pg_dump` observa seu próprio banco. A e B não formam um instante atômico comum. Aqui não há transação de negócio dividida entre as duas bases. Se uma tarefa passasse a depender de um item recém-inserido no outro banco, teríamos de coordenar uma pausa de escritas ou desenvolver reconciliação.
+
+## Qual parte da jarra vai para a cópia?
+
+Abra `laboratorio/testar.sh`. Ele envia bytes sintéticos para `PUT /api/itens/1/arquivo` em Catálogo, usando `application/octet-stream`. O corpo tem tamanho conhecido, entre 1 e 65.536 bytes. O dado fica em `bytea` junto da linha. Esse limite permite usar o mesmo mecanismo de consistência do banco. No caso de fotos grandes em armazenamento de objetos, seria preciso preservar as versões referenciadas e conferir cada chave e hash no mesmo exercício. Um dump com nomes de arquivos não recupera seus bytes.
+
+```bash
+# A, depois de voltar à API v1, sem outras escritas durante a comparação
+docker exec patio-estudo-db pg_dump -U postgres -Fc -x catalogo > .estado/estudo/amostra.dump
+docker exec -i patio-estudo-db pg_restore --list < .estado/estudo/amostra.dump
+bash laboratorio/lab copiar
+bash laboratorio/lab restaurar
+```
+
+`-Fc` escolhe o formato de arquivo customizado do PostgreSQL. `-x` omite concessões de privilégios. `--list` confirma que o índice é legível. Ainda precisamos ler o conteúdo. Na bancada, `laboratorio/cofre` embala ambos os dumps e as configurações, executa `restic check --read-data`, simula retenção e recupera tudo em uma pasta vazia. `./m lab copiar` e `./m lab restaurar` são os atalhos. Cada operação cria sua pasta uma vez. Para repetir, comece outro laboratório.
+
+O servidor novo inicializa em outro espaço de rede. Primeiro recriamos os papéis. `pg_dump` de um banco não inclui os papéis globais. `pg_restore --role=dono_catalogo --no-owner --no-acl` deixa a criação com o dono correto sem importar concessões antigas. `--single-transaction` reverte aquele arquivo inteiro em caso de erro. Depois `01.sql` reaplica permissões. Restaurar uma fonte desconhecida como administrador pode executar código perigoso. Só use arquivos de origem confirmada.
+
+O teste compara o SHA-256 de duas exportações ordenadas por ID de `db/conferir.sql`. A primeira inclui as categorias, a segunda nomes, referência à categoria e bytes do anexo em hexadecimal. A ordem estável evita confundir ordem de leitura com alteração do conteúdo. O teste não cobre automaticamente colunas futuras como `origem`. Confira-a e valide ainda a sequência de IDs com uma escrita descartável no destino.
+
+```bash
+# A, somente na cópia com sufixo novo
+docker exec patio-estudo-novo-db psql -X -U postgres -d tarefas -c 'SELECT id, origem FROM patio.itens'
+docker run --rm --network container:patio-estudo-novo-db \
+  -v "$PWD/.estado/estudo/novo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+  curl -fsSi --netrc-file /login -H 'Content-Type: application/json' \
+  -d '{"nome":"Prova de retorno","categoria":"Barro"}' http://127.0.0.1:18082/api/itens
+bash laboratorio/lab parar-novo
+```
+
+Espere 201 com ID novo. O roteiro já exige conteúdo dos dois HTMLs, leitura da API, anexo e recusas de acesso cruzado e DDL. Em uma execução editorial a restauração levou **9 segundos**, da leitura do cofre local à conferência dos serviços e permissões. Eram dados diminutos e as imagens estavam disponíveis. Numa segunda passagem cronometrada foram 12 segundos e, em seguida, os dois apps aceitaram uma nova escrita em bancos com dois itens cada, devolvendo ID 3. O relógio do seu RTO inclui detecção, acesso, provisionamento, download, validação e troca de tráfego. O diretório local do ensaio desapareceria com o computador.
+
+## Dê à cópia um destino independente
+
+No servidor use um destino SFTP, transferência de arquivos sobre SSH, em outra máquina ou conta. Pode ser armazenamento cobrado. Crie um usuário restrito à pasta de backup e uma chave exclusiva. Confira a chave do host de destino por canal independente. Guarde o acesso de recuperação e a senha do repositório restic em um cofre que continue disponível sem a VPS. A senha cifra os dados. Se a perder, até uma cópia íntegra pode ser inútil.
+
+```bash
+# R, apenas no servidor, com destino já autorizado
+apt install restic openssh-client
+restic version
+install -d -m 700 /etc/patio /root/.ssh
+ssh-keygen -t ed25519 -f /root/.ssh/patio_cofre -N ''
+install -m 600 infra/backup.env.example /etc/patio/backup.env
+install -m 600 infra/alerta.curl.example /etc/patio/alerta.curl
+```
+
+Cadastre somente a chave pública no destino. Adicione a entrada abaixo em `/root/.ssh/config`, modo 600, com o nome verdadeiro. Registre previamente a chave verificada em `/root/.ssh/known_hosts`. Teste em R `sftp cofre` e confirme o diretório remoto. Saia com `bye`.
+
+```text
+Host cofre
+    HostName backup.example.org
+    User patio
+    IdentityFile /root/.ssh/patio_cofre
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    BatchMode yes
+```
+
+Ajuste `/etc/patio/backup.env` com o caminho SFTP e `/etc/patio/alerta.curl` para um receptor HTTPS que aceite o corpo de texto mostrado em `infra/patio-alerta.service`. Proteja a URL se contiver um token. Confirme as opções com a versão do restic instalada. Na série 0.18 da bancada o fluxo foi o seguinte para um repositório **novo**, aqui adaptado ao destino remoto.
+
+```bash
+# R, só para inicializar um cofre que ainda não existe
+umask 077
+read -rsp 'Senha guardada separadamente: ' CHAVE
+test -n "$CHAVE" && printf '%s\n' "$CHAVE" > /etc/patio/cofre.chave
+unset CHAVE
+set -a
+. /etc/patio/backup.env
+set +a
+restic init
+```
+
+`set -a` exporta a configuração para os subprocessos. Carregue somente o arquivo administrativo, sem espaços nem código de terceiros. Em recuperação, recupere a chave existente e use `restic snapshots`. Não inicialize outro cofre.
+
+```bash
+# R, após configurar o destino e o canal de alerta
+install -m 644 infra/patio-* /etc/systemd/system/
+systemctl daemon-reload
+systemctl start patio-copia.service
+systemctl status patio-copia.service --no-pager
+restic snapshots --tag patio
+systemctl enable --now patio-copia.timer
+systemctl list-timers patio-copia.timer
+```
+
+A unidade é `oneshot`, pode estar inativa após terminar com sucesso. O timer agenda 02h15 UTC e `Persistent=true` recupera uma ativação perdida. `scripts/copia` serializa cópias e disputa os mesmos arquivos de trava da entrega. Cria uma pasta temporária restrita, confere os dumps e inclui parâmetros, segredos e estados de revisão. Planeje espaço para os dois dumps em claro. O registro de sucesso `.estado/ultima-copia` só muda no final.
+
+O script verifica estrutura e aplica `forget` por host e tag, conservando sete pontos diários, quatro semanais e seis mensais. Classes podem coincidir. Simule alterações com `--dry-run`. Remover referências não libera necessariamente os blocos. Programe `restic prune` em janela separada, com espaço e cópia independente, depois de revisar a política. Faça periodicamente `restic check --read-data` e restaure uma amostra. Ler o cofre inteiro custa tráfego. Credenciais com permissão de remover cópias também servem a um invasor que comprometa a VPS. Preserve uma segunda retenção imutável ou controlada por outra identidade.
+
+Em uma VM de exercício, com receptor de teste, valide a entrega do aviso iniciando `systemctl start patio-alerta.service` e simule falha de uma unidade de cópia apontada para destino de teste indisponível. Confira `OnFailure` e o recebimento. Um verificador externo deve alertar se o sinal de sucesso atrasar, inclusive se a VPS inteira cair. Snapshot da provedora pode acelerar recuperação do disco, mas confira escopo, frequência, consistência e efeito de sobrescrita. Não resgate um snapshot sobre o único original antes de preservar o estado atual.
+
+Atualize a ajuda do caderno com `lab copiar|restaurar|parar-novo`. O despacho `lab` já preserva os novos argumentos sem ganhar uma lista paralela de opções.
+
+## Fontes e versões
+
+Consulta em 18/12/2026. PostgreSQL 18.7 e restic 0.18.0 na bancada. [pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html), [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html), [cópia](https://restic.readthedocs.io/en/stable/040_backup.html), [verificação](https://restic.readthedocs.io/en/stable/045_working_with_repos.html), [retenção](https://restic.readthedocs.io/en/stable/060_forget.html), [restauração](https://restic.readthedocs.io/en/stable/050_restore.html), [timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html) e [recuperação da Hostinger](https://www.hostinger.com/support/1583232-how-to-back-up-or-restore-a-vps-at-hostinger/). SFTP, systemd e webhook reais dependem do seu ambiente.
+
+## Sua vez
+
+Registre o horário de um item criado antes da cópia e de outro gravado só depois. Na cópia limpa, preveja qual deve existir. Cronometre desde a decisão de recuperar até validar uma gravação. O capítulo 10 refaz também o sistema.
+
+### Depois da tentativa
+
+A primeira peça e o anexo precisam voltar, a segunda exige reconciliação. Uma senha errada, um novo ID que colide ou uma leitura entre bancos reprova o exercício. Registre separadamente a idade do último dado recuperado e quanto demorou para voltar a servir.
+
+[Baixar os exemplos do Pátio](arquivos/patio.tar.gz) · [Voltar ao sumário](Sum%C3%A1rio.md)

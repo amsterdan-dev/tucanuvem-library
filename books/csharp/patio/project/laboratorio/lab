@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+raiz=$PWD
+lab=${PATIO_LAB:-estudo}
+[[ $lab =~ ^[a-z0-9]{1,14}$ ]] || exit 2
+nome=patio-$lab
+l="$PWD/.estado/$lab"
+api=${API_LAB:-$nome-api:v1}
+web=${WEB_LAB:-$nome-web:v1}
+sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
+pg=postgres:18.7-alpine
+rede() { docker run --rm --network "container:$nome-db" "$@"; }
+sondar() { rede -v "$l:/lab:ro" -v "$PWD/laboratorio:/prova:ro" "$sdk" bash /prova/testar.sh "$1"; }
+banco() { docker exec -i "$nome-db" psql -X -v ON_ERROR_STOP=1 -U postgres "$@"; }
+sql() {
+  banco -d "$1" -v dono="dono_$1" -v usuario="app_$1" < "db/$2.sql"
+}
+iniciar_banco() {
+  docker run -d --rm --label "margem.patio=$lab" --name "$nome-db" --network none --memory 1024m \
+    -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres -v "$l/segredos:/run/secrets:ro" "$pg" >/dev/null
+  for i in {1..60};do
+    if docker exec "$nome-db" pg_isready -h 127.0.0.1 -U postgres -q;then break;fi
+    sleep 1
+  done
+  banco < db/papeis.sql
+}
+parar() {
+  if docker container inspect "$1" >/dev/null 2>&1; then
+    test "$(docker inspect -f '{{index .Config.Labels "margem.patio"}}' "$1")" = "$lab"
+    docker stop "$1"
+  fi
+  for _ in {1..50}; do
+    if ! docker container inspect "$1" >/dev/null 2>&1; then return 0;fi
+    sleep 0.2
+  done
+  return 1
+}
+subir_api() {
+  local i
+  docker run --rm -d --label "margem.patio=$lab" --name "$nome-$1" --network "container:$nome-db" --memory 512m \
+   -e APP="$1" -e BANCO=127.0.0.1 -e PORTA="$2" -e PROXY=127.0.0.1 \
+   -v "$l/segredos/$1:/run/secrets/senha:ro" "$3" >/dev/null
+  for i in {1..30};do
+    if docker exec "$nome-$1" dotnet Patio.dll saude >/dev/null 2>&1;then return;fi
+    sleep 1
+  done
+  return 1
+}
+subir_apps() {
+  local x i
+  for x in tarefas catalogo; do
+    if [[ $x == tarefas ]];then i=1;else i=2;fi
+    subir_api "$x" "808$i" "$api"
+    docker run --rm -d --label "margem.patio=$lab" --name "$nome-web-$x" --network "container:$nome-db" --memory 384m \
+      -e APP="$x" -e PORT="300$i" -e API_INTERNA="http://127.0.0.1:808$i" "$web" >/dev/null
+  done
+  docker run -d --rm --label "margem.patio=$lab" --name "$nome-porta" --network "container:$nome-db" \
+    -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$l/segredos/acesso:/run/secrets/acesso:ro" \
+    -e TAREFAS=http://127.0.0.1:18081 -e CATALOGO=http://127.0.0.1:18082 \
+    -e API_A=127.0.0.1:8081 -e WEB_A=127.0.0.1:3001 -e API_B=127.0.0.1:8082 \
+    -e WEB_B=127.0.0.1:3002 caddy:2.11.9-alpine >/dev/null
+  for porta in 18081 18082;do
+    rede -v "$l/login:/login:ro" "$sdk" curl -fsS --netrc-file /login --retry 8 --retry-delay 1 --retry-connrefused -o /dev/null "http://127.0.0.1:$porta/"
+  done
+  rede "$sdk" curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:18081/api/pronta
+}
+source scripts/permissoes
+case "${1:-}" in
+  construir)
+    if docker image inspect "$nome-api:v1" >/dev/null 2>&1 || docker image inspect "$nome-web:v1" >/dev/null 2>&1 || docker image inspect "$nome-api:v2" >/dev/null 2>&1;then
+      echo 'Escolha outro PATIO_LAB ou reutilize as imagens existentes.' >&2;exit 2
+    fi
+    docker build --build-arg REVISAO=v1 -t "$nome-api:v1" api
+    docker build --build-arg REVISAO=v2 -t "$nome-api:v2" api
+    docker build --build-arg REVISAO=v1 -t "$nome-web:v1" web ;;
+  iniciar)
+    umask 077
+    mkdir -p .estado
+    mkdir "$l" "$l/segredos"
+    for s in postgres tarefas catalogo grafana; do
+      docker run --rm --network none "$sdk" openssl rand -hex 24 > "$l/segredos/$s"
+      chmod 444 "$l/segredos/$s"
+    done
+    docker run --rm --network none "$sdk" openssl rand -hex 24 > "$l/chave"
+    printf 'machine 127.0.0.1 login operador password %s\n' "$(cat "$l/chave")" > "$l/login"
+    hash=$(docker run --rm -i --network none caddy:2.11.9-alpine caddy hash-password < "$l/chave")
+    printf 'basic_auth {\n  operador %s\n}\n' "$hash" > "$l/segredos/acesso"
+    iniciar_banco
+    for x in tarefas catalogo;do sql "$x" 01;done
+    subir_apps
+    sondar inicio
+    sondar verificar
+    permissoes ;;
+  copiar|restaurar) source laboratorio/cofre ;;
+  parar-novo) nome="$nome-novo"; for s in porta web-tarefas web-catalogo tarefas catalogo db;do parar "$nome-$s";done ;;
+  testar) sondar verificar; permissoes ;;
+  publicar)
+    [[ ${2:-} =~ ^v[12]$ ]] || exit 2
+    antes=$(docker inspect -f '{{.Id}}' "$nome-catalogo")
+    sql tarefas 02
+    parar "$nome-tarefas"
+    subir_api tarefas 8081 "$nome-api:$2"
+    test "$antes" = "$(docker inspect -f '{{.Id}}' "$nome-catalogo")"
+    sondar verificar ;;
+  quebrar)
+    parar "$nome-tarefas"
+    subir_api tarefas 8099 "$api"
+    sondar avaria ;;
+  recuperar)
+    parar "$nome-tarefas"
+    subir_api tarefas 8081 "$api"
+    sondar verificar ;;
+  medir)
+    sondar amostra
+    mapfile -t ids < <(docker ps -q --filter "label=margem.patio=$lab")
+    (( ${#ids[@]} > 0 ))
+    docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' "${ids[@]}" ;;
+  sql) shift; banco "$@" ;;
+  parar)
+    for s in grafana prom node porta web-tarefas web-catalogo tarefas catalogo db;do
+      parar "$nome-$s"
+    done ;;
+  *) echo "Uso: construir iniciar testar publicar v1|v2 quebrar recuperar medir sql copiar restaurar parar-novo parar"; exit 2 ;;
+esac

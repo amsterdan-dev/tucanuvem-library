@@ -1,0 +1,44 @@
+x-comum: &comum
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+services:
+  api:
+    <<: *comum
+    image: ${API:?defina API}
+    mem_limit: 512m
+    environment:
+      APP: ${APP:?defina APP}
+      PROXY: ${PROXY:?defina PROXY}
+    secrets: [senha]
+    networks:
+      frente: {aliases: ["api-${APP}"]}
+      banco: {}
+    healthcheck:
+      test: ["CMD","dotnet","Patio.dll","saude"]
+      interval: 5s
+      timeout: 6s
+      retries: 10
+  web:
+    <<: *comum
+    image: ${WEB:?defina WEB}
+    mem_limit: 384m
+    environment:
+      APP: ${APP}
+      API_INTERNA: "http://api-${APP}:8080"
+    networks:
+      frente: {aliases: ["web-${APP}"]}
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(async r=>{if(!r.ok||!(await r.text()).includes('<footer'))process.exit(1)})"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+networks:
+  frente: {external: true, name: "patio-web-${APP}"}
+  banco: {external: true, name: "patio-sql-${APP}"}
+secrets:
+  senha: {file: "../.segredos/${APP}"}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Cópia externa do Pátio
+After=docker.service network-online.target
+Wants=network-online.target
+OnFailure=patio-alerta.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/patio/backup.env
+ExecStart=/bin/bash /srv/patio/scripts/copia
+UMask=0077
+TimeoutStartSec=1h

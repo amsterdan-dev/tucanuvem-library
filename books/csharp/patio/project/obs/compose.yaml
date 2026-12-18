@@ -1,0 +1,53 @@
+name: patio-obs
+x-base: &base
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-file: "3", max-size: "10m"}
+services:
+  node:
+    <<: *base
+    image: prom/node-exporter:v1.9.1
+    mem_limit: 128m
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    command: ["--path.rootfs=/host"]
+  prom:
+    <<: *base
+    image: prom/prometheus:v3.17.0
+    mem_limit: 512m
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alertas.yml:/etc/prometheus/alertas.yml:ro
+      - series:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [default, a, b]
+  grafana:
+    <<: *base
+    image: grafana/grafana:13.4.0
+    mem_limit: 384m
+    ports: ["127.0.0.1:3300:3000"]
+    environment:
+      PROM_URL: http://prom:9090
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./paineis:/var/lib/paineis:ro
+      - painel:/var/lib/grafana
+    secrets: [grafana]
+networks:
+  a: {external: true, name: patio-web-tarefas}
+  b: {external: true, name: patio-web-catalogo}
+volumes:
+  series:
+  painel:
+secrets:
+  grafana: {file: ../.segredos/grafana}

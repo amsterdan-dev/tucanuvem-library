@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# Laboratório descartável do livro, isolado das configurações da VPS.
+export PATIO_LAB="p$$"
+echo "estudo=$PATIO_LAB"
+./m lab construir
+trap './m lab parar-novo; ./m lab parar' EXIT
+./m lab iniciar
+./m lab testar
+./m lab publicar v2
+./m lab publicar v1
+./m lab copiar
+./m lab restaurar
+./m lab parar-novo
+./m bloqueio
+./m lab medir
+./m observar
+./m lab quebrar
+./m lab recuperar
+./m lab testar

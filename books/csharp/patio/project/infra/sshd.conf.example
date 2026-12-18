@@ -1,0 +1,5 @@
+# Somente depois de testar a sessão com chave e o acesso de resgate.
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no

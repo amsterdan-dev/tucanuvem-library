@@ -153,5 +153,13 @@
       "e infraestrutura",
       "de APIs .NET"
     ]
+  },
+  "patio": {
+    "projeto": "Pátio",
+    "fundo": "#48610C",
+    "linhas": [
+      "Minha primeira",
+      "VPS em produção"
+    ]
   }
 }

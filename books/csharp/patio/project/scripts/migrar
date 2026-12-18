@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# == 2 && $1 =~ ^(tarefas|catalogo)$ && $2 =~ ^(01|02)$ ]] || exit 2
+docker compose exec -T db psql -X -U postgres -d "$1" -v ON_ERROR_STOP=1 \
+  -v dono="dono_$1" -v usuario="app_$1" < "db/$2.sql"

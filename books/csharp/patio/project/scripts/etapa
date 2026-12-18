@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ ${1:-} =~ ^(0[3-9]|10)$ ]] || exit 2
+export PATIO_LAB="e$1p$$"
+echo "export PATIO_LAB=$PATIO_LAB"
+./m lab construir
+./m lab iniciar
+(( 10#$1 >= 6 )) || exit 0
+./m lab publicar v2
+./m lab publicar v1
+(( 10#$1 >= 7 )) || exit 0
+./m lab copiar
+./m lab restaurar
+./m lab parar-novo
+(( 10#$1 >= 8 )) || exit 0
+./m lab medir
+./m observar
+(( 10#$1 >= 10 )) || exit 0
+./m lab quebrar

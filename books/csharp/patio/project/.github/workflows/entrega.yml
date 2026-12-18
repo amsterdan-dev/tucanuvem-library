@@ -1,0 +1,80 @@
+name: Pátio
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Aplicação
+        required: true
+        type: choice
+        options: [tarefas, catalogo]
+concurrency:
+  group: patio-${{ inputs.app }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  testar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api: ${{ steps.enviar.outputs.api }}
+      web: ${{ steps.enviar.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Construir e testar sem publicar
+        run: |
+          set -euo pipefail
+          export PATIO_LAB=ci
+          trap 'bash laboratorio/lab parar' EXIT
+          docker build -t patio-ci-api:v1 --build-arg REVISAO="$GITHUB_SHA" api
+          docker build -t patio-ci-web:v1 --build-arg REVISAO="$GITHUB_SHA" web
+          bash laboratorio/lab iniciar
+          bash laboratorio/lab testar
+      - id: enviar
+        name: Enviar os mesmos objetos ao GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for alvo in api web; do
+            nome="ghcr.io/${GITHUB_REPOSITORY,,}/$alvo"
+            docker tag "patio-ci-$alvo:v1" "$nome:$GITHUB_SHA"
+            docker push "$nome:$GITHUB_SHA" | tee "$RUNNER_TEMP/push"
+            digest=$(sed -nE 's/^.*digest: (sha256:[a-f0-9]{64}) .*$/\1/p' "$RUNNER_TEMP/push")
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "$alvo=$digest" >> "$GITHUB_OUTPUT"
+          done
+  instalar:
+    runs-on: ubuntu-24.04
+    needs: testar
+    timeout-minutes: 10
+    environment: producao
+    permissions: {}
+    steps:
+      - name: Entregar pelo canal restrito
+        env:
+          ALVO: ${{ inputs.app }}
+          API: ${{ needs.testar.outputs.api }}
+          WEB: ${{ needs.testar.outputs.web }}
+          CHAVE: ${{ secrets.CHAVE_DEPLOY }}
+          HOST: ${{ vars.HOST }}
+          IDENTIDADE: ${{ vars.KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          printf '%s\n' "$CHAVE" > identidade
+          trap 'rm -f identidade conhecidos' EXIT
+          printf '%s\n' "$IDENTIDADE" > conhecidos
+          [[ $HOST =~ ^[a-z0-9.-]+$ ]]
+          printf '%s %s %s %s\n' "$ALVO" "$GITHUB_SHA" "$API" "$WEB" |
+            ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$PWD/conhecidos" -i identidade "entrega@$HOST"

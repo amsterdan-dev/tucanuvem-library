@@ -1,6 +1,6 @@
 # Direção das ilustrações
 
-As 18 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
+As 19 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
 
 Para gerar um desenho, combine o trecho comum abaixo e a cena de um único projeto. Peça um recorte horizontal 3:2, como os arquivos de referência. O trecho comum registra literalmente o pedido inicial, que mencionava formato quadrado. A saída utilizada na coleção veio em 1536 × 1024. Confira sempre a composição real antes de aceitar.
 
@@ -79,3 +79,7 @@ At the entrance to an outdoor neighborhood book fair, a welcoming teal arched ga
 ## Virada
 
 A busy appointment desk at a friendly community bicycle repair workshop. Two side-by-side service windows with petrol blue and mint green awnings share a single low reception counter. An adult attendant in dark teal overalls points to one blank colored square on a large standing desk appointment calendar. A woman with a beautiful bright coral bicycle is next in the queue. A second worker at the other window is lifting a shutter to open the new counter. In the back a bicycle wheel and neatly hung tools. A bold large round clock with no numerals is mounted above the two windows. Keep the composition clean, with a clear hierarchy, make both the calendar and the bicycle instantly recognizable, 3:2 landscape.
+
+## Pátio
+
+Two small workshops sharing the same charming urban Portuguese courtyard with a single warm archway entrance and a tree in a ceramic pot. On the left a woman in a navy apron placing one colored card on a large board of colorful rectangular blank task cards. On the right an artisan arranges bright ceramic vases on a small open shelving display, for a craft catalog. A single adult caretaker checking a little control cabinet at the common entrance. Clear silhouettes, coral roof and a dark teal awning, bright sunny central patio. Three people only. Complete horizontal cutout in a landscape 3:2 frame, generous transparent margin all around.

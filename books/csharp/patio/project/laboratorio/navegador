@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+lab=${PATIO_LAB:-estudo}
+[[ $lab =~ ^[a-z0-9]{1,14}$ ]] || exit 2
+exec docker run --init --rm --network container:patio-$lab-db \
+  -v "$PWD/.estado/$lab/chave:/lab/chave:ro" "patio-$lab-navegador:local" "$@"

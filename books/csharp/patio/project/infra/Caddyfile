@@ -1,0 +1,28 @@
+(patio) {
+    log {
+        output stdout
+        format json
+    }
+    header X-Content-Type-Options nosniff
+    @publico path /api/viva /api/pronta
+    @api path /api /api/*
+    route {
+        handle @publico {
+            reverse_proxy {args[0]}
+        }
+        import /run/secrets/acesso
+        handle @api {
+            reverse_proxy {args[0]}
+        }
+        handle {
+            reverse_proxy {args[1]}
+        }
+    }
+}
+
+{$TAREFAS} {
+    import patio {$API_A:api-tarefas:8080} {$WEB_A:web-tarefas:3000}
+}
+{$CATALOGO} {
+    import patio {$API_B:api-catalogo:8080} {$WEB_B:web-catalogo:3000}
+}

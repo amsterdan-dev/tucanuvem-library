@@ -1,0 +1,186 @@
+# 6. Publicar só a lista de tarefas
+
+A revisão da API de Tarefas já foi aprovada. Você tem dez minutos até a oficina voltar do almoço. Qual imagem está no catálogo? Se essa pergunta só puder ser respondida procurando a última execução do pipeline, ainda falta uma peça na entrega.
+
+## Primeiro separe construção e execução
+
+Em `api/Dockerfile` o SDK restaura o grafo fixado por `packages.lock.json` com `--locked-mode`, compila em Release e publica em `/saida`. O segundo `FROM` começa outra imagem, com o runtime ASP.NET. Só a saída passa de uma etapa à outra. Esse é o sentido de *multi-stage*. `USER $APP_UID` deixa o processo sem privilégios administrativos. Em `web/Dockerfile`, `npm ci` exige coerência entre o manifesto e `package-lock.json`. Vite e Nitro produzem `.output`. No estágio final o usuário `node` inicia o servidor.
+
+Copiar os manifestos primeiro permite reutilizar a instalação quando só o código mudou. `.dockerignore` reduz o que entra no contexto de construção. Os arquivos de dependências fixam o grafo, mas uma etiqueta de imagem base ainda pode ser republicada. Para exigir a mesma base, registre e fixe também os digests aprovados e programe sua atualização.
+
+```mermaid
+flowchart LR
+  F[Codigo e locks] --> B[Build em A ou CI]
+  B --> T[Teste das imagens]
+  T --> S[Arquivo ou GHCR]
+  S --> V[VPS]
+  V --> M[Migracao aditiva]
+  M --> U[Recriar Tarefas]
+  U --> C[Conferir os dois]
+  C -->|falha| A[Imagem anterior de Tarefas]
+```
+
+Nesta primeira entrega, use a mesma arquitetura de CPU de destino. Compare `uname -m` em A e B. Se diferirem, construa em uma máquina compatível ou prepare Buildx para a plataforma do servidor e valide nela. O laboratório do capítulo 3 já executou estes builds. Em diretório novo, a forma explícita é a seguinte.
+
+```bash
+# A, só para construir manualmente se ainda não fez a bancada
+docker build --build-arg REVISAO=v1 -t patio-estudo-api:v1 api
+docker build --build-arg REVISAO=v2 -t patio-estudo-api:v2 api
+docker build --build-arg REVISAO=v1 -t patio-estudo-web:v1 web
+```
+
+`REVISAO` aparece nas respostas e no rodapé. Aqui v1 e v2 diferem na identificação para isolar o mecanismo de entrega. A mudança persistente será o SQL 02. Antes de transferir, execute `./m lab testar` na bancada iniciada. Para o servidor inicial só precisamos dos dois objetos v1.
+
+```bash
+# A, IP conferido e mesma arquitetura
+set -o pipefail
+docker save patio-estudo-api:v1 patio-estudo-web:v1 | gzip > ../patio-v1.tar.gz
+sha256sum ../patio-v1.tar.gz
+scp -i ~/.ssh/patio_admin ../patio-v1.tar.gz operador@"$IP":
+```
+
+```bash
+# B, compare a soma antes de continuar
+sha256sum patio-v1.tar.gz
+sudo docker load -i patio-v1.tar.gz
+```
+
+`save` mantém camadas e etiquetas. O hash identifica o arquivo transferido. `pipefail` torna visível uma falha do primeiro comando mesmo se o compactador terminar com sucesso. Na primeira instalação registre separadamente o estado desejado. Use o prefixo de rede ajustado no capítulo 3 se precisou mudá-lo.
+
+```bash
+# R, somente instalação inicial, sem estados anteriores
+umask 077
+for app in tarefas catalogo; do
+  bloco=10
+  if [ "$app" = catalogo ]; then bloco=20; fi
+  test ! -e ".estado/$app.env" || break
+  cat > ".estado/$app.env" <<EOF
+APP=$app
+API=patio-estudo-api:v1
+WEB=patio-estudo-web:v1
+PROXY=10.226.$bloco.2
+SHA=v1
+EOF
+done
+docker compose --env-file .estado/tarefas.env -p patio-tarefas -f apps/compose.yaml up -d --wait
+./m app catalogo up -d --wait
+docker compose run --rm --no-deps porta caddy validate --config /etc/caddy/Caddyfile
+docker compose up -d porta
+./m base ps
+./m app tarefas ps
+./m app catalogo ps
+```
+
+Confira ambos os arquivos antes do `up`. `--env-file` escolhe a configuração, `-p` dá a identidade e `-f` aponta para o mesmo contrato nas duas implantações. Remova do shell variáveis homônimas exportadas que poderiam prevalecer sobre esses valores. `scripts/app` encapsula os três parâmetros. `--wait` aguarda a saúde. Validar o Caddyfile não testa os destinos nem a emissão. Faça agora as verificações externas do capítulo 4.
+
+```bash
+# R, apenas com DNS e HTTPS públicos já funcionando
+bash scripts/conferir tarefas v1
+bash scripts/conferir catalogo v1
+```
+
+A verificação exige o app esperado, esquema HTTPS, revisão, página protegida por 401 e SSR interno. Na VM sem TLS use os testes por `Host` do capítulo 4 para os dois nomes e inspecione a página via máquina confiável. Na publicação real, abra cada página autenticada e crie uma peça sintética. Uma sonda verde não prova permissão de escrita.
+
+## Faça e desfaça uma mudança na bancada
+
+```bash
+# A
+antes=$(docker inspect -f '{{.Id}}' patio-estudo-catalogo)
+bash laboratorio/lab publicar v2
+./m lab sql -d tarefas -c 'SELECT id, origem FROM patio.itens'
+./m lab publicar v1
+test "$antes" = "$(docker inspect -f '{{.Id}}' patio-estudo-catalogo)"
+./m lab sql -d tarefas -c 'SELECT id, origem FROM patio.itens'
+```
+
+Em `caderno/m` acrescente `app) exec bash scripts/app "$@" ;;`. Atualize a ajuda com `app tarefas|catalogo` e `lab publicar v1|v2`. O comando longo de publicação do servidor é o `docker compose --env-file ...` que praticamos acima. As duas identidades de projeto fazem parte da proteção contra erros.
+
+O laboratório migra só Tarefas e troca apenas aquela API. `origem` permanece acessível após o recuo. Voltar a imagem só troca o programa. Se ele tivesse removido uma coluna e perdido dados, precisaríamos de outra estratégia, possivelmente restaurar numa base paralela e reconciliar as escritas posteriores. Compose pode parar a instância antiga antes de a nova responder. Registre a interrupção e mantenha uma janela. O catálogo preservou a identidade do processo neste ensaio, mas os dois ainda disputam CPU e disco.
+
+## Automatize o procedimento que você já consegue explicar
+
+O workflow `.github/workflows/entrega.yml` funciona na raiz de **um repositório próprio do Pátio**, criado a partir do pacote limpo. Não coloque chaves, estados ou arquivos da oficina nele. Proteja `main`, restrinja alterações do workflow e crie o ambiente `producao` com aprovação e origem de branch restrita onde o plano do GitHub permitir. Verifique custo e disponibilidade de ambientes, minutos e pacotes privados.
+
+O primeiro job recebe leitura de código e escrita de pacotes. Só roda para `main`. Compila fora da VPS, executa a bancada com as imagens candidatas e envia exatamente essas imagens ao GitHub Container Registry, GHCR. Cada tag usa o SHA do commit. Um *digest* identifica o conteúdo no registro, mesmo que outra imagem seja marcada com a mesma tag. O job extrai ambos os digests e falha se o formato não for reconhecido. Confira se os pacotes estão privados e vinculados ao repositório com a permissão de publicação necessária.
+
+O segundo job não faz checkout e não recebe permissões de repositório. Envia por SSH uma linha com aplicação, commit, digest da API e digest da web. O servidor controla o prefixo `ghcr.io/dono/repositorio` em minúsculas no `.env`. O usuário de entrega só precisa disparar essa operação. Uma imagem autorizada ainda pode ler o segredo do próprio app. Restrinja quem publica imagens e aprova o ambiente.
+
+### Prepare uma identidade sem terminal administrativo
+
+```bash
+# A, nova chave exclusiva para execução não interativa, protegida como segredo
+ssh-keygen -t ed25519 -f ~/.ssh/patio_entrega -N ''
+scp -i ~/.ssh/patio_admin ~/.ssh/patio_entrega.pub operador@"$IP":
+```
+
+```bash
+# R, servidor dedicado, confirme a chave pública recebida
+ssh-keygen -lf /home/operador/patio_entrega.pub
+adduser --disabled-password --gecos '' entrega
+install -o root -g root -m 755 scripts/entregar /usr/local/sbin/patio-entregar
+install -o root -g root -m 755 scripts/receber /usr/local/sbin/patio-receber
+install -d -o root -g root -m 755 /etc/ssh/patio
+{ printf 'restrict,command="/usr/local/sbin/patio-receber" '; cat /home/operador/patio_entrega.pub; } > /etc/ssh/patio/entrega
+chmod 644 /etc/ssh/patio/entrega
+visudo -f /etc/sudoers.d/patio
+```
+
+Salve no sudoers somente a linha abaixo. As aspas vazias limitam a chamada a zero argumentos. Confirme em R com `visudo -c`. O caminho e todos os scripts e configurações usados pelo programa devem ser graváveis apenas pelo administrador.
+
+```text
+entrega ALL=(root) NOPASSWD: /usr/local/sbin/patio-entregar ""
+```
+
+Acrescente ao **fim** de `/etc/ssh/sshd_config`, após guardar uma cópia fora dos fragmentos incluídos e verificar as regras já presentes, o bloco a seguir. Ele limita a busca de chaves desse usuário ao arquivo administrado por root.
+
+```text
+Match User entrega
+    AuthorizedKeysFile /etc/ssh/patio/entrega
+    AuthenticationMethods publickey
+    DisableForwarding yes
+    PermitTTY no
+    ForceCommand /usr/local/sbin/patio-receber
+```
+
+```bash
+# R, mantenha a sessão de resgate e valide antes de recarregar
+sshd -t
+sshd -T -C user=entrega,host=localhost,addr=127.0.0.1 | grep -E 'authorizedkeysfile|forcecommand|permittty'
+systemctl reload ssh
+```
+
+Repita o teste de `operador`. Em A, `printf 'invalido\n' | ssh -T -i ~/.ssh/patio_entrega entrega@"$IP"` deve sair com erro sem oferecer shell. O receptor usa `sudo -n` e a validação rejeita entradas fora das listas permitidas. Se mudar o script do repositório, revise e reinstale a cópia administrativa.
+
+Para GHCR privado, conceda à identidade de leitura apenas acesso de leitura aos pacotes necessários. Use um token compatível com GHCR, escopo `read:packages`, validade curta e rotação. Em R autentique o cliente que fará o pull. Sem um gerenciador de credenciais, o Docker pode guardar material recuperável em `/root/.docker/config.json`. Proteja essa pasta e não a distribua.
+
+```bash
+# R, só na instalação real, sem rastreamento de comandos
+read -rp 'Identidade de leitura: ' LEITOR
+read -rsp 'Token de leitura: ' TOKEN
+printf '%s' "$TOKEN" | docker login ghcr.io -u "$LEITOR" --password-stdin
+unset TOKEN
+```
+
+No ambiente do GitHub cadastre a chave privada de entrega em `CHAVE_DEPLOY` e as variáveis `HOST` e `KNOWN_HOSTS`. A segunda deve conter a linha completa do nome exato usado por SSH, tipo e chave pública do host verificada no console. O workflow exige essa correspondência. Não preencha com uma coleta cega feita durante a conexão.
+
+**Antes de disparar**, resolva a origem de rede do runner. O exemplo usa `ubuntu-24.04` hospedado. Se a porta 22 só aceita seu IP, ele não entra. Escolha para `instalar` um runner isolado com saída estável autorizada ou rede privada adequada e ajuste `runs-on`. Preserve a restrição do firewall. O caminho de rede e o custo dependem do seu provedor.
+
+### Quando a entrega falha
+
+Dispare manualmente o workflow para `tarefas`. `concurrency` agrupa por aplicação e evita cancelar uma execução em progresso. Uma pendente pode ser substituída. No servidor `flock -n` impede duas trocas simultâneas da mesma aplicação. O script baixa as imagens, aplica a migração compatível, guarda `.anterior` e troca o arquivo de estado. Se o teste falhar, tenta reinstalar e conferir a revisão anterior e sinaliza erro mesmo quando o recuo funciona. Uma desconexão abrupta exige conferir o estado real.
+
+Em R, `bash scripts/voltar tarefas` repete o processo com a revisão anterior **quando os dois endereços anteriores têm digest e o SHA é um commit**. Se a anterior ainda for a v1 manual, suspenda entregas concorrentes, confirme que as imagens continuam locais e copie `cp .estado/tarefas.anterior .estado/tarefas.env`. Rode `./m app tarefas up -d --wait` e `bash scripts/conferir tarefas v1`. Preserve a revisão defeituosa para diagnóstico. Repita a folha de verificação do guia em ambos os sites.
+
+## Fontes e versões
+
+Consulta em 18/12/2026. .NET SDK 10.0.405, ASP.NET 10.0.16, Node 26.14.0 e Docker 29.10.2. [Multi-stage](https://docs.docker.com/build/building/multi-stage/), [publicação no Actions](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images), [GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry), [concorrência](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency), [proteção de workflows](https://docs.github.com/en/actions/reference/security/secure-use), [checkout fixado](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1) e [sshd_config](https://man.openbsd.org/sshd_config). Build e recuo locais foram exercitados. O workflow foi analisado estaticamente.
+
+## Sua vez
+
+Na bancada faça v1 → v2 → v1 e registre a identidade do catálogo, as revisões da lista e o valor de `origem`. Depois escreva qual seria sua saída se o GHCR estivesse indisponível antes do pull e depois de uma troca parcial.
+
+### Depois da tentativa
+
+Antes de baixar, o estado atual deve seguir intacto. Após uma troca, confira quais imagens ainda existem localmente, o arquivo escolhido e o banco. Seu plano precisa recuperar uma versão compatível sem reiniciar o vizinho e sem depender de consultar uma tag mutável.
+
+[Baixar os exemplos do Pátio](arquivos/patio.tar.gz) · [Voltar ao sumário](Sum%C3%A1rio.md)

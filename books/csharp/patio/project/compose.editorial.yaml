@@ -1,0 +1,10 @@
+services:
+  livro:
+    image: node:26.14.0-alpine
+    network_mode: none
+    user: "1000:1000"
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+      - ../pt-br:/texto:ro
+    command: ["node","scripts/validar.mjs"]

@@ -1,0 +1,5 @@
+[Unit]
+Description=Falha de backup do Pátio
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl --config /etc/patio/alerta.curl --max-time 15 --fail --silent --show-error --output /dev/null --data patio-backup-falhou

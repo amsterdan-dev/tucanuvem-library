@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Prova do controle de fluxo de scripts/entregar, fora do servidor e sem socket Docker.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker run --rm -i --network none -v "${PWD}:/exemplos:ro" --tmpfs /srv/patio  mcr.microsoft.com/dotnet/sdk:10.0.405 bash -s <<'TEST'
+set -eu
+cd /srv/patio
+cp -r /exemplos/scripts /exemplos/db .
+cp /exemplos/.env.example .env
+install -m 755 scripts/entregar /usr/local/sbin/patio-entregar
+mkdir .estado /tmp/simulados
+export PATH=/tmp/simulados:$PATH
+cat >/tmp/simulados/docker <<'SIM'
+#!/usr/bin/env bash
+echo "$*" >>/tmp/ordens
+if [[ "$*" == *" pull" && -e /tmp/indice-indisponivel ]];then exit 1;fi
+exit 0
+SIM
+cat >/tmp/simulados/curl <<'SIM'
+#!/usr/bin/env bash
+case "$*" in
+ *"/api/pronta"*)
+  revisao=$(sed -n 's/^SHA=//p' .estado/tarefas.env)
+  [[ "$revisao" != c* ]] || revisao=defeito
+  printf '{"app":"tarefas","revisao":"%s","esquema":"https"}' "$revisao"
+  ;;
+ *) printf '401' ;;
+esac
+SIM
+chmod +x /tmp/simulados/*
+enviar() {
+  printf '%s %s sha256:%s sha256:%s\n' "$1" "$(printf "%040d" 0|tr 0 "$2")" "$(printf '%064d' 1)" "$(printf '%064d' 2)" | /usr/local/sbin/patio-entregar
+}
+conferir(){ test "$(sed -n 's/^SHA=//p' .estado/tarefas.env)" = "$(printf "%040d" 0|tr 0 "$1")"; }
+if enviar fora a; then exit 1;else test "$?" = 2;fi
+if echo 'tarefas dados-incompletos'| /usr/local/sbin/patio-entregar; then exit 1;else test "$?" = 2;fi
+test ! -e /tmp/ordens
+echo 'OK, destino e formato recusados'
+enviar tarefas a
+conferir a
+enviar tarefas b
+conferir b
+if enviar tarefas c; then exit 1; else test "$?" = 4; fi
+conferir b
+echo 'OK, versão divergente provocou recuo'
+touch /tmp/indice-indisponivel
+if enviar tarefas d; then exit 1;else test "$?" = 1;fi
+conferir b
+mv /tmp/indice-indisponivel /tmp/anterior
+echo 'OK, falha na leitura do registro manteve versão'
+enviar tarefas e
+conferir e
+bash scripts/voltar tarefas
+conferir b
+test ! -e .estado/catalogo.env
+echo 'OK, retorno por digest e estado do vizinho'
+(
+  flock -n 8
+  if enviar tarefas f;then exit 1;else test "$?" = 3;fi
+) 8>.estado/tarefas.lock
+conferir b
+echo 'OK, recusa de entrega concorrente'
+TEST

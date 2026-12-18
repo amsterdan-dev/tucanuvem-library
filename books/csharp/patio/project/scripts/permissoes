@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Para a bancada e o ensaio de restauração em VM privada.
+permissoes() {
+  local alvo=${1:-$nome-db} x outro
+  for x in tarefas catalogo;do
+    outro=tarefas; if [[ $x == tarefas ]];then outro=catalogo;fi
+    docker exec "$alvo" sh -ec '
+      export PGPASSWORD="$(cat /run/secrets/"$1")"
+      consultar() { psql -h 127.0.0.1 -X -U "app_$1" -d "$2" -v ON_ERROR_STOP=1 -c "$3"; }
+      consultar "$1" "$1" "SELECT count(*) FROM patio.itens"
+      if consultar "$1" "$2" "SELECT 1" >/tmp/negada 2>&1;then exit 1;fi
+      grep -q "permission denied for database" /tmp/negada
+      if consultar "$1" "$1" "BEGIN; CREATE TABLE patio.intrusa(i int); ROLLBACK" >/tmp/negada 2>&1;then exit 1;fi
+      grep -q "permission denied for schema" /tmp/negada
+      echo "$1: acesso cruzado e DDL recusados"
+    ' sh "$x" "$outro"
+  done
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  set -euo pipefail
+  cd "$(dirname "$0")/.."
+  nome=$(docker compose ps -q db)
+  test -n "$nome"
+  permissoes "$nome"
+fi

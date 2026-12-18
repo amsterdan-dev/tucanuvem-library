@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Entrada fixa via stdin, sem argumentos e sem avaliar comandos do solicitante.
+set -euo pipefail
+umask 077
+cd /srv/patio
+read -r app sha api web sobra
+[[ $app =~ ^(tarefas|catalogo)$ && $sha =~ ^[a-f0-9]{40}$ && -z $sobra ]] || exit 2
+for d in "$api" "$web"; do [[ $d =~ ^sha256:[0-9a-f]{64}$ ]] || exit 2; done
+prefixo=$(sed -n 's/^PREFIXO=//p' .env)
+rede=$(sed -n 's/^REDE=//p' .env)
+[[ $prefixo =~ ^ghcr\.io/[a-z0-9._-]+/[a-z0-9._-]+$ && $rede =~ ^10\.[0-9]{1,3}$ ]] || exit 2
+exec 9>".estado/$app.lock"
+flock -n 9 || exit 3
+atual=".estado/$app.env"
+novo=$(mktemp .estado/proxima.XXXXXX)
+trap 'rm -f -- "$novo"' EXIT
+bloco=10
+if [[ $app == catalogo ]]; then bloco=20; fi
+printf 'APP=%s\nAPI=%s/api@%s\nWEB=%s/web@%s\nPROXY=%s.%s.2\nSHA=%s\n' \
+  "$app" "$prefixo" "$api" "$prefixo" "$web" "$rede" "$bloco" "$sha" > "$novo"
+docker compose --env-file "$novo" -p "patio-$app" -f apps/compose.yaml pull
+bash scripts/migrar "$app" 02
+anterior=
+if [[ -s $atual ]]; then
+  anterior=".estado/$app.anterior"
+  cp "$atual" "$anterior"
+fi
+mv "$novo" "$atual"
+if bash scripts/app "$app" up -d --wait --wait-timeout 120 &&
+   bash scripts/conferir "$app" "$sha"; then exit 0; fi
+echo "Falha ao validar $app" >&2
+if [[ -n $anterior ]]; then
+  cp "$anterior" "$atual"
+  bash scripts/app "$app" up -d --wait --wait-timeout 120
+  bash scripts/conferir "$app" "$(sed -n 's/^SHA=//p' "$atual")"
+else
+  echo 'Primeira instalação sem revisão anterior. Examine o serviço.' >&2
+fi
+exit 4

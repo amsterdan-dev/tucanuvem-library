@@ -8,6 +8,13 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 **Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md). Para as capas de C# e .NET, use o [modelo reproduzível](docs/capas/README.md), reserve uma cor de fundo exclusiva e valide a coleção inteira. Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
+## Ciclo de cada livro
+
+1. Proponha um título por vez e pergunte ao autor se pode fazê-lo. Aguarde o sim antes de começar. Se o próprio autor já pediu aquele livro, siga com o pedido. A fila editorial ajuda a escolher a próxima proposta.
+2. A aprovação do título autoriza o ciclo completo daquele livro. Escreva primeiro em `draft` local, construa e valide o projeto capítulo por capítulo, prepare capa e anexos e faça a revisão técnica e pedagógica.
+3. Com a revisão e os testes concluídos, publique na Margem e confira o resultado em produção conforme a seção 7. Dispense uma segunda confirmação de publicação. Se o autor pedir para manter o trabalho local, pausar ou aguardar revisão, respeite essa condição até ele liberar a entrega.
+4. Informe o resultado verificado e pergunte se pode fazer o próximo título. Aguarde a resposta para começar o novo ciclo.
+
 ## Leitura pública
 
 Somente livros próprios com autorização de distribuição entram em `books/`. As 23 obras de terceiros estão em `caranguejo-mg/margem-arquivo`, repositório privado isolado dos workflows. Preserve a privacidade também deste repositório, do leitor e do bucket, inclusive por conterem históricos antigos.

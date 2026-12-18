@@ -1,0 +1,14 @@
+.env
+.estado/
+.segredos/
+*.dump
+**/bin/
+**/obj/
+**/node_modules/
+**/.output/
+**/.tanstack/
+**/routeTree.gen.ts
+**/.pacotes/
+caderno/
+**/.cache/
+*.tar.gz

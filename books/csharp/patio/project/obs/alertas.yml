@@ -1,0 +1,23 @@
+groups:
+  - name: patio
+    rules:
+      - alert: ColetaInterrompida
+        expr: up == 0
+        for: 2m
+        annotations:
+          summary: "Confira o processo e a conexão ao alvo {{ $labels.instance }}."
+      - alert: ErrosRepetidos
+        expr: increase(patio_erros_total[5m]) > 3
+        for: 1m
+        annotations:
+          summary: "Compare prontidão e bloqueios de {{ $labels.app }}."
+      - alert: PoucoDisco
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        annotations:
+          summary: "Meça crescimento do banco, logs e imagens antes da limpeza."
+      - alert: MemoriaBaixa
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        annotations:
+          summary: "Compare containers, swap e registros de OOM."

@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Patio
+    type: file
+    options:
+      path: /var/lib/paineis

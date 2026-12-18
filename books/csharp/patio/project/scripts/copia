@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd /srv/patio
+: "${RESTIC_REPOSITORY:?}" "${RESTIC_PASSWORD_FILE:?}"
+[[ $RESTIC_REPOSITORY == sftp:* ]] || exit 2
+exec 9>/run/patio-copia.lock
+flock -n 9 || exit 3
+exec 7>.estado/tarefas.lock
+exec 8>.estado/catalogo.lock
+flock -w 60 7
+flock -w 60 8
+d=$(mktemp -d /var/backups/patio.XXXXXXXX)
+trap 'rm -rf -- "$d"' EXIT
+for app in tarefas catalogo; do
+  docker compose exec -T db pg_dump -U postgres -Fc -x "$app" > "$d/$app.dump"
+  docker compose exec -T db pg_restore --list < "$d/$app.dump" > /dev/null
+done
+cp -a .env .segredos .estado/*.env infra compose.yaml apps db scripts "$d/"
+(cd "$d"; sha256sum *.dump > SHA256SUMS
+ restic backup --host patio --tag patio .)
+restic check
+restic forget --host patio --tag patio --group-by host,tags --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+date -u +%FT%TZ > .estado/ultima-copia

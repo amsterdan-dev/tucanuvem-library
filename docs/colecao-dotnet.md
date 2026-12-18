@@ -1,6 +1,6 @@
 # Coleção de C# e .NET da Margem
 
-**Decisão do autor em 17 de dezembro de 2026.** Os treze livros de 12 a 24 estão aprovados para a fila editorial, nesta ordem. Use este arquivo para retomar o planejamento. Os três livros de fundamentos formam uma trilha separada, sem ocupar esses números. A fila registra intenção editorial. Publicações dependem de pedido específico.
+**Decisão do autor em 17 de dezembro de 2026.** Os treze livros de 12 a 24 estão aprovados para a fila editorial, nesta ordem. Use este arquivo para retomar o planejamento. Os três livros de fundamentos formam uma trilha separada, sem ocupar esses números. A fila organiza as propostas. Siga o [ciclo de cada livro](../AGENTS.md#ciclo-de-cada-livro). Pergunte antes de iniciar cada título. Com a aprovação do autor, desenvolva e valide localmente, depois publique e confira a entrega, salvo orientação expressa para aguardar.
 
 ## Como retomar
 
@@ -8,6 +8,13 @@
 2. **Já publicados nesta trilha**, em ordem de criação, Pauta, Almoxarifado, Expedição, Arquivo, Tarifa, Cotador, Oficina, Reembolsos, Avisos, Vitrine e Ingressos. Circula é a introdução. Balcão (eShopOnWeb) e Encontros (MyMeetings) são estudos de caso à parte. A numeração organiza o trabalho editorial, sem determinar a ordenação do leitor.
 3. Defina o conflito inicial, a sequência de decisões e a prova de cada capítulo antes de escrever. Construa e valide uma etapa de cada vez. Cada título tem aplicação independente. Reaproveite ideias das leituras anteriores, sem exigir que o estudante deixe outro projeto ligado. Adote o [roteiro de validação](validacao.md).
 4. A referência da primeira série é .NET 10, ASP.NET Core 10 e PostgreSQL 18 quando necessário. Confira suporte, patches e mudanças de comportamento nas fontes oficiais a cada nova edição. Registre os ambientes efetivamente validados. A introdução de uma tecnologia exige uma justificativa e uma prova.
+
+## Infraestrutura em laboratório
+
+Trilha independente, sem alterar a numeração de 12 a 24. O primeiro volume opera uma máquina inteira e dois projetos. O segundo tema proposto parte da perda de uma máquina e da observação de réplicas.
+
+1. [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) · [Pátio](../books/csharp/patio/project/README.md). [Edição pública de 18 de dezembro de 2026](https://go-margem.vercel.app/livros/minha-primeira-vps-em-producao-1-edicao-2026-12-18/pt-br/sumario) com dez capítulos e guia de operações. Veja [as provas e os limites](validacao.md).
+2. **Infraestrutura distribuída no meu Linux** permanece uma proposta para outra entrega. Deve funcionar de forma independente, com laboratório KVM/QEMU local. Usar o fluxo de tarefas e categorias como ponto de partida, comparar o que o usuário percebe e o destino dos dados ao perder um nó. Ainda sem projeto, capa ou edição.
 
 ## Fundamentos depois do Circula
 

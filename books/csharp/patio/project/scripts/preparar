@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+mkdir -p .segredos .estado
+chmod 700 .segredos .estado
+for nome in postgres tarefas catalogo grafana; do
+  if [[ ! -s .segredos/$nome ]]; then
+    docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 openssl rand -hex 32 > ".segredos/$nome"
+  fi
+  chmod 444 ".segredos/$nome"
+done
+if [[ ! -s .segredos/acesso ]]; then
+  read -rs -p 'Senha nova do operador web (mínimo de 16 caracteres): ' chave
+  echo
+  (( ${#chave} >= 16 )) || exit 2
+  hash=$(printf '%s\n' "$chave" | docker run -i --rm --network none caddy:2.11.9-alpine caddy hash-password)
+  [[ $hash == '$2'* ]] || exit 1
+  printf 'basic_auth {\n  operador %s\n}\n' "$hash" > .segredos/acesso
+fi

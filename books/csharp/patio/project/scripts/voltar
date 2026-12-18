@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /srv/patio
+[[ ${1:-} =~ ^(tarefas|catalogo)$ ]] || exit 2
+anterior=.estado/$1.anterior
+test -s "$anterior"
+sha=$(sed -n 's/^SHA=//p' "$anterior")
+api=$(sed -n 's/^API=.*@//p' "$anterior")
+web=$(sed -n 's/^WEB=.*@//p' "$anterior")
+printf '%s %s %s %s\n' "$1" "$sha" "$api" "$web" | /usr/local/sbin/patio-entregar

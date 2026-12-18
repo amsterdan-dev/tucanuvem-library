@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+acao=${1:-help}
+if (( $# ));then shift;fi
+dev() {
+  local pasta=$1 imagem=$2
+  shift 2
+  local -a tty=()
+  if [[ -t 0 && -t 1 ]];then tty=(-it);fi
+  exec docker run --rm "${tty[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    -e NUGET_PACKAGES=/work/.pacotes -e DOTNET_USE_POLLING_FILE_WATCHER=1 \
+    -v "$PWD/$pasta:/work" -w /work "$imagem" "$@"
+}
+case "$acao" in
+  help) echo 'versoes | lab construir|iniciar|testar|publicar v1|v2|copiar|restaurar|parar-novo|medir|sql|quebrar|recuperar|parar'
+        echo 'bloqueio | observar | base | app tarefas|catalogo | migrar | dotnet | npm | shell' ;;
+  versoes) docker version && docker compose version ;;
+  lab) exec bash laboratorio/lab "$@" ;;
+  bloqueio|observar) exec bash "laboratorio/$acao" "$@" ;;
+  base) exec docker compose "$@" ;;
+  app|migrar) exec bash "scripts/$acao" "$@" ;;
+  dotnet) dev api mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet "$@" ;;
+  npm) dev web node:26.14.0-alpine npm "$@" ;;
+  shell) dev api mcr.microsoft.com/dotnet/sdk:10.0.405 bash "$@" ;;
+  *) exit 2 ;;
+esac

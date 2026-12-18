@@ -1,0 +1,56 @@
+name: patio-base
+x-log: &log
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    mem_limit: 1536m
+    command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=256MB", "-c", "log_lock_waits=on"]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+    secrets: [postgres, tarefas, catalogo]
+    volumes: [dados:/var/lib/postgresql]
+    networks: [sql_a, sql_b]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *log
+  porta:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      TAREFAS: ${TAREFAS:?defina TAREFAS}
+      CATALOGO: ${CATALOGO:?defina CATALOGO}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - configuracao:/config
+    secrets: [acesso]
+    networks:
+      web_a: {ipv4_address: "${REDE:-10.226}.10.2"}
+      web_b: {ipv4_address: "${REDE:-10.226}.20.2"}
+    logging: *log
+networks:
+  web_a:
+    name: patio-web-tarefas
+    ipam: {config: [{subnet: "${REDE:-10.226}.10.0/24"}]}
+  web_b:
+    name: patio-web-catalogo
+    ipam: {config: [{subnet: "${REDE:-10.226}.20.0/24"}]}
+  sql_a: {name: patio-sql-tarefas, internal: true}
+  sql_b: {name: patio-sql-catalogo, internal: true}
+volumes:
+  dados:
+  certificados:
+  configuracao:
+secrets:
+  postgres: {file: ./.segredos/postgres}
+  tarefas: {file: ./.segredos/tarefas}
+  catalogo: {file: ./.segredos/catalogo}
+  acesso: {file: ./.segredos/acesso}

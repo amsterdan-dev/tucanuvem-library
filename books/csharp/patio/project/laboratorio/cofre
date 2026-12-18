@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Carregado pelo lab. A cópia "externa" aqui é só outro diretório local.
+set -euo pipefail
+destino="$l/cofre"
+rest() {
+  docker run --rm --user "$(id -u):$(id -g)" --network none \
+    -v "$destino:/cofre" -w /cofre/entrada -e RESTIC_PASSWORD_FILE=/cofre/senha \
+    -e RESTIC_REPOSITORY=/cofre/externo restic/restic:0.18.0 --no-cache "$@"
+}
+sinal() { banco -qAt -d "$1" < db/conferir.sql | sha256sum | cut -d' ' -f1; }
+if [[ $1 == copiar ]];then
+  umask 077
+  mkdir "$destino"
+  mkdir "$destino/entrada"
+  docker run --rm --network none "$sdk" openssl rand -hex 32 > "$destino/senha"
+  for app in tarefas catalogo;do
+    docker exec "$nome-db" pg_dump -U postgres -Fc -x "$app" > "$destino/entrada/$app.dump"
+    sinal "$app" > "$destino/entrada/$app.hash"
+  done
+  cp -a "$l/segredos" "$l/login" "$l/chave" infra db compose.yaml "$destino/entrada/"
+  rest init
+  rest backup --host patio --tag patio .
+  rest check --read-data
+  rest forget --dry-run --tag patio --keep-daily 7
+  exit 0
+fi
+inicio=$SECONDS
+test ! -e "$destino/saida"
+rest restore latest --target /cofre/saida
+origem=$destino/saida
+if [[ -d $origem/cofre/entrada ]];then origem=$origem/cofre/entrada;fi
+l="$l/novo"
+mkdir "$l"
+chmod 700 "$l"
+cp -a "$origem/segredos" "$origem/login" "$origem/chave" "$l/"
+nome="$nome-novo"
+iniciar_banco
+for app in tarefas catalogo;do
+  docker exec -i "$nome-db" pg_restore -U postgres --role="dono_$app" --no-owner --no-acl \
+    --exit-on-error --single-transaction -d "$app" < "$origem/$app.dump"
+  sql "$app" 01
+  test "$(sinal "$app")" = "$(cat "$origem/$app.hash")"
+  echo "$app: conteúdo conferido"
+done
+subir_apps
+sondar verificar
+permissoes
+echo "recuperação=$((SECONDS-inicio))s"
