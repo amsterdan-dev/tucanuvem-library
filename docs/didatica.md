@@ -2,7 +2,7 @@
 
 **Prioridade do autor para todos os livros, inclusive encomendas fora da coleção.** Didática envolvente e profundidade técnica. O estudante precisa conseguir explicar o mecanismo, tomar decisões, executar o que aprendeu e reconhecer quando a solução falha. Uma lista de assuntos, uma coleção de receitas e um projeto pronto deixam essa tarefa incompleta.
 
-Ao definir o problema, consulte o [inventário e guia de títulos](titulos-e-capas.md). Registre o nome do projeto e a cena que melhor revela a decisão do estudante. Em C# e .NET, siga o [guia de capas](capas/README.md) e reserve um fundo exclusivo para cada livro.
+Ao definir o problema, consulte o [inventário e guia de títulos](titulos-e-capas.md). Registre o nome do projeto e a cena que melhor revela a decisão do estudante. Em C# e .NET, siga o [guia de capas](capas/README.md) e consulte o [registro de animais e fundos](capas/colecao.json). Escolha um animal e uma cor de fundo inéditos. Mostre uma ação reconhecível em miniatura. A capa contém só a ilustração. O título e o projeto continuam como texto acessível no cartão.
 
 Antes de abrir um livro ao público, registre a autoria, identifique o material reutilizado e confira permissões e créditos em imagens, código e anexos. A biblioteca pública utiliza somente o acervo próprio.
 

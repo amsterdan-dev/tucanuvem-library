@@ -6,7 +6,11 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
-**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md). Para as capas de C# e .NET, use o [modelo reproduzível](docs/capas/README.md), reserve uma cor de fundo exclusiva e valide a coleção inteira. Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
+**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md).
+
+**Antes de ilustrar**, siga o [guia de capas](docs/capas/README.md) e consulte o [registro de animais e cores](docs/capas/colecao.json). Cada livro tem um único animal e uma cor de fundo exclusivos na coleção inteira. Use uma cena de ponta a ponta, sem texto, símbolos de marca ou moldura. Título e projeto ficam no cartão. Atualize o registro, gere o painel e o inventário, execute `conferir` e compare as miniaturas.
+
+Para C# e .NET, consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
 ## Ciclo de cada livro
 

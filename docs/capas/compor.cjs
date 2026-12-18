@@ -1,169 +1,163 @@
-// Execute na imagem de docs/capas/Dockerfile. Por padrão, verifica sem escrever.
+// Dentro de docs/capas/Dockerfile. O padrão é conferir com o acervo somente para leitura.
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
+const { createHash } = require('node:crypto')
 const { chromium } = require('playwright')
-const livros = require('./colecao.json')
+const registro = 'docs/capas/colecao.json'
+const inventario = 'docs/titulos-e-capas.md'
 const raiz = 'books/csharp'
-const arte = 'docs/capas/arte'
+const ler = caminho => fs.readFileSync(caminho, 'utf8')
+const livros = JSON.parse(ler(registro))
 const [modo = 'conferir', ...importar] = process.argv.slice(2)
 const gerar = modo === 'gerar'
+const cor = /^#[0-9A-F]{6}$/
+const chave = s => s.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+function reservar(mapa, valor, pasta, tipo) {
+  const outra = mapa.get(valor)
+  assert(!outra, tipo + ' repetido em ' + pasta + ' e ' + outra)
+  mapa.set(valor, pasta)
+}
 
 function validar() {
   assert(gerar || modo === 'conferir', 'Use gerar ou conferir')
   assert(importar.every(p => gerar && Object.hasOwn(livros, p)), 'Confira as pastas para importação')
   assert.deepEqual(Object.keys(livros).sort(), fs.readdirSync(raiz, { withFileTypes: true })
-    .filter(d => d.isDirectory()).map(d => d.name).sort(), 'Atualize a lista de capas')
-  const fundos = new Set(), projetos = new Set()
-  for (const [pasta, { projeto, fundo, linhas }] of Object.entries(livros)) {
-    assert.match(fundo, /^#[0-9A-F]{6}$/)
-    assert(!fundos.has(fundo), 'Fundo repetido em ' + pasta)
-    fundos.add(fundo)
-    const nome = projeto.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase()
-    assert(!projetos.has(nome), 'Projeto repetido em ' + pasta)
-    projetos.add(nome)
-    const titulo = fs.readFileSync(raiz + '/' + pasta + '/pt-br/Sumário.md', 'utf8').split(/\r?\n/)[0]
-    const ficha = JSON.parse(fs.readFileSync(raiz + '/' + pasta + '/book.json', 'utf8'))
-    assert.equal(ficha.project, projeto, 'Projeto divergente em ' + pasta)
-    assert.match(titulo, /^# +\S/)
-    assert.equal(linhas.join(' '), titulo.replace(/^# +/, ''), 'Título divergente em ' + pasta)
+    .filter(d => d.isDirectory()).map(d => d.name).sort(), 'Atualize o registro de capas')
+  const projetos = new Map(), animais = new Map(), paletas = new Map(), fundos = new Map()
+  for (const [pasta, livro] of Object.entries(livros)) {
+    const { projeto, titulo, situacao, animal, paleta, fundo, amostra, reservadas = [] } = livro
+    assert.match(pasta, /^[a-z0-9]+(-[a-z0-9]+)*$/)
+    for (const campo of [projeto, titulo, situacao, animal, paleta]) {
+      assert(typeof campo === 'string' && chave(campo) && !/[\r\n|]/.test(campo), 'Texto inválido em ' + pasta)
+    }
+    reservar(projetos, chave(projeto), pasta, 'Projeto')
+    reservar(animais, chave(animal), pasta, 'Animal')
+    reservar(paletas, chave(paleta), pasta, 'Nome de paleta')
+    assert(Array.isArray(reservadas), 'Reservas inválidas em ' + pasta)
+    for (const hex of reservadas) {
+      assert.match(hex, cor)
+      reservar(fundos, hex, pasta, 'Fundo histórico')
+    }
+    assert(Array.isArray(amostra) && amostra.length === 2 && amostra.every((n, i) =>
+      Number.isInteger(n) && n >= 0 && n < [1024, 1536][i]), 'Amostra inválida em ' + pasta)
+    if (!gerar || fundo !== '') assert.match(fundo, cor)
+    const base = raiz + '/' + pasta
+    const h1 = ler(base + '/pt-br/Sumário.md').split(/\r?\n/)[0]
+    assert.match(h1, /^# +\S/)
+    assert.equal(titulo, h1.replace(/^# +/, ''), 'Título divergente em ' + pasta)
+    assert.equal(projeto, JSON.parse(ler(base + '/book.json')).project, 'Projeto divergente em ' + pasta)
   }
+  return fundos
 }
 
-const dados = (arquivo, tipo) => 'data:' + tipo + ';base64,' + fs.readFileSync(arquivo).toString('base64')
-const bytes = url => Buffer.from(url.split(',')[1], 'base64')
-function salvarOuConferir(caminho, url) {
-  const conteudo = bytes(url)
-  assert.equal(conteudo.toString('ascii', 8, 12), 'WEBP')
-  if (gerar) {
-    fs.mkdirSync(require('node:path').dirname(caminho), { recursive: true })
-    fs.writeFileSync(caminho, conteudo)
-  } else {
-    assert(fs.readFileSync(caminho).equals(conteudo), 'Renderização divergente em ' + caminho)
+function gerarInventario() {
+  const texto = ler(inventario)
+  const inicio = '<!-- capas:inicio -->', fim = '<!-- capas:fim -->'
+  assert(texto.split(inicio).length === 2 && texto.split(fim).length === 2 &&
+    texto.indexOf(inicio) < texto.indexOf(fim), 'Confira os delimitadores do inventário')
+  const tabela = [
+    '![Capas na ordem da tabela](capas/colecao.webp)',
+    '',
+    '| Livro | Projeto | Situação para lembrar | Animal e capa | Cor de fundo |',
+    '| --- | --- | --- | --- | --- |',
+  ]
+  for (const [pasta, { projeto, titulo, situacao, animal, paleta, fundo }] of Object.entries(livros)) {
+    const base = '../' + raiz + '/' + pasta
+    const sumario = '[' + titulo + '](' + base + '/pt-br/Sum%C3%A1rio.md)'
+    const codigo = '[' + projeto + '](' + base + '/project/README.md)'
+    const capa = '[' + animal + '](' + base + '/pt-br/imagens/capa.webp)'
+    tabela.push('| ' + [sumario, codigo, situacao, capa, paleta + ' `' + fundo + '`'].join(' | ') + ' |')
   }
+  return texto.slice(0, texto.indexOf(inicio)) + inicio + '\n\n' + tabela.join('\n') +
+    '\n\n' + texto.slice(texto.indexOf(fim))
+}
+
+const url = (tipo, conteudo) => 'data:image/' + tipo + ';base64,' + conteudo.toString('base64')
+const bytes = dados => Buffer.from(dados.split(',')[1], 'base64')
+
+async function abrir(pagina, caminho, png, amostra) {
+  const dados = fs.readFileSync(caminho)
+  if (png) assert.equal(dados.toString('ascii', 1, 4), 'PNG', caminho)
+  else assert.equal(dados.toString('ascii', 8, 12), 'WEBP', caminho)
+  return pagina.evaluate(async ({ src, png, amostra }) => {
+    const imagem = new Image()
+    const carregar = async dados => {
+      imagem.src = dados
+      await imagem.decode()
+      if (imagem.naturalWidth !== 1024 || imagem.naturalHeight !== 1536) throw Error('Exija 1024 × 1536')
+    }
+    await carregar(src)
+    const tela = document.createElement('canvas')
+    tela.width = 1024
+    tela.height = 1536
+    const ctx = tela.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(imagem, 0, 0)
+    const pixels = ctx.getImageData(0, 0, tela.width, tela.height).data
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] !== 255) throw Error('A ilustração deve preencher toda a capa, sem transparência')
+    }
+    // Meça a cor na versão que o leitor recebe, depois da compressão.
+    if (png) {
+      src = tela.toDataURL('image/webp', 0.97)
+      await carregar(src)
+      ctx.drawImage(imagem, 0, 0)
+    }
+    const rgb = ctx.getImageData(...amostra, 1, 1).data.slice(0, 3)
+    return { src, hex: '#' + Array.from(rgb, n => n.toString(16).padStart(2, '0')).join('').toUpperCase() }
+  }, { src: url(png ? 'png' : 'webp', dados), png, amostra })
 }
 
 async function executar() {
-  validar()
+  const fundos = validar(), artes = new Map(), capas = [], saidas = new Map()
   const navegador = await chromium.launch()
   try {
     const pagina = await navegador.newPage()
-    const fonte = dados('/opt/capas/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2', 'font/woff2')
-    await pagina.evaluate(async url => {
-      const familia = new FontFace('Manrope', 'url(' + url + ')', { weight: '200 800' })
-      document.fonts.add(await familia.load())
-    }, fonte)
-    const capas = []
     for (const [pasta, livro] of Object.entries(livros)) {
-      const arquivo = arte + '/' + pasta + '.webp'
-      if (importar.includes(pasta)) {
-        const desenho = await pagina.evaluate(async url => {
-          const imagem = new Image()
-          imagem.src = url
-          await imagem.decode()
-          const c = document.createElement('canvas')
-          c.width = 1200
-          c.height = Math.round(c.width * imagem.height / imagem.width)
-          const ctx = c.getContext('2d')
-          ctx.imageSmoothingQuality = 'high'
-          ctx.drawImage(imagem, 0, 0, c.width, c.height)
-          return c.toDataURL('image/webp', 0.95)
-        }, dados('/entrada/' + pasta + '.png', 'image/png'))
-        salvarOuConferir(arquivo, desenho)
-      }
-
-      const resultado = await pagina.evaluate(async ({ projeto, fundo, linhas, url }) => {
-        const desenho = new Image()
-        desenho.src = url
-        await desenho.decode()
-        const c = document.createElement('canvas')
-        c.width = 1024
-        c.height = 1536
-        const ctx = c.getContext('2d')
-        ctx.imageSmoothingQuality = 'high'
-        ctx.drawImage(desenho, 0, 0, 100, 100)
-        const pixels = ctx.getImageData(0, 0, 100, 100).data
-        if (pixels[3] || pixels[399] || pixels[39603] || pixels[39999])
-          throw Error('Confira a transparência dos quatro cantos de ' + projeto)
-        const tinta = '#FFF4DC'
-        const luz = hex => hex.slice(1).match(/../g).reduce((l, n, i) => {
-          const v = parseInt(n, 16) / 255
-          const linear = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-          return l + linear * [0.2126, 0.7152, 0.0722][i]
-        }, 0)
-        const contraste = (luz(tinta) + 0.05) / (luz(fundo) + 0.05)
-        if (contraste < 4.5) throw Error('Contraste insuficiente em ' + projeto)
-        ctx.fillStyle = fundo
-        ctx.fillRect(0, 0, c.width, c.height)
-        ctx.fillStyle = tinta
-        const fonte = (n, peso, espaco) => {
-          ctx.font = peso + ' ' + n + 'px Manrope'
-          ctx.letterSpacing = espaco + 'px'
-        }
-        // Duas páginas abertas. As coordenadas são em pixels da capa final.
-        for (const lado of [-1, 1]) {
-          ctx.beginPath()
-          ctx.moveTo(102 + lado * 3, 75)
-          ctx.lineTo(102 + lado * 29, 66)
-          ctx.lineTo(102 + lado * 29, 105)
-          ctx.lineTo(102 + lado * 3, 114)
-          ctx.fill()
-        }
-        fonte(31, 800, 5)
-        ctx.fillText('MARGEM', 152, 103)
-        ctx.textAlign = 'right'
-        fonte(32, 700, 1)
-        ctx.fillText('C#  /  .NET', 952, 103)
-        ctx.textAlign = 'left'
-        ctx.globalAlpha = 0.55
-        ctx.fillRect(72, 154, 880, 2)
-        ctx.globalAlpha = 1
-
-        if (linhas.length < 2 || linhas.length > 4) throw Error('Reveja as quebras de ' + projeto)
-        let tamanho = [0, 0, 158, 129, 100][linhas.length]
-        for (; tamanho >= 82; tamanho--) {
-          fonte(tamanho, 800, -0.038 * tamanho)
-          if (linhas.every(l => ctx.measureText(l).width <= 880)) break
-        }
-        if (tamanho < 82) throw Error('Título extenso em ' + projeto)
-        const passo = Math.round(tamanho * 1.08)
-        const topo = 408 - (linhas.length - 1) * passo / 2 + tamanho * 0.32
-        linhas.forEach((linha, i) => ctx.fillText(linha, 68, topo + i * passo))
-
-        const escala = Math.min(966 / desenho.width, 670 / desenho.height)
-        const w = desenho.width * escala, h = desenho.height * escala
-        ctx.drawImage(desenho, (1024 - w) / 2, 980 - h / 2, w, h)
-        fonte(28, 800, 4)
-        ctx.fillText('PROJETO', 72, 1445)
-        fonte(62, 800, -1.8)
-        const inicio = 952 - ctx.measureText(projeto).width
-        if (inicio < 330) throw Error('Nome extenso em ' + projeto)
-        ctx.fillText(projeto, inicio, 1454)
-        ctx.globalAlpha = 0.55
-        ctx.fillRect(258, 1434, inicio - 288, 2)
-        return { capa: c.toDataURL('image/webp', 0.94), tamanho, contraste: contraste.toFixed(2) }
-      }, { ...livro, url: dados(arquivo, 'image/webp') })
-      console.log(pasta, livro.fundo, resultado.tamanho + 'px', resultado.contraste + ':1')
-      salvarOuConferir(raiz + '/' + pasta + '/pt-br/imagens/capa.webp', resultado.capa)
-      capas.push(resultado.capa)
+      const arquivo = raiz + '/' + pasta + '/pt-br/imagens/capa.webp'
+      const png = importar.includes(pasta)
+      const caminho = png ? '/entrada/' + pasta + '.png' : arquivo
+      const { src, hex } = await abrir(pagina, caminho, png, livro.amostra)
+        .catch(e => { throw Error(pasta + ' — ' + e.message) })
+      const conteudo = bytes(src)
+      assert.equal(conteudo.toString('ascii', 8, 12), 'WEBP')
+      reservar(artes, createHash('sha256').update(conteudo).digest('hex'), pasta, 'Arquivo de capa')
+      if (gerar && livro.fundo === '') livro.fundo = hex
+      reservar(fundos, livro.fundo, pasta, 'Fundo')
+      assert.equal(livro.fundo, hex, pasta + ' — a cor da amostra na capa é ' + hex)
+      if (png) saidas.set(arquivo, conteudo)
+      capas.push(src)
+      console.log(pasta, livro.animal, livro.paleta, hex)
     }
-
-    const painel = await pagina.evaluate(async capas => {
+    const painel = await pagina.evaluate(async urls => {
       const c = document.createElement('canvas')
-      c.width = 4 * 304 + 24
-      c.height = Math.ceil(capas.length / 4) * 444 + 24
+      const colunas = 5, largura = 280, altura = 420, espaco = 16
+      c.width = colunas * (largura + espaco) + espaco
+      c.height = Math.ceil(urls.length / colunas) * (altura + espaco) + espaco
       const ctx = c.getContext('2d')
-      ctx.imageSmoothingQuality = 'high'
-      ctx.fillStyle = '#EEE8DE'
+      ctx.fillStyle = '#F5F3EF'
       ctx.fillRect(0, 0, c.width, c.height)
-      for (const [i, url] of capas.entries()) {
-        const img = new Image()
-        img.src = url
-        await img.decode()
-        ctx.drawImage(img, 24 + i % 4 * 304, 24 + Math.floor(i / 4) * 444, 280, 420)
+      ctx.imageSmoothingQuality = 'high'
+      for (const [i, src] of urls.entries()) {
+        const imagem = new Image()
+        imagem.src = src
+        await imagem.decode()
+        ctx.drawImage(imagem, espaco + i % colunas * (largura + espaco),
+          espaco + Math.floor(i / colunas) * (altura + espaco), largura, altura)
       }
-      return c.toDataURL('image/webp', 0.93)
+      return c.toDataURL('image/webp', 0.96)
     }, capas)
-    salvarOuConferir('docs/capas/colecao.webp', painel)
+    saidas.set('docs/capas/colecao.webp', bytes(painel))
+    saidas.set(inventario, Buffer.from(gerarInventario()))
+    if (gerar) saidas.set(registro, Buffer.from(JSON.stringify(livros, null, 2) + '\n'))
+    // Só escreva após a coleção inteira passar, sem recomprimir os WebP existentes.
+    for (const [destino, conteudo] of saidas) {
+      if (gerar) {
+        fs.mkdirSync(require('node:path').dirname(destino), { recursive: true })
+        fs.writeFileSync(destino, conteudo)
+      } else assert(fs.readFileSync(destino).equals(conteudo), 'Desatualizado — ' + destino)
+    }
+    console.log(capas.length + ' capas conferidas')
   } finally {
     await navegador.close()
   }

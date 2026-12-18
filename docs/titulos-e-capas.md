@@ -4,32 +4,46 @@
 
 A biblioteca pública tem 20 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
 
+## O nome da biblioteca
+
+**Margem** fica reservado para a biblioteca. É o espaço da página onde alguém registra uma pergunta, uma correção ou um exemplo próprio. O nome funciona na conversa, como em “li na Margem”, e no desenho do leitor, que marca a seleção na margem dos índices. Também permite acrescentar outras áreas além de C# e .NET. Uma apresentação possível para quem ainda não conhece o site é **Margem · Biblioteca de programação**.
+
+## Como consultar o inventário
+
+A [lista por pasta](capas/colecao.json) reúne o título, o projeto, a situação do livro, o animal e a paleta. Consulte também as cores antigas em `reservadas`. Cada projeto mantém seu animal e uma paisagem com cor de fundo própria. A cor da tabela vem de um ponto da paisagem, registrado em `amostra`. Clique no nome do animal para abrir a capa.
+
+O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, sem texto ou marca. Para criar outra, siga o [guia de capas](capas/README.md). O comando `gerar` atualiza o painel e a tabela abaixo na ordem do JSON. O comando `conferir` detecta divergências. Preserve os dois comentários que delimitam a parte gerada.
+
 ## C# e .NET
 
-![As 20 capas publicadas, na ordem da tabela](capas/colecao.webp)
+<!-- capas:inicio -->
 
-| Título do livro | Projeto | Situação para lembrar | Fundo e capa |
-| --- | --- | --- | --- |
-| [C# para Backends](../books/csharp/circula/pt-br/Sum%C3%A1rio.md) | [Circula](../books/csharp/circula/project/README.md) | Empréstimo do último exemplar | [`#005653`](../books/csharp/circula/pt-br/imagens/capa.webp) |
-| [APIs REST com ASP.NET Core](../books/csharp/pauta/pt-br/Sum%C3%A1rio.md) | [Pauta](../books/csharp/pauta/project/README.md) | Atendimento de chamados | [`#254D99`](../books/csharp/pauta/pt-br/imagens/capa.webp) |
-| [EF Core e PostgreSQL](../books/csharp/almoxarifado/pt-br/Sum%C3%A1rio.md) | [Almoxarifado](../books/csharp/almoxarifado/project/README.md) | Contagem de peças no depósito | [`#895304`](../books/csharp/almoxarifado/pt-br/imagens/capa.webp) |
-| [Testes de APIs em .NET](../books/csharp/expedicao/pt-br/Sum%C3%A1rio.md) | [Expedição](../books/csharp/expedicao/project/README.md) | Etiquetas e despacho de encomendas | [`#8B2355`](../books/csharp/expedicao/pt-br/imagens/capa.webp) |
-| [Identidade e autorização com ASP.NET Core](../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | [Arquivo](../books/csharp/arquivo/project/README.md) | Permissão para abrir uma pasta | [`#393459`](../books/csharp/arquivo/pt-br/imagens/capa.webp) |
-| [TDD e refatoração em C#](../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | [Tarifa](../books/csharp/tarifa/project/README.md) | Cobrança no estacionamento | [`#635514`](../books/csharp/tarifa/pt-br/imagens/capa.webp) |
-| [Padrões de projeto para backends em C#](../books/csharp/cotador/pt-br/Sum%C3%A1rio.md) | [Cotador](../books/csharp/cotador/project/README.md) | Cotação de frete para livros | [`#006783`](../books/csharp/cotador/pt-br/imagens/capa.webp) |
-| [DDD aplicado com C#](../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | [Oficina](../books/csharp/oficina/project/README.md) | Ordem de serviço na oficina | [`#902C29`](../books/csharp/oficina/pt-br/imagens/capa.webp) |
-| [Clean Architecture em ASP.NET Core](../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | [Reembolsos](../books/csharp/reembolsos/project/README.md) | Comprovantes de uma viagem | [`#326338`](../books/csharp/reembolsos/pt-br/imagens/capa.webp) |
-| [Integrações, filas e processamento assíncrono](../books/csharp/avisos/pt-br/Sum%C3%A1rio.md) | [Avisos](../books/csharp/avisos/project/README.md) | Notificação de exame pronto | [`#7C4394`](../books/csharp/avisos/pt-br/imagens/capa.webp) |
-| [Desempenho, observabilidade e operação de APIs](../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | [Vitrine](../books/csharp/vitrine/project/README.md) | Latência e preços desatualizados em duas lojas | [`#20374C`](../books/csharp/vitrine/pt-br/imagens/capa.webp) |
-| [CQRS e Event Sourcing com C# e PostgreSQL](../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | [Ingressos](../books/csharp/ingressos/project/README.md) | Reconstrução de uma reserva de assento | [`#621C39`](../books/csharp/ingressos/pt-br/imagens/capa.webp) |
-| [Carrinho, estoque e pedidos com ASP.NET Core](../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | [Balcão](../books/csharp/eshop-on-web/project/README.md) | Dois compradores e a última unidade | [`#583024`](../books/csharp/eshop-on-web/pt-br/imagens/capa.webp) |
-| [Monólito modular com DDD em C#](../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | [Encontros](../books/csharp/mymeetings/project/README.md) | Admissão de participantes em uma reunião | [`#496570`](../books/csharp/mymeetings/pt-br/imagens/capa.webp) |
-| [Redes de computadores e HTTP para quem desenvolve APIs](../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | [Sonda](../books/csharp/sonda/project/README.md) | Do cartaz da feira à resposta HTTP | [`#423998`](../books/csharp/sonda/pt-br/imagens/capa.webp) |
-| [Processadores, concorrência e paralelismo com C#](../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | [Radar](../books/csharp/radar/project/README.md) | Consultas às livrarias e cálculo de pacotes | [`#AB3218`](../books/csharp/radar/pt-br/imagens/capa.webp) |
-| [Transações, ACID e concorrência com PostgreSQL e C#](../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | [Escala](../books/csharp/escala/project/README.md) | Dois plantonistas pedem para sair do mesmo portão | [`#17654A`](../books/csharp/escala/pt-br/imagens/capa.webp) |
-| [Publicação, CI/CD e infraestrutura de APIs .NET](../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | [Virada](../books/csharp/virada/project/README.md) | A oficina de bicicletas abre outro balcão enquanto duas pessoas pedem o último horário | [`#755067`](../books/csharp/virada/pt-br/imagens/capa.webp) |
-| [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | [Pátio](../books/csharp/patio/project/README.md) | A lista de tarefas sai do ar e a mesma oficina ainda registra peças no catálogo | [`#48610C`](../books/csharp/patio/pt-br/imagens/capa.webp) |
-| [Infraestrutura distribuída no meu Linux](../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | [Travessa](../books/csharp/travessa/project/README.md) | Uma bancada fecha enquanto a outra precisa cumprir o pedido de uma travessa sem perder nem duplicar a tarefa | [`#A52256`](../books/csharp/travessa/pt-br/imagens/capa.webp) |
+![Capas na ordem da tabela](capas/colecao.webp)
+
+| Livro | Projeto | Situação para lembrar | Animal e capa | Cor de fundo |
+| --- | --- | --- | --- | --- |
+| [C# para Backends](../books/csharp/circula/pt-br/Sum%C3%A1rio.md) | [Circula](../books/csharp/circula/project/README.md) | Empréstimo do último exemplar | [Tucano-toco](../books/csharp/circula/pt-br/imagens/capa.webp) | Verde-turquesa `#5EF9CE` |
+| [APIs REST com ASP.NET Core](../books/csharp/pauta/pt-br/Sum%C3%A1rio.md) | [Pauta](../books/csharp/pauta/project/README.md) | Atendimento de chamados | [Perereca-de-olhos-vermelhos](../books/csharp/pauta/pt-br/imagens/capa.webp) | Azul-cobalto `#004ED5` |
+| [EF Core e PostgreSQL](../books/csharp/almoxarifado/pt-br/Sum%C3%A1rio.md) | [Almoxarifado](../books/csharp/almoxarifado/project/README.md) | Contagem de peças no depósito | [Esquilo](../books/csharp/almoxarifado/pt-br/imagens/capa.webp) | Mel dourado `#FDD77E` |
+| [Testes de APIs em .NET](../books/csharp/expedicao/pt-br/Sum%C3%A1rio.md) | [Expedição](../books/csharp/expedicao/project/README.md) | Etiquetas e despacho de encomendas | [Pinguim](../books/csharp/expedicao/pt-br/imagens/capa.webp) | Rosa-framboesa `#FA0879` |
+| [Identidade e autorização com ASP.NET Core](../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | [Arquivo](../books/csharp/arquivo/project/README.md) | Permissão para abrir uma pasta | [Onça-pintada](../books/csharp/arquivo/pt-br/imagens/capa.webp) | Violeta `#AC67E7` |
+| [TDD e refatoração em C#](../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | [Tarifa](../books/csharp/tarifa/project/README.md) | Cobrança no estacionamento | [Tartaruga-marinha](../books/csharp/tarifa/pt-br/imagens/capa.webp) | Amarelo-limão `#FFEB17` |
+| [Padrões de projeto para backends em C#](../books/csharp/cotador/pt-br/Sum%C3%A1rio.md) | [Cotador](../books/csharp/cotador/project/README.md) | Cotação de frete para livros | [Beija-flor](../books/csharp/cotador/pt-br/imagens/capa.webp) | Azul-piscina `#34ECFD` |
+| [DDD aplicado com C#](../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | [Oficina](../books/csharp/oficina/project/README.md) | Ordem de serviço na oficina | [Pica-pau](../books/csharp/oficina/pt-br/imagens/capa.webp) | Vermelho-tijolo `#C33F3E` |
+| [Clean Architecture em ASP.NET Core](../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | [Reembolsos](../books/csharp/reembolsos/project/README.md) | Comprovantes de uma viagem | [Bicho-preguiça](../books/csharp/reembolsos/pt-br/imagens/capa.webp) | Verde-samambaia `#3E8C44` |
+| [Integrações, filas e processamento assíncrono](../books/csharp/avisos/pt-br/Sum%C3%A1rio.md) | [Avisos](../books/csharp/avisos/project/README.md) | Notificação de exame pronto | [Lobo-guará](../books/csharp/avisos/pt-br/imagens/capa.webp) | Lilás-orquídea `#D384E1` |
+| [Desempenho, observabilidade e operação de APIs](../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | [Vitrine](../books/csharp/vitrine/project/README.md) | Latência e preços desatualizados em duas lojas | [Coruja-suindara](../books/csharp/vitrine/pt-br/imagens/capa.webp) | Azul-noite `#0B274D` |
+| [CQRS e Event Sourcing com C# e PostgreSQL](../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | [Ingressos](../books/csharp/ingressos/project/README.md) | Reconstrução de uma reserva de assento | [Borboleta-azul](../books/csharp/ingressos/pt-br/imagens/capa.webp) | Vinho `#7E0134` |
+| [Carrinho, estoque e pedidos com ASP.NET Core](../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | [Balcão](../books/csharp/eshop-on-web/project/README.md) | Dois compradores e a última unidade | [Caranguejo](../books/csharp/eshop-on-web/pt-br/imagens/capa.webp) | Areia `#FCB46D` |
+| [Monólito modular com DDD em C#](../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | [Encontros](../books/csharp/mymeetings/project/README.md) | Admissão de participantes em uma reunião | [Baleia-jubarte](../books/csharp/mymeetings/pt-br/imagens/capa.webp) | Azul-glacial `#C6E6F7` |
+| [Redes de computadores e HTTP para quem desenvolve APIs](../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | [Sonda](../books/csharp/sonda/project/README.md) | Do cartaz da feira à resposta HTTP | [Tamanduá-bandeira](../books/csharp/sonda/pt-br/imagens/capa.webp) | Índigo `#513CD9` |
+| [Processadores, concorrência e paralelismo com C#](../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | [Radar](../books/csharp/radar/project/README.md) | Consultas às livrarias e cálculo de pacotes | [Polvo](../books/csharp/radar/pt-br/imagens/capa.webp) | Vermelhão `#FD3E1F` |
+| [Transações, ACID e concorrência com PostgreSQL e C#](../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | [Escala](../books/csharp/escala/project/README.md) | Dois plantonistas pedem para sair do mesmo portão | [Flamingo](../books/csharp/escala/pt-br/imagens/capa.webp) | Verde-bandeira `#27B752` |
+| [Publicação, CI/CD e infraestrutura de APIs .NET](../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | [Virada](../books/csharp/virada/project/README.md) | A oficina de bicicletas abre outro balcão enquanto duas pessoas pedem o último horário | [Raposa-do-ártico](../books/csharp/virada/pt-br/imagens/capa.webp) | Rosa-antigo `#ECA3AE` |
+| [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | [Pátio](../books/csharp/patio/project/README.md) | A lista de tarefas sai do ar e a mesma oficina ainda registra peças no catálogo | [Abelha](../books/csharp/patio/pt-br/imagens/capa.webp) | Verde-limão `#8AE102` |
+| [Infraestrutura distribuída no meu Linux](../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | [Travessa](../books/csharp/travessa/project/README.md) | Uma bancada fecha enquanto a outra precisa cumprir o pedido de uma travessa sem perder nem duplicar a tarefa | [Formiga-cortadeira](../books/csharp/travessa/pt-br/imagens/capa.webp) | Coral-salmão `#FB8284` |
+
+<!-- capas:fim -->
 
 Circula abre a coleção. De Pauta até Ingressos ficam os onze volumes da primeira série. Balcão e Encontros são estudos de caso. Sonda, Radar e Escala pertencem à trilha de fundamentos. Virada abre a segunda fase da coleção. Pátio e Travessa formam a trilha paralela de operação de infraestrutura. Os [nomes que já têm destino](colecao-dotnet.md) ficam reservados mesmo antes de haver pasta ou capa.
 
@@ -52,7 +66,7 @@ Escreva uma frase com uma pessoa, um recurso e uma escolha verificável. Para Ra
 - Escreva duas ou três opções em português brasileiro. Comece pela técnica ou pelo problema e acrescente a plataforma quando ela muda o aprendizado. Leia cada opção como resposta a “o que vou aprender?”.
 - Use caixa de frase e a grafia oficial de C#, .NET, ASP.NET Core, EF Core e PostgreSQL. Siglas consagradas podem abrir o título. Explique-as no início do livro. Guarde a versão para a ficha e para a bancada.
 - Prefira palavras que também aparecem nas decisões do projeto. “Concorrência” exige um conflito demonstrável. “Testes” exige uma prova que descubra um defeito. Corte elogios, promessas genéricas de domínio e listas de ferramentas acessórias à decisão principal.
-- Faça o teste da busca. Quem procura “DDD” precisa distinguir o recorte de Oficina, sobre regras de domínio, do de Encontros, sobre módulos. Compare os títulos sem as capas e em seguida em miniatura. Tente duas a quatro linhas sem separar nomes como ASP.NET Core. Se não couber, volte à promessa central.
+- Faça o teste da busca. Quem procura “DDD” precisa distinguir o recorte de Oficina, sobre regras de domínio, do de Encontros, sobre módulos. Leia os títulos isolados e no cartão do celular. Confira se o assunto ainda fica claro com a capa escondida. O título é texto acessível no cartão, e o animal ajuda a reencontrar o livro na estante.
 
 ### 3. Dê ao projeto um nome que uma pessoa usaria em uma conversa
 
@@ -64,8 +78,8 @@ Verifique colisões ignorando caixa e acentos. Procure também palavras próxima
 
 ### 4. Registre a decisão sem perder o histórico
 
-Em livro novo, alinhe o nome em `book.json`, o primeiro título do sumário em português, o título da capa e esta tabela. Identifique o projeto na abertura e no guia técnico. Em edição já distribuída, o nome, a edição e a data do JSON participam do endereço. Para uma mudança editorial, ajuste o título do sumário, a capa e o inventário, confira o endereço anterior e registre a correspondência como nos dois estudos acima. Planeje uma migração separada se houver motivo para mudar o identificador.
+Em livro novo, alinhe o nome em `book.json`, o primeiro título do sumário em português, o título visível no cartão e o registro de capas. Identifique o projeto na abertura e no guia técnico. Em edição já distribuída, o nome, a edição e a data do JSON participam do endereço. Para uma mudança editorial, ajuste o título do sumário e o registro do inventário, confira o endereço anterior e registre a correspondência como nos dois estudos acima. Planeje uma migração separada se houver motivo para mudar o identificador.
 
 O título visível vem do primeiro cabeçalho do sumário. A partir da abertura da biblioteca, um espaço após `#` é suficiente. A identificação da edição no JSON preserva os endereços já distribuídos.
 
-Antes de encerrar, deixe evidências no guia do projeto. Aponte o conflito, o teste que o reproduz e a consequência para o leitor. Acrescente o par à tabela, reserve uma cor inédita no [registro de capas](capas/colecao.json) e siga o [roteiro de composição e conferência](capas/README.md). Confirme a navegação na revisão do leitor indicada pelo acervo.
+Antes de encerrar, deixe evidências no guia do projeto. Aponte o conflito, o teste que o reproduz e a consequência para o leitor. No [registro de capas](capas/colecao.json), associe o par a um animal ainda livre e a uma cor inédita. Siga o [roteiro de composição e conferência](capas/README.md). Confirme a navegação na revisão do leitor indicada pelo acervo.

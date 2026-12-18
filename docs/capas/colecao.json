@@ -1,174 +1,302 @@
 {
   "circula": {
+    "titulo": "C# para Backends",
     "projeto": "Circula",
-    "fundo": "#005653",
-    "linhas": [
-      "C# para",
-      "Backends"
+    "situacao": "Empréstimo do último exemplar",
+    "animal": "Tucano-toco",
+    "paleta": "Verde-turquesa",
+    "amostra": [
+      445,
+      230
+    ],
+    "fundo": "#5EF9CE",
+    "reservadas": [
+      "#005653"
     ]
   },
   "pauta": {
+    "titulo": "APIs REST com ASP.NET Core",
     "projeto": "Pauta",
-    "fundo": "#254D99",
-    "linhas": [
-      "APIs REST com",
-      "ASP.NET Core"
+    "situacao": "Atendimento de chamados",
+    "animal": "Perereca-de-olhos-vermelhos",
+    "paleta": "Azul-cobalto",
+    "amostra": [
+      405,
+      212
+    ],
+    "fundo": "#004ED5",
+    "reservadas": [
+      "#254D99"
     ]
   },
   "almoxarifado": {
+    "titulo": "EF Core e PostgreSQL",
     "projeto": "Almoxarifado",
-    "fundo": "#895304",
-    "linhas": [
-      "EF Core e",
-      "PostgreSQL"
+    "situacao": "Contagem de peças no depósito",
+    "animal": "Esquilo",
+    "paleta": "Mel dourado",
+    "amostra": [
+      830,
+      775
+    ],
+    "fundo": "#FDD77E",
+    "reservadas": [
+      "#895304"
     ]
   },
   "expedicao": {
+    "titulo": "Testes de APIs em .NET",
     "projeto": "Expedição",
-    "fundo": "#8B2355",
-    "linhas": [
-      "Testes de APIs",
-      "em .NET"
+    "situacao": "Etiquetas e despacho de encomendas",
+    "animal": "Pinguim",
+    "paleta": "Rosa-framboesa",
+    "amostra": [
+      568,
+      235
+    ],
+    "fundo": "#FA0879",
+    "reservadas": [
+      "#8B2355"
     ]
   },
   "arquivo": {
+    "titulo": "Identidade e autorização com ASP.NET Core",
     "projeto": "Arquivo",
-    "fundo": "#393459",
-    "linhas": [
-      "Identidade e",
-      "autorização com",
-      "ASP.NET Core"
+    "situacao": "Permissão para abrir uma pasta",
+    "animal": "Onça-pintada",
+    "paleta": "Violeta",
+    "amostra": [
+      539,
+      164
+    ],
+    "fundo": "#AC67E7",
+    "reservadas": [
+      "#393459"
     ]
   },
   "tarifa": {
+    "titulo": "TDD e refatoração em C#",
     "projeto": "Tarifa",
-    "fundo": "#635514",
-    "linhas": [
-      "TDD e refatoração",
-      "em C#"
+    "situacao": "Cobrança no estacionamento",
+    "animal": "Tartaruga-marinha",
+    "paleta": "Amarelo-limão",
+    "amostra": [
+      551,
+      291
+    ],
+    "fundo": "#FFEB17",
+    "reservadas": [
+      "#635514"
     ]
   },
   "cotador": {
+    "titulo": "Padrões de projeto para backends em C#",
     "projeto": "Cotador",
-    "fundo": "#006783",
-    "linhas": [
-      "Padrões de projeto",
-      "para backends",
-      "em C#"
+    "situacao": "Cotação de frete para livros",
+    "animal": "Beija-flor",
+    "paleta": "Azul-piscina",
+    "amostra": [
+      699,
+      349
+    ],
+    "fundo": "#34ECFD",
+    "reservadas": [
+      "#006783"
     ]
   },
   "oficina": {
+    "titulo": "DDD aplicado com C#",
     "projeto": "Oficina",
-    "fundo": "#902C29",
-    "linhas": [
-      "DDD aplicado",
-      "com C#"
+    "situacao": "Ordem de serviço na oficina",
+    "animal": "Pica-pau",
+    "paleta": "Vermelho-tijolo",
+    "amostra": [
+      950,
+      585
+    ],
+    "fundo": "#C33F3E",
+    "reservadas": [
+      "#902C29"
     ]
   },
   "reembolsos": {
+    "titulo": "Clean Architecture em ASP.NET Core",
     "projeto": "Reembolsos",
-    "fundo": "#326338",
-    "linhas": [
-      "Clean Architecture",
-      "em ASP.NET Core"
+    "situacao": "Comprovantes de uma viagem",
+    "animal": "Bicho-preguiça",
+    "paleta": "Verde-samambaia",
+    "amostra": [
+      782,
+      1015
+    ],
+    "fundo": "#3E8C44",
+    "reservadas": [
+      "#326338"
     ]
   },
   "avisos": {
+    "titulo": "Integrações, filas e processamento assíncrono",
     "projeto": "Avisos",
-    "fundo": "#7C4394",
-    "linhas": [
-      "Integrações, filas e",
-      "processamento",
-      "assíncrono"
+    "situacao": "Notificação de exame pronto",
+    "animal": "Lobo-guará",
+    "paleta": "Lilás-orquídea",
+    "amostra": [
+      155,
+      730
+    ],
+    "fundo": "#D384E1",
+    "reservadas": [
+      "#7C4394"
     ]
   },
   "vitrine": {
+    "titulo": "Desempenho, observabilidade e operação de APIs",
     "projeto": "Vitrine",
-    "fundo": "#20374C",
-    "linhas": [
-      "Desempenho,",
-      "observabilidade e",
-      "operação de APIs"
+    "situacao": "Latência e preços desatualizados em duas lojas",
+    "animal": "Coruja-suindara",
+    "paleta": "Azul-noite",
+    "amostra": [
+      846,
+      322
+    ],
+    "fundo": "#0B274D",
+    "reservadas": [
+      "#20374C"
     ]
   },
   "ingressos": {
+    "titulo": "CQRS e Event Sourcing com C# e PostgreSQL",
     "projeto": "Ingressos",
-    "fundo": "#621C39",
-    "linhas": [
-      "CQRS e",
-      "Event Sourcing",
-      "com C# e PostgreSQL"
+    "situacao": "Reconstrução de uma reserva de assento",
+    "animal": "Borboleta-azul",
+    "paleta": "Vinho",
+    "amostra": [
+      397,
+      360
+    ],
+    "fundo": "#7E0134",
+    "reservadas": [
+      "#621C39"
     ]
   },
   "eshop-on-web": {
+    "titulo": "Carrinho, estoque e pedidos com ASP.NET Core",
     "projeto": "Balcão",
-    "fundo": "#583024",
-    "linhas": [
-      "Carrinho, estoque",
-      "e pedidos com",
-      "ASP.NET Core"
+    "situacao": "Dois compradores e a última unidade",
+    "animal": "Caranguejo",
+    "paleta": "Areia",
+    "amostra": [
+      630,
+      323
+    ],
+    "fundo": "#FCB46D",
+    "reservadas": [
+      "#583024"
     ]
   },
   "mymeetings": {
+    "titulo": "Monólito modular com DDD em C#",
     "projeto": "Encontros",
-    "fundo": "#496570",
-    "linhas": [
-      "Monólito modular",
-      "com DDD em C#"
+    "situacao": "Admissão de participantes em uma reunião",
+    "animal": "Baleia-jubarte",
+    "paleta": "Azul-glacial",
+    "amostra": [
+      386,
+      125
+    ],
+    "fundo": "#C6E6F7",
+    "reservadas": [
+      "#496570"
     ]
   },
   "sonda": {
+    "titulo": "Redes de computadores e HTTP para quem desenvolve APIs",
     "projeto": "Sonda",
-    "fundo": "#423998",
-    "linhas": [
-      "Redes de",
-      "computadores e",
-      "HTTP para quem",
-      "desenvolve APIs"
+    "situacao": "Do cartaz da feira à resposta HTTP",
+    "animal": "Tamanduá-bandeira",
+    "paleta": "Índigo",
+    "amostra": [
+      304,
+      350
+    ],
+    "fundo": "#513CD9",
+    "reservadas": [
+      "#423998"
     ]
   },
   "radar": {
+    "titulo": "Processadores, concorrência e paralelismo com C#",
     "projeto": "Radar",
-    "fundo": "#AB3218",
-    "linhas": [
-      "Processadores,",
-      "concorrência e",
-      "paralelismo com C#"
+    "situacao": "Consultas às livrarias e cálculo de pacotes",
+    "animal": "Polvo",
+    "paleta": "Vermelhão",
+    "amostra": [
+      649,
+      192
+    ],
+    "fundo": "#FD3E1F",
+    "reservadas": [
+      "#AB3218"
     ]
   },
   "escala": {
+    "titulo": "Transações, ACID e concorrência com PostgreSQL e C#",
     "projeto": "Escala",
-    "fundo": "#17654A",
-    "linhas": [
-      "Transações, ACID",
-      "e concorrência com",
-      "PostgreSQL e C#"
+    "situacao": "Dois plantonistas pedem para sair do mesmo portão",
+    "animal": "Flamingo",
+    "paleta": "Verde-bandeira",
+    "amostra": [
+      699,
+      321
+    ],
+    "fundo": "#27B752",
+    "reservadas": [
+      "#17654A"
     ]
   },
   "virada": {
+    "titulo": "Publicação, CI/CD e infraestrutura de APIs .NET",
     "projeto": "Virada",
-    "fundo": "#755067",
-    "linhas": [
-      "Publicação, CI/CD",
-      "e infraestrutura",
-      "de APIs .NET"
+    "situacao": "A oficina de bicicletas abre outro balcão enquanto duas pessoas pedem o último horário",
+    "animal": "Raposa-do-ártico",
+    "paleta": "Rosa-antigo",
+    "amostra": [
+      622,
+      225
+    ],
+    "fundo": "#ECA3AE",
+    "reservadas": [
+      "#755067"
     ]
   },
   "patio": {
+    "titulo": "Minha primeira VPS em produção",
     "projeto": "Pátio",
-    "fundo": "#48610C",
-    "linhas": [
-      "Minha primeira",
-      "VPS em produção"
+    "situacao": "A lista de tarefas sai do ar e a mesma oficina ainda registra peças no catálogo",
+    "animal": "Abelha",
+    "paleta": "Verde-limão",
+    "amostra": [
+      931,
+      801
+    ],
+    "fundo": "#8AE102",
+    "reservadas": [
+      "#48610C"
     ]
   },
   "travessa": {
+    "titulo": "Infraestrutura distribuída no meu Linux",
     "projeto": "Travessa",
-    "fundo": "#A52256",
-    "linhas": [
-      "Infraestrutura",
-      "distribuída no",
-      "meu Linux"
+    "situacao": "Uma bancada fecha enquanto a outra precisa cumprir o pedido de uma travessa sem perder nem duplicar a tarefa",
+    "animal": "Formiga-cortadeira",
+    "paleta": "Coral-salmão",
+    "amostra": [
+      918,
+      519
+    ],
+    "fundo": "#FB8284",
+    "reservadas": [
+      "#A52256"
     ]
   }
 }
