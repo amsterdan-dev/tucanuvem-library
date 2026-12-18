@@ -1,0 +1,10 @@
+.estado/
+.env
+**/bin/
+**/obj/
+**/.pacotes/
+**/node_modules/
+**/.tanstack/
+**/.output/
+**/routeTree.gen.ts
+caderno/

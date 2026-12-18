@@ -1,0 +1,46 @@
+# Infraestrutura distribuída no meu Linux
+
+**Projeto Travessa · 1ª edição · 18 de dezembro de 2026**
+
+Um laboratório local de redes, balanceamento de carga, replicação e recuperação de falhas com KVM e QEMU.
+
+Bia manda pintar uma travessa. O navegador ficou esperando. A pessoa ao lado propõe clicar de novo. Antes de responder, você precisa descobrir se a tarefa chegou ao banco, se já existe na segunda máquina e quem poderá aceitar a próxima gravação. Em cada etapa vamos desligar uma parte diferente da oficina e responder a duas perguntas. **O que a pessoa percebe? O que aconteceu com os dados?**
+
+[Baixar o Travessa completo, com aplicação, laboratório e inventário](arquivos/travessa.tar.gz)
+
+A aplicação parte do módulo de tarefas do Pátio. Tudo de que você precisa está neste pacote. A mesma oficina usa duas bancadas para a **mesma lista**. Vamos replicar o programa sem dividir a regra de negócio em serviços. É útil conhecer HTTP, SQL e a leitura básica de C#. As operações de sistema começam no inventário.
+
+## Dois percursos
+
+**Bancada Docker.** Linux x86-64, Bash, Zed ou outro editor e Docker Engine com Compose. Acompanhe a sequência 01–12 no mesmo diretório. As ferramentas de desenvolvimento ficam em contêineres. Não é preciso comprar domínio, VPS ou software. Reserve internet para baixar dependências e imagens. A execução usa o loopback compartilhado de um ambiente isolado. Falhas de processo, acesso, replicação e perda de gravação são reais. Não há desligamento de kernel independente, ponte, VRRP ou partição física nesse percurso.
+
+**Máquinas virtuais.** Execute os passos marcados para convidados apenas em VMs descartáveis Ubuntu Server 24.04 LTS. A instalação do hipervisor exige administração do seu Linux. Um perfil de duas máquinas agrupa funções. Quatro separam balanceador, aplicações e banco. Acrescente uma quinta somente para o teste que a exige. O guia do projeto distingue provas executadas de procedimentos a medir no seu equipamento.
+
+## Onde digitar
+
+| Marca | Máquina, pasta e privilégio |
+| --- | --- |
+| A | Linux pessoal, usuário comum autorizado a usar Docker, na pasta `travessa/` extraída. O daemon local tem poder administrativo. |
+| H | Terminal do Linux pessoal, na mesma pasta, usuário autorizado a administrar suas VMs no libvirt de sistema. Só `sudo` eleva privilégios. |
+| V | Console ou SSH da VM explicitamente indicada, usuário `oficina`, pasta `/home/oficina/travessa`, sudo para administração. |
+| R | Shell root aberto com `sudo -i` no convidado identificado, seguido de `cd /srv/travessa`. Encerre com `exit`. |
+| SQL | psql na base `tarefas` do nó indicado, papel administrativo `postgres`, aberto pelo comando anterior. |
+
+Cada bloco começa no local indicado. Em uma nova janela refaça variáveis e diretório. Comandos longos e abreviados com efeito de escrita são alternativas. Execute apenas uma delas. Uma falha esperada precisa ser a falha específica da prova. Confira o código de saída imediatamente com `echo "$?"`. Os desenhos Mermaid têm também uma leitura em prosa.
+
+## Percurso
+
+1. [Uma oficina que cabe no descarte](01%20-%20Uma%20oficina%20que%20cabe%20no%20descarte.md)
+2. [De onde veio o pacote?](02%20-%20De%20onde%20veio%20o%20pacote%3F.md)
+3. [O preço de abrir a lista](03%20-%20O%20pre%C3%A7o%20de%20abrir%20a%20lista.md)
+4. [Duas bancadas, um endereço](04%20-%20Duas%20bancadas%2C%20um%20endere%C3%A7o.md)
+5. [O crachá que só abre uma porta](05%20-%20O%20crach%C3%A1%20que%20s%C3%B3%20abre%20uma%20porta.md)
+6. [A tarefa que chegou duas vezes](06%20-%20A%20tarefa%20que%20chegou%20duas%20vezes.md)
+7. [Uma bancada de cada vez](07%20-%20Uma%20bancada%20de%20cada%20vez.md)
+8. [A cópia que ficou para trás](08%20-%20A%20c%C3%B3pia%20que%20ficou%20para%20tr%C3%A1s.md)
+9. [Quem tem o direito de escrever?](09%20-%20Quem%20tem%20o%20direito%20de%20escrever%3F.md)
+10. [Quando a entrada desaparece](10%20-%20Quando%20a%20entrada%20desaparece.md)
+11. [Quatro segundos entre a porta e o banco](11%20-%20Quatro%20segundos%20entre%20a%20porta%20e%20o%20banco.md)
+12. [Plantão na Travessa](12%20-%20Plant%C3%A3o%20na%20Travessa.md)
+
+Abra `README.md` no pacote para recuperar uma etapa e leia `registro.md` antes de medir. Use dados inventados. Nenhuma falha deste livro deve ser aplicada a uma rede pública, interface do host, serviço em uso ou banco existente.

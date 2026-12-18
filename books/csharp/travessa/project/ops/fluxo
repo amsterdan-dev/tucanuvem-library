@@ -1,0 +1,25 @@
+# Funções usadas apenas dentro da bancada
+duplicar(){
+  local n=$1 porta=$2
+  dc run --rm -T --no-deps --entrypoint sh -e ORIGEM=127.0.0.1 -e PORTA="$porta" -e NO="$n" \
+     -v "$PWD/db/copiar:/copiar:ro" "$n" /copiar
+  dc up -d --no-deps "$n"
+  pronto "$n"
+  test "$(sql "$n" -c 'SELECT pg_is_in_recovery()')" = t
+}
+atingir(){
+  local lsn=$1 n=$2 i
+  for i in {1..100};do
+    if [[ $(sql "$n" -c "SELECT pg_last_wal_replay_lsn()>='$lsn'::pg_lsn") == t ]];then return 0;fi
+    sleep 0.25
+  done
+  echo "Destino não alcançou $lsn" >&2
+  return 1
+}
+lote(){
+  http /api/itens -f -H 'Content-Type: application/json' -H "Idempotency-Key: $1" \
+    -d "{\"nome\":\"$1\",\"categoria\":\"Esmalte\"}" >> "$D/confirmados"
+  echo " $1" >> "$D/confirmados"
+}
+existe(){ sql "$1" -c "SELECT count(*) FROM patio.recibos WHERE chave='$2'"; }
+lsn(){ sql "$1" -c "SELECT pg_create_restore_point('travessa-' || clock_timestamp()::text)"; }

@@ -1,0 +1,3 @@
+#!/bin/sh
+exec /usr/bin/curl --silent --fail --max-time 1 --cacert /srv/travessa/ca.crt \
+  --resolve travessa.test:8443:127.0.0.1 https://travessa.test:8443/api/viva -o /dev/null

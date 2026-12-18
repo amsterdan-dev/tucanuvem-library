@@ -1,0 +1,33 @@
+#!/bin/bash
+source "$(dirname "$0")/../ops/base"
+umask 077
+perfil=${1:-padrao}
+[[ "$perfil" == padrao || "$perfil" == compacto ]] || exit 2
+rede=10.77.40
+banco=$rede.31
+proxies=$rede.10,$rede.11
+if [[ $perfil == compacto ]];then banco=$rede.22;proxies=$rede.21;fi
+mkdir "$D/pacotes"
+for n in app01 app02 lb01 lb02 db01 db02;do
+  if [[ $perfil == compacto && $n != app* ]]; then continue;fi
+  case $n in lb01) ip=10;;lb02) ip=11;;app01) ip=21;;app02) ip=22;;db01) ip=31;;db02) ip=32;;esac
+  d=$D/pacotes/$n
+  mkdir "$d"
+  echo "$n" > "$d/no"
+  cp vm/compose.yaml "$D/ca.crt" "$d/"
+  printf 'LAB=%s\nCONVIDADO=%s\nIP=%s.%s\nBANCO=%s\nPROXIES=%s\nREVISAO=v1\n' "$LAB" "$n" "$rede" "$ip" "$banco" "$proxies" > "$d/.env"
+  if [[ $n == app* ]];then
+    cp "$D"/{app,anel.pfx,cache} "$d/"
+  fi
+  if [[ $n == db* || ($perfil == compacto && $n == app02) ]];then
+    if [[ $n == db* ]];then cp "$D/app" "$d/";fi
+    cp "$D"/{copia,banco} vm/hba.conf db/{inicio.sql,expandir.sql,copiar,estado.sql} "$d/"
+    printf 'bind %s\nrequirepass %s\nmaxmemory 32mb\nsave ""\n' "$rede.$ip" "$(cat "$D/cache")" > "$d/redis.conf"
+  fi
+  if [[ $n == lb* || ($perfil == compacto && $n == app01) ]];then
+    cp "$D/site.pem" lb/{haproxy.cfg,controle.mjs} vm/{verificar-porta,keepalived.conf} "$d/"
+    if [[ $n == lb02 ]];then sed -i 's/priority 140/priority 100/;s/40\.10/40.T/g;s/40\.11/40.10/g;s/40\.T/40.11/g' "$d/keepalived.conf";fi
+  fi
+  chmod 444 "$d"/*
+  chmod 600 "$d/.env"
+done

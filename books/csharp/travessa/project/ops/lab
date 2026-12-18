@@ -1,0 +1,47 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+acao=${1:-help}
+if (( $# ));then shift;fi
+case "$acao" in
+ preparar)
+  umask 077
+  mkdir -p .estado
+  mkdir "$D"
+  printf 'DESTINO=5432\n' > "$D/versoes"
+  cp lb/haproxy.cfg "$D/haproxy.cfg"
+  chmod 444 "$D/haproxy.cfg"
+  docker run --rm --network none --user "$(id -u):$(id -g)" -v "$D:/lab" -v "$PWD/ops:/ops:ro" "$sdk" bash /ops/gerar
+  dc config -q ;;
+ construir)
+  for v in v1 v2 defeito;do docker build --build-arg "REVISAO=$v" -t "$p-api:$v" api;done
+  docker build --build-arg REVISAO=v1 -t "$p-web:v1" web
+  docker build -t "$p-controle:v1" ansible ;;
+ iniciar)
+  dc up -d ilha db01 cliente controle
+  pronto db01
+  dc up -d api01 web01 lb01
+  esperar app01
+  http /api/pronta -fi
+  http / -f | grep -q 'Pintar a travessa'
+  echo ' HTML conferido' ;;
+ duplicar)
+  dc up -d api02 web02
+  esperar app02
+  estado show stat ;;
+ carga)
+  case "${1:-api}" in api|web|lenta) ;; *) exit 2;; esac
+  dc run --rm -T -e "ROTA=${1:-api}" carga run --quiet /carga/ler.js ;;
+ estado) estado show stat ;;
+ rota) ambas "$@" ;;
+ sql|http|dc) "$acao" "$@" ;;
+ algoritmo)
+  [[ $1 == roundrobin || $1 == leastconn ]]
+  sed "s/balance roundrobin/balance $1/g" lb/haproxy.cfg > "$D/novo"
+  chmod 444 "$D/novo"; mv "$D/novo" "$D/haproxy.cfg"
+  dc up -d --no-deps --force-recreate lb01
+  esperar app01 ;;
+ parar)
+  test -f "$D/versoes"
+  dc down -v --remove-orphans ;;
+ *) echo 'preparar construir iniciar duplicar estado carga [api|web|lenta] http sql dc algoritmo rota parar' ;;
+esac

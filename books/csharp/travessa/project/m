@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+acao=${1:-help}
+if (( $# ));then shift;fi
+dev() {
+  local pasta=$1 imagem=$2
+  shift 2
+  local -a tty=()
+  if [[ -t 0 && -t 1 ]];then tty=(-it);fi
+  exec docker run --rm "${tty[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    -e NUGET_PACKAGES=/work/.pacotes -e DOTNET_USE_POLLING_FILE_WATCHER=1 \
+    -v "$PWD/$pasta:/work" -w /work "$imagem" "$@"
+}
+case "$acao" in
+ help) echo "lab preparar|construir|iniciar|duplicar|estado|carga|http|sql|dc|algoritmo|rota|parar"
+       echo "sessao falha rodada replica promover entrada observar limite configurar incidente roteiro dotnet npm shell" ;;
+ lab|sessao|falha|rodada|replica|promover|entrada|observar|limite|configurar|incidente|roteiro) exec bash "ops/$acao" "$@" ;;
+ dotnet) dev api mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet "$@" ;;
+ npm) dev web node:26.14.0-alpine npm "$@" ;;
+ shell) dev api mcr.microsoft.com/dotnet/sdk:10.0.405 bash "$@" ;;
+ *) exit 2 ;;
+esac

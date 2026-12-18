@@ -1,0 +1,111 @@
+# 6. A tarefa que chegou duas vezes
+
+A etiqueta de uma peça está na lista duas vezes. Bia só fez um pedido e tem certeza de que viu uma mensagem de tempo esgotado. Se a gravação demorou 20 ms e a resposta ficou presa por mais um segundo, quem está errado? Os dois fatos podem ser verdadeiros ao mesmo tempo.
+
+## Separe interrupção de incerteza
+
+```mermaid
+sequenceDiagram
+  participant B as Cliente
+  participant A as API
+  participant D as Banco
+  B->>A: POST com chave
+  A->>D: Item e recibo
+  D-->>A: COMMIT
+  B--xA: Prazo do cliente expirou
+  B->>A: Repetir a mesma chave
+  A->>D: Procurar recibo
+  D-->>A: Mesmo id
+  A-->>B: 200
+```
+
+Se o servidor morreu antes de receber, não há transação. Se caiu após o commit, a confirmação pode ter se perdido. Entre esses pontos, o cliente não tem uma visão privilegiada da gravação. Um timeout limita a espera. Para estabelecer o estado precisamos de uma leitura ou de uma maneira de repetir a operação sem duplicar seu efeito.
+
+Volte à bancada saudável, duas aplicações, db01 como primário, versão v1. Abra `ops/falha` e `ops/sondar`. O primeiro chama o segundo em paralelo e injeta a interrupção na API de app01. São 42 tentativas com cerca de 190 ms de descanso após cada resposta. A pausa acontece **depois** da leitura. Uma resposta lenta também atrasa a próxima amostra. Para manter a taxa de chegada independente compare com o k6 do capítulo 3.
+
+```bash
+# A, acompanhe em outra janela
+export LAB=oficina D="$PWD/.estado/oficina"
+docker compose -p "travessa-oficina" --env-file .estado/oficina/versoes \
+  -f compose.yaml logs -f --tail 10 lb01
+```
+
+O primeiro `-f` indica o arquivo Compose. O `-f` depois de `logs` acompanha o fluxo de log. Encerre essa leitura com Ctrl+C. Na primeira janela execute o ensaio uma vez.
+
+```bash
+# A
+bash ops/falha
+head .estado/oficina/tempos
+awk '$2!="200"{print}' .estado/oficina/tempos
+./m lab estado
+```
+
+O roteiro usa `docker compose kill -s SIGKILL api01` dentro do projeto selecionado. Diferente de uma parada graciosa, o processo não termina o trabalho por vontade própria. Guarde o instante anterior ao comando, o primeiro DOWN observado, cada status e a última falha antes de uma sequência estável. A primeira coluna do arquivo é tempo de início em milissegundos desde a época Unix. A terceira é duração em segundos. Para estimar o fim de uma tentativa some a terceira coluna multiplicada por mil à primeira.
+
+Na primeira passagem editorial observamos a retirada em até 1.696 ms e três falhas em 42 tentativas. Em outra execução o limite observado foi 2.741 ms e houve quatro falhas. O cronômetro inclui o comando Docker e o intervalo de inspeção. Essas diferenças são compatíveis com a fase das sondas e com disputa de CPU. Não extrapole esses percentuais para um mês. O nó B atendia durante a falha e o retorno de A passou pela política `rise`. Se o ensaio interromper antes do fim, em A use `./m lab dc start api01` e aguarde as duas duplas em UP.
+
+## Aplique o defeito depois do commit
+
+A segunda parte do script usa `ops/repetir` no cliente. O cabeçalho didático `X-Atrasar-Recibo: sim` segura a resposta por 1,2 segundo **depois** da gravação. O cliente dá 650 ms. O código de saída 28 de curl é esperado nesse ponto. Uma recusa de conexão não satisfaz a prova. Não habilite esse mecanismo de atraso fora da oficina.
+
+```bash
+# A, após o ensaio
+./m lab sql db01 -c "SELECT id,nome FROM patio.itens WHERE nome='Pedido de Bia' ORDER BY id"
+./m lab sql db01 -c "SELECT id,nome FROM patio.recibos WHERE nome='Pedido de Bia'"
+```
+
+O primeiro par de tentativas sem chave gera dois itens. O segundo inclui o mesmo `Idempotency-Key` nos dois envios e acrescenta só um. O total cresce três, com um recibo durável. Reutilizar essa chave para outro conteúdo resulta em 409. O formulário que veio do Pátio continua fazendo POST sem chave. A proteção comprovada vale para o cliente que guarda e reapresenta a identidade do pedido.
+
+Em `api/Tarefas.cs` seguimos uma única transação. A trava consultiva `pg_advisory_xact_lock` serializa quem apresenta o mesmo hash da chave. O SQL seguinte procura a **chave completa**. Uma colisão de hash pode atrasar pedidos independentes, mas não deve misturar recibos. Se já há registro, comparamos nome e categoria normalizados. Se não há, criamos item e recibo antes do commit. A chave primária do recibo fornece outra barreira. O descarte da transação libera a trava. Uma fila externa, cobrança ou disparo de e-mail exigiria ainda uma estratégia própria para o efeito fora do banco.
+
+A chave nasce no cliente antes da primeira tentativa e pertence a uma intenção, não a uma conexão. Num produto com várias contas, delimite-a por cliente e operação, defina retenção e não devolva um resultado privado a quem descubra uma chave. A oficina tem um único contexto sintético.
+
+## Desligue a máquina, depois atrase só o enlace
+
+No perfil padrão, deixe a aplicação acessível em H e rode a carga em R de lb01. Em duas outras janelas de H acompanhe as sondas e o estado do convidado. Faça o mesmo teste de leitura antes de qualquer falha. As próximas intervenções ficam separadas do teste de processo.
+
+```bash
+# H, somente a VM de aplicação descartável
+virsh -c qemu:///system dominfo travessa-app01
+virsh -c qemu:///system shutdown travessa-app01
+virsh -c qemu:///system domstate travessa-app01
+# Após observar o desligamento e o serviço em app02
+virsh -c qemu:///system start travessa-app01
+```
+
+`shutdown` é uma solicitação ao sistema convidado. Registre quando parou de responder e quando o estado mudou. Como o Compose de estudo não inicia sozinho, em R da máquina recuperada rode `docker compose up -d api web`. Aqui desaparecem tanto Node quanto API. Em uma VM descartável com console e autorização para perder o estado volátil, uma interrupção abrupta tem outra semântica. A falha do primário será tratada à parte.
+
+Para atraso use **o console do hipervisor**, dentro da VM app01, com apenas a interface da rede virtual isolada. Confira endereço e qdisc, a disciplina que organiza a fila de saída. Se já houver regra personalizada, preserve-a e use um convidado novo. Atrasar o tráfego dessa placa também pode atrasar SSH. Nunca rode o bloco no host.
+
+```bash
+# V, exclusivamente console de travessa-app01, placa isolada
+ip -br address
+tc qdisc show dev enp1s0
+sudo tc qdisc add dev enp1s0 root netem delay 180ms 20ms
+tc -s qdisc show dev enp1s0
+# Depois de uma amostra, somente se o add anterior foi seu e teve sucesso
+sudo tc qdisc del dev enp1s0 root
+tc qdisc show dev enp1s0
+```
+
+NetEm introduz atraso e variação na saída. Uma leitura SSR pode atravessar a interface várias vezes, inclusive a caminho de db01. Não espere aumento de exatamente 180 ms no navegador. Compare uma leitura direta com o HTML e confira os contadores da fila. Se `add` falhar, não faça `del`. Após remover, compare com o estado inicial e repita a amostra.
+
+## Decida se tenta outra vez
+
+Para uma leitura com orçamento de 1,5 segundo, experimente no papel duas tentativas de até 500 ms e uma espera aleatória entre 50 e 150 ms. Reserve a diferença para propagação e retorno. *Backoff* aumenta a pausa conforme a sequência de falhas. *Jitter* sorteia parte dela para evitar que todos repitam juntos. Uma tentativa inicial mais duas repetições em cada uma de três camadas podem gerar 27 chamadas no fundo. Escolha uma camada responsável, limite pelo prazo total e não repita erros de validação. No balanceador fixamos `retries 0` para enxergar os efeitos.
+
+Um *circuit breaker* reúne falhas de uma dependência. Ao abrir, recusa chamadas temporariamente e evita manter todas as conexões presas. Em meia abertura libera poucas sondas antes de restabelecer o fluxo. Ele não descobre se um POST anterior gravou. Para isso existe o recibo. Em `caderno/m` adicione `falha) exec bash ops/falha "$@" ;;` e atualize a ajuda.
+
+## Versões e fontes
+
+PostgreSQL 18.7, HAProxy 3.2.29 e Linux com iproute2 nas VMs. Interrupção do processo e resposta perdida foram medidas. Desligamento de convidado e atraso de interface ficam para a rede privada do leitor. Consulta em 18/12/2026. [repetição e jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) · [NetEm](https://man7.org/linux/man-pages/man8/tc-netem.8.html) · [circuit breaker](https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker) · [INSERT](https://www.postgresql.org/docs/18/sql-insert.html).
+
+## Sua vez
+
+O cliente recebeu 409 na terceira tentativa e alguém propôs gerar outra chave automaticamente. Investigue primeiro o registro e a carga enviada. Escreva quais fatos permitem repetir e quais exigem outra decisão da pessoa que fez o pedido.
+
+### Depois da tentativa
+
+Chave e conteúdo equivalentes permitem recuperar o recibo existente. Um 409 indica outra intenção ou um defeito do cliente. Criar nova chave sem investigar pode duplicar a peça. Preserve a evidência do que foi confirmado mesmo que a interface esteja indisponível.
+
+[Baixar todos os arquivos do Travessa](arquivos/travessa.tar.gz) · [Voltar ao sumário](Sum%C3%A1rio.md)

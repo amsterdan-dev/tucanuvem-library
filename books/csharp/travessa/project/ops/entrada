@@ -1,0 +1,11 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+trap 'dc start lb01 >/dev/null' EXIT
+dc stop -t 2 lb01
+if http /api/pronta -f;then exit 1;else test "$?" = 7;fi
+for porta in 8081 8082; do executar cliente curl -fsS "http://127.0.0.1:$porta/api/pronta";done
+dc start lb01
+esperar app01
+esperar app02
+http /api/pronta -f
+trap - EXIT

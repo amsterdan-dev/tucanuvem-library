@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+caminho=$1; shift
+[[ $caminho == /* ]]
+exec curl -sS --max-time 7 --cacert /ca.crt --resolve travessa.test:8443:127.0.0.1 "$@" "https://travessa.test:8443$caminho"

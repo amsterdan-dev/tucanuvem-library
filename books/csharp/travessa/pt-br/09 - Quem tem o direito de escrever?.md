@@ -1,0 +1,120 @@
+# 9. Quem tem o direito de escrever?
+
+O primário parou de responder ao monitor. Um operador consegue entrar em db02. Falta uma evidência antes de dar permissão de escrita à cópia. Será que db01 parou para todos ou apenas para quem está tentando alcançá-lo?
+
+A troca de primário é um *failover*. Quando a equipe controla o instante e consegue suspender as escritas, também se usa *switchover*. A operação importante é transferir uma autoridade única. Dois primários aceitando encomendas independentes formam um *split-brain*. Ao restabelecer o enlace, as duas decisões podem ser incompatíveis. Uma restrição única em cada banco não protege o conjunto.
+
+## Uma sequência que não pode ser invertida
+
+```mermaid
+flowchart TD
+  A[db01 escreve] --> B[Parar admissao de escrita]
+  B --> C[Conferir replica e recibos]
+  C --> D[Impedir db01 de servir]
+  D --> E[Promover db02]
+  E --> F[Redirecionar os clientes]
+  F --> G[Gravar pela API e conciliar]
+  G --> H[Reconstruir seguidor]
+```
+
+*Fencing* é o mecanismo que impede o servidor antigo de continuar produzindo efeitos. Pode ser corte de energia controlado por uma autoridade externa, revogação efetiva de armazenamento ou isolamento de todos os caminhos de escrita com garantia de que não voltam sozinhos. Alterar DNS, ver uma porta fechada ou revogar uma permissão de conexão sem encerrar clientes existentes não resolve por si só. Se não consegue provar exclusão, preserve a indisponibilidade de gravação enquanto investiga.
+
+Na bancada há um único operador. Removemos o contêiner antigo depois de conferir que parou e não possui reinício automático. O volume permanece para inspeção. Isso modela o compromisso operacional, sem implementar uma autoridade distribuída. **Não execute `docker compose up` sem nomes de serviço**, nem volte a iniciar db01, nem realize duas intervenções simultâneas.
+
+## Troca planejada
+
+Use a bancada após o capítulo 8, com a réplica em recuperação, o replay liberado e a tarefa `verniz` presente nas duas bases. O cliente guarda fora dos volumes do banco o corpo de cada confirmação e a chave que enviou. As provas deste capítulo comparam esse conjunto marcado, não o histórico inteiro de pedidos humanos.
+
+```bash
+# A, janela principal
+./m lab sql db01 -c 'SELECT pg_is_in_recovery()'
+./m lab sql db02 -c 'SELECT pg_is_in_recovery(),pg_is_wal_replay_paused()'
+bash ops/promover planejada
+cat .estado/oficina/confirmados
+./m lab sql db02 -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
+./m lab sql retorno -c 'SELECT pg_is_in_recovery()'
+```
+
+`ops/promover` acrescenta a tarefa `seco` e espera a réplica. Depois inicia o relógio, interrompe as aplicações e marca uma posição após a última escrita. Não há outros escritores autorizados na ilha. O script só segue quando a cópia alcança esse ponto. Depois de desligar e remover db01, pede `pg_promote(true,30)`. Os argumentos solicitam espera por até 30 segundos. Exija retorno verdadeiro e `pg_is_in_recovery()` falso antes de conectar as aplicações.
+
+`DESTINO=5433` em `.estado/oficina/versoes` muda o endereço do banco para as duas APIs. Recriá-las elimina conexões antigas do pool. Uma atualização de nome DNS isolada não fecharia sockets já abertos. Após ambas as duplas estarem prontas, `forno` precisa ser aceito pela API e lido no primário novo. A aferição termina nesse ponto, antes de devolver redundância ao banco.
+
+Na passagem integral de revisão, 5.003 ms separaram o início da parada e a gravação comprovada, com três recibos comparados e nenhuma divergência. RTO, *recovery time objective*, é a meta de duração aceitável para recuperar o serviço. O intervalo observado ajuda a confrontar uma meta, mas exclui descoberta do incidente, decisão humana e reconstrução. RPO, *recovery point objective*, é a perda aceitável em tempo. Nenhuma divergência nas três tarefas não prova perda zero para qualquer carga.
+
+## A experiência que precisa de outro banco
+
+Não podemos usar o novo primário como se ainda fosse a réplica original. Abra outro terminal, defina outro nome e reconstrua até o capítulo 8. Se a memória estiver curta, conclua os capítulos restantes da primeira bancada, registre os dados e encerre-a antes. A segunda sequência começa com imagens e volumes próprios.
+
+```bash
+# A, outra execução independente, na mesma raiz do anexo
+export LAB=particao
+bash ops/roteiro 08
+bash ops/promover surpresa
+cat .estado/particao/confirmados
+./m lab sql db02 -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
+./m lab sql retorno -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
+```
+
+A prova começa com uma tarefa que sabemos estar nos dois discos. No secundário, `ALTER SYSTEM` substitui `primary_conninfo` por um endereço de loopback sem transmissor. Depois da recarga o teste espera o primário deixar de listar conexões de replicação. Essa alteração está limitada ao servidor descartável. No capítulo 8 apenas interrompemos a aplicação dos registros. A cópia ainda recebia WAL e poderia aplicá-lo ao promover. Aqui interrompemos o recebimento antes de gravar.
+
+O cliente envia `isolado`, recebe sucesso e registra o ID. O script prova presença em db01 e ausência em db02 **antes** da queda abrupta. Derruba db01, verifica a parada, remove o processo e só então promove. O novo primário aceita `forno`. Verifique o relatório emitido antes da reconciliação. Dos quatro recibos marcados, um precisa divergir. Se todos aparecerem, o experimento não provou a perda que pretendia demonstrar.
+
+Na execução integral da surpresa, voltamos a gravar após 10.537 ms contados da interrupção. O teste leu os quatro recibos e apontou uma divergência, `isolado`. Isso inclui a identificação de uma gravação confirmada que o seguidor não recebeu. O tempo até recuperar a escrita não inclui a reconciliação posterior.
+
+Na revisão, o primeiro comparador informou zero perdas. O erro estava no teste. O laço lia recibos pela entrada padrão e o cliente Docker, também ligado àquela entrada, podia consumir as próximas linhas. O arquivo tinha quatro. A consulta tinha verificado só uma. Veja o reparo em `ops/promover`, resumido neste recorte.
+
+```bash
+# A, recorte de ops/promover para leitura dentro do script
+while read -r recibo nome <&3; do
+  lidos=$((lidos+1))
+  id=$(sql db02 -c "SELECT id FROM patio.recibos WHERE chave='$nome'")
+  if [[ $recibo != "{\"id\":$id}" ]]; then perdidos=$((perdidos+1)); fi
+done 3< "$D/confirmados"
+test "$lidos" = "$(wc -l < "$D/confirmados")"
+```
+
+O descritor 3 separa as leituras. A contagem independente impede que uma amostra incompleta pareça sucesso. Aqui as chaves são nomes literais definidos pelo próprio experimento. Não construa SQL assim com entradas externas. A aplicação usa parâmetros.
+
+Depois de registrar a divergência, o ensaio autoriza explicitamente reenviar a única tarefa fictícia ausente. O arquivo passa a trazer também o novo recibo. Um mesmo nome de negócio pode ter outro ID depois da promoção. Uma sequência numérica pode apresentar saltos sem que nenhuma tarefa tenha sumido. Não use `max(id)` como contador de perdas. Em um pagamento, confronte o provedor externo antes de emitir outro efeito. Se o banco perdeu também a chave de idempotência, ele não lembra a intenção anterior.
+
+## Voltar a ter uma cópia
+
+Criamos o volume novo `retorno` em 5434, copiamos db02 com `pg_basebackup` e exigimos que o seguidor alcance um novo marco. A promoção pode ter criado uma linha do tempo diferente. Conectar o antigo diretório gravável como se fosse uma réplica saudável pode perder dados ou impedir a partida. Preserve evidências e compare as histórias. `pg_rewind` pode ser uma alternativa sob requisitos como checksums ou `wal_log_hints` habilitados previamente, WAL necessário disponível e configuração compatível. Para estes dados pequenos, uma reconstrução completa é mais simples de explicar e testar.
+
+Em A, `./m lab sql db02 < db/estado.sql` deve mostrar `retorno` em streaming. Para encerrar a segunda bancada use `LAB=particao ./m lab parar`. Nos capítulos seguintes volte ao terminal com `LAB=oficina`. A linha de comando `./m promover planejada` ou `./m promover surpresa` é uma alternativa de passagem única. Atualize o caderno com `promover) exec bash ops/promover "$@" ;;`.
+
+## A mesma decisão entre convidados
+
+Na troca planejada, em R de cada aplicação use `docker compose stop web api`. Em db01 aguarde a ausência de clientes de escrita e obtenha um marco. Em db02 compare o LSN de replay com o marco anotado. Em H confirme o domínio e o disco antes de desligar.
+
+```bash
+# H, somente o primário de laboratório identificado
+virsh -c qemu:///system domblklist travessa-db01 --details
+virsh -c qemu:///system autostart travessa-db01 --disable
+virsh -c qemu:///system shutdown travessa-db01
+virsh -c qemu:///system domstate travessa-db01
+```
+
+Não prossiga durante o desligamento. Exija estado desligado, desconecte a placa de rede virtual do domínio antigo, preserve o disco separado e impeça outra pessoa ou automação de religá-la. Na simulação inesperada em **outra montagem descartável**, desconecte primeiro a placa de db02 no hipervisor. Confirme pelo console a ausência de streaming, registre uma escrita em db01 e interrompa a alimentação virtual só de db01 com o controle de desligamento forçado do domínio identificado. Reconecte db02 apenas depois do isolamento do antigo. Nunca force a parada do host.
+
+```bash
+# R, somente db02 após a prova de isolamento
+docker compose exec -T banco psql -X -U postgres -d tarefas -c 'SELECT pg_promote(true,30)'
+docker compose exec -T banco psql -X -U postgres -d tarefas -c 'SELECT pg_is_in_recovery()'
+```
+
+Em R de cada aplicação altere `BANCO=10.77.40.32` e execute `docker compose up -d --force-recreate api web`. Nas VMs ambas usam 5432. Se usou Redis em db01, a visita também perdeu sua dependência. Se quiser conservar o exercício de sessão, confira que `redis.conf` do pacote db02 aponta para .32. Permita 6379 somente das aplicações, inicie `docker compose up -d cache` em R de db02, ajuste `REDIS=10.77.40.32:6379` nas aplicações e recrie as APIs. Aceite a perda das visitas descartáveis. Como alternativa, remova a configuração de cache para o ensaio de tarefas. Teste a gravação pela entrada. Para reconstruir, preserve o disco antigo desconectado, prepare db01 com volume novo e repita o comando de cópia do capítulo 8 invertendo `ORIGEM=10.77.40.32` e `NO=db01`. Confirme recuperação e streaming nos dois lados.
+
+## Versões e fontes
+
+PostgreSQL 18.7, Npgsql 10.0.4 e Docker Engine 29.10.2. A separação foi feita no receptor de WAL, sem alterar a rede do host. Consulta em 18/12/2026. [promoção](https://www.postgresql.org/docs/18/warm-standby-failover.html) · [pg_rewind](https://www.postgresql.org/docs/18/app-pgrewind.html) · [quórum](https://etcd.io/docs/v3.6/faq/) · [pool Npgsql](https://www.npgsql.org/doc/connection-string-parameters.html).
+
+## Sua vez
+
+Automatizar uma promoção após dois timeouts resolveria a indisponibilidade? Considere uma falha que separa as duas VMs e mantém clientes de cada lado.
+
+### Depois da tentativa
+
+Um par isolado não distingue falha do outro e perda do enlace. Uma eleição com maioria de dois entre três participantes independentes pode arbitrar autoridade. Ainda são necessários mandato válido, mecanismo de exclusão, política de atraso máximo, redirecionamento de clientes e testes de retorno. Um terceiro voto não contém magicamente o WAL ausente. Nesta oficina o procedimento é manual.
+
+[Baixar todos os arquivos do Travessa](arquivos/travessa.tar.gz) · [Voltar ao sumário](Sum%C3%A1rio.md)

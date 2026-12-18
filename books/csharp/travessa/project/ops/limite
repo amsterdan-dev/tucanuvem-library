@@ -1,0 +1,21 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+test "$(sql db02 -c 'SELECT pg_is_in_recovery()')" = f
+repor(){
+  sql db02 -c "ALTER ROLE app_tarefas CONNECTION LIMIT 12"
+  dc start api02 web02
+  esperar app02
+}
+trap repor EXIT
+dc stop -t 5 web02 api02
+sql db02 -c "ALTER ROLE app_tarefas CONNECTION LIMIT 1"
+http /api/pronta -f
+dc start api02
+sleep 3
+teste(){ executar cliente curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8082/api/$1"; }
+test "$(teste viva)" = 200
+test "$(teste pronta)" = 503
+sql db02 -c "SELECT application_name,count(*) FROM pg_stat_activity WHERE usename='app_tarefas' GROUP BY 1"
+echo 'app02 viva=200 pronta=503'
+trap - EXIT
+repor

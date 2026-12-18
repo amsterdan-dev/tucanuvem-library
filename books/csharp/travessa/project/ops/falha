@@ -1,0 +1,28 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+esperar app01
+esperar app02
+trap 'dc start api01 >/dev/null' EXIT
+executar cliente bash /ops/sondar >"$D/tempos" &
+leitura=$!
+sleep 1
+inicio=$(date -u +%s%3N)
+dc kill -s SIGKILL api01
+for i in {1..30};do
+  if estado show stat|grep -q '^api app01 DOWN ';then break;fi
+  sleep 0.2
+done
+estado show stat|grep '^api app01 DOWN '
+echo "detecção observada até $(( $(date -u +%s%3N) - inicio )) ms"
+wait "$leitura"
+awk '$2!="200"{f++}END{print NR,"tentativas",f+0,"falhas"; if($2!="200")exit 1}' "$D/tempos"
+dc start api01
+esperar app01
+trap - EXIT
+total(){ sql db01 -c "SELECT count(*) FROM patio.itens WHERE nome='Pedido de Bia'"; }
+antes=$(total)
+chave=$(docker exec "$p-cliente-1" cat /proc/sys/kernel/random/uuid)
+executar cliente bash /ops/repetir "$chave"
+test "$(( $(total)-antes ))" = 3
+test "$(sql db01 -c "SELECT count(*) FROM patio.recibos WHERE chave='$chave'")" = 1
+echo 'Dois itens sem chave, um com chave e conteúdo divergente recusado.'

@@ -1,0 +1,125 @@
+x-isolado: &isolado
+  network_mode: service:ilha
+  restart: "no"
+x-db: &db
+  <<: *isolado
+  image: postgres:18.7-alpine
+  mem_limit: 512m
+  command: ["postgres","-c","listen_addresses=127.0.0.1","-c","hba_file=/etc/hba.conf","-c","wal_keep_size=64MB","-c","max_connections=32"]
+x-api: &api
+  <<: *isolado
+  mem_limit: 384m
+  volumes:
+    - ${D}/app:/run/lab/app:ro
+    - ${D}/anel.pfx:/run/lab/anel.pfx:ro
+    - ${D}/anel:/anel
+x-api-env: &variaveis
+  PROXY: 127.0.0.1
+  CHAVES: /anel
+  PGPORT: "${DESTINO:-5432}"
+  REDIS: ${REDIS-}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-}
+services:
+  ilha:
+    image: postgres:18.7-alpine
+    network_mode: none
+    entrypoint: ["sleep","infinity"]
+  lb01:
+    <<: *isolado
+    image: haproxy:3.2-alpine@sha256:80cc099046783f773f9aad9259b516651d9d5ff08c821fd4dfadc3151a2f1546
+    environment: {API1: "127.0.0.1:8081", API2: "127.0.0.1:8082", WEB1: "127.0.0.1:3001", WEB2: "127.0.0.1:3002"}
+    volumes:
+      - ${D}/site.pem:/tls/site.pem:ro
+      - ${D}/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+  cache:
+    <<: *isolado
+    image: redis:8.6.10-alpine
+    command: ["redis-server","--bind","127.0.0.1","--save","","--maxmemory","32mb","--maxmemory-policy","allkeys-lru"]
+  cliente:
+    <<: *isolado
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    entrypoint: ["sleep","infinity"]
+    volumes: ["${D}/ca.crt:/ca.crt:ro","./ops:/ops:ro"]
+  controle:
+    <<: *isolado
+    image: node:26.14.0-alpine
+    entrypoint: ["sleep","infinity"]
+    volumes: ["./lb:/lb:ro","./ops:/ops:ro"]
+  carga:
+    <<: *isolado
+    image: grafana/k6:2.4.0
+    environment: {SSL_CERT_FILE: /ca.crt}
+    volumes: ["${D}/ca.crt:/ca.crt:ro","./carga:/carga:ro"]
+  api01:
+    <<: *api
+    image: travessa-${LAB}-api:${V1:-v1}
+    environment: {<<: *variaveis, PORTA: "8081", NO: app01}
+  web01:
+    <<: *isolado
+    image: travessa-${LAB}-web:v1
+    mem_limit: 256m
+    environment: {APP: tarefas, NO: app01, PORT: "3001", API_INTERNA: "http://127.0.0.1:8081"}
+  api02:
+    <<: *api
+    image: travessa-${LAB}-api:${V2:-v1}
+    environment: {<<: *variaveis, PORTA: "8082", NO: app02}
+  web02:
+    <<: *isolado
+    image: travessa-${LAB}-web:v1
+    mem_limit: 256m
+    environment: {APP: tarefas, NO: app02, PORT: "3002", API_INTERNA: "http://127.0.0.1:8082"}
+  db01:
+    <<: *db
+    environment: {POSTGRES_PASSWORD_FILE: /run/lab/banco, PGPORT: "5432"}
+    volumes:
+      - db01:/var/lib/postgresql
+      - ./db/hba.conf:/etc/hba.conf:ro
+      - ${D}/banco:/run/lab/banco:ro
+      - ${D}/app:/run/lab/app:ro
+      - ${D}/copia:/run/lab/copia:ro
+      - ./db/inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+  db02:
+    <<: *db
+    environment: {POSTGRES_PASSWORD_FILE: /run/lab/banco, PGPORT: "5433"}
+    volumes:
+      - db02:/var/lib/postgresql
+      - ./db/hba.conf:/etc/hba.conf:ro
+      - ${D}/banco:/run/lab/banco:ro
+      - ${D}/app:/run/lab/app:ro
+      - ${D}/copia:/run/lab/copia:ro
+  retorno:
+    <<: *db
+    environment: {POSTGRES_PASSWORD_FILE: /run/lab/banco, PGPORT: "5434"}
+    volumes:
+      - retorno:/var/lib/postgresql
+      - ./db/hba.conf:/etc/hba.conf:ro
+      - ${D}/banco:/run/lab/banco:ro
+      - ${D}/app:/run/lab/app:ro
+      - ${D}/copia:/run/lab/copia:ro
+  jaeger:
+    <<: *isolado
+    image: jaegertracing/jaeger:2.23.0
+    mem_limit: 384m
+  prom:
+    <<: *isolado
+    image: prom/prometheus:v3.17.0
+    mem_limit: 320m
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=2h"]
+    volumes: ["./obs/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    <<: *isolado
+    image: grafana/grafana:13.4.0
+    mem_limit: 384m
+    environment:
+      PROM_URL: http://127.0.0.1:9090
+      GF_SERVER_HTTP_PORT: "3300"
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/grafana
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./obs/provisioning:/etc/grafana/provisioning:ro
+      - ./obs/paineis:/var/lib/paineis:ro
+      - ${D}/painel:/run/grafana:ro
+volumes:
+  db01:
+  db02:
+  retorno:

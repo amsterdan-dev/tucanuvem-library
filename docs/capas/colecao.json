@@ -161,5 +161,14 @@
       "Minha primeira",
       "VPS em produção"
     ]
+  },
+  "travessa": {
+    "projeto": "Travessa",
+    "fundo": "#A52256",
+    "linhas": [
+      "Infraestrutura",
+      "distribuída no",
+      "meu Linux"
+    ]
   }
 }

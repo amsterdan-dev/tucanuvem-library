@@ -1,0 +1,16 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+test -d "$D/pacotes" || bash vm/pacotes padrao
+mkdir -p "$D/instalado"
+aplicar(){
+  docker run --rm --network none -e ANSIBLE_REMOTE_TEMP=/tmp/remoto --user "$(id -u):$(id -g)" -v "$PWD/ansible:/obra:ro" \
+    -v "$D/pacotes:/origem:ro" -v "$D/instalado:/destino" "$p-controle:v1" \
+    -i inventario.ini --forks 1 aplicar.yml
+}
+aplicar > "$D/primeiro"
+aplicar > "$D/segundo"
+tail -7 "$D/primeiro"
+tail -7 "$D/segundo"
+test "$(grep -c 'changed=0 .*unreachable=0 .*failed=0' "$D/segundo")" = 6
+for n in lb01 lb02 db01 db02 app01 app02;do diff -qr "$D/pacotes/$n" "$D/instalado/$n";done
+echo 'Seis destinos iguais, segundo passe sem mudanças'

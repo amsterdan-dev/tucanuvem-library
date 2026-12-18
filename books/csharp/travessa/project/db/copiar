@@ -1,0 +1,17 @@
+#!/bin/sh
+# Apenas destino novo, com o volume que pertence à cópia.
+set -eu
+test ! -e "$PGDATA" || test -z "$(ls -A "$PGDATA")"
+test -n "$ORIGEM"
+test -n "$PORTA"
+test -n "$NO"
+umask 077
+mkdir -p "$PGDATA"
+chown postgres:postgres /var/lib/postgresql/18 "$PGDATA"
+chmod 700 "$PGDATA"
+arq=/var/lib/postgresql/fluxo
+printf '%s:%s:*:fluxo:%s\n' "$ORIGEM" "$PORTA" "$(cat /run/lab/copia)" > "$arq"
+chown postgres:postgres "$arq"
+chmod 600 "$arq"
+exec gosu postgres pg_basebackup -w -D "$PGDATA" -R -X stream --checkpoint=fast \
+  -d "host=$ORIGEM port=$PORTA user=fluxo passfile=$arq application_name=$NO"

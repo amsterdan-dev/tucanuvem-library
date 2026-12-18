@@ -1,0 +1,23 @@
+- name: Aplicar o pacote do convidado selecionado
+  hosts: all
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Validar identidade e origem antes de escrever
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in ['lb01','lb02','app01','app02','db01','db02']
+          - lookup('ansible.builtin.file', '/origem/' + inventory_hostname + '/no') == inventory_hostname
+    - name: Sincronizar apenas arquivos do pacote
+      ansible.builtin.copy:
+        src: "/origem/{{ inventory_hostname }}/"
+        dest: "/destino/{{ inventory_hostname }}/"
+        mode: preserve
+        directory_mode: "0700"
+      no_log: true
+    - name: Conferir a identidade aplicada
+      ansible.builtin.command:
+        argv: [cat, "/destino/{{ inventory_hostname }}/no"]
+      register: verificado
+      changed_when: false
+      failed_when: verificado.stdout != inventory_hostname

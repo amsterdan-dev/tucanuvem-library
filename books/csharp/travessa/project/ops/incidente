@@ -1,0 +1,29 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+case "$1" in
+ iniciar)
+  esperar app01;esperar app02
+  sql db02 -c 'SELECT count(*) FROM patio.itens' > "$D/antes.incidente"
+  rota web app01 drain
+  rota api app02 drain
+  # Falha reproduzível de configuração na web 02. O restante dos componentes fica intacto.
+  printf '%s\n' 'services:' '  web02:' '    environment:' '      APP: catalogo' > "$D/desvio.yaml"
+  dc -f "$D/desvio.yaml" up -d --no-deps --force-recreate web02
+  for z in {1..20};do
+    [[ $(http / -w '%{http_code}' -o /dev/null) == 503 ]] && break
+    sleep 1
+  done
+  test "$(http / -w '%{http_code}' -o /dev/null)" = 503
+  http /api/itens -f | grep -q 'Pintar a travessa'
+  echo 'Incidente pronto para investigar' ;;
+ recuperar)
+  ambas app01 ready
+  dc up -d --no-deps --force-recreate web02
+  ambas app02 ready
+  esperar app01;esperar app02
+  http / -f | grep -q 'Pintar a travessa'
+  test "$(sql db02 -c 'SELECT count(*) FROM patio.itens')" = "$(cat "$D/antes.incidente")"
+  test "$(sql db02 -c 'SELECT count(*) FROM patio.recibos r LEFT JOIN patio.itens i ON i.id=r.id WHERE i.id IS NULL OR i.nome<>r.nome')" = 0
+  echo 'HTML, quantidade e recibos conferidos' ;;
+ *) exit 2 ;;
+esac

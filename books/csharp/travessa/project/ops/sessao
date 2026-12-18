@@ -1,0 +1,24 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+alternar(){
+  local origem destino codigo
+  ambas app01 ready
+  ambas app02 drain
+  http /api/sessao -f -X POST -c /tmp/visita >/dev/null
+  origem=$(http /api/sessao -f -b /tmp/visita)
+  test "$origem" = Bia
+  ambas app02 ready
+  ambas app01 drain
+  destino=$(http /api/sessao -b /tmp/visita -w ' %{http_code}')
+  echo "app01=$origem, app02=$destino"
+  test "$destino" = "$1"
+  ambas app01 ready
+}
+trap 'ambas app01 ready;ambas app02 ready' EXIT
+# O anel é persistente e as chaves são protegidas por certificado. O registro ainda é local.
+alternar 'registro 401'
+dc up -d cache
+alterar REDIS 127.0.0.1:6379
+dc up -d --no-deps api01 api02
+for n in app01 app02;do esperar "$n";done
+alternar 'Bia 200'

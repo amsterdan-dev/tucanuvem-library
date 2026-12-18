@@ -11,10 +11,10 @@
 
 ## Infraestrutura em laboratório
 
-Trilha independente, sem alterar a numeração de 12 a 24. O primeiro volume opera uma máquina inteira e dois projetos. O segundo tema proposto parte da perda de uma máquina e da observação de réplicas.
+Trilha independente, sem alterar a numeração de 12 a 24. O primeiro volume opera uma máquina inteira e dois projetos. O segundo acompanha o que muda para quem usa a aplicação e para quem precisa recuperar os dados quando uma máquina cai. Os dois funcionam de forma independente.
 
 1. [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) · [Pátio](../books/csharp/patio/project/README.md). [Edição pública de 18 de dezembro de 2026](https://go-margem.vercel.app/livros/minha-primeira-vps-em-producao-1-edicao-2026-12-18/pt-br/sumario) com dez capítulos e guia de operações. Veja [as provas e os limites](validacao.md).
-2. **Infraestrutura distribuída no meu Linux** permanece uma proposta para outra entrega. Deve funcionar de forma independente, com laboratório KVM/QEMU local. Usar o fluxo de tarefas e categorias como ponto de partida, comparar o que o usuário percebe e o destino dos dados ao perder um nó. Ainda sem projeto, capa ou edição.
+2. [Infraestrutura distribuída no meu Linux](../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) · [Travessa](../books/csharp/travessa/project/README.md). [Edição pública de 18 de dezembro de 2026](https://go-margem.vercel.app/livros/infraestrutura-distribuida-no-meu-linux-1-edicao-2026-12-18/pt-br/sumario) com doze capítulos. A mesma lista de tarefas atravessa balanceamento, perda de sessão, atualização gradual e troca de primário no PostgreSQL. A bancada Docker e o roteiro de VMs com KVM e QEMU têm [provas e limites distintos](validacao.md).
 
 ## Fundamentos depois do Circula
 

@@ -1,6 +1,6 @@
 # Direção das ilustrações
 
-As 19 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
+As 20 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
 
 Para gerar um desenho, combine o trecho comum abaixo e a cena de um único projeto. Peça um recorte horizontal 3:2, como os arquivos de referência. O trecho comum registra literalmente o pedido inicial, que mencionava formato quadrado. A saída utilizada na coleção veio em 1536 × 1024. Confira sempre a composição real antes de aceitar.
 
@@ -83,3 +83,7 @@ A busy appointment desk at a friendly community bicycle repair workshop. Two sid
 ## Pátio
 
 Two small workshops sharing the same charming urban Portuguese courtyard with a single warm archway entrance and a tree in a ceramic pot. On the left a woman in a navy apron placing one colored card on a large board of colorful rectangular blank task cards. On the right an artisan arranges bright ceramic vases on a small open shelving display, for a craft catalog. A single adult caretaker checking a little control cabinet at the common entrance. Clear silhouettes, coral roof and a dark teal awning, bright sunny central patio. Three people only. Complete horizontal cutout in a landscape 3:2 frame, generous transparent margin all around.
+
+## Travessa
+
+A Portuguese pottery workshop handling a shared list of work orders. Two separate, symmetrical work benches in an open pottery studio, each with a single orange clay pot and some glazed plates. The bench on the left is unattended and closed with a low red and ivory striped folding barrier, on the right an artisan in teal apron holds up a very large vivid glazed turquoise oval ceramic serving platter with ornate hand-painted cream flowers. In the center foreground a dispatcher holding one unmarked coral task card turns toward the open bench, directing the work there. A low shelf full of terracotta bowls and blue plates, small mustard floor tiles, a potted plant. Emphasis on the striking oversized serving platter. Just two adult people. One complete wide horizontal cutout, landscape 3:2 image, generous transparent margin.

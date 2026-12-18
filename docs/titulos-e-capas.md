@@ -2,11 +2,11 @@
 
 [Guia para escrever](didatica.md) · [Modelo de capa](capas/README.md) · [Próximos volumes](colecao-dotnet.md)
 
-A biblioteca pública tem 19 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
+A biblioteca pública tem 20 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
 
 ## C# e .NET
 
-![As 19 capas publicadas, na ordem da tabela](capas/colecao.webp)
+![As 20 capas publicadas, na ordem da tabela](capas/colecao.webp)
 
 | Título do livro | Projeto | Situação para lembrar | Fundo e capa |
 | --- | --- | --- | --- |
@@ -29,8 +29,9 @@ A biblioteca pública tem 19 livros da Margem, todos com projetos próprios. As 
 | [Transações, ACID e concorrência com PostgreSQL e C#](../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | [Escala](../books/csharp/escala/project/README.md) | Dois plantonistas pedem para sair do mesmo portão | [`#17654A`](../books/csharp/escala/pt-br/imagens/capa.webp) |
 | [Publicação, CI/CD e infraestrutura de APIs .NET](../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | [Virada](../books/csharp/virada/project/README.md) | A oficina de bicicletas abre outro balcão enquanto duas pessoas pedem o último horário | [`#755067`](../books/csharp/virada/pt-br/imagens/capa.webp) |
 | [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | [Pátio](../books/csharp/patio/project/README.md) | A lista de tarefas sai do ar e a mesma oficina ainda registra peças no catálogo | [`#48610C`](../books/csharp/patio/pt-br/imagens/capa.webp) |
+| [Infraestrutura distribuída no meu Linux](../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | [Travessa](../books/csharp/travessa/project/README.md) | Uma bancada fecha enquanto a outra precisa cumprir o pedido de uma travessa sem perder nem duplicar a tarefa | [`#A52256`](../books/csharp/travessa/pt-br/imagens/capa.webp) |
 
-Circula abre a coleção. De Pauta até Ingressos ficam os onze volumes da primeira série. Balcão e Encontros são estudos de caso. Sonda, Radar e Escala pertencem à trilha de fundamentos. Virada abre a segunda fase da coleção. Pátio inaugura a trilha de operação de infraestrutura em paralelo. Os [nomes que já têm destino](colecao-dotnet.md) ficam reservados mesmo antes de haver pasta ou capa.
+Circula abre a coleção. De Pauta até Ingressos ficam os onze volumes da primeira série. Balcão e Encontros são estudos de caso. Sonda, Radar e Escala pertencem à trilha de fundamentos. Virada abre a segunda fase da coleção. Pátio e Travessa formam a trilha paralela de operação de infraestrutura. Os [nomes que já têm destino](colecao-dotnet.md) ficam reservados mesmo antes de haver pasta ou capa.
 
 ### Como chegamos aos dois títulos dos estudos de caso
 

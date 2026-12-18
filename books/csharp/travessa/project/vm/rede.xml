@@ -1,0 +1,6 @@
+<network>
+  <name>travessa-lab</name>
+  <bridge name="virbr-travessa" stp="on" delay="0"/>
+  <dns enable="no"/>
+  <ip address="10.77.40.1" prefix="24"/>
+</network>

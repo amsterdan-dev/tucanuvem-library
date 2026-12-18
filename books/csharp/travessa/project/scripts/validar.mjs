@@ -1,0 +1,35 @@
+import {readFileSync as ler,readdirSync as listar,statSync as stat} from 'node:fs'
+import {execFileSync as executar} from 'node:child_process'
+import assert from 'node:assert/strict'
+const pacote='/texto/arquivos/travessa.tar.gz'
+const nomes=executar('tar',['-tzf',pacote],{encoding:'utf8'}).trim().split('\n')
+const arquivos=nomes.filter(n=>!n.endsWith('/'))
+for(const n of nomes) {
+  assert.match(n,/^travessa\/[.A-Za-z0-9_/-]*$/)
+  assert.ok(!n.includes('..') && !/\/(\.segredos|\.estado|node_modules|\.env|\.git)(\/|$)/.test(n))
+}
+const previstos=(p='')=>listar(p||'.',{withFileTypes:true}).flatMap(d=>{
+  const k=p+d.name
+  if(['scripts','compose.editorial.yaml','.estado','caderno'].includes(k))return []
+  if(['.pacotes','bin','obj','node_modules','.output','.tanstack','routeTree.gen.ts'].includes(d.name))return []
+  return d.isDirectory()?previstos(k+'/'):['travessa/'+k]
+})
+assert.deepEqual(arquivos.slice().sort(),previstos().sort())
+for(const nome of arquivos){
+  const local=nome.slice("travessa/".length)
+  assert.ok(stat(local).isFile())
+  assert.deepEqual(executar('tar',['-xOzf',pacote,nome]),ler(local),local)
+}
+const paginas=listar('/texto').filter(n=>/^\d\d - .*\.md$/.test(n)).sort()
+assert.equal(paginas.length,12)
+const sumario=ler('/texto/Sumário.md','utf8')
+for(const [i,p] of paginas.entries()){
+  const s=ler('/texto/'+p,'utf8')
+  assert.ok(sumario.includes(encodeURIComponent(p)))
+  assert.ok(s.includes('arquivos/travessa.tar.gz') && s.includes('Sum%C3%A1rio.md'))
+  assert.ok(s.includes('https://') && s.includes('```mermaid') && s.includes('## Sua vez') && s.includes('### Depois da tentativa'))
+  assert.ok(s.includes('18/12/2026'))
+  assert.equal((s.match(/^```/gm)||[]).length%2,0)
+  console.log(i+1,p,s.split(/\s+/).length,'palavras com comandos')
+}
+console.log(arquivos.length,'arquivos iguais à referência')

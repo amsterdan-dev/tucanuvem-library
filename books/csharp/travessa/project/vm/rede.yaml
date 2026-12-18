@@ -1,0 +1,8 @@
+network:
+  version: 2
+  ethernets:
+    enp1s0:
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      addresses: [10.77.40.21/24]

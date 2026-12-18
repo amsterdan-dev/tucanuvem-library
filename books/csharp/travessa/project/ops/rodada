@@ -1,0 +1,41 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+# Todas as alterações deste exercício precedem a promoção e usam db01.
+sql db01 < db/expandir.sql
+trocar(){
+  local i=$1 v=$2 n=app0$1
+  ambas "$n" drain || exit 1
+  local livre=0
+  for z in {1..15};do
+    if estado show stat|awk -v n="$n" '$2==n{tot+=$4;linhas++}END{exit !(linhas==2 && tot==0)}'; then livre=1;break;fi
+    sleep 1
+  done
+  [[ $livre == 1 ]] || return 2
+  alterar "V$i" "$v" || exit 1
+  dc up -d --no-deps "api0$i" || exit 1
+  local ok=0
+  for z in {1..16};do
+    if executar cliente curl -fs --max-time 2 "http://127.0.0.1:808$i/api/pronta" | grep -Fq "\"revisao\":\"$v\"" &&
+       executar cliente curl -fs --max-time 3 "http://127.0.0.1:300$i/" | grep -q 'Pintar a travessa';then
+       ok=1;break
+    fi
+    sleep 0.5
+  done
+  if [[ $ok == 0 ]];then
+    executar cliente curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:808$i/api/pronta"|grep -q 503 || return 2
+    return 3
+  fi
+  ambas "$n" ready
+  esperar "$n"
+  http /api/pronta -f
+}
+# Erros imprevistos interrompem o script mantendo o destino retirado.
+antes=$(docker inspect -f '{{.Id}}' "$p-api02-1")
+if trocar 1 defeito;then exit 1;else test "$?" = 3;fi
+test "$antes" = "$(docker inspect -f '{{.Id}}' "$p-api02-1")"
+echo 'Candidata rejeitada. app02 preservada.'
+trocar 1 v1
+trocar 1 v2
+http /api/itens -f |grep -q 'Pintar a travessa'
+trocar 2 v2
+estado show stat

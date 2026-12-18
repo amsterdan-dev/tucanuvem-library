@@ -1,0 +1,55 @@
+name: travessa-vm
+x-vm: &vm
+  network_mode: host
+  restart: "no"
+  labels: {laboratorio: "${CONVIDADO:?somente no convidado do Travessa}"}
+services:
+  porta:
+    <<: *vm
+    image: haproxy:3.2-alpine@sha256:80cc099046783f773f9aad9259b516651d9d5ff08c821fd4dfadc3151a2f1546
+    environment: {API1: "10.77.40.21:8080", API2: "10.77.40.22:8080", WEB1: "10.77.40.21:3000", WEB2: "10.77.40.22:3000"}
+    volumes:
+      - ./site.pem:/tls/site.pem:ro
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+  api:
+    <<: *vm
+    image: travessa-${LAB}-api:${REVISAO:-v1}
+    mem_limit: 384m
+    environment:
+      NO: ${CONVIDADO}
+      PROXY: "${PROXIES}"
+      BANCO: ${BANCO}
+      ESCUTA: ${IP}
+      CHAVES: /anel
+      REDIS: ${REDIS-}
+    volumes:
+      - ./app:/run/lab/app:ro
+      - ./cache:/run/lab/cache:ro
+      - ./anel.pfx:/run/lab/anel.pfx:ro
+      - ./anel:/anel
+  web:
+    <<: *vm
+    image: travessa-${LAB}-web:v1
+    mem_limit: 256m
+    environment: {NO: "${CONVIDADO}", APP: tarefas, API_INTERNA: "http://${IP}:8080", HOST: "${IP}", PORT: "3000"}
+  banco:
+    <<: *vm
+    image: postgres:18.7-alpine
+    mem_limit: 640m
+    environment: {POSTGRES_PASSWORD_FILE: /run/lab/banco}
+    command: ["postgres","-c","listen_addresses=${IP}","-c","hba_file=/etc/hba.conf","-c","max_connections=32","-c","wal_keep_size=64MB"]
+    volumes:
+      - dados:/var/lib/postgresql
+      - ./hba.conf:/etc/hba.conf:ro
+      - ./banco:/run/lab/banco:ro
+      - ./app:/run/lab/app:ro
+      - ./copia:/run/lab/copia:ro
+      - ./inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ./copiar:/copiar:ro
+  cache:
+    <<: *vm
+    image: redis:8.6.10-alpine
+    command: ["redis-server","/etc/lab.conf"]
+    volumes: ["./redis.conf:/etc/lab.conf:ro"]
+volumes:
+  dados:

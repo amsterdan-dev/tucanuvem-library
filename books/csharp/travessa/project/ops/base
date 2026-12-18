@@ -1,0 +1,39 @@
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export LAB=${LAB:-oficina}
+[[ $LAB =~ ^[a-z][a-z0-9]{0,13}$ ]] || exit 2
+export D=$PWD/.estado/$LAB
+p=travessa-$LAB
+sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
+dc(){
+  local op=()
+  if [[ -s $D/versoes ]];then op+=(--env-file "$D/versoes");fi
+  env -u REDIS -u DESTINO -u V1 -u V2 -u OTEL_EXPORTER_OTLP_ENDPOINT docker compose "${op[@]}" -p "$p" -f compose.yaml "$@"
+}
+executar(){ local s=$1;shift; docker exec -i "$p-$s-1" "$@"; }
+sql(){ local n=$1;shift;executar "$n" psql -X -qAt -v ON_ERROR_STOP=1 -d tarefas -U postgres "$@"; }
+estado(){ executar controle node /lb/controle.mjs "$@"; }
+rota(){ estado set server "$1/$2" state "$3"; }
+ambas(){ for b in web api;do rota "$b" "$1" "$2";done; }
+http(){ executar cliente bash /ops/http "$@"; }
+esperar(){
+  local n=$1 x
+  for x in {1..40};do
+    if [[ $(estado show stat 2>/dev/null | awk -v n="$n" '$2==n&&$3=="UP"{a++}END{print a+0}') == 2 ]]; then return 0;fi
+    sleep 1
+  done
+  estado show stat || :
+  return 1
+}
+pronto(){
+  for x in {1..35};do
+    if executar "$1" pg_isready -q -h 127.0.0.1 -U app_tarefas -d tarefas && sql "$1" -c 'SELECT count(*) FROM patio.itens' >/dev/null 2>&1; then return;fi
+    sleep 1
+  done
+  echo "Falha em $1" >&2; return 1
+}
+alterar(){
+  [[ $1 =~ ^(REDIS|DESTINO|V1|V2|OTEL_EXPORTER_OTLP_ENDPOINT)$ ]]
+  sed -i "/^$1=/d" "$D/versoes"
+  printf '%s=%s\n' "$1" "$2" >> "$D/versoes"
+}

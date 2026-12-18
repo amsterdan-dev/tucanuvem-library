@@ -1,0 +1,13 @@
+#cloud-config
+hostname: app01
+users:
+  - name: oficina
+    shell: /bin/bash
+    groups: [sudo]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - SUBSTITUIR_PELA_CHAVE_PUBLICA
+ssh_pwauth: false
+ssh_deletekeys: true
+ssh_genkeytypes: [ed25519]

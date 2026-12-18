@@ -1,0 +1,67 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+source ops/fluxo
+modo=${1:-planejada}
+[[ $modo == planejada || $modo == surpresa ]] || exit 2
+test "$(sql db01 -c 'SELECT pg_is_in_recovery()')" = f
+test "$(sql db02 -c 'SELECT pg_is_in_recovery()')" = t
+test "$(existe db02 verniz)" = 1
+lote seco
+atingir "$(lsn db01)" db02
+if [[ $modo == planejada ]];then
+  inicio=$(date -u +%s%3N)
+  dc stop -t 8 web01 web02 api01 api02
+  alvo=$(lsn db01)
+  atingir "$alvo" db02
+  dc stop -t 15 db01
+else
+  # Desconecte só o receptor descartável. Uma pausa do replay ainda receberia o WAL.
+  sql db02 -c "ALTER SYSTEM SET primary_conninfo='host=127.0.0.1 port=1 user=fluxo connect_timeout=2'"
+  sql db02 -c 'SELECT pg_reload_conf()'
+  for i in {1..40};do
+    if [[ $(sql db01 -c 'SELECT count(*) FROM pg_stat_replication') == 0 ]];then break;fi
+    sleep 0.25
+  done
+  test "$(sql db01 -c 'SELECT count(*) FROM pg_stat_replication')" = 0
+  lote isolado
+  test "$(existe db01 isolado)" = 1
+  test "$(existe db02 isolado)" = 0
+  inicio=$(date -u +%s%3N)
+  dc kill -s SIGKILL db01
+fi
+# Remova o processo e sua definição em execução. O volume antigo permanece separado.
+test "$(docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}}' "$p-db01-1")" = 'false no'
+dc rm -f db01
+if docker inspect "$p-db01-1" >/dev/null 2>&1;then exit 1;fi
+test "$(sql db02 -c 'SELECT pg_promote(true,30)')" = t
+test "$(sql db02 -c 'SELECT pg_is_in_recovery()')" = f
+alterar DESTINO 5433
+dc up -d --no-deps api01 api02 web01 web02
+esperar app01
+esperar app02
+lote forno
+test "$(existe db02 forno)" = 1
+echo "$modo, até gravar novamente: $(( $(date -u +%s%3N)-inicio )) ms"
+perdidos=0
+lidos=0
+while read -r recibo nome <&3; do
+  lidos=$((lidos+1))
+  id=$(sql db02 -c "SELECT id FROM patio.recibos WHERE chave='$nome'")
+  if [[ $recibo != "{\"id\":$id}" ]];then
+    echo "Divergência confirmada: $nome";perdidos=$((perdidos+1))
+  fi
+done 3< "$D/confirmados"
+test "$lidos" = "$(wc -l < "$D/confirmados")"
+echo "Recibos comparados=$lidos"
+echo "Recibos divergentes=$perdidos"
+if [[ $modo == surpresa ]];then
+  test "$perdidos" = 1
+  test "$(existe db02 isolado)" = 0
+  # Decisão explícita de reconciliação da única tarefa fictícia.
+  lote isolado
+else test "$perdidos" = 0;fi
+duplicar retorno 5433
+atingir "$(lsn db02)" retorno
+test "$(existe retorno forno)" = 1
+sql db02 < db/estado.sql
+echo 'retorno em streaming, cópia nova no lugar de db01'

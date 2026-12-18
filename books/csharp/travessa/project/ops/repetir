@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+enviar(){ bash /ops/http /api/itens -H 'Content-Type: application/json' -d '{"nome":"Pedido de Bia","categoria":"Esmalte"}' "$@"; }
+# O cliente sai depois da confirmação SQL e antes da resposta.
+if enviar -H 'X-Atrasar-Recibo: sim' --max-time 0.65; then exit 1;else test "$?" = 28;fi
+enviar -f;echo
+if enviar -H "Idempotency-Key: $1" -H 'X-Atrasar-Recibo: sim' --max-time 0.65; then exit 1;else test "$?" = 28;fi
+test "$(enviar -H "Idempotency-Key: $1" -o /tmp/recibo -w '%{http_code}')" = 200
+test "$(bash /ops/http /api/itens -H 'Content-Type: application/json' -d '{"nome":"Outro","categoria":"Esmalte"}' -H "Idempotency-Key: $1" -o /dev/null -w '%{http_code}')" = 409
+cat /tmp/recibo;echo

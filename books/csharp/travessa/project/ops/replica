@@ -1,0 +1,35 @@
+#!/bin/bash
+source "$(dirname "$0")/base"
+source ops/fluxo
+duplicar db02 5432
+atingir "$(lsn db01)" db02
+sql db02 -c 'SELECT pg_wal_replay_pause()'
+trap "sql db02 -c 'SELECT pg_wal_replay_resume()'" EXIT
+for z in {1..25};do
+  [[ $(sql db02 -c 'SELECT pg_get_wal_replay_pause_state()') == paused ]] && break
+  sleep 0.2
+done
+test "$(sql db02 -c 'SELECT pg_get_wal_replay_pause_state()')" = paused
+lote verniz
+alvo=$(lsn db01)
+test "$(existe db01 verniz)" = 1
+test "$(existe db02 verniz)" = 0
+sql db01 < db/estado.sql
+sql db02 -c "SELECT pg_wal_lsn_diff('$alvo',pg_last_wal_replay_lsn())"
+sql db02 -c 'SELECT pg_wal_replay_resume()'
+trap - EXIT
+atingir "$alvo" db02
+test "$(existe db02 verniz)" = 1
+# Uma linha administrativa descartável, sem recibo de cliente.
+sql db01 -c "INSERT INTO patio.itens(nome,categoria) VALUES ('Amostra de descarte',1)"
+executar db01 pg_dump -U postgres -Fc -d tarefas > "$D/antes.dump"
+atingir "$(lsn db01)" db02
+q="SELECT count(*) FROM patio.itens WHERE nome='Amostra de descarte'"
+test "$(sql db02 -c "$q")" = 1
+sql db01 -c "DELETE FROM patio.itens WHERE nome='Amostra de descarte'"
+atingir "$(lsn db01)" db02
+test "$(sql db02 -c "$q")" = 0
+executar db01 createdb -U postgres conferencia
+executar db01 pg_restore -U postgres -d conferencia -1 < "$D/antes.dump"
+test "$(sql db01 -d conferencia -c "$q")" = 1
+echo 'Atraso, convergência, remoção replicada e restauração em outra base confirmados.'
