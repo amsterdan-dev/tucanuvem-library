@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+acao=${1:-help}
+if (( $# )); then shift; fi
+dev() { exec docker compose run --rm -T dev "$@"; }
+radar() { dev dotnet run --project Radar -c Release -- "$@"; }
+
+case "$acao" in
+  help) echo "ambiente | pacotes | fila | pausa | encontro | paralelo | falhas | cancelar | limite | vaga | caixas | pool | canal | painel | plantao | dotnet | shell | down" ;;
+  plantao) radar plantao "$@" ;;
+  painel) radar painel "$@" ;;
+  canal) radar canal "$@" ;;
+  pool) radar pool "$@" ;;
+  caixas) radar caixas "$@" ;;
+  vaga) radar vaga "$@" ;;
+  limite) radar limite "$@" ;;
+  cancelar) radar cancelar "$@" ;;
+  falhas) radar falhas "$@" ;;
+  paralelo) radar paralelo "$@" ;;
+  encontro) radar encontro "$@" ;;
+  pausa) radar pausa "$@" ;;
+  fila) radar fila "$@" ;;
+  pacotes) radar pacotes "$@" ;;
+  ambiente) radar ambiente "$@" ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) exec docker compose run --rm dev bash "$@" ;;
+  down) exec docker compose down "$@" ;;
+  *) echo "Comando desconhecido. Use ./m help" >&2; exit 2 ;;
+esac

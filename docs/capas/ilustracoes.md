@@ -1,0 +1,73 @@
+# Direção das ilustrações
+
+As 16 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
+
+Para gerar um desenho, combine o trecho comum abaixo e a cena de um único projeto. Peça um recorte horizontal 3:2, como os arquivos de referência. O trecho comum registra literalmente o pedido inicial, que mencionava formato quadrado. A saída utilizada na coleção veio em 1536 × 1024. Confira sempre a composição real antes de aceitar.
+
+```text
+Create a square transparent PNG illustration ONLY, a cutout for an elegant series of programming book covers. An isolated, compact, wide isometric miniature 3D architectural diorama, seen from 30 degrees above, whimsically hand-painted like an exquisite midcentury editorial gouache and linocut illustration with crisp graphic silhouettes, precise fine ink lines and tactile matte paper texture. Rich limited palette of warm ivory, saffron yellow, coral red, petrol teal, soft mint and dark navy details. Soft light from upper left. Real-world scale, lively tiny diverse adult people with accurate proportions. The entire cutaway fits on a single small floating rectangular ivory beveled plinth, a diamond in perspective. See all edges and corners. Compose a bold recognizable silhouette wider than tall, fills 94% width. Keep empty transparent space all around. No exterior scenery, no cast shadow outside base. No words, logos, symbols, letters or numbers, absolutely no text anywhere. Subject:
+```
+
+## Circula
+
+A cozy public lending library, two walls of shelves bursting with books, a rolling ladder, a librarian handing a book across the loan counter to a young reader in yellow, a book return cart and green lamp.
+
+## Pauta
+
+A small busy municipal help desk, two clerks in matching teal uniforms behind adjoining desks helping a visitor with a paper ticket, a coral ticket dispenser, a stanchion line and two golden waiting chairs.
+
+## Almoxarifado
+
+A tall industrial warehouse with orange steel storage racks full of crates, cardboard boxes and small spare parts, a teal forklift and two workers wearing yellow hard hats counting stock.
+
+## Expedição
+
+A postal parcel sorting station. A curved roller conveyor moving three sealed brown parcels, two dispatchers with handheld scanners examining the shipping labels on one parcel, red metal dispatch bins.
+
+## Arquivo
+
+A confidential records vault, a large open round steel safe door with a central wheel, rows of small ivory filing drawers and a clerk handing a single coral manila file folder to a visitor behind a security counter.
+
+## Tarifa
+
+A small outdoor parking lot with a striped red and white barrier gate, a vintage yellow compact car stopped at a tiny teal ticket booth with an attendant, white road markings, a ticket machine.
+
+## Cotador
+
+A shipping quotation counter with an oversized vintage yellow weighing scale with round dial and needle, a tied stack of books on the scale, two people comparing paper quotes next to a half-empty open parcel, rolls of brown wrapping paper.
+
+## Oficina
+
+An open car repair garage, a coral car with its hood open on a teal hydraulic lift, mechanic in blue overalls with a wrench, another rolling a spare tire, a wall of hanging tools and tool cabinets.
+
+## Reembolsos
+
+A finance office next to a curb. A traveler in business clothes with a suitcase handing a long white expense receipt to an accountant at a small office desk, a yellow taxicab with black checker stripe parked at the curb.
+
+## Avisos
+
+The reception of a neighborhood medical clinic with a large red cross sign on an ivory wall, a nurse on the phone at a reception desk, a waiting patient holding a phone, a small mail trolley of sealed cream envelopes, two teal waiting seats.
+
+## Vitrine
+
+A corner shop with two beautifully illuminated floor to ceiling glass display windows, teal framing, showcasing matching pairs of bright coral sneakers on pedestals with small blank tags, two window shoppers on a stone sidewalk, a thin streetlamp.
+
+## Ingressos
+
+A small old-fashioned movie theater cutaway with bright red rows of cinema seats and one golden seat, a round red ticket booth lit with golden bulbs with a seller behind glass and two customers, a velvet rope.
+
+## Balcão
+
+A charming grocery store checkout, one last golden cardboard parcel between a cashier in a coral apron behind a counter and two customers with small metal shopping carts, nearly empty shelving, one striped teal and cream awning.
+
+## Encontros
+
+An open airy community meeting room with five differently dressed people seated in a circle in colorful modern chairs, one unoccupied bright coral chair in front, one standing moderator gesturing by a blank flip chart, a big leafy plant on the side.
+
+## Sonda
+
+A book fair information kiosk, a bookseller holding a book with a graphic but wordless cover, a visitor using a phone to scan a large illustrated poster on a stand. A clearly visible rooftop wireless antenna with small satellite dish, router and cables.
+
+## Radar
+
+An outdoor book fair, three separate colorful striped canvas market stalls arranged around a central plaza like a triangle. Books on each of the three stalls, two vendors and a shopper checking prices on a handheld phone, several bound bundles of books on a trolley.

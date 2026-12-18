@@ -4,6 +4,8 @@ Este é o repositório privado dos livros, traduções, capas, imagens, anexos e
 
 [Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
+[Inventário e guia de títulos](docs/titulos-e-capas.md) · [Modelo e conferência das capas](docs/capas/README.md) · [Coleção de C# e .NET](docs/colecao-dotnet.md)
+
 ## Arquitetura e publicação
 
 1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor, inclusive em mudanças só de documentação. Pull requests para `main` só validam. No push para `main`, o [filtro](.github/precisa-publicar.sh) dispensa o publicador para documentação isolada. O Markdown em `books/` conta como conteúdo.

@@ -4,8 +4,8 @@
 
 ## Como retomar
 
-1. Consulte o pedido mais recente, o [padrão editorial](didatica.md) e o catálogo real. Confirme pasta, título, edição e projeto antes de criar algo. Atualize a situação aqui ao iniciar, concluir localmente ou publicar um livro. Registre o caminho e a evidência da entrega quando disponíveis.
-2. **Já publicados nesta trilha**, em ordem de criação, Pauta, Almoxarifado, Expedição, Arquivo, Tarifa, Cotador, Oficina, Reembolsos, Avisos, Vitrine e Ingressos. Circula é a introdução. eShopOnWeb e MyMeetings são estudos de caso à parte. A numeração organiza o trabalho editorial, sem determinar a ordenação do leitor.
+1. Consulte o pedido mais recente, o [padrão editorial](didatica.md), o [inventário de títulos e projetos](titulos-e-capas.md), o [modelo de capas](capas/README.md) e o catálogo real. Confirme pasta, título, edição e projeto antes de criar algo. Atualize a situação aqui ao iniciar, concluir localmente ou publicar um livro. Registre o caminho e a evidência da entrega quando disponíveis.
+2. **Já publicados nesta trilha**, em ordem de criação, Pauta, Almoxarifado, Expedição, Arquivo, Tarifa, Cotador, Oficina, Reembolsos, Avisos, Vitrine e Ingressos. Circula é a introdução. Balcão (eShopOnWeb) e Encontros (MyMeetings) são estudos de caso à parte. A numeração organiza o trabalho editorial, sem determinar a ordenação do leitor.
 3. Defina o conflito inicial, a sequência de decisões e a prova de cada capítulo antes de escrever. Construa e valide uma etapa de cada vez. Cada título tem aplicação independente. Reaproveite ideias das leituras anteriores, sem exigir que o estudante deixe outro projeto ligado. Adote o [roteiro de validação](validacao.md).
 4. A referência da primeira série é .NET 10, ASP.NET Core 10 e PostgreSQL 18 quando necessário. Confira suporte, patches e mudanças de comportamento nas fontes oficiais a cada nova edição. Registre os ambientes efetivamente validados. A introdução de uma tecnologia exige uma justificativa e uma prova.
 
@@ -13,8 +13,8 @@
 
 A trilha usa uma feira de livros como cenário comum. Cada projeto funciona sozinho. A ordem acompanha o caminho de uma requisição, o processamento e a alteração do estado compartilhado.
 
-1. **Sonda** · [Redes de computadores e HTTP para quem desenvolve APIs](../books/csharp/sonda/pt-br/Sum%C3%A1rio.md). Concluído em 18 de dezembro de 2026. [Abrir no leitor](https://go-margem.vercel.app/livros/redes-de-computadores-e-http-para-quem-desenvolve-apis-1-edicao-2026-12-17/pt-br/sumario). Os 15 capítulos acompanham uma requisição do navegador ao servidor e terminam com três incidentes de plantão. O [guia do projeto](../books/csharp/sonda/project/README.md) registra a reconstrução por capítulo, as provas em Docker e os limites de cada experimento.
-2. **Radar** · Processadores, concorrência e paralelismo com C#. Planejado. Três consultas simultâneas a livrarias e um cálculo de pacotes para separar espera de rede e trabalho de CPU.
+1. **Sonda** · [Redes de computadores e HTTP para quem desenvolve APIs](../books/csharp/sonda/pt-br/Sum%C3%A1rio.md). Publicado em 18 de dezembro de 2026, commit `126e9dc`. [Execução verificada](https://github.com/caranguejo-mg/margem-library/actions/runs/50243764021) · [Abrir no leitor](https://go-margem.vercel.app/livros/redes-de-computadores-e-http-para-quem-desenvolve-apis-1-edicao-2026-12-17/pt-br/sumario). Os 15 capítulos acompanham uma requisição do navegador ao servidor e terminam com três incidentes de plantão. O [guia do projeto](../books/csharp/sonda/project/README.md) registra a reconstrução por capítulo, as provas em Docker e os limites de cada experimento.
+2. **Radar** · [Processadores, concorrência e paralelismo com C#](../books/csharp/radar/pt-br/Sum%C3%A1rio.md). Concluído localmente, sem publicação. As 15 etapas vão da cota de CPU ao plantão de duas escolas. O aluno compara consultas e cálculo, reproduz falhas e impasses e testa filas e políticas de admissão por HTTP. O [guia do projeto](../books/csharp/radar/project/README.md) registra o mapa das 15 etapas, as provas e os limites das medições.
 3. **Escala** · Transações, ACID e concorrência com PostgreSQL e C#. Planejado. Duas pessoas deixam o mesmo turno em transações distintas, violando a cobertura mínima.
 
 ## Segunda fase · fila aprovada

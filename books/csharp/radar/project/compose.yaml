@@ -1,0 +1,17 @@
+name: radar
+services:
+  dev:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    init: true
+    network_mode: none
+    cpus: "${RADAR_CPUS:-2}"
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    working_dir: /work
+    volumes:
+      - .:/work
+    environment:
+      HOME: /tmp
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      NUGET_PACKAGES: /work/.cache/nuget

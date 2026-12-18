@@ -1,0 +1,139 @@
+{
+  "circula": {
+    "projeto": "Circula",
+    "fundo": "#005653",
+    "linhas": [
+      "C# para",
+      "Backends"
+    ]
+  },
+  "pauta": {
+    "projeto": "Pauta",
+    "fundo": "#254D99",
+    "linhas": [
+      "APIs REST com",
+      "ASP.NET Core"
+    ]
+  },
+  "almoxarifado": {
+    "projeto": "Almoxarifado",
+    "fundo": "#895304",
+    "linhas": [
+      "EF Core e",
+      "PostgreSQL"
+    ]
+  },
+  "expedicao": {
+    "projeto": "Expedição",
+    "fundo": "#8B2355",
+    "linhas": [
+      "Testes de APIs",
+      "em .NET"
+    ]
+  },
+  "arquivo": {
+    "projeto": "Arquivo",
+    "fundo": "#393459",
+    "linhas": [
+      "Identidade e",
+      "autorização com",
+      "ASP.NET Core"
+    ]
+  },
+  "tarifa": {
+    "projeto": "Tarifa",
+    "fundo": "#635514",
+    "linhas": [
+      "TDD e refatoração",
+      "em C#"
+    ]
+  },
+  "cotador": {
+    "projeto": "Cotador",
+    "fundo": "#006783",
+    "linhas": [
+      "Padrões de projeto",
+      "para backends",
+      "em C#"
+    ]
+  },
+  "oficina": {
+    "projeto": "Oficina",
+    "fundo": "#902C29",
+    "linhas": [
+      "DDD aplicado",
+      "com C#"
+    ]
+  },
+  "reembolsos": {
+    "projeto": "Reembolsos",
+    "fundo": "#326338",
+    "linhas": [
+      "Clean Architecture",
+      "em ASP.NET Core"
+    ]
+  },
+  "avisos": {
+    "projeto": "Avisos",
+    "fundo": "#7C4394",
+    "linhas": [
+      "Integrações, filas e",
+      "processamento",
+      "assíncrono"
+    ]
+  },
+  "vitrine": {
+    "projeto": "Vitrine",
+    "fundo": "#20374C",
+    "linhas": [
+      "Desempenho,",
+      "observabilidade e",
+      "operação de APIs"
+    ]
+  },
+  "ingressos": {
+    "projeto": "Ingressos",
+    "fundo": "#621C39",
+    "linhas": [
+      "CQRS e",
+      "Event Sourcing",
+      "com C# e PostgreSQL"
+    ]
+  },
+  "eshop-on-web": {
+    "projeto": "Balcão",
+    "fundo": "#583024",
+    "linhas": [
+      "Carrinho, estoque",
+      "e pedidos com",
+      "ASP.NET Core"
+    ]
+  },
+  "mymeetings": {
+    "projeto": "Encontros",
+    "fundo": "#496570",
+    "linhas": [
+      "Monólito modular",
+      "com DDD em C#"
+    ]
+  },
+  "sonda": {
+    "projeto": "Sonda",
+    "fundo": "#423998",
+    "linhas": [
+      "Redes de",
+      "computadores e",
+      "HTTP para quem",
+      "desenvolve APIs"
+    ]
+  },
+  "radar": {
+    "projeto": "Radar",
+    "fundo": "#AB3218",
+    "linhas": [
+      "Processadores,",
+      "concorrência e",
+      "paralelismo com C#"
+    ]
+  }
+}

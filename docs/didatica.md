@@ -2,6 +2,8 @@
 
 **Prioridade do autor para todos os livros, inclusive encomendas fora da coleção.** Didática envolvente e profundidade técnica. O estudante precisa conseguir explicar o mecanismo, tomar decisões, executar o que aprendeu e reconhecer quando a solução falha. Uma lista de assuntos, uma coleção de receitas e um projeto pronto deixam essa tarefa incompleta.
 
+Ao definir o problema, consulte o [inventário e guia de títulos](titulos-e-capas.md). Registre o nome do projeto e a cena que melhor revela a decisão do estudante. Em C# e .NET, siga o [guia de capas](capas/README.md) e reserve um fundo exclusivo para cada livro.
+
 ## Planeje de trás para frente
 
 Comece com a situação que o estudante deverá resolver sozinho. Escreva o que ele verá, o que poderá medir e qual erro plausível deve descobrir. Declare pré-requisitos, conhecimentos retomados de outros volumes e limites do laboratório. Use a [fila da coleção](colecao-dotnet.md) para evitar repetições. Em outras disciplinas, preserve a mesma exigência de demonstração e transferência.

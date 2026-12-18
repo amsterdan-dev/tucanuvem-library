@@ -1,7 +1,8 @@
-# MyMeetings — Arquitetura de um monólito modular com DDD
+#  Monólito modular com DDD em C#
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil
+- **Projeto da coleção** · Encontros
 - **Projeto de referência** · MyMeetings, de Kamil Grzybek
 
 No Circula, duas pessoas podiam pedir o mesmo exemplar. Na loja, dois compradores podiam querer a última unidade de um produto. No MyMeetings, uma pessoa pode propor um grupo, e outra precisa decidir se ele entra no catálogo. A pergunta continua a mesma. Quem pode mudar o estado e qual parte do sistema garante que a regra seja cumprida?

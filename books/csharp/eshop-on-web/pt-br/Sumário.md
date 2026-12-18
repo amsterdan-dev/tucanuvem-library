@@ -1,7 +1,8 @@
-# Do catálogo ao checkout com ASP.NET Core
+#  Carrinho, estoque e pedidos com ASP.NET Core
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil
+- **Projeto da coleção** · Balcão (estudo de eShopOnWeb)
 
 Vamos construir uma loja do zero e usar cada etapa para aprender a tomar decisões em outros backends. A história parte do [Circula](../../circula/pt-br/Sum%C3%A1rio.md). Lá, duas pessoas tentavam retirar o mesmo exemplar. Aqui, dois compradores querem a última unidade de um produto. Nos dois casos, precisamos declarar a regra, identificar quem a garante e descobrir como verificar o resultado quando as operações concorrem.
 
