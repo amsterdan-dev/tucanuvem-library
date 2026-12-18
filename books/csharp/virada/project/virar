@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $# == 1 && $1 =~ ^(canario|defeito)$ ]] || exit 2
+./m trocar azul
+oficina=$(./m fiscal id)
+echo "oficina=$oficina"
+pasta=$(mktemp -d)
+mkdir "$pasta/sinais"
+chmod 755 "$pasta/sinais"
+encerrar() {
+  codigo=$?
+  trap - EXIT
+  if (( codigo != 0 )) && [[ ${concluido:-0} != 1 ]]; then
+    ./m trocar azul || echo "ATENÇÃO: recuo não confirmado" >&2
+  fi
+  touch "$pasta/sinais/fim"
+  if [[ -n ${pid:-} ]]; then wait "$pid" || true; fi
+  echo "evidências=$pasta"
+  exit "$codigo"
+}
+trap encerrar EXIT
+./m palco run --rm --no-deps -T -v "$pasta/sinais:/sinais:ro" fiscal carga "$oficina" > "$pasta/carga" &
+pid=$!
+for i in {1..80}; do
+  if grep -qx 'EM CURSO' "$pasta/carga"; then break; fi
+  sleep 0.25
+done
+grep -qx 'EM CURSO' "$pasta/carga"
+./m palco exec -T porta sh /rota.sh "$1"
+codigo=0
+./m fiscal comparar "$oficina" > "$pasta/amostra" || codigo=$?
+tail -1 "$pasta/amostra"
+case "$codigo" in
+  0) destino=verde ;;
+  23) destino=azul ;;
+  *) echo "inconclusivo" >&2; exit 22 ;;
+esac
+./m trocar "$destino"
+echo "$destino" > "$pasta/sinais/proximo"
+mv "$pasta/sinais/proximo" "$pasta/sinais/fim"
+wait "$pid"
+pid=
+cat "$pasta/carga" "$pasta/amostra" |
+  ./m palco run --rm --no-deps -T auditor auditar "$oficina" "$destino"
+test "$(./m https https://oficina.test:8443/versao)" = "$destino"
+concluido=1
+echo "decisão=$destino"
+if [[ $destino == azul ]]; then exit 23; fi

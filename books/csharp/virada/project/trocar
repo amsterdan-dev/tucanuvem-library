@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $# == 1 && $1 =~ ^(azul|verde)$ ]] || exit 2
+./m palco exec -T porta sh /rota.sh "$1"
+for tentativa in {1..8}; do
+  if [[ $(./m https https://oficina.test:8443/versao) == "$1" ]]; then
+    echo "ativo=$1"
+    exit 0
+  fi
+  sleep 1
+done
+exit 21

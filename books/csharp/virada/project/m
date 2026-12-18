@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+acao=${1:-help}
+if (( $# )); then shift; fi
+dev() { exec docker compose run --rm -T dev "$@"; }
+virada() { dev dotnet run --project Virada -c Release -- "$@"; }
+
+case "$acao" in
+  help) echo "versao | servir | publicar | subir | conferir | pronta | provar | sql | restaurar | auditar | imagem | inspecionar | conferir-imagem | ci | palco | https | registrar | ambiente | fiscal | trocar | medir | drenar | virar | dotnet | shell | down" ;;
+  virar) exec bash virar "$@" ;;
+  drenar) exec bash drenar "$@" ;;
+  medir) exec ./m fiscal amostra "$@" ;;
+  trocar) exec bash trocar "$@" ;;
+  fiscal) exec docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml run --rm --no-deps -T fiscal "$@" ;;
+  ambiente) exec bash ambiente "$@" ;;
+  registrar) exec bash registrar "$@" ;;
+  https) exec docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml run --rm --no-deps -T cliente curl -fsS --cacert /publica/raiz.crt "$@" ;;
+  palco) exec docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml "$@" ;;
+  ci) exec bash ci "$@" ;;
+  imagem|inspecionar|conferir-imagem)
+    [[ ${1:-} =~ ^[a-z0-9][a-z0-9.-]{0,39}$ ]] || exit 2
+    imagem="virada-${COMPOSE_PROJECT_NAME:-virada}:$1"
+    case "$acao" in
+      imagem) exec docker build --build-arg REVISAO="$1" -t "$imagem" . ;;
+      inspecionar) exec docker image inspect --format '{{.Id}} usuário={{.Config.User}} revisão={{index .Config.Labels "org.opencontainers.image.revision"}}' "$imagem" ;;
+      conferir-imagem) exec docker run --rm --network none "$imagem" versao "${2:-$1}" ;;
+    esac ;;
+  restaurar) dev dotnet restore Virada --locked-mode -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror "$@" ;;
+  auditar) dev dotnet package list --project Virada --vulnerable --include-transitive --no-restore ;;
+  pronta) dev dotnet /work/saida/Virada.dll pronta "$@" ;;
+  provar) dev dotnet /work/saida/Virada.dll provar "$@" ;;
+  sql) exec docker compose exec -T db sh -ec 'export PGPASSWORD="$(cat /chaves/api)"; exec psql -X -h 127.0.0.1 -U balcao -d oficina -v ON_ERROR_STOP=1 "$@"' sh "$@" ;;
+  publicar) dev dotnet publish Virada -c Release -o /work/saida ;;
+  subir)
+    docker compose up -d --wait --wait-timeout 60 db
+    exec docker compose up -d --no-deps --force-recreate --wait --wait-timeout 45 api ;;
+  conferir) dev dotnet /work/saida/Virada.dll conferir "$@" ;;
+  versao) virada versao "$@" ;;
+  servir) exec docker compose run --rm dev dotnet run --project Virada -c Release -- servir ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) exec docker compose run --rm dev bash "$@" ;;
+  down) exec docker compose down ;;
+  *) echo "Use ./m help" >&2; exit 2 ;;
+esac

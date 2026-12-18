@@ -1,0 +1,24 @@
+services:
+  db:
+    extends:
+      file: compose.yaml
+      service: db
+  pacote:
+    image: ${CANDIDATA:?Informe a imagem}
+    pull_policy: never
+    volumes:
+      - chaves:/chaves:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Virada.dll", "pronta", "http://127.0.0.1:8080"]
+      interval: 3s
+      timeout: 5s
+      retries: 8
+  cliente:
+    image: ${CANDIDATA:?Informe a imagem}
+    pull_policy: never
+volumes:
+  dados:
+  chaves:

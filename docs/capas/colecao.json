@@ -144,5 +144,14 @@
       "e concorrência com",
       "PostgreSQL e C#"
     ]
+  },
+  "virada": {
+    "projeto": "Virada",
+    "fundo": "#755067",
+    "linhas": [
+      "Publicação, CI/CD",
+      "e infraestrutura",
+      "de APIs .NET"
+    ]
   }
 }

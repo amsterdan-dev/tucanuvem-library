@@ -22,6 +22,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | [Sonda](../books/csharp/sonda/project/README.md) | Serviço `livro` de `compose.editorial.yaml` e origem `feira` em outro contêiner. Reconstrói os 15 capítulos e testa DNS, TCP, UDP, TLS, HTTP/1.1 e HTTP/2, proxy, cache, CORS, medições e três incidentes no Chromium. O guia traz ensaios complementares de falha e recuperação e de HTTP/3 com Caddy. |
 | [Radar](../books/csharp/radar/project/README.md) | Serviço `dev` do Compose e `scripts/validar.sh`. Reconstrói as 15 etapas com o SDK .NET. Testa consultas HTTP no loopback, falhas e recuperação, divisão do cálculo, cancelamento, concorrência, ThreadPool, canais e admissão por escola. As medições de cota e tempo ficam no ensaio manual. |
 | [Escala](../books/csharp/escala/project/README.md) | Serviço `livro` em `compose.editorial.yaml` com PostgreSQL descartável. Reconstrói 01 a 15, testa restrições, isolamento, versões, travas, impasses, savepoints, repetição, persistência e dois servidores HTTP. Em `project/`, `bash scripts/ensaio.sh` complementa a prova com reinício real e duas imagens de execução na etapa recuperada. |
+| [Virada](../books/csharp/virada/project/README.md) | Serviço `livro` em `compose.editorial.yaml` com PostgreSQL descartável. Reconstrói 01 a 15 e compara 30 arquivos. Em `project/`, `bash scripts/ensaio.sh` testa a CI e `bash scripts/plantao.sh` valida o registro local, a troca sob carga e a reconciliação. |
 | Almoxarifado | Reconstrução com PostgreSQL, transações, disputas, migrations e snapshot. |
 | Expedição, Arquivo, Tarifa, Cotador, Oficina e Reembolsos | `scripts/validar.sh` no ambiente do próprio projeto, etapas e verificações específicas. Os testes vermelhos de TDD têm resultado previsto. |
 | Avisos, Vitrine e Ingressos | Banco ou broker do ensaio, cache quando aplicável, perfil de leitura do Ingressos, reconstrução e casos de falha. |
@@ -68,6 +69,22 @@ bash .github/validar-livro.sh "$livro"
 ```
 
 Inclua a receita e o registro no diff do livro. Não regenere registros na CI para fazer passar uma prova vermelha.
+
+## Virada · conclusão em 18 de dezembro de 2026
+
+O livro foi montado e testado por etapas, sempre em Docker. `bash .github/validar-livro.sh virada` cobre compilação, CLI, integração HTTP em Kestrel, recibos, divergência no lock, decisões e paridade com a referência. A recuperação de 01 a 15 em pasta temporária gerou 272 arquivos somando todos os estados. Cada arquivo coincidiu com a versão da etapa e os 30 finais com a referência. A repetição sobre o destino 07 existente foi recusada.
+
+`bash scripts/plantao.sh` cria um projeto exclusivo com duas imagens aprovadas pela CI e recuperadas por digest. Verifica TLS, reaplicação, compatibilidade nos dois sentidos, parada curta com 502, drenagem com 201, recusa de destino indisponível e mudança de tráfego. O canário com falha teve dez erros em dez pedidos e controle limpo. A rotina voltou à azul com retorno 23 e confirmou os 81 aceitos no SQL. Na nova passagem sem falha, promoveu a verde com retorno zero e conferiu 96 aceitos. Os totais incluem a carga concorrente e variam. A auditoria devolveu 27 ao suprimir uma trilha e também ao duplicar a amostra em ensaio separado. A seleção do Actions usa o executor editorial. O ensaio de infraestrutura roda separadamente em máquina com Docker local.
+
+A prévia descartável com Node.js 26, leitor `82fb87d` e `TEST_R2` desligado passou nos 11 testes com 18 edições, 301 páginas, 731 links internos e 71 arquivos. Em 390 e 1366 px, o Chromium conferiu os 176 blocos de código, a cópia do primeiro de cada aula, os retornos ao sumário e as 18 capas. A edição contém texto e código originais e a ilustração gerada para a Margem. Não houve leitura-piloto humana.
+
+## Virada · primeira parte local de 18 de dezembro de 2026
+
+`bash .github/validar-livro.sh virada` recompôs as seis etapas e confirmou 15 arquivos idênticos à referência. O ensaio manual verificou comandos completos e atalhos, falha de rede, queda e recuperação do banco, conflito e repetição por HTTP, confirmação externa por SQL, divergência de lock e execução sem root. A recuperação individual da etapa 05 e a de todas as etapas em outra pasta funcionaram. Uma segunda recuperação no mesmo destino foi recusada.
+
+`bash scripts/ensaio.sh` confirmou duas recusas de revisão com retorno 13 e duas aprovações com retorno zero e uma reserva cada, comparando a entrada direta e o atalho. Na cópia recuperada de 06, a regressão de repetição devolveu 409 e interrompeu a CI com 15. Após a correção, o recibo voltou a 200 e a mesma prova passou. Os ensaios ficaram na máquina local.
+
+Na prévia descartável com o leitor `82fb87d`, Node.js 26 e `TEST_R2` desativado, os 11 testes passaram com 18 edições, 292 páginas, 713 links internos e 71 arquivos. Chromium conferiu os 71 blocos, cópia do primeiro de cada capítulo, navegação e capas em 390 e 1366 px. O original com `access: draft` manteve exatamente o catálogo público do Escala, com 17 edições e 355 arquivos. A publicação, a leitura-piloto e os capítulos 07 a 15 estão pendentes.
 
 ## Escala · conclusão local de 18 de dezembro de 2026
 

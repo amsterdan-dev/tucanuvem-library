@@ -1,0 +1,59 @@
+name: virada
+services:
+  dev:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    working_dir: /work
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    init: true
+    volumes:
+      - .:/work
+      - chaves:/chaves:ro
+    environment:
+      HOME: /tmp
+      NUGET_PACKAGES: /work/.cache/nuget
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+  api:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0.16
+    user: "1654:1654"
+    working_dir: /app
+    volumes:
+      - ./saida:/app:ro
+      - chaves:/chaves:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["dotnet", "Virada.dll", "servir"]
+    healthcheck:
+      test: ["CMD", "dotnet", "Virada.dll", "pronta", "http://127.0.0.1:8080"]
+      interval: 4s
+      timeout: 5s
+      retries: 5
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: oficina
+    volumes:
+      - dados:/var/lib/postgresql
+      - chaves:/chaves
+      - ./db/inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        if [ ! -s /chaves/api ]; then
+          cat /proc/sys/kernel/random/uuid > /chaves/api
+          chmod 444 /chaves/api
+        fi
+        export VIRADA_CHAVE="$$(cat /chaves/api)"
+        exec docker-entrypoint.sh postgres
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "oficina"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  chaves:
+  dados:

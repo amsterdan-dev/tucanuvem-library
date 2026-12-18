@@ -1,0 +1,81 @@
+services:
+  db:
+    extends:
+      file: compose.yaml
+      service: db
+  azul:
+    image: ${AZUL:-virada-oficina:azul}
+    pull_policy: never
+    environment:
+      PROXY: ${VIRADA_REDE:-10.219.42}.10
+    volumes:
+      - chaves:/chaves:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Virada.dll", "pronta", "http://127.0.0.1:8080"]
+      interval: 2s
+      timeout: 5s
+      retries: 12
+  verde:
+    stop_grace_period: 25s
+    extends:
+      service: azul
+    image: ${VERDE:-virada-oficina:verde}
+    environment:
+      CANAL: web
+      SIMULAR: "1"
+  fiscal:
+    image: ${VERDE:-virada-oficina:verde}
+    pull_policy: never
+    environment:
+      SSL_CERT_FILE: /publica/raiz.crt
+    volumes:
+      - publica:/publica:ro
+  auditor:
+    image: ${VERDE:-virada-oficina:verde}
+    pull_policy: never
+    volumes:
+      - chaves:/chaves:ro
+  porta:
+    image: nginx:1.30.2-alpine
+    entrypoint: ["sh", "/rota.sh"]
+    networks:
+      default:
+        aliases: [oficina.test]
+        ipv4_address: ${VIRADA_REDE:-10.219.42}.10
+    volumes:
+      - ./infra/rota.sh:/rota.sh:ro
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+      - certificados:/certificados:ro
+  emissor:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    network_mode: none
+    volumes:
+      - ./infra/emitir.sh:/emitir.sh:ro
+      - certificados:/certificados
+      - publica:/publica
+    entrypoint: ["sh", "/emitir.sh"]
+  registro:
+    image: registry:3.0.0
+    ports:
+      - "127.0.0.1::5000"
+    volumes:
+      - camadas:/var/lib/registry
+  cliente:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    user: "1654:1654"
+    volumes:
+      - publica:/publica:ro
+volumes:
+  camadas:
+  certificados:
+  publica:
+  dados:
+  chaves:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${VIRADA_REDE:-10.219.42}.0/24

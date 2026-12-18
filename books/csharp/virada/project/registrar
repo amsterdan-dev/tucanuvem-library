@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+origem=${1:?Informe a imagem local}
+docker image inspect "$origem" >/dev/null
+endereco=$(docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml port registro 5000)
+[[ $endereco =~ ^127\.0\.0\.1:[0-9]+$ ]] || exit 2
+repo="$endereco/oficina"
+docker tag "$origem" "$repo:atual"
+docker push "$repo:atual" >&2
+ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:atual" |
+  while read -r linha; do
+    if [[ $linha == "$repo@sha256:"* ]]; then echo "$linha"; fi
+  done)
+[[ $ref =~ ^127\.0\.0\.1:[0-9]+/oficina@sha256:[a-f0-9]{64}$ ]] || exit 3
+docker pull "$ref" >&2
+test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$(docker image inspect --format '{{.Id}}' "$origem")"
+echo "$ref"

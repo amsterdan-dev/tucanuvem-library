@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $# == 1 && $1 =~ ^(1|25)$ ]] || exit 2
+./m palco up -d --wait --wait-timeout 75 verde
+./m trocar verde
+./m fiscal demorar &
+cliente=$!
+trap './m trocar azul >/dev/null || true; wait "$cliente" || true' EXIT
+ocupados() { ./m palco exec -T porta wget -q -O - http://verde:8080/ocupados; }
+for i in {1..60}; do
+  if [[ $(ocupados) == 1 ]]; then break; fi
+  sleep 0.2
+done
+test "$(ocupados)" = 1
+./m trocar azul
+test "$(ocupados)" = 1
+./m palco stop -t "$1" verde
+trap - EXIT
+wait "$cliente"

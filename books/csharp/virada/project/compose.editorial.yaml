@@ -1,0 +1,26 @@
+services:
+  db:
+    extends:
+      file: compose.yaml
+      service: db
+  livro:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    working_dir: /work
+    user: "1000:1000"
+    init: true
+    environment:
+      HOME: /tmp
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_PROCESSOR_COUNT: "2"
+    volumes:
+      - .:/work:ro
+      - ../pt-br:/pt-br:ro
+      - chaves:/chaves:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["bash", "scripts/validar.sh"]
+volumes:
+  chaves:
+  dados:

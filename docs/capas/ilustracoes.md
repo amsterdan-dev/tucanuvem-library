@@ -1,6 +1,6 @@
 # Direção das ilustrações
 
-As 17 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
+As 18 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
 
 Para gerar um desenho, combine o trecho comum abaixo e a cena de um único projeto. Peça um recorte horizontal 3:2, como os arquivos de referência. O trecho comum registra literalmente o pedido inicial, que mencionava formato quadrado. A saída utilizada na coleção veio em 1536 × 1024. Confira sempre a composição real antes de aceitar.
 
@@ -75,3 +75,7 @@ An outdoor book fair, three separate colorful striped canvas market stalls arran
 ## Escala
 
 At the entrance to an outdoor neighborhood book fair, a welcoming teal arched gateway with little cream and saffron pennants, a waist-high turnstile and one small official attendance desk. Two adult volunteer attendants wearing matching red vests and lanyards stand on opposite sides of the gate looking at a printed shift roster with tiny colored square cells on a clipboard. Tidy stacks of books on a table. A large analogue wall clock on the gate without numbers. No writing or signage. Landscape layout 3:2.
+
+## Virada
+
+A busy appointment desk at a friendly community bicycle repair workshop. Two side-by-side service windows with petrol blue and mint green awnings share a single low reception counter. An adult attendant in dark teal overalls points to one blank colored square on a large standing desk appointment calendar. A woman with a beautiful bright coral bicycle is next in the queue. A second worker at the other window is lifting a shutter to open the new counter. In the back a bicycle wheel and neatly hung tools. A bold large round clock with no numerals is mounted above the two windows. Keep the composition clean, with a clear hierarchy, make both the calendar and the bicycle instantly recognizable, 3:2 landscape.

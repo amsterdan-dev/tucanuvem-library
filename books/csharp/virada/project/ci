@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $# == 2 && $1 =~ ^[a-z0-9][a-z0-9.-]{0,39}$ && $2 =~ ^[a-z0-9][a-z0-9.-]{0,39}$ ]] || exit 2
+revisao=$1
+esperada=$2
+nome="virada-ci-$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)"
+export CANDIDATA="$nome:$revisao"
+lab() { docker compose -p "$nome" -f compose.prova.yaml "$@"; }
+aprovada=0
+encerrar() {
+  codigo=$?
+  trap - EXIT
+  lab down --volumes || codigo=16
+  if (( codigo == 0 && aprovada != 1 )); then codigo=17; fi
+  if (( codigo != 0 )); then
+    docker image rm "$CANDIDATA" >/dev/null 2>&1 || true
+    exit "$codigo"
+  fi
+  echo "APROVADA $CANDIDATA $id"
+}
+trap encerrar EXIT
+docker build --no-cache --build-arg REVISAO="$revisao" -t "$CANDIDATA" .
+id=$(docker image inspect --format '{{.Id}}' "$CANDIDATA")
+docker run --rm --network none "$id" versao "$revisao"
+lab up -d --wait --wait-timeout 75 pacote
+instancia=$(lab ps -q pacote)
+test "$(docker inspect --format '{{.Image}}' "$instancia")" = "$id"
+lab run --rm --no-deps -T cliente conferir http://pacote:8080 "$esperada"
+lab run --rm --no-deps -T cliente provar http://pacote:8080
+total=$(lab exec -T db sh -ec 'export PGPASSWORD="$(cat /chaves/api)"; exec psql -X -h 127.0.0.1 -U balcao -d oficina -v ON_ERROR_STOP=1 "$@"' sh -Atc 'SELECT count(*) FROM agenda')
+echo "reservas=$total"
+test "$total" = 1
+aprovada=1

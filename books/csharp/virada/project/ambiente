@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+p() { docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml "$@"; }
+p config -q
+case "${1:-}" in
+  plano) p --dry-run up -d azul porta registro ;;
+  aplicar)
+    p run --rm -T --entrypoint sh emissor -ec '
+      if [ ! -s /certificados/porta.crt ]; then sh /emitir.sh; fi
+      test -s /certificados/porta.key
+      openssl verify -CAfile /publica/raiz.crt -verify_hostname oficina.test /certificados/porta.crt'
+    p up -d --wait --wait-timeout 75 azul porta registro
+    p exec -T porta nginx -t
+    p run --rm --no-deps -T cliente curl -fsS --retry 4 --retry-connrefused \
+      --retry-delay 1 --max-time 5 --cacert /publica/raiz.crt https://oficina.test:8443/pronta
+    echo "entrada pronta" ;;
+  *) exit 2 ;;
+esac

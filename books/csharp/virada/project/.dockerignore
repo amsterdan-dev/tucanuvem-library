@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!Virada/
+Virada/**
+!Virada/Virada.csproj
+!Virada/packages.lock.json
+!Virada/*.cs
