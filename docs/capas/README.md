@@ -53,5 +53,5 @@ docker run --rm --init --network none --user "$(id -u):$(id -g)" \
 ## Aceite editorial
 
 - Abra [o painel](colecao.webp) e a capa no tamanho final. A cena se entende com 140 pixels de largura? O título tem todas as letras e acentos? A última linha respira? Compare com os dois fundos mais próximos. Se parecerem iguais, volte à paleta.
-- Veja a estante no leitor local com sessão em celular e computador. Confira a capa exibida, o texto do cartão, o link e o primeiro cabeçalho do sumário. Sem sessão, a rota da imagem deve exigir autenticação. A imagem no cartão é decorativa e o título precisa continuar como texto acessível.
+- Veja a estante no leitor local sem sessão em celular e computador. Confira a capa exibida, o texto do cartão, o link e o primeiro cabeçalho do sumário. A imagem autorizada deve abrir sem senha. As rotas de imagens do arquivo pessoal devem responder 404. A imagem no cartão é decorativa e o título precisa continuar como texto acessível.
 - Siga a [validação do acervo](../../AGENTS.md). Confirme o conjunto de alterações incluindo novos arquivos. Não substitua material de terceiros. Guarde a revisão local até haver um pedido de publicação.

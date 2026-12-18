@@ -22,12 +22,10 @@ function validar() {
     assert(!projetos.has(nome), 'Projeto repetido em ' + pasta)
     projetos.add(nome)
     const titulo = fs.readFileSync(raiz + '/' + pasta + '/pt-br/Sumário.md', 'utf8').split(/\r?\n/)[0]
-    const nomeEdicao = JSON.parse(fs.readFileSync(raiz + '/' + pasta + '/book.json', 'utf8')).name
-    // readTitle na revisão e68a6a0 exige dois espaços. Sem eles o leitor adota o nome da edição.
-    const exibido = titulo.match(/^# [ \t]+(.+)$/)?.[1] ?? nomeEdicao
+    const ficha = JSON.parse(fs.readFileSync(raiz + '/' + pasta + '/book.json', 'utf8'))
+    assert.equal(ficha.project, projeto, 'Projeto divergente em ' + pasta)
     assert.match(titulo, /^# +\S/)
     assert.equal(linhas.join(' '), titulo.replace(/^# +/, ''), 'Título divergente em ' + pasta)
-    assert.equal(linhas.join(' '), exibido, 'Confira os dois espaços após # em ' + pasta)
   }
 }
 

@@ -1,5 +1,7 @@
 {
   "name": "Do catálogo ao checkout com ASP.NET Core",
   "edition": "1ª edição",
-  "publication": "2026-12-15"
+  "publication": "2026-12-15",
+  "access": "public",
+  "project": "Balcão"
 }

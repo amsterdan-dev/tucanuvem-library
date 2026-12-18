@@ -1,4 +1,4 @@
-#  Carrinho, estoque e pedidos com ASP.NET Core
+# Carrinho, estoque e pedidos com ASP.NET Core
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil
@@ -62,3 +62,17 @@ Os exercícios compartilham o banco de desenvolvimento durante a leitura. Preser
 23. [Meça o checkout sob concorrência](23%20-%20Teste%20de%20carga%20do%20checkout.md)
 24. [Faça um deploy de staging com Docker e HTTPS](24%20-%20Staging%20com%20Docker%20e%20HTTPS.md)
 25. [Verifique o staging depois do deploy](25%20-%20Smoke%20test%20e%20operacao%20do%20staging.md)
+
+## Licença do projeto de referência
+
+O material de estudo utiliza código e documentação de [eShopOnWeb](https://github.com/MicrosoftLearning/eShopOnWeb). Ao reutilizar o material derivado, mantenha o aviso da licença MIT reproduzido a seguir.
+
+MIT License
+
+Copyright (c) .NET Foundation and Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

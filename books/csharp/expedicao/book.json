@@ -1,5 +1,7 @@
 {
   "name": "Testes de APIs em .NET",
   "edition": "1ª edição",
-  "publication": "2026-12-17"
+  "publication": "2026-12-17",
+  "access": "public",
+  "project": "Expedição"
 }

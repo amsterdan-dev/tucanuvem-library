@@ -1,4 +1,4 @@
-#  Monólito modular com DDD em C#
+# Monólito modular com DDD em C#
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil

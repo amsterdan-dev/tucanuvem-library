@@ -2,6 +2,10 @@
 
 Uma alteração no capítulo 4 pode quebrar a montagem do capítulo 11, mesmo que o código de referência continue passando. Por isso a unidade de validação é o livro inteiro. A [revisão didática](didatica.md) também verifica explicações, alternativas e resultados observados pelo leitor. Os testes automatizados cobrem apenas parte dessa revisão.
 
+## Abertura pública
+
+A versão pública lê apenas fichas com `access` igual a `public`. Confirme acesso anônimo aos livros próprios e a recusa de capítulos, imagens e anexos das obras arquivadas. Os relatos de leitura autenticada abaixo são históricos.
+
 ## Rodar na máquina de revisão
 
 Na raiz do acervo, com Bash, Docker Engine e Compose v2, escolha a pasta de um livro. Execute em uma cópia limpa que você tenha revisado, sem apontar para o ambiente pessoal do aluno. A primeira execução baixa imagens e dependências. Não carregue credenciais da Margem.

@@ -2,7 +2,7 @@
 
 [Guia para escrever](didatica.md) · [Modelo de capa](capas/README.md) · [Próximos volumes](colecao-dotnet.md)
 
-Inventário editorial de 18 de dezembro de 2026. A cópia local contém 39 livros. Os 16 de C# e .NET têm projeto próprio. Os outros 23 mantêm seus títulos de referência. Cada linha aponta para o sumário do livro e, quando existe, para a documentação do projeto associado. O leitor monta o catálogo a partir dos originais, independentemente desta lista.
+A biblioteca pública tem 16 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
 
 ## C# e .NET
 
@@ -37,36 +37,6 @@ Circula abre a coleção. De Pauta até Ingressos ficam os onze volumes da prime
 
 Os novos nomes identificam os projetos na coleção. Preserve créditos, licenças, soluções, namespaces, anexos e caminhos das fontes. Quem abrir o material técnico encontrará os identificadores de origem.
 
-## Demais títulos do acervo
-
-Estes livros não têm uma pasta `project/` mantida pela Margem. O título foi conferido no sumário em português. Preserve as capas, a autoria e o nome das obras de referência.
-
-| Área | Livro |
-| --- | --- |
-| Inteligência artificial | [AI Agents in Action, Second Edition](../books/ai/ai-agents-in-action/pt-br/Sum%C3%A1rio.md) |
-| Inteligência artificial | [AI Engineering](../books/ai/ai-engineering/pt-br/Sum%C3%A1rio.md) |
-| Inteligência artificial | [An Illustrated Guide to AI Agents](../books/ai/an-illustrated-guide-to-ai-agents/pt-br/Sum%C3%A1rio.md) |
-| Arquitetura | [Building Microservices](../books/architecture/building-microservices/pt-br/Sum%C3%A1rio.md) |
-| Arquitetura | [Designing Data-Intensive Applications](../books/architecture/designing-data-intensive-applications/pt-br/Sum%C3%A1rio.md) |
-| Arquitetura | [Fundamentals of Software Architecture](../books/architecture/fundamentals-of-software-architecture/pt-br/Sum%C3%A1rio.md) |
-| Arquitetura | [Learning Domain-Driven Design](../books/architecture/learning-domain-driven-design/pt-br/Sum%C3%A1rio.md) |
-| Arquitetura | [Software Architecture: The Hard Parts](../books/architecture/software-architecture-the-hard-parts/pt-br/Sum%C3%A1rio.md) |
-| Bancos de dados | [Grokking Relational Database Design](../books/databases/grokking-relational-database-design/pt-br/Sum%C3%A1rio.md) |
-| Go | [100 Go Mistakes and How to Avoid Them](../books/go/100-go-mistakes-and-how-to-avoid-them/pt-br/Sum%C3%A1rio.md) |
-| Go | [Building Distributed Systems with Go and NATS](../books/go/building-distributed-systems-with-go-and-nats/pt-br/Sum%C3%A1rio.md) |
-| Go | [Building Enterprise Projects with Go](../books/go/building-enterprise-projects-with-go/pt-br/Sum%C3%A1rio.md) |
-| Go | [Building Modern Business Software in Go](../books/go/building-modern-business-software-in-go/pt-br/Sum%C3%A1rio.md) |
-| Go | [Concurrency in Go](../books/go/concurrency-in-go/pt-br/Sum%C3%A1rio.md) |
-| Go | [Domain-Driven Design with Golang](../books/go/domain-driven-design-with-golang/pt-br/Sum%C3%A1rio.md) |
-| Go | [Event-Driven Architecture in Golang](../books/go/event-driven-architecture-in-golang/pt-br/Sum%C3%A1rio.md) |
-| Go | [Go in Action](../books/go/go-in-action/pt-br/Sum%C3%A1rio.md) |
-| Go | [Learn Concurrent Programming with Go](../books/go/learn-concurrent-programming-with-go/pt-br/Sum%C3%A1rio.md) |
-| Go | [Learning Go](../books/go/learning-go/pt-br/Sum%C3%A1rio.md) |
-| Go | [Let's Go Further](../books/go/let-s-go-further/pt-br/Sum%C3%A1rio.md) |
-| Go | [Microservices with Go](../books/go/microservices-with-go/pt-br/Sum%C3%A1rio.md) |
-| Go | [Modern REST API Development in Go](../books/go/modern-rest-api-development-in-go/pt-br/Sum%C3%A1rio.md) |
-| Infraestrutura | [Mastering Ubuntu Server](../books/infrastructure/mastering-ubuntu-server/pt-br/Sum%C3%A1rio.md) |
-
 ## Como escolher o próximo par
 
 ### 1. Comece por uma decisão que o leitor vai conseguir tomar
@@ -92,6 +62,6 @@ Verifique colisões ignorando caixa e acentos. Procure também palavras próxima
 
 Em livro novo, alinhe o nome em `book.json`, o primeiro título do sumário em português, o título da capa e esta tabela. Identifique o projeto na abertura e no guia técnico. Em edição já distribuída, o nome, a edição e a data do JSON participam do endereço. Para uma mudança editorial, ajuste o título do sumário, a capa e o inventário, confira o endereço anterior e registre a correspondência como nos dois estudos acima. Planeje uma migração separada se houver motivo para mudar o identificador.
 
-**Atenção à revisão do leitor.** Em `e68a6a0`, `readTitle` reconhece o título com dois espaços depois de `#`. Com um só, o catálogo recorre ao nome do JSON. Preserve os dois espaços nos sumários de Balcão e Encontros. A conferência de capas verifica essa diferença. Ao atualizar `READER_REVISION`, confira a expressão em `src/library/markdown.server.ts` e os cartões no navegador.
+O título visível vem do primeiro cabeçalho do sumário. A partir da abertura da biblioteca, um espaço após `#` é suficiente. A identificação da edição no JSON preserva os endereços já distribuídos.
 
 Antes de encerrar, deixe evidências no guia do projeto. Aponte o conflito, o teste que o reproduz e a consequência para o leitor. Acrescente o par à tabela, reserve uma cor inédita no [registro de capas](capas/colecao.json) e siga o [roteiro de composição e conferência](capas/README.md). Confirme a navegação na revisão do leitor indicada pelo acervo.

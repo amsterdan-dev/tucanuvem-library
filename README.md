@@ -6,6 +6,10 @@ Este é o repositório privado dos livros, traduções, capas, imagens, anexos e
 
 [Inventário e guia de títulos](docs/titulos-e-capas.md) · [Modelo e conferência das capas](docs/capas/README.md) · [Coleção de C# e .NET](docs/colecao-dotnet.md)
 
+## Biblioteca pública
+
+A leitura é livre, sem senha. Os repositórios e o bucket continuam privados. Obras de terceiros ficam no arquivo separado `margem-arquivo`. Só o acervo autoral destinado à leitura pública pertence a este repositório. Use `"access": "draft"` em trabalhos locais. Ao autorizar uma publicação, confira os direitos de todas as edições, imagens e anexos e informe `"access": "public"` em `book.json`. Inclua também `"project"` com o nome do projeto. A pasta de referência `project/` não é entregue pelo leitor.
+
 ## Arquitetura e publicação
 
 1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor, inclusive em mudanças só de documentação. Pull requests para `main` só validam. No push para `main`, o [filtro](.github/precisa-publicar.sh) dispensa o publicador para documentação isolada. O Markdown em `books/` conta como conteúdo.
@@ -183,7 +187,7 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    ```
 
 3. Abra [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml) e escolha a execução do seu commit. Confira se **Publicar no R2 privado** executou **Sincronizar objetos e ativar o catálogo** com sucesso. Se a publicação aparecer como `skipped`, a execução não atualizou a biblioteca.
-4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://go-margem.vercel.app), entre e confira a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
+4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://go-margem.vercel.app), confira sem login a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
 
 ### Quando a publicação é pulada
 

@@ -260,6 +260,6 @@ Confira mais uma vez a suíte e pare a bancada.
 
 `./m down` preserva o volume. Para voltar, rode `./m up` e `./m watch` com o nome de projeto original. Só se quiser descartar **o banco fictício e o cache** dessa bancada, confirme o projeto e use `docker compose down --volumes`.
 
-Para revisar as escolhas, retome os capítulos 1 a 6 e 12 de [Learning Domain-Driven Design na Margem](https://go-margem.vercel.app/livros/learning-domain-driven-design-1-edicao-2021-10-08/pt-br/sumario). Leve o mapa da oficina e tente redesenhá-lo supondo que a garantia passe a administrar também os orçamentos.
+Para revisar as escolhas, retome os capítulos 1 a 6 e 12 de *Learning Domain-Driven Design*, de Vlad Khononov, se tiver acesso ao livro. Leve o mapa da oficina e tente redesenhá-lo supondo que a garantia passe a administrar também os orçamentos.
 
 [Voltar ao sumário](Sum%C3%A1rio.md)

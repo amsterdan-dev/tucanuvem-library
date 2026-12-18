@@ -8,6 +8,13 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 **Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md). Para as capas de C# e .NET, use o [modelo reproduzível](docs/capas/README.md), reserve uma cor de fundo exclusiva e valide a coleção inteira. Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
+## Leitura pública
+
+Somente livros próprios com autorização de distribuição entram em `books/`. As 23 obras de terceiros estão em `caranguejo-mg/margem-arquivo`, repositório privado isolado dos workflows. Preserve a privacidade também deste repositório, do leitor e do bucket, inclusive por conterem históricos antigos.
+
+- Registre `"project"` e `"access": "draft"` em `book.json` durante a escrita. Mantenha o rascunho local. Para prévia use uma cópia descartável autorizada somente no ambiente de teste. Troque para `"access": "public"` na entrega autorizada após revisar capítulos, ilustrações, licenças e anexos. Todas as edições e recursos de leitura do livro ficam disponíveis ao público.
+- Confira sem login a estante, o sumário, a leitura e os recursos. Rotas de obras retiradas devem dar 404. O caminho `project/` continua privado. Nunca reative um catálogo anterior à abertura. As instruções de sessão e os ensaios da seção 8 descrevem a implantação privada anterior e não se aplicam ao leitor público.
+
 ## 1. Antes de escrever
 
 ```sh
@@ -209,8 +216,8 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 2. Faça commit e envio conforme o escopo do pedido. Uma solicitação de revisão não autoriza publicar um teste temporário. Para publicação autorizada na `main`, confirme branch, remoto, commits pendentes e validação. Use `git push origin main` sem forçar. Identifique a execução pelo SHA, por exemplo após o push da `main` com `gh run list -R caranguejo-mg/margem-library -w acervo.yml -e push --commit "$(git rev-parse HEAD)" -L 3`.
 3. Em [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml), confira **Ler e validar todas as edições** e os testes aplicáveis. Para documentação, confirme a mensagem de dispensa e o job pulado. Para conteúdo, confira **Publicar no R2 privado → Sincronizar objetos e ativar o catálogo**.
 4. `changed: true` indica catálogo ativado. `uploaded` conta objetos de conteúdo enviados, podendo ser zero após mudança de metadados. `changed: false` indica catálogo idêntico. `skipped` indica que o job não rodou. Se esperava uma alteração, confira o commit, a pasta, o idioma e os arquivos selecionados.
-5. Após publicar, aguarde cerca de 15 segundos e recarregue a página exata com sessão válida. O servidor verifica o catálogo na primeira requisição após esse intervalo. Confira capítulo e recursos afetados. Uma execução verde sozinha não comprova o resultado visual.
-6. Informe o que mudou, os testes executados e qualquer limitação de acesso. Se houve envio, inclua commit, link da execução e resultado da publicação. Se não verificou a página autenticada, declare isso. Para afirmar que não houve deploy, confira também o histórico da Vercel no intervalo.
+5. Após publicar, aguarde cerca de 15 segundos e recarregue a página exata sem senha. O servidor verifica o catálogo na primeira requisição após esse intervalo. Confira capítulo e recursos afetados. Uma execução verde sozinha não comprova o resultado visual.
+6. Informe o que mudou, os testes executados e qualquer limitação de acesso. Se houve envio, inclua commit, link da execução e resultado da publicação. Se não verificou a página pública, declare isso. Para afirmar que não houve deploy, confira também o histórico da Vercel no intervalo.
 
 ## 8. Teste reversível do MyMeetings
 
