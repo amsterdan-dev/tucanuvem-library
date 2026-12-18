@@ -14,13 +14,13 @@ A leitura é livre, sem senha. Os repositórios e o bucket continuam privados. O
 
 1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor, inclusive em mudanças só de documentação. Pull requests para `main` só validam. No push para `main`, o [filtro](.github/precisa-publicar.sh) dispensa o publicador para documentação isolada. O Markdown em `books/` conta como conteúdo.
 2. O [publicador](https://github.com/caranguejo-mg/books/blob/main/scripts/publish.mjs) envia ao Cloudflare R2 privado um arquivo por hash SHA-256 ausente do catálogo ativo. Os arquivos ficam em `objects/<hash>`. Depois de gravar e verificar `catalogs/<hash>`, o publicador troca `current.json` com uma escrita condicional.
-3. O servidor da Margem na Vercel valida a sessão e lê o R2 diretamente pela API S3, com permissão somente de leitura. O navegador recebe o conteúdo protegido pelo site, sem acesso às chaves do R2. Cada instância verifica a versão ativa na primeira requisição após 15 segundos de cache.
+3. O servidor da Margem na Vercel verifica a autorização de cada obra no catálogo e lê o R2 diretamente pela API S3, com permissão somente de leitura. O navegador recebe os livros públicos pelo site, sem acesso às chaves do R2. Cada instância verifica a versão ativa na primeira requisição após 15 segundos de cache.
 
 ## Antes de editar
 
 **Só tem este repositório?** Você pode editar os originais e fazer a [conferência local da edição](AGENTS.md#conferência-local-sem-rede) com Node.js 26. Para a validação completa, o Actions usa a revisão do leitor definida em `READER_REVISION`. A [seção 4 do AGENTS.md](AGENTS.md#4-validar-mesmo-com-apenas-este-repositório) mostra como testar pelo pull request ou usar uma cópia temporária dessa revisão com acesso de leitura ao site.
 
-**Quer abrir o leitor no computador?** Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/books/blob/main/docs/primeiros-passos.md) e configure o login local. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. A edição e a validação local dispensam chaves do R2.
+**Quer abrir o leitor no computador?** Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/books/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. A edição e a validação local dispensam chaves do R2.
 
 ```text
 pasta-de-trabalho/
@@ -40,9 +40,9 @@ git pull --ff-only origin main
 
 ### 1. Escolha a categoria e crie a pasta
 
-O leitor reconhece [Go](books/go/), [C# e .NET](books/csharp/), [Arquitetura](books/architecture/), [Infraestrutura](books/infrastructure/), [IA](books/ai/) e [Banco de Dados](books/databases/). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e atualize a revisão fixa](https://github.com/caranguejo-mg/books/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
+A coleção em produção é [C# e .NET](books/csharp/). O leitor também reconhece Go (`go`), Arquitetura (`architecture`), Infraestrutura (`infrastructure`), IA (`ai`) e Banco de Dados (`databases`). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e atualize a revisão fixa](https://github.com/caranguejo-mg/books/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
 
-O catálogo encontra os livros pelas pastas e os exibe automaticamente em ordem alfabética pelo título. Basta criar os arquivos do livro na categoria correta.
+O catálogo encontra os livros pelas pastas e os exibe automaticamente em ordem alfabética pelo título. O índice ignora fichas sem `"access": "public"`. Todas as traduções e todos os recursos aceitos de um livro autorizado ficam disponíveis, mesmo quando não têm links no sumário.
 
 O exemplo fictício **Filas em Go** usa uma pasta curta, sem espaços. Substitua os nomes pelos do livro que você vai cadastrar.
 
@@ -52,17 +52,19 @@ mkdir -p books/go/filas-em-go/pt-br
 
 ### 2. Preencha os metadados
 
-Crie `books/go/filas-em-go/book.json` com os três campos obrigatórios.
+Crie `books/go/filas-em-go/book.json` com a identidade, o projeto e o estado de rascunho.
 
 ```json
 {
   "name": "Filas em Go",
   "edition": "1ª edição",
-  "publication": "2026-12-16"
+  "publication": "2026-12-16",
+  "project": "Fila",
+  "access": "draft"
 }
 ```
 
-Use o formato `1ª edição`, `2ª edição` etc. A data aceita `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. O leitor combina os três campos para gerar o identificador do livro na URL. Para manter duas edições distintas, crie pastas separadas com identificadores diferentes. As traduções da mesma edição compartilham o `book.json`.
+Use o formato `1ª edição`, `2ª edição` etc. A data aceita `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. O leitor combina `name`, `edition` e `publication` para gerar o identificador do livro na URL. Para manter duas edições distintas, crie pastas separadas com identificadores diferentes. As traduções da mesma edição compartilham o `book.json`.
 
 ### 3. Escreva o sumário e o primeiro capítulo
 
@@ -101,7 +103,7 @@ Todo `.md` na pasta do idioma entra no catálogo, mesmo sem link no sumário. Gu
 
 As mesmas regras valem para `en/`. Em `imagens/` e `arquivos/`, use arquivos diretamente na pasta, sem subpastas ou links simbólicos. Comece por letra ou número. Imagens aceitam letras ASCII, números, hífens, pontos e sublinhados. Para anexos, use apenas letras ASCII minúsculas, números e hífens antes de `.tar.gz`. Confira o conteúdo do pacote com `tar -tvzf` antes de publicá-lo. **Todos os arquivos aceitos em `imagens/` e `arquivos/` são publicados**, mesmo sem link no texto.
 
-Selecione os arquivos do exemplo e siga para [Validar e publicar](#validar-e-publicar). Inclua separadamente as imagens ou os anexos que criou.
+Para testar um rascunho, faça uma cópia temporária do acervo fora do Git e habilite `"access": "public"` somente na ficha da cópia. Aponte `BIBLIOTECA_DIR` para o diretório de categorias dessa cópia durante a conferência local. No original, confirme a autorização para publicar e os direitos de todas as edições, imagens e anexos antes de trocar `draft` por `public`. Selecione os arquivos do exemplo e siga para [Validar e publicar](#validar-e-publicar). Inclua separadamente as imagens ou os anexos que criou.
 
 ```sh
 git add -- books/go/filas-em-go/book.json \

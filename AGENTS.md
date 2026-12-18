@@ -4,7 +4,7 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 **Regra principal** — um push de conteúdo na `main` pode alterar a [biblioteca em produção](https://go-margem.vercel.app). Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/books](https://github.com/caranguejo-mg/books) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/books/blob/main/AGENTS.md). Não é necessário criar um deploy na Vercel nem obter chaves do R2 para editar livros.
 
-**Teste real de publicação** — use o [roteiro reversível do MyMeetings](#8-teste-reversível-do-mymeetings) para conferir R2, restauração e Vercel.
+**Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
 **Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md). Para as capas de C# e .NET, use o [modelo reproduzível](docs/capas/README.md), reserve uma cor de fundo exclusiva e valide a coleção inteira. Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
@@ -55,12 +55,12 @@ margem-library/
 
 | Categoria | Pasta | Categoria | Pasta |
 | --- | --- | --- | --- |
-| Go | [go](books/go/) | C# e .NET | [csharp](books/csharp/) |
-| Arquitetura | [architecture](books/architecture/) | Infraestrutura | [infrastructure](books/infrastructure/) |
-| IA | [ai](books/ai/) | Banco de Dados | [databases](books/databases/) |
+| Go | `go` | C# e .NET | [csharp](books/csharp/) |
+| Arquitetura | `architecture` | Infraestrutura | `infrastructure` |
+| IA | `ai` | Banco de Dados | `databases` |
 
 - Cada subpasta de livro precisa de `book.json` e ao menos uma edição em `pt-br/` ou `en/`. Use UTF-8 e respeite maiúsculas, espaços e acentos. Categorias e idiomas desconhecidos podem ser ignorados silenciosamente. Acrescentar suporte requer primeiro um leitor compatível.
-- **Identidade.** Exemplo válido de `book.json` em uma linha — `{"name":"Filas em Go","edition":"1ª edição","publication":"2026"}`. Use a data real em `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. Os três campos formam o identificador da URL. Evite duplicatas após normalizar caixa, acentos e pontuação. Uma nova edição bibliográfica ganha outra pasta. Traduções da mesma edição compartilham os metadados.
+- **Identidade.** Exemplo válido de `book.json` em uma linha — `{"name":"Filas em Go","edition":"1ª edição","publication":"2026","project":"Fila","access":"draft"}`. Use a data real em `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. Os três campos formam o identificador da URL. Evite duplicatas após normalizar caixa, acentos e pontuação. Uma nova edição bibliográfica ganha outra pasta. Traduções da mesma edição compartilham os metadados.
 - **Ficha.** O primeiro título `#` do sumário e uma linha como `- **Autora:** Ana Silva` alimentam o cartão. A preferência é pelo sumário em português. Preserve a autoria, o ISBN e as referências existentes. A capa usa `imagens/capa.webp`. Com capas nos dois idiomas, a última processada pelo indexador prevalece.
 - **Catálogo.** O indexador encontra os livros pelas pastas e os ordena automaticamente pelo título exibido, inclusive nos filtros por categoria. Não crie listas manuais para cadastrar livros.
 - **Capítulos.** Em cada idioma, inclusive inglês, use o nome exato `Sumário.md` e pelo menos mais um `.md` diretamente nessa pasta. O sumário vem primeiro, depois aberturas como `00 - Introdução.md`, capítulos citados na ordem dos links e demais Markdown por nome.
@@ -171,7 +171,7 @@ O [workflow](.github/workflows/acervo.yml) define `READER_REVISION`, o commit ex
 )
 ```
 
-Ao fim, descarte apenas a cópia temporária criada para o teste. A suíte verifica tipos, build, sessões, páginas, links internos, âncoras, imagens, anexos e publicação simulada. Use o acervo completo e mantenha `TEST_R2` desativado. A suíte lê o disco, inclusive alterações não incluídas no Git. A CI recebe somente os arquivos do commit. Confira se o novo livro ou idioma apareceu de fato, além de conferir os totais.
+Ao fim, descarte apenas a cópia temporária criada para o teste. A suíte verifica tipos, build, leitura pública, exclusão de rascunhos, páginas, links internos, âncoras, imagens, anexos e publicação simulada. Use o acervo completo e mantenha `TEST_R2` desativado. A suíte lê o disco, inclusive alterações não incluídas no Git. A CI recebe somente os arquivos do commit. Confira se o novo livro ou idioma apareceu de fato, além de conferir os totais.
 
 ## 5. Projetos de estudo
 
@@ -220,6 +220,8 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 6. Informe o que mudou, os testes executados e qualquer limitação de acesso. Se houve envio, inclua commit, link da execução e resultado da publicação. Se não verificou a página pública, declare isso. Para afirmar que não houve deploy, confira também o histórico da Vercel no intervalo.
 
 ## 8. Teste reversível do MyMeetings
+
+> **Registro histórico da instalação privada.** Este roteiro não se aplica à biblioteca pública. Para uma verificação normal, siga a seção 7.
 
 **Somente com autorização para publicar e restaurar em produção.** Altere só o sumário em português. Os dois commits e as execuções ficam no histórico. Não altere o leitor nem acione deploy manual.
 

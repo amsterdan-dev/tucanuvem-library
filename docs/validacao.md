@@ -68,6 +68,10 @@ bash .github/validar-livro.sh "$livro"
 
 Inclua a receita e o registro no diff do livro. Não regenere registros na CI para fazer passar uma prova vermelha.
 
+## Abertura da biblioteca em 18 de dezembro de 2026
+
+[Catálogo `d27b96f`](https://github.com/caranguejo-mg/margem-library/actions/runs/50254574359) e [leitor `6aea944`](https://github.com/caranguejo-mg/books/actions/runs/50257514992). A conferência em Docker passou nos 11 testes do leitor, com 16 edições, 269 páginas, 669 links internos e 69 recursos. O identificador calculado coincidiu com o catálogo ativado no R2. No domínio público, sem login, foram conferidos os 16 sumários e capas, a busca e última aula do Radar, um anexo de cada estudo de caso e a recusa das antigas rotas de sumário das 46 edições arquivadas.
+
 ## Conferência local de 18 de dezembro de 2026
 
 - O [Radar](../books/csharp/radar/project/README.md) foi montado a partir do Markdown nas 15 etapas. O executor validou as falhas esperadas e os 24 arquivos finais. A recuperação isolada foi conferida de 01 a 15.
