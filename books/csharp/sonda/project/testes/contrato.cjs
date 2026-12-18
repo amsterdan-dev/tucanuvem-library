@@ -1,0 +1,45 @@
+const assert = require("node:assert/strict")
+const base = "http://feira:8080"
+const pedir = (rota, opcoes = {}) =>
+    fetch(base + rota, { signal: AbortSignal.timeout(5000), ...opcoes })
+
+async function lerFicha(r) {
+    if (r.status !== 200) throw Error("Status " + r.status)
+    const tipo = r.headers.get("content-type")?.split(";")[0].trim().toLowerCase()
+    if (tipo !== "application/json") throw Error("Tipo inesperado " + tipo)
+    const livro = await r.json()
+    if (livro?.id !== 42 || typeof livro.titulo !== "string" || !livro.titulo.trim())
+        throw Error("Estrutura inesperada")
+    return livro
+}
+
+async function prova() {
+    const antiga = await pedir("/atalho", { redirect: "manual" })
+    assert.equal(antiga.status, 302)
+    assert.equal(antiga.headers.get("location"), "/livros/42")
+    const html = await pedir("/atalho")
+    assert.equal(html.status, 200)
+    assert.ok(html.redirected)
+    await assert.rejects(lerFicha(html), /Tipo inesperado text\/html/)
+    await assert.rejects(lerFicha(Response.json({ id: 43 })), /Estrutura inesperada/)
+    console.log("302 seguido de 200 HTML recusado")
+
+    const falta = await pedir("/fichas/43")
+    assert.equal(falta.status, 404)
+    assert.match(falta.headers.get("content-type"), /^application\/problem\+json/)
+    const problema = await falta.json()
+    assert.equal(problema.status, 404)
+    assert.equal(problema.type, "https://feira.test/problemas/ficha-ausente")
+    const metodo = await pedir("/fichas/42", { method: "DELETE" })
+    assert.equal(metodo.status, 405)
+    assert.match(metodo.headers.get("allow"), /GET/)
+    const xml = await pedir("/fichas/42", { headers: { Accept: "application/xml" } })
+    assert.equal(xml.status, 406)
+    const enviar = tipo => pedir("/fichas/conferir", { method: "POST",
+        headers: { "Content-Type": tipo }, body: JSON.stringify({ id: 42 }) })
+    assert.equal((await enviar("text/plain")).status, 415)
+    const certo = await lerFicha(await enviar("application/json"))
+    assert.equal(certo.titulo, "A terceira margem")
+    console.log("404 405 406 415 conferidos, contrato recuperado")
+}
+prova().catch(e => { console.error(e); process.exitCode = 1 })

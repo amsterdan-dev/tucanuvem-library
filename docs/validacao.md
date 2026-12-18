@@ -15,6 +15,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Livros | O que é exercitado |
 | --- | --- |
 | Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
+| [Sonda](../books/csharp/sonda/project/README.md) | Serviço `livro` de `compose.editorial.yaml` e origem `feira` em outro contêiner. Reconstrói os 15 capítulos e testa DNS, TCP, UDP, TLS, HTTP/1.1 e HTTP/2, proxy, cache, CORS, medições e três incidentes no Chromium. O guia traz ensaios complementares de falha e recuperação e de HTTP/3 com Caddy. |
 | Almoxarifado | Reconstrução com PostgreSQL, transações, disputas, migrations e snapshot. |
 | Expedição, Arquivo, Tarifa, Cotador, Oficina e Reembolsos | `scripts/validar.sh` no ambiente do próprio projeto, etapas e verificações específicas. Os testes vermelhos de TDD têm resultado previsto. |
 | Avisos, Vitrine e Ingressos | Banco ou broker do ensaio, cache quando aplicável, perfil de leitura do Ingressos, reconstrução e casos de falha. |

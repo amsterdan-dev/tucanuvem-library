@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+acao=${1:-help}
+if (( $# )); then shift; fi
+dev() { exec docker compose run --rm -T dev "$@"; }
+
+case "$acao" in
+  help) echo "build | up | logs | tela | curl | dotnet | shell | down | pontas | dns | eco | tcp | tls | bytes | metodos | contrato | proxy | cache | versoes | http3 | cors | probe | plantao" ;;
+  plantao) dev node testes/plantao.cjs "$@" ;;
+  probe) dev dotnet run --project Sonda -- probe "$@" ;;
+  cors) dev node testes/cors.cjs "$@" ;;
+  http3) exec bash scripts/http3.sh "$@" ;;
+  versoes) dev dotnet run --project Sonda -- versoes "$@" ;;
+  cache) dev node testes/cache.cjs "$@" ;;
+  proxy) dev node testes/proxy.cjs "$@" ;;
+  contrato) dev node testes/contrato.cjs "$@" ;;
+  metodos) dev node testes/metodos.cjs "$@" ;;
+  bytes) dev dotnet run --project Sonda -- bytes "$@" ;;
+  tls) dev dotnet run --project Sonda -- tls "$@" ;;
+  tcp) dev dotnet run --project Sonda -- tcp "$@" ;;
+  eco) dev dotnet run --project Sonda -- eco "$@" ;;
+  dns) dev bash dns/prova.sh "$@" ;;
+  pontas) dev dotnet run --project Sonda -- pontas "$@" ;;
+  build) exec docker compose build "$@" ;;
+  up) exec docker compose up -d --wait --force-recreate feira "$@" ;;
+  logs) exec docker compose logs feira "$@" ;;
+  tela) dev node testes/tela.cjs "$@" ;;
+  curl) dev curl "$@" ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) exec docker compose run --rm dev bash "$@" ;;
+  down) exec docker compose down "$@" ;;
+  *) echo "Comando desconhecido. Use ./m help" >&2; exit 2 ;;
+esac

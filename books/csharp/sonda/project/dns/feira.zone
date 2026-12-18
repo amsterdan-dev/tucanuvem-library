@@ -1,0 +1,7 @@
+$TTL 120
+@  IN SOA ns.feira.test. equipe.feira.test. ( 1 3600 600 86400 90 )
+@  IN NS    ns.feira.test.
+ns IN A     127.0.0.1
+@  IN A     127.0.0.1
+livros IN CNAME feira.test.
+seis   IN AAAA  ::1

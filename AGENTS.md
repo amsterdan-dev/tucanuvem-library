@@ -6,7 +6,7 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 **Teste real de publicação** — use o [roteiro reversível do MyMeetings](#8-teste-reversível-do-mymeetings) para conferir R2, restauração e Vercel.
 
-**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A prioridade imediata são as três encomendas do professor, com temas a informar pelo autor.
+**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
 ## 1. Antes de escrever
 

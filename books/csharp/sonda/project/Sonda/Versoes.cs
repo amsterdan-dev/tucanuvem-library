@@ -1,0 +1,51 @@
+using System.Net;
+using System.Net.Http.Json;
+
+static class Versoes
+{
+    private record Visita(string Conexao, string Protocolo, string Pedido);
+
+    public static HttpClient Cliente(Version versao, bool renovar = false) =>
+        new(new SocketsHttpHandler
+        {
+            UseProxy = false,
+            SslOptions = Canal.Opcoes("feira"),
+            PooledConnectionLifetime = renovar ? TimeSpan.Zero : TimeSpan.FromMinutes(2)
+        })
+        {
+            BaseAddress = new Uri("https://feira:8443"),
+            DefaultRequestVersion = versao,
+            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+
+    private static async Task<Visita> Ver(HttpClient cliente, string rota = "/transporte")
+    {
+        using var r = await cliente.GetAsync(rota);
+        r.EnsureSuccessStatusCode();
+        var v = await r.Content.ReadFromJsonAsync<Visita>() ?? throw new InvalidDataException();
+        Console.WriteLine($"{v.Protocolo} conexão={v.Conexao} pedido={v.Pedido}");
+        return v;
+    }
+
+    public static async Task<int> Comparar()
+    {
+        using var um = Cliente(HttpVersion.Version11);
+        var a = await Ver(um);
+        var b = await Ver(um);
+        if (a.Protocolo != "HTTP/1.1" || a.Conexao != b.Conexao || a.Pedido == b.Pedido)
+            return 1;
+
+        using var novo = Cliente(HttpVersion.Version11, true);
+        if ((await Ver(novo)).Conexao == (await Ver(novo)).Conexao) return 1;
+
+        using var dois = Cliente(HttpVersion.Version20);
+        var anterior = await Ver(dois);
+        string rota = "/transporte?grupo=" + Guid.NewGuid();
+        var par = await Task.WhenAll(Ver(dois, rota), Ver(dois, rota));
+        if (par.Any(v => v.Protocolo != "HTTP/2" || v.Conexao != anterior.Conexao)
+            || par[0].Pedido == par[1].Pedido) return 1;
+        Console.WriteLine("HTTP/1.1 reutilizado e renovado, HTTP/2 com dois pedidos em voo");
+        return 0;
+    }
+}

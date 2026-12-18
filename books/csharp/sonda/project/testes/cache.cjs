@@ -1,0 +1,55 @@
+const { chromium } = require("playwright")
+const assert = require("node:assert/strict")
+const raiz = "http://feira:8080/mural/" + crypto.randomUUID()
+
+async function ler(perfil, headers = {}) {
+    const r = await fetch(raiz + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
+    return { status: r.status, tag: r.headers.get("etag"),
+        marca: r.headers.get("x-execucao"), texto: await r.text() }
+}
+
+async function prova() {
+    const browser = await chromium.launch()
+    try {
+        const aba = await browser.newPage()
+        await aba.goto("http://feira:8080/livros/42")
+        const [a, b, c] = await aba.evaluate(async url => {
+            const marcas = []
+            for (const cache of ["default", "default", "reload"]) {
+                const r = await fetch(url, { cache })
+                await r.text()
+                marcas.push(r.headers.get("x-execucao"))
+            }
+            return marcas
+        }, raiz + "/local")
+        assert.ok(a && c)
+        assert.equal(a, b)
+        assert.notEqual(b, c)
+        console.log("Chromium reutilizou a resposta privada")
+    } finally { await browser.close() }
+
+    const pt = await ler("publico")
+    assert.ok(pt.marca)
+    assert.equal((await ler("publico")).marca, pt.marca)
+    const en = await ler("publico", { "Accept-Language": "en" })
+    assert.notEqual(en.marca, pt.marca)
+    assert.notEqual(en.texto, pt.texto)
+    const inicial = await ler("validar")
+    assert.equal(inicial.status, 200)
+    assert.ok(inicial.tag)
+    const condicao = { "If-None-Match": inicial.tag }
+    const igual = await ler("validar", condicao)
+    assert.equal(igual.status, 304)
+    assert.equal(igual.texto, "")
+    assert.equal(igual.tag, inicial.tag)
+    assert.equal((await fetch(raiz, { method: "PUT" })).status, 204)
+    const mudou = await ler("validar", condicao)
+    assert.equal(mudou.status, 200)
+    assert.notEqual(mudou.tag, inicial.tag)
+    assert.match(mudou.texto, /revista/)
+    assert.equal((await ler("publico")).texto, pt.texto)
+    const novo = await ler("publico", { "Cache-Control": "no-cache" })
+    assert.equal(novo.texto, mudou.texto)
+    console.log("Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída")
+}
+prova().catch(e => { console.error(e); process.exitCode = 1 })

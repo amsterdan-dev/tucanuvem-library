@@ -211,7 +211,7 @@ Mantenha os dois repositórios privados. No bucket `margem-library`, mantenha `r
 
 ### Planejamento e escrita
 
-**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A prioridade imediata são as três encomendas do professor, com temas a informar pelo autor.
+**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Para C# e .NET consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
 ### Projetos de referência
 

@@ -1,0 +1,20 @@
+x-prova: &prova
+  build: ./dev
+  init: true
+  volumes:
+    - .:/work:ro
+    - ../pt-br:/pt-br:ro
+    - ensaio:/tmp
+  environment:
+    SONDA_CACHE: /tmp/.cache
+    DOTNET_PROCESSOR_COUNT: "2"
+services:
+  feira:
+    <<: *prova
+    command: python3 -u scripts/servidor.py
+  livro:
+    <<: *prova
+    depends_on: [feira]
+    command: python3 -u scripts/validar.py
+volumes:
+  ensaio:

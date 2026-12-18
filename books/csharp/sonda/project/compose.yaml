@@ -1,0 +1,23 @@
+name: sonda
+x-bancada: &bancada
+  build: ./dev
+  init: true
+  user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+  volumes:
+    - .:/work
+  environment:
+    NUGET_PACKAGES: /work/.cache/nuget
+    DOTNET_USE_POLLING_FILE_WATCHER: "1"
+services:
+  dev:
+    <<: *bancada
+  feira:
+    <<: *bancada
+    command: dotnet run --project Feira --no-launch-profile
+    ports:
+      - "127.0.0.1:${SONDA_PORT:-5182}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/livros/42"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
