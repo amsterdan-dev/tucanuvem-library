@@ -135,5 +135,14 @@
       "concorrência e",
       "paralelismo com C#"
     ]
+  },
+  "escala": {
+    "projeto": "Escala",
+    "fundo": "#17654A",
+    "linhas": [
+      "Transações, ACID",
+      "e concorrência com",
+      "PostgreSQL e C#"
+    ]
   }
 }

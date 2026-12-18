@@ -1,0 +1,7 @@
+.env
+.cache/
+bin/
+obj/
+etapas/
+core
+core.*

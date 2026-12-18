@@ -1,6 +1,6 @@
 # Direção das ilustrações
 
-As 16 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
+As 17 cenas desta edição foram geradas individualmente com a ferramenta integrada de geração de imagens, com fundo transparente. A composição tipográfica usa os [recortes preservados](arte/) e independe de uma nova geração. O desenho de uma reedição pode variar mesmo repetindo o pedido. O [modelo](README.md) fixa posição, escala, cor, texto e exportação.
 
 Para gerar um desenho, combine o trecho comum abaixo e a cena de um único projeto. Peça um recorte horizontal 3:2, como os arquivos de referência. O trecho comum registra literalmente o pedido inicial, que mencionava formato quadrado. A saída utilizada na coleção veio em 1536 × 1024. Confira sempre a composição real antes de aceitar.
 
@@ -71,3 +71,7 @@ A book fair information kiosk, a bookseller holding a book with a graphic but wo
 ## Radar
 
 An outdoor book fair, three separate colorful striped canvas market stalls arranged around a central plaza like a triangle. Books on each of the three stalls, two vendors and a shopper checking prices on a handheld phone, several bound bundles of books on a trolley.
+
+## Escala
+
+At the entrance to an outdoor neighborhood book fair, a welcoming teal arched gateway with little cream and saffron pennants, a waist-high turnstile and one small official attendance desk. Two adult volunteer attendants wearing matching red vests and lanyards stand on opposite sides of the gate looking at a printed shift roster with tiny colored square cells on a clipboard. Tidy stacks of books on a table. A large analogue wall clock on the gate without numbers. No writing or signage. Landscape layout 3:2.

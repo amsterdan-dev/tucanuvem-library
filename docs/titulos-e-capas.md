@@ -2,11 +2,11 @@
 
 [Guia para escrever](didatica.md) · [Modelo de capa](capas/README.md) · [Próximos volumes](colecao-dotnet.md)
 
-A biblioteca pública tem 16 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
+A biblioteca pública tem 17 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
 
 ## C# e .NET
 
-![As dezesseis capas da coleção, na mesma ordem da tabela](capas/colecao.webp)
+![As 17 capas publicadas, na mesma ordem da tabela](capas/colecao.webp)
 
 | Título do livro | Projeto | Situação para lembrar | Fundo e capa |
 | --- | --- | --- | --- |
@@ -26,8 +26,9 @@ A biblioteca pública tem 16 livros da Margem, todos com projetos próprios. As 
 | [Monólito modular com DDD em C#](../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | [Encontros](../books/csharp/mymeetings/project/README.md) | Admissão de participantes em uma reunião | [`#496570`](../books/csharp/mymeetings/pt-br/imagens/capa.webp) |
 | [Redes de computadores e HTTP para quem desenvolve APIs](../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | [Sonda](../books/csharp/sonda/project/README.md) | Do cartaz da feira à resposta HTTP | [`#423998`](../books/csharp/sonda/pt-br/imagens/capa.webp) |
 | [Processadores, concorrência e paralelismo com C#](../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | [Radar](../books/csharp/radar/project/README.md) | Consultas às livrarias e cálculo de pacotes | [`#AB3218`](../books/csharp/radar/pt-br/imagens/capa.webp) |
+| [Transações, ACID e concorrência com PostgreSQL e C#](../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | [Escala](../books/csharp/escala/project/README.md) | Dois plantonistas pedem para sair do mesmo portão | [`#17654A`](../books/csharp/escala/pt-br/imagens/capa.webp) |
 
-Circula abre a coleção. De Pauta até Ingressos ficam os onze volumes da primeira série. Balcão e Encontros são estudos de caso. Sonda e Radar pertencem à trilha de fundamentos. Os [nomes que já têm destino](colecao-dotnet.md) ficam reservados mesmo antes de haver pasta ou capa.
+Circula abre a coleção. De Pauta até Ingressos ficam os onze volumes da primeira série. Balcão e Encontros são estudos de caso. Sonda, Radar e Escala pertencem à trilha de fundamentos. Os [nomes que já têm destino](colecao-dotnet.md) ficam reservados mesmo antes de haver pasta ou capa.
 
 ### Como chegamos aos dois títulos dos estudos de caso
 
@@ -56,7 +57,7 @@ Faça uma lista curta de substantivos do domínio, em geral uma palavra. Pode se
 
 Diga em voz alta “hoje vamos construir o …” ou “hoje vamos trabalhar na …”. Se o nome servir para qualquer outro domínio, busque um objeto mais específico. “ApiTeste” não diz o que pode dar errado. Em “Expedição”, uma caixa com duas etiquetas já sugere a pergunta que abre a aula.
 
-Verifique colisões ignorando caixa e acentos. Procure também palavras próximas e futuros projetos na [fila editorial](colecao-dotnet.md). Escala está reservada para a feira. Virada, Cofre, Esteira, Conector, Condomínio, Viagem, Central, Placar, Acervo, Galeria, Frota, Razão e Legado já têm temas aprovados. Atualize a fila junto com qualquer mudança nessa reserva.
+Verifique colisões ignorando caixa e acentos. Procure também palavras próximas e futuros projetos na [fila editorial](colecao-dotnet.md). Escala identifica o plantão da feira. Virada, Cofre, Esteira, Conector, Condomínio, Viagem, Central, Placar, Acervo, Galeria, Frota, Razão e Legado já têm temas aprovados. Atualize a fila junto com qualquer mudança nessa reserva.
 
 ### 4. Registre a decisão sem perder o histórico
 

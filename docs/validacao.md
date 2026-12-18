@@ -21,6 +21,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
 | [Sonda](../books/csharp/sonda/project/README.md) | Serviço `livro` de `compose.editorial.yaml` e origem `feira` em outro contêiner. Reconstrói os 15 capítulos e testa DNS, TCP, UDP, TLS, HTTP/1.1 e HTTP/2, proxy, cache, CORS, medições e três incidentes no Chromium. O guia traz ensaios complementares de falha e recuperação e de HTTP/3 com Caddy. |
 | [Radar](../books/csharp/radar/project/README.md) | Serviço `dev` do Compose e `scripts/validar.sh`. Reconstrói as 15 etapas com o SDK .NET. Testa consultas HTTP no loopback, falhas e recuperação, divisão do cálculo, cancelamento, concorrência, ThreadPool, canais e admissão por escola. As medições de cota e tempo ficam no ensaio manual. |
+| [Escala](../books/csharp/escala/project/README.md) | Serviço `livro` em `compose.editorial.yaml` com PostgreSQL descartável. Reconstrói 01 a 15, testa restrições, isolamento, versões, travas, impasses, savepoints, repetição, persistência e dois servidores HTTP. Em `project/`, `bash scripts/ensaio.sh` complementa a prova com reinício real e duas imagens de execução na etapa recuperada. |
 | Almoxarifado | Reconstrução com PostgreSQL, transações, disputas, migrations e snapshot. |
 | Expedição, Arquivo, Tarifa, Cotador, Oficina e Reembolsos | `scripts/validar.sh` no ambiente do próprio projeto, etapas e verificações específicas. Os testes vermelhos de TDD têm resultado previsto. |
 | Avisos, Vitrine e Ingressos | Banco ou broker do ensaio, cache quando aplicável, perfil de leitura do Ingressos, reconstrução e casos de falha. |
@@ -67,6 +68,12 @@ bash .github/validar-livro.sh "$livro"
 ```
 
 Inclua a receita e o registro no diff do livro. Não regenere registros na CI para fazer passar uma prova vermelha.
+
+## Escala · conclusão local de 18 de dezembro de 2026
+
+A reconstrução com `bash .github/validar-livro.sh escala` testa os capítulos 01 a 15 em Docker. Os 28 arquivos coincidiram com a referência. `bash scripts/ensaio.sh` extraiu todas as etapas e executou a última com PostgreSQL novo, reinício real e dois balcões em contêineres separados. A auditoria após os reenvios encontrou duas decisões, uma pessoa ativa e um recibo. Na cópia com o defeito proposital, uma recusa devolvida como HTTP 200 fez o teste parar com 41. Consulte o [guia do projeto](../books/csharp/escala/project/README.md) para reproduzir os ensaios e entender os limites.
+
+Com o leitor fixado em `82fb87d`, Node.js 26 e `TEST_R2` desligado, a cópia autorizada só para prévia passou nos 11 testes de `npm run check`. Foram conferidas 17 edições, 285 páginas, 700 links internos e 70 recursos. O Chromium abriu as 15 aulas em 390 e 1366 pixels e comparou os 160 blocos com os originais. A capa de Escala usa `#17654A` com contraste de 6,42 para 1. O compositor reproduziu as 17 capas. Enquanto a ficha era um rascunho, o índice dos outros 16 títulos manteve o mesmo SHA-256. A edição liberada para distribuição inclui o Escala como 17º livro.
 
 ## Abertura da biblioteca em 18 de dezembro de 2026
 

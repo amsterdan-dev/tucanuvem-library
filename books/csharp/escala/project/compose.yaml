@@ -1,0 +1,53 @@
+name: escala
+services:
+  db:
+    image: postgres:18.7-alpine
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_DB: feira
+      ESCALA_CHAVE: ${ESCALA_CHAVE:?prepare o arquivo .env}
+    volumes:
+      - dados:/var/lib/postgresql
+      - ./db/inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "plantao", "-d", "feira"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+  dev:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    working_dir: /work
+    volumes:
+      - .:/work
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOME: /tmp
+      NUGET_PACKAGES: /work/.cache/nuget
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      ESCALA_CHAVE: ${ESCALA_CHAVE:?prepare o arquivo .env}
+  api-a: &api
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BALCAO: A
+      ESCALA_CHAVE: ${ESCALA_CHAVE:?prepare o arquivo .env}
+  api-b:
+    <<: *api
+    environment:
+      BALCAO: B
+      ESCALA_CHAVE: ${ESCALA_CHAVE:?prepare o arquivo .env}
+volumes:
+  dados:

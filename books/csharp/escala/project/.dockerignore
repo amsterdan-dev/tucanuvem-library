@@ -1,0 +1,7 @@
+*
+!Escala/
+!Escala/**
+!db/
+!db/**
+Escala/bin/
+Escala/obj/

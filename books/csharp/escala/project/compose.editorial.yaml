@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        if [ ! -s /chaves/papel ]; then cat /proc/sys/kernel/random/uuid > /chaves/papel; fi
+        export ESCALA_CHAVE="$(cat /chaves/papel)"
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_DB: feira
+    volumes:
+      - chaves:/chaves
+      - dados:/var/lib/postgresql
+      - ./db/inicio.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "plantao", "-d", "feira"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+  livro:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    init: true
+    user: "1000:1000"
+    working_dir: /work
+    command: ["bash", "scripts/validar.sh"]
+    volumes:
+      - .:/work:ro
+      - ../pt-br:/pt-br:ro
+      - chaves:/chaves:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOME: /tmp
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_PROCESSOR_COUNT: "2"
+volumes:
+  dados:
+  chaves:

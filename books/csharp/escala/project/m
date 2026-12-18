@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+acao=${1:-help}
+if (( $# )); then shift; fi
+dev() { exec docker compose run --rm -T dev "$@"; }
+escala() { dev dotnet run --project Escala -c Release -- "$@"; }
+
+case "$acao" in
+  help) echo "init | up | sql | acesso | inscricao | saida | janelas | cobertura | repetir | turno | relatorio | editar | fila | troca | lote | retorno | memoria | reiniciar | prova | balcoes | dotnet | shell | down" ;;
+  prova) escala prova "$@" ;;
+  balcoes) exec docker compose up -d --build api-a api-b ;;
+  memoria) escala memoria "$@" ;;
+  reiniciar) docker compose restart db; exec docker compose up -d --wait db ;;
+  retorno) escala retorno "$@" ;;
+  lote) escala lote "$@" ;;
+  troca) escala troca "$@" ;;
+  fila) escala fila "$@" ;;
+  editar) escala editar "$@" ;;
+  relatorio) escala relatorio "$@" ;;
+  turno) escala turno "$@" ;;
+  repetir) escala repetir "$@" ;;
+  cobertura) escala cobertura "$@" ;;
+  janelas) escala janelas "$@" ;;
+  saida) escala saida "$@" ;;
+  inscricao) escala inscricao "$@" ;;
+  init) (set -C; umask 077; docker run --rm --network none postgres:18.7-alpine sh -ec 'printf "ESCALA_CHAVE=%s\n" "$(cat /proc/sys/kernel/random/uuid)"' > .env) ;;
+  up) exec docker compose up -d --wait db ;;
+  sql) exec docker compose exec -T db sh -ec 'export PGPASSWORD="$ESCALA_CHAVE"; exec psql -X -h 127.0.0.1 -U plantao -d feira -v ON_ERROR_STOP=1 "$@"' sh "$@" ;;
+  acesso) escala acesso "$@" ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) exec docker compose run --rm dev bash "$@" ;;
+  down) exec docker compose down ;;
+  *) echo "Use ./m help" >&2; exit 2 ;;
+esac
