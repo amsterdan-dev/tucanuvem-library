@@ -250,4 +250,10 @@ Troque o deslocamento por zero em uma cópia. Rode os casos de calendário e dep
 
 **Resposta comentada.** Os horários que cercam a meia-noite do pátio agora podem cair na mesma data UTC. Os exemplos que só recebem duração continuam verdes. Restaure o deslocamento e confirme os 27 casos. A operação a usar com recibos datados é `Between`.
 
+## Uma tolerância ou duas?
+
+O carro entra às 23h45 e sai às 00h05. Compare descontar dez minutos uma vez na entrada com começar outra tolerância à meia-noite.
+
+**Resposta comentada.** Descontando uma vez, há cinco minutos pagos de cada lado da meia-noite. Cada trecho abre uma primeira faixa de R$ 6,00. Se você der outra tolerância, a segunda faixa some. É por isso que a ordem entre aplicar a tolerância e dividir as datas faz parte do contrato.
+
 **A seguir** · [Um segundo que custa seis reais](08%20-%20Um%20segundo%20que%20custa%20seis%20reais.md)

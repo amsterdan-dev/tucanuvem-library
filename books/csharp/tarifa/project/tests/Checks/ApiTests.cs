@@ -34,6 +34,8 @@ public class ApiTests
     [InlineData(101, true, 1200, "P|012,00")]
     [InlineData(101, false, 1600, "P|016,00")]
     [InlineData(1440, true, 2800, "P|028,00")]
+    [InlineData(44640, false, 51200, "P|512,00")]
+    [InlineData(44640, true, 50800, "P|508,00")]
     [InlineData(41, true, 650, "P|006,50")]
     [InlineData(10, true, 0, "L|ISENTO ")]
     [InlineData(41, false, 850, "P|008,50")]

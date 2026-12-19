@@ -1,11 +1,14 @@
 # TDD e refatoração em C#
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Dez minutos de tolerância. Lia entrou às oito e tentou sair às oito e dez. A cancela cobrou seis reais. Qual é o primeiro teste que você escreveria?
+Vamos construir o **Tarifa**, o programa que calcula quanto cada motorista deve pagar ao deixar um estacionamento. A placa promete dez minutos de tolerância. Lia entrou às oito em ponto e tentou sair às oito e dez. A cancela cobrou seis reais.
 
-Vamos construir o **Tarifa**, um simulador de preços para a guarita de um estacionamento. A cada conversa com o caixa, uma regra que parecia óbvia ganha uma fronteira nova. Você vai guardar a falha que revelou a diferença, experimentar uma implementação pequena e decidir o que vale refatorar. No fim do turno, uma mudança chega sem roteiro.
+Nando, o atendente, quer resolver o problema sem oferecer estacionamento grátis a quem ficou a manhã inteira. Que dois horários de saída você mostraria a ele para conferir a correção?
+
+Vamos transformar cada exemplo em uma verificação que o computador consegue repetir. Primeiro veremos o preço errado. Depois mudaremos o cálculo e usaremos os exemplos anteriores para reorganizar o código com segurança. A cada conversa com Nando, você vai decidir qual exemplo ainda falta.
 
 ## Antes de entrar
 

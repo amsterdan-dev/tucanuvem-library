@@ -160,6 +160,16 @@ public readonly record struct Amount(int Cents)
 
 Aplique a mudança de nomes e rode os 47 casos. A constante do teto e a do desconto hoje valem 1.600. Imagine que a cafeteria mantenha o acordo enquanto o estacionamento aumenta a diária. Dar nomes diferentes às duas decisões evita que mudem juntas por acidente.
 
+## Trinta e um dias cabem em quantas datas?
+
+O teste do capítulo 7 começa e termina à meia-noite. Agora o relógio do visor marca meio-dia e a entrada aconteceu exatamente 744 horas antes. Desenhe só o primeiro dia, um dia intermediário e o último. Quantos tetos você cobraria? Aplique o vale uma vez ao recibo inteiro.
+
+**Pista opcional.** Reduza a permanência a 24 horas de meio-dia a meio-dia. Quantas datas do pátio receberam minutos pagos?
+
+![Do meio-dia à meia-noite há uma parcela, depois trinta datas completas e mais uma parcela até o meio-dia, totalizando 32 tetos.](imagens/datas.png)
+
+**Conferência.** A duração máxima continua sendo 31 vezes 24 horas. Do meio-dia do primeiro dia à meia-noite, mesmo retirando a tolerância, há tempo para o teto. Seguem trinta datas completas e mais uma manhã até o meio-dia. São 32 parcelas de R$ 16,00, ou R$ 512,00. Com o vale, R$ 508,00. O teste iniciado à meia-noite continua correto com 31 parcelas. O limite controla a duração da permanência. O cálculo corta a estadia pelas datas do pátio.
+
 **Em `tests/Checks/ApiTests.cs`, substitua**
 
 ```csharp
@@ -177,6 +187,8 @@ Aplique a mudança de nomes e rode os 47 casos. A constante do teto e a do desco
     [InlineData(101, true, 1200, "P|012,00")]
     [InlineData(101, false, 1600, "P|016,00")]
     [InlineData(1440, true, 2800, "P|028,00")]
+    [InlineData(44640, false, 51200, "P|512,00")]
+    [InlineData(44640, true, 50800, "P|508,00")]
     [InlineData(41, true, 650, "P|006,50")]
     [InlineData(10, true, 0, "L|ISENTO ")]
 ```
@@ -189,7 +201,7 @@ Aplique a mudança de nomes e rode os 47 casos. A constante do teto e a do desco
 ./m test
 ```
 
-Fechamos com 50 casos. O visor compara o pedido com e sem vale no mesmo horário e confirma a impressão da permanência de 24 horas. Os novos exemplos de integração já entram verdes porque a regra foi implementada no valor compartilhado.
+Fechamos com 52 casos. O visor compara o pedido com e sem vale no mesmo horário e confirma a impressão da permanência de 24 horas. Os novos exemplos de integração já entram verdes porque a regra foi implementada no valor compartilhado.
 
 ## Da bancada à imagem de execução
 
@@ -269,8 +281,12 @@ quote() {
 quote "$(date -u -d '1 minute ago' +%FT%TZ)" |
     jq -e '.cents == 0 and .line == "L|ISENTO "'
 quote "$(date -u -d '36 hours ago' +%FT%TZ)" |
-    jq -e '.cents as $c | ([2800,3400,3650,3900,4150,4400] | index($c)) != null
-           and (.line | startswith("P|"))'
+    jq -e '{
+        "2800":"P|028,00", "3400":"P|034,00", "3650":"P|036,50",
+        "3900":"P|039,00", "4150":"P|041,50", "4400":"P|044,00"
+    } as $receipt |
+    (.cents | type) == "number" and (.line | type) == "string" and
+    .line == $receipt[.cents | tostring]'
 
 code=$(curl -sS --max-time 5 -H "Content-Type: application/json" \
     -o /tmp/problem -w '%{http_code}' -d '{}' "$base/saidas")
@@ -280,6 +296,10 @@ echo "Imagem verificada pela rede."
 ```
 
 O relógio agora é real. Um minuto cabe na tolerância. Em 36 horas há tempo pago para atingir pelo menos dois tetos e, conforme a hora inicial, ocupar parte de uma terceira data. Se houver três datas, a central é completa e as duas pontas juntas têm quase doze horas pagas. Pelo menos uma ponta atinge o teto. Partimos de 3.200 menos 400 e admitimos ainda uma parcela de 600, 850, 1.100, 1.350 ou 1.600. A tabela exata com horário fixo permanece na suíte. Esta prova depende apenas de os dois containers usarem o mesmo relógio e de os pedidos terminarem em poucos segundos. Usamos `jq -e` para transformar uma comparação falsa em erro do processo.
+
+O atendente poderia ver 3.650 centavos na tela e imprimir `P|034,00`. O valor está na lista permitida e a impressão começa com `P|`. Ainda assim o recibo está errado. A tabela exige o par completo e associa 3.650 a `P|036,50`. Para experimentar, troque só essa combinação num exemplo de mesa. No teste de rede a hora real pode escolher outro par.
+
+**Experimento no cálculo.** Limite temporariamente a soma em `Between` a `31 * DailyCap` usando `Math.Min`. Compare `WindowTests` e `ApiTests`. O início à meia-noite ainda passa. A estadia de meio-dia a meio-dia denuncia a perda de uma parcela. Restaure a soma e rode o conjunto inteiro.
 
 ```bash
 # Máquina

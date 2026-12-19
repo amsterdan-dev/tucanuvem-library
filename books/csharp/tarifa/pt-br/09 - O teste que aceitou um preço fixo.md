@@ -330,4 +330,10 @@ Substitua temporariamente o registro de teste por um relógio fixado um dia depo
 
 **Resposta comentada.** A saída de 41 minutos atravessa outra data e já não custa 850. A entrada que estava um minuto no futuro se torna válida. Os testes que chamam `Meter` com instantes explícitos continuam verdes. Restaure o meio-dia original e confirme a suíte antes de prosseguir.
 
+## Um teste passa pelo caminho errado
+
+A resposta trouxe 850 centavos. Escolha uma segunda duração que demonstre se o serviço usou a hora de entrada ou simplesmente devolveu o mesmo preço para todo mundo.
+
+**Resposta comentada.** Fixe o relógio e peça 40 e 41 minutos. A primeira saída ainda custa 600 e a outra custa 850. Mudar o horário do servidor junto com o horário de entrada pode conservar a duração e esconder um valor fixo.
+
 **A seguir** · [Dois caminhos para uma cortesia](10%20-%20Dois%20caminhos%20para%20uma%20cortesia.md)

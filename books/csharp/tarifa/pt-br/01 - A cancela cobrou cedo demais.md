@@ -302,4 +302,10 @@ Rode `./m only Ausente` e confira `echo $?` logo em seguida. Depois tente escrev
 
 **Resposta comentada.** O filtro sem correspondência terminou com código 8 na bancada. O caso conhecido comprova o preço de dez minutos exatos. A próxima pergunta custa dinheiro. Qual permanência curta exige um resultado diferente de zero?
 
+## A prova que falta no caixa
+
+O programa agora devolve zero para a permanência de Lia. Como você convenceria Nando de que o caixa ainda sabe cobrar?
+
+**Resposta comentada.** Repita a entrada das oito e avance a saída um instante além das oito e dez. Se o resultado continuar zero, o primeiro exemplo passou porque o programa devolve sempre o mesmo valor. Você encontrou a próxima pergunta. Deixe a correção para o ciclo seguinte.
+
 **A seguir** · [O primeiro instante pago](02%20-%20O%20primeiro%20instante%20pago.md)

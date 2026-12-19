@@ -4,7 +4,18 @@ Um motorista deixou o carro pela manhã e voltou no fim do expediente. O program
 
 ## Vermelho · Ache o exemplo que realmente distingue as regras
 
+Desenhe duas colunas. Na primeira, some as frações sem parar. Na segunda, pare de somar ao chegar a R$ 16,00. Preencha as linhas de 100, 101, 120 e 121 minutos antes de ler os resultados. Qual é a primeira linha em que as colunas divergem?
+
 A primeira faixa custa 600. Depois de quatro frações extras de 250 chegamos a 1.600. O quarto adicional começa logo depois dos cem minutos totais. Então 101 minutos já chegam ao teto. Sem teto a fórmula também cobraria 1.600. Precisamos da quinta fração para denunciar o erro.
+
+| Minutos | Sem limite | Com limite |
+| ---: | ---: | ---: |
+| 100 | R$ 13,50 | R$ 13,50 |
+| 101 | R$ 16,00 | R$ 16,00 |
+| 120 | R$ 16,00 | R$ 16,00 |
+| 121 | R$ 18,50 | R$ 16,00 |
+
+Se a unidade de entrada for menor que um minuto, a diferença já existe no primeiro instante depois dos 120 minutos. A tabela trabalha com minutos inteiros para tornar a escolha visível.
 
 **Em `tests/Checks/MeterTests.cs`, substitua**
 

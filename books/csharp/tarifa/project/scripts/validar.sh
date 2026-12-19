@@ -87,6 +87,6 @@ verify 12r 45 1 'VoucherTests.AplicaUmaCortesia' 'Expected: 1200'
 verify 12g 45 0
 verify 12b 47 1 'VoucherTests.AplicaUmaCortesia' 'Expected: 2800'
 verify 12h 47 0
-verify 12f 50 0
-verify 12p 50 0
+verify 12f 52 0
+verify 12p 52 0
 echo "Todas as etapas conferidas."

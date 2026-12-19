@@ -81,4 +81,10 @@ fail ApiTests AceitaCortesia 'L|ISENTO '
 cd "$temp/12p"
 sed -i 's/Cents >= DoubleVoucherAt/Cents > DoubleVoucherAt/' "$s"
 fail VoucherTests AplicaUmaCortesia 'Expected: 1200'
+# Uma diária por intervalo de 24 horas perderia uma data nas duas pontas.
+cp ../12f/src/Tarifa/Meter.cs "$s"
+sed -i 's/return new(segments.Sum(DayPrice));/return new(Math.Min(31 * DailyCap, segments.Sum(DayPrice)));/' "$s"
+pass WindowTests 3
+fail ApiTests AceitaCortesia 'Expected: 51200'
+
 echo 'Exercícios verificados'

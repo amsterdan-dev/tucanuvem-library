@@ -279,4 +279,10 @@ Retire apenas o branco final da linha gratuita na implementação antiga. Rode `
 
 **Resposta comentada.** O primeiro aponta o formato do zero. O segundo expõe a mudança que chegaria ao cliente com uma cortesia gratuita. Nenhum deles certifica a impressão em hardware real. Restaure o espaço e confirme os 44 testes antes do desafio.
 
+## O espaço que o olho não encontra
+
+Se a impressora exigir uma posição em branco no fim da linha de isenção, comparar as duas linhas depois de chamar `Trim` protegerá o contrato?
+
+**Resposta comentada.** A normalização apaga exatamente a diferença que precisa ser observada. Compare a cadeia inteira. Quando o diagnóstico visual for ambíguo, confira o comprimento e o último caractere. Só remova o espaço depois de negociar e testar uma mudança de formato com o consumidor.
+
 **A seguir** · [A última mudança do turno](12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md)

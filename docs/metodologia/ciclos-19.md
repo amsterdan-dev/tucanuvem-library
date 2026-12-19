@@ -11,8 +11,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | 3 | [Pauta](../../books/csharp/pauta/project/README.md) | END | [`84f3c42`](https://github.com/caranguejo-mg/margem-library/actions/runs/50507025233) · [No leitor](https://margem-livros.vercel.app/livros/apis-rest-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
 | 4 | [Almoxarifado](../../books/csharp/almoxarifado/project/README.md) | END | [`cef919c`](https://github.com/caranguejo-mg/margem-library/actions/runs/50507844401) · [No leitor](https://margem-livros.vercel.app/livros/ef-core-e-postgresql-1-edicao-2026-12-17/pt-br/sumario) |
 | 5 | [Expedição](../../books/csharp/expedicao/project/README.md) | END | [`79b0406`](https://github.com/caranguejo-mg/margem-library/actions/runs/50508857976) · [No leitor](https://margem-livros.vercel.app/livros/testes-de-apis-em-net-1-edicao-2026-12-17/pt-br/sumario) |
-| 6 | [Arquivo](../../books/csharp/arquivo/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 7 | [Tarifa](../../books/csharp/tarifa/project/README.md) | START | Na fila |
+| 6 | [Arquivo](../../books/csharp/arquivo/project/README.md) | END | [`a2c8f45`](https://github.com/caranguejo-mg/margem-library/actions/runs/50509591277) · [No leitor](https://margem-livros.vercel.app/livros/identidade-e-autorizacao-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
+| 7 | [Tarifa](../../books/csharp/tarifa/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 | 8 | [Cotador](../../books/csharp/cotador/project/README.md) | START | Na fila |
 | 9 | [Oficina](../../books/csharp/oficina/project/README.md) | START | Na fila |
 | 10 | [Avisos](../../books/csharp/avisos/project/README.md) | START | Na fila |
@@ -34,3 +34,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 - **Almoxarifado.** Contar uma retirada e ler o saldo zero ainda admitia atribuir o comprovante a quem perdeu. O ensaio de disputa liga a operação vencedora à saída registrada. Na paginação, o cliente compara uma página cheia sem continuação e a mesma página depois de uma terceira saída.
 - **Expedição.** O teste de perda contava etiquetas sem comparar o número da resposta com a primeira confirmação. A suíte agora detecta a troca do número sem duplicação. Os clientes HTTP e Chromium voltam aos 501 g após a recusa de 502 g.
 - **Arquivo.** Uma edição posterior podia ocultar o estado de uma recusa anterior. A revisão confere título, convidado e versão entre as operações. Os testes do painel verificam métodos e cabeçalhos e a prova de registro distingue os dois marcadores fictícios.
+- **Tarifa.** A duração de 744 horas pode atravessar 32 datas com tempo pago. Os novos testes com e sem vale distinguem esse caso da entrada à meia-noite. O ensaio de rede agora associa cada valor possível à linha impressa inteira.

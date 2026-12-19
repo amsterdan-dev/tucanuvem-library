@@ -140,4 +140,10 @@ Suponha que alguém decida apagar o exemplo de quarenta minutos porque já temos
 
 **Resposta comentada.** Quarenta minutos totais deixam exatamente trinta pagos. A condição exclusiva pula a primeira faixa e cobra 850. O caso de quarenta e um continua verde. Restaure a comparação. Ao avaliar se um exemplo é redundante, tente encontrar um defeito que só ele consegue mostrar.
 
+## O minuto que esconde a diferença
+
+A equipe está em dúvida entre cobrar blocos iniciados e blocos completos. Consultar o preço exatamente aos sessenta minutos resolve?
+
+**Resposta comentada.** Depois da tolerância e da primeira meia hora, sobram vinte minutos. As duas fórmulas contam um bloco. Aos 41 minutos sobrou apenas um minuto pago além da primeira faixa. Um cálculo já acrescentou a fração e o outro ainda não. Mantenha também o caso exato para impedir que um bloco inteiro conte como dois.
+
 **A seguir** · [O terceiro degrau](04%20-%20O%20terceiro%20degrau.md)
