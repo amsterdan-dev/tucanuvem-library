@@ -1,0 +1,8 @@
+flowchart TD
+    A["Escrita pelo selo"] --> B["Teste em parte do balcão"]
+    B -->|Falhou| C["Ler selo de hoje"]
+    C -->|Corrigir| B
+    B -->|Conferiu| D["Escrever estado e derivar selo"]
+    D -->|Prazo de volta| E["Ainda se lê selo"]
+    E -->|Encerrar| F["Retirar selo"]
+    F --> G["Só versões compatíveis"]

@@ -635,6 +635,46 @@
       }
     }
   },
+  "books/csharp/legado/pt-br": {
+    "projeto": "Legado",
+    "paginas": 17,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "tucanuvem.vercel.app",
+      "www.informit.com",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Garça-branca",
+        "sha256": "a86900d46863d374f255a681742d59b6128d5c2c58eeb81d54d22525c87b174e"
+      },
+      "imagens/mapa.png": {
+        "origem": "project/diagramas/mapa.mmd",
+        "sha256": "33ecd3c2685b8eccab0c0a87e8067fa01684ecdda82755a56e0a35f0e6cfb271"
+      },
+      "imagens/ponte.png": {
+        "origem": "project/diagramas/ponte.mmd",
+        "sha256": "ccf0da69650b7a7d86ce6fcc5c3be01febf438094ef6fb644466834e8095a4db"
+      },
+      "imagens/sombra.png": {
+        "origem": "project/diagramas/sombra.mmd",
+        "sha256": "75b13822354a51bc27a47dfe79e1b7db853913bf5ebed05164639b2beb137c4b"
+      },
+      "imagens/volta.png": {
+        "origem": "project/diagramas/volta.mmd",
+        "sha256": "996e237276f5ddef160102de8d543b4ca87e3681154f5018241696ca8410dd62"
+      },
+      "arquivos/legado.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "c9da51fa591b93870c7df0afff58e931ea82929a8b2a011aabf03c3051734e35"
+      }
+    }
+  },
   "books/csharp/mymeetings/pt-br": {
     "projeto": "Encontros",
     "paginas": 27,

@@ -214,3 +214,9 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Capivara](../../books/csharp/razao/pt-br/imagens/capa.webp) · Azul da lagoa. Uma capivara nada em direção a uma flor entre folhas flutuantes.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Legado
+
+[Garça-branca](../../books/csharp/legado/pt-br/imagens/capa.webp) · Verde do brejo. Uma garça-branca abre a asa para pousar em uma estaca entre taboas.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

@@ -2,7 +2,7 @@
 
 Em 19/12/2026 conferimos o acervo local a partir da revisão `2197167`. A [escolha do nome e a consulta ao INPI](marca.md) têm registro próprio. O [manual editorial](../../EDITORIAL.md) rege o texto. O [cadastro](../titulos-e-capas.md) preserva o título, o projeto, a espécie, a cor e o caminho de cada obra.
 
-**Escopo.** São 31 edições públicas, 501 páginas Markdown contando os sumários, 140 imagens e 58 anexos. O [inventário por edição](inventario.json) registra a contagem de páginas, os domínios encontrados nos links Markdown diretos fora de blocos de código e a origem e o SHA-256 de cada um dos 198 recursos. O arquivo pessoal de obras de terceiros permanece fora do site. Esta conferência identifica materiais, créditos e mudanças. Ela não detecta toda semelhança textual, não pesquisa bases de plágio e não prova a titularidade de uma obra.
+**Escopo.** São 32 edições públicas, 518 páginas Markdown contando os sumários, 145 imagens e 59 anexos. O [inventário por edição](inventario.json) registra a contagem de páginas, os domínios encontrados nos links Markdown diretos fora de blocos de código e a origem e o SHA-256 de cada um dos 204 recursos. O arquivo pessoal de obras de terceiros permanece fora do site. Esta conferência identifica materiais, créditos e mudanças. Ela não detecta toda semelhança textual, não pesquisa bases de plágio e não prova a titularidade de uma obra.
 
 ## O que foi conferido em cada livro
 
@@ -41,12 +41,13 @@ A assinatura **Tucanuvem** identifica a edição e reúne as informações de pr
 | Galeria | 15 | Pavão com as penas abertas em leque | 4 diagramas e 1 pacote |
 | Frota | 15 | Elefante com a tromba erguida na savana | 4 diagramas e 1 pacote |
 | Razão | 16 | Capivara junto à flor na lagoa | 4 diagramas e 1 pacote |
+| Legado | 17 | Garça-branca pousando na estaca | 4 diagramas e 1 pacote |
 
 No [painel das capas](../capas/colecao.webp) não identifiquei assinatura, logotipo ou personagem famoso evidente. Preservei as artes. Não houve busca reversa exaustiva. O [histórico das ilustrações](../capas/ilustracoes.md) registra a referência visual das primeiras capas e separa dela a nova orientação. Descreva o animal, o gesto, a luz, a paleta e o enquadramento. Se a imagem lembrar uma cena identificável de outra obra, faça uma composição diferente e reveja antes de publicar.
 
 ## De onde vêm os arquivos
 
-- **Diagramas.** Os 92 PNGs da coleção têm fonte Mermaid identificada em `project/diagramas/` ou `project/docs/diagramas/`. Um nome de arquivo coincidente indica onde revisar. Confira também o significado do desenho e a origem da composição ao trocar uma figura.
+- **Diagramas.** Os 96 PNGs da coleção têm fonte Mermaid identificada em `project/diagramas/` ou `project/docs/diagramas/`. Um nome de arquivo coincidente indica onde revisar. Confira também o significado do desenho e a origem da composição ao trocar uma figura.
 - **Balcão.** O estudo usa [eShopOnWeb, revisão 4306a45](https://github.com/MicrosoftLearning/eShopOnWeb/tree/4306a451e8e376ab4c11bb68ceb894f55b3947f8), da .NET Foundation e colaboradores. As imagens do catálogo de demonstração acompanham o exercício. Preserve a [licença de origem](../../books/csharp/eshop-on-web/project/LICENSE) e os créditos. Não separe imagens de produtos para uma campanha comercial sem conferir os direitos correspondentes.
 - **Encontros.** A referência é [Modular Monolith with DDD, revisão 91c8ef2](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8), de Kamil Grzybek. A [lista das 17 figuras](encontros.json) distingue 13 imagens idênticas aos arquivos Git da revisão e quatro adaptações de C4. As legendas identificam a origem. Consulte a [licença](../../books/csharp/mymeetings/project/LICENSE) e confira eventuais avisos do arquivo individual.
 - **Downloads.** Cada sumário dos dois estudos reproduz o aviso correspondente e os 43 pacotes trazem `AVISO-MIT.txt` na raiz. O texto identifica o projeto, a revisão, a atribuição e a licença. A [MIT](https://opensource.org/license/mit) exige preservar os avisos nas cópias e partes substanciais. Isso não atribui automaticamente MIT ao livro, à capa ou a todas as dependências. Nos pacotes de Pátio e Travessa também foi atualizada a assinatura do README. Os arquivos dos exercícios foram preservados.
@@ -74,7 +75,7 @@ O `diff` retorna 1 quando há diferenças. Confira a proposta linha a linha ante
 Amsterdan Vasconcelos autorizou o lançamento e informou que não conhece outros materiais de terceiros incorporados além dos identificados. A assinatura editorial pública permanece Tucanuvem. A identificação e o contato ficam no [expediente](https://tucanuvem.vercel.app/creditos#contato).
 
 - O texto original pode ser redistribuído com atribuição para fins não comerciais e sem compartilhamento de adaptações conforme a [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Não inclua ilustrações, capas ou contribuições de terceiros nessa autorização.
-- O [aviso MIT do código](codigo-mit.txt) acompanha os 31 projetos e seus 58 downloads. Dentro de cada projeto, use `LICENSE-CODE.txt`. Os dois estudos conservam os dois avisos em `AVISO-MIT.txt` nos pacotes. Os outros cinco downloads contêm `LICENSE-CODE.txt`. Ao reproduzir exemplos, inclua o aviso.
+- O [aviso MIT do código](codigo-mit.txt) acompanha os 32 projetos e seus 59 downloads. Dentro de cada projeto, use `LICENSE-CODE.txt`. Os dois estudos conservam os dois avisos em `AVISO-MIT.txt` nos pacotes. Os outros cinco downloads contêm `LICENSE-CODE.txt`. Ao reproduzir exemplos, inclua o aviso.
 - As capas e ilustrações próprias têm direitos reservados. Materiais de terceiros mantêm seus avisos e licenças. Para uma exceção, registre a origem e adapte o expediente e a conferência antes de abrir a obra.
 
 ## Manutenção e novas contribuições

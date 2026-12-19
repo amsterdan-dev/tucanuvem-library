@@ -1,0 +1,8 @@
+flowchart TD
+    A["Turno"] -->|selo| B["Antes de gravar"]
+    B --> C{"Código conhecido?"}
+    C -->|Sim| D["Derivar estado"]
+    C -->|Não| E["Estado nulo"]
+    D --> F[("Uma linha")]
+    E --> F
+    G["Lotes antigos"] --> B

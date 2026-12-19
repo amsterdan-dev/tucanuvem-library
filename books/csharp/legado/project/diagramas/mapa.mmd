@@ -1,0 +1,5 @@
+flowchart TD
+    A["Tela do balcão"] -->|consulta| B["API herdada"]
+    B -->|lê selo| D[("Fichas")]
+    C["Programa do turno"] -->|grava selo| D
+    B -->|SIM ou NAO| A

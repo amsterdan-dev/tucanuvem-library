@@ -55,6 +55,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [GraphQL com ASP.NET Core](../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | [Galeria](../books/csharp/galeria/project/README.md) | Como manter o totem antigo na inauguração? | [Pavão](../books/csharp/galeria/pt-br/imagens/capa.webp) | Pêssego de verão `#FDC795` |
 | [Kubernetes para aplicações .NET](../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | [Frota](../books/csharp/frota/project/README.md) | A placa continuará respondendo durante a troca? | [Elefante](../books/csharp/frota/pt-br/imagens/capa.webp) | Carmim da savana `#E6174B` |
 | [Processamento financeiro e consistência de dados](../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | [Razão](../books/csharp/razao/project/README.md) | Quem gastou o último vale da feira? | [Capivara](../books/csharp/razao/pt-br/imagens/capa.webp) | Azul da lagoa `#0097CB` |
+| [Arquitetura evolutiva e modernização de sistemas legados](../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | [Legado](../books/csharp/legado/project/README.md) | Se voltarmos ao programa antigo, ele lembrará do casaco entregue? | [Garça-branca](../books/csharp/legado/pt-br/imagens/capa.webp) | Verde do brejo `#018745` |
 
 <!-- capas:fim -->
 

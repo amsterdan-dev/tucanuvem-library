@@ -15,8 +15,8 @@ Use o [roteiro](memoria.md#como-acompanhar-cada-ciclo). START confirma o escopo.
 | 20 | Acervo | Trocar e reverter o índice mantendo atualizações | END · produção conferida |
 | 21 | Galeria | Proteger o custo da consulta sem quebrar o cliente anterior | END · produção conferida |
 | 22 | Frota | Reverter uma entrega ruim sob tráfego | END · produção conferida |
-| 23 | Razão | Conciliar lançamentos concorrentes e repetidos | C · 15 etapas. Aguardando ativação |
-| 24 | Legado | Substituir uma parte do sistema herdado com reversão | START autorizado |
+| 23 | Razão | Conciliar lançamentos concorrentes e repetidos | END · produção conferida |
+| 24 | Legado | Substituir uma parte do sistema herdado com reversão | C · 16 etapas. Aguardando ativação |
 
 ## Entregas verificadas
 
@@ -39,3 +39,5 @@ Registre abaixo o commit, a execução e o endereço de cada edição após abri
 **Galeria · 8 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/graphql-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) · [Leitor b65aa72](https://github.com/caranguejo-mg/books/actions/runs/50548290790) · [Acervo bf4a5e6](https://github.com/caranguejo-mg/margem-library/actions/runs/50548586095). Catálogo `ae8e0f66e0ae36cdd01c4d348193dfc59e6e71840f1a724225caa5bf4d38eed2`. 22 objetos enviados, 15 páginas indexadas, 28 livros reutilizados. Conferência das 15 páginas, dos seis recursos, de duas rotas 404 e dispensa dos estudos de caso. [Provas](../../books/csharp/galeria/project/README.md).
 
 **Frota · 9 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/kubernetes-para-aplicacoes-net-1-edicao-2026-12-19/pt-br/sumario) · [Leitor c767f7d](https://github.com/caranguejo-mg/books/actions/runs/50550335643) · [Acervo 8582416](https://github.com/caranguejo-mg/margem-library/actions/runs/50551505405). Catálogo `64ad875e34e5379e98c142841450041d7cca450d32f71647984b6cd8f0da4c0a`. 22 objetos enviados, 15 páginas indexadas, 29 livros reutilizados. Conferência das 15 páginas, dos seis recursos, de duas rotas 404 e dispensa dos estudos de caso. [Primeira execução](https://github.com/caranguejo-mg/margem-library/actions/runs/50550623583) sem ativação por limite de CPU. [Provas](../../books/csharp/frota/project/README.md).
+
+**Razão · 10 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/processamento-financeiro-e-consistencia-de-dados-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 16ed14a](https://github.com/caranguejo-mg/books/actions/runs/50552139445) · [Acervo f0275a2](https://github.com/caranguejo-mg/margem-library/actions/runs/50552423905). Catálogo `e5591e2e34e176477bb5bf1ccf6ef229c82fa77b6d72362ddedab008181f678d`. 23 objetos enviados, 16 páginas indexadas, 30 livros reutilizados. Conferência das 16 páginas, dos seis recursos e de duas rotas 404. Estudos de caso dispensados. [Provas](../../books/csharp/razao/project/README.md).

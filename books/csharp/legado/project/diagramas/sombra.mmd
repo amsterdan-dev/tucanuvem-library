@@ -1,0 +1,9 @@
+flowchart TD
+    A["Uma leitura da ficha"] --> B["Selo"]
+    A --> C["Estado"]
+    B --> D["Resposta anterior"]
+    C --> E["Candidata"]
+    D --> F["Tela"]
+    D --> G{"Conferem?"}
+    E --> G
+    G -->|Não| H["Bloquear avanço"]
