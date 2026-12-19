@@ -1,11 +1,14 @@
 # Identidade e autorização com ASP.NET Core
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Bia administra uma oficina. Ela se identificou corretamente e mesmo assim conseguiu abrir a ata de uma escola. Que prova mostraria onde o sistema perdeu de vista a organização de Bia?
+O **Arquivo** é o programa que vamos construir para guardar documentos de uma escola e de uma oficina. Ana cuida da ata da escola. Bia administra a oficina. As duas usam o mesmo programa, cada uma com a própria conta.
 
-Neste livro você constrói o **Arquivo**, uma API de documentos em ASP.NET Core 10. As mesmas pessoas voltam em dois fluxos de acesso. O primeiro usa contas locais e cookies do Identity. O segundo usa um provedor de identidade real em uma rede de laboratório. A cada decisão, procure uma operação permitida, uma proibida e uma consequência observável.
+Ana mandou a Bia, por engano, o endereço da ata. Bia abriu o endereço e conseguiu ler o documento. Ninguém usou uma senha alheia. O que o programa precisava conferir antes de mostrar a ata?
+
+Primeiro vamos ensinar o programa a reconhecer a pessoa que chegou. Depois vamos decidir o que ela pode fazer com cada documento. Quando Ana convidar Leo para revisar o título, você vai conferir a última edição aceita e descobrir o que deve acontecer se o convite terminar enquanto ele escreve.
 
 ## Antes da primeira entrada
 

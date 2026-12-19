@@ -156,4 +156,10 @@ Na cópia de estudo, ajuste o intervalo do marcador para trinta minutos. Execute
 
 **Resposta comentada.** O intervalo longo permite que o cliente antigo seja aceito antes da próxima verificação. Já a senha antiga não serve para criar uma sessão nova. São acontecimentos diferentes. Se a pessoa apenas sair de um dispositivo sem redefinir a senha, não prometa que um tíquete copiado em outro lugar foi revogado por esse gesto.
 
+## Quando observar o outro computador
+
+A troca terminou e Ana conseguiu entrar com a nova credencial. Isso basta para encerrar a investigação sobre o computador antigo?
+
+**Resposta comentada.** Guarde um cliente da sessão anterior sem fazer nova entrada. Depois da troca, use esse cliente para uma leitura protegida e compare com uma nova sessão. Se fizer um novo login nos dois, pode substituir exatamente o estado antigo que precisava observar.
+
 **A seguir** · [A senha acertou e a porta ficou fechada](06%20-%20A%20senha%20acertou%20e%20a%20porta%20ficou%20fechada.md)

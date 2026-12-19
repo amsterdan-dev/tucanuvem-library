@@ -273,4 +273,10 @@ Troque apenas o `KeyDir` de `solo` por `/private/keys` em uma cópia. Mantenha i
 
 **Resposta comentada.** O roteiro reclama porque `solo` recebeu 200. A sessão de Ana voltou a funcionar sem nova senha. Restaure a separação dos diretórios e confirme a sequência 200, 200, 401. As instâncias compartilham um arquivo SQLite no mesmo computador. Esse arranjo ensina a comparar configurações de sessão. Para servidores em máquinas distintas use armazenamento apropriado para o cadastro e para as chaves.
 
+## Qual peça foi trocada?
+
+Uma sessão é reconhecida no primeiro servidor e recusada no segundo. Que duas mudanças feitas juntas deixariam o diagnóstico inconclusivo?
+
+**Resposta comentada.** Se mudar o endereço usado pelo cliente e o conjunto de chaves ao mesmo tempo, talvez o cliente nem envie o mesmo cookie. Conserve o endereço, confirme que o pedido chegou ao processo esperado e compare a configuração de proteção de dados. Só então repita com a configuração compartilhada.
+
 **A seguir** · [Para quem foi emitido o token](09%20-%20Para%20quem%20foi%20emitido%20o%20token.md)

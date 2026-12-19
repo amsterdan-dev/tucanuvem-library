@@ -96,15 +96,18 @@ public class TrailTests
         {
             BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
         });
-        var marker = Lab.Secret();
-        using var denied = await http.Post("/conta/entrar?hint=" + marker,
-            new Login("visitante", marker));
+        var queryMarker = "consulta-" + Lab.Secret();
+        var bodyMarker = "corpo-" + Lab.Secret();
+        using var denied = await http.Post("/conta/entrar?hint=" + queryMarker,
+            new Login("visitante", bodyMarker));
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         var observed = sink.Lines.Any(line =>
             line.Contains("/conta/entrar") && line.EndsWith("401", StringComparison.Ordinal));
-        var leaked = sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
         Assert.True(observed);
-        Assert.False(leaked);
+        bool Found(string marker) =>
+            sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
+        Assert.False(Found(queryMarker));
+        Assert.False(Found(bodyMarker));
     }
 
     private sealed class Capture : ILoggerProvider, ILogger
@@ -120,7 +123,7 @@ public class TrailTests
 }
 ```
 
-O marcador aleatório representa um valor que não deveria aparecer. Ele é inventado para o teste e nunca foi credencial de uma pessoa. Usamos a mesma sequência na consulta e no corpo para descobrir se algum dos dois passou ao texto dos registros. Não envie uma senha real na URL. As asserções recebem apenas valores booleanos para não despejar a coleção inteira em caso de falha.
+Usamos dois marcadores inventados. Um viaja na consulta da URL e o outro no corpo. Se usássemos o mesmo valor, saberíamos que algum dado apareceu, mas não de qual parte do pedido veio. A linha da asserção que falhou indica onde começar a investigação. Não envie uma senha real na URL. As asserções recebem apenas valores booleanos para não despejar a coleção inteira em caso de falha.
 
 Se o provedor de log deixar de funcionar, também não encontrará o marcador. É por isso que primeiro exigimos uma linha com a rota e o 401. Depois procuramos vazamento. A prova cobre mensagens formatadas capturadas nesse processo e nessa chamada. Um proxy, um exportador de rastreamento, uma exceção e um agente de monitoramento merecem verificações próprias. O middleware atual não gera evento se o próximo componente interromper o fluxo com uma exceção.
 
@@ -136,7 +139,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class TrailT
 
 Em uma cópia descartável de `Trail.cs` substitua somente `context.TraceIdentifier` por `context.Request.QueryString.Value` na chamada de log. Rode a classe de teste com o marcador fictício. Remova a alteração antes de continuar.
 
-**Resposta comentada.** A linha com o resultado da entrada continua presente. A segunda asserção detecta o marcador. Omitir todos os registros faria a primeira falhar. A solução é projetar a lista de campos permitidos e testar essa decisão. A [orientação da OWASP sobre logs](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) oferece critérios para ampliar a revisão.
+**Resposta comentada.** A linha com o resultado da entrada continua presente. A verificação de `queryMarker` detecta o marcador da consulta. Omitir todos os registros faria a verificação de `observed` falhar. A solução é projetar a lista de campos permitidos e testar essa decisão. A [orientação da OWASP sobre logs](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) oferece critérios para ampliar a revisão.
 
 ## Defenda uma decisão de entrega
 

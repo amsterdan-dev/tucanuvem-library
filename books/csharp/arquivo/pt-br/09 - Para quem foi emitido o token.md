@@ -294,4 +294,10 @@ Por que o documento 1 produz 200 e depois 401 com a mesma pessoa no mesmo client
 
 **Resposta comentada.** A primeira chamada usa o cookie válido de Ana. A segunda exige Bearer e envia o desafio daquele esquema. As dezessete provas ainda não demonstram aceitação de um token correto. Para isso precisamos de um emissor e das chaves que ele realmente usa.
 
+## Uma pessoa e dois pedidos
+
+Ana já entrou pelo navegador. Agora um programa usa uma rota destinada a clientes externos. Qual pergunta vem antes de consultar a pasta da escola?
+
+**Resposta comentada.** Verifique qual forma de identificação aquela rota aceita. Só depois de reconhecer a credencial apropriada faz sentido ligar a pessoa a uma organização e decidir o que ela pode fazer com a ata. Registre separadamente em qual dessas verificações o pedido parou.
+
 **A seguir** · [Quem assina o relatório da madrugada](10%20-%20Quem%20assina%20o%20relat%C3%B3rio%20da%20madrugada.md)

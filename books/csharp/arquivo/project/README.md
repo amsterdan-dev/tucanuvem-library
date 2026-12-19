@@ -134,3 +134,7 @@ A composição foi preparada para Linux com SDK 10.0.405, runtime ASP.NET Core 1
 - Com a mesma sessão, as três instâncias HTTPS responderam 200, 200 e 401. O cliente de serviço recebeu 200 na lista, 404 para o documento alheio, 403 ao escrever e 200 ao reler o documento intacto.
 - A primeira execução com o balcão precisou de um mapeamento explícito de sujeito no token de acesso. Uma partida sob carga ultrapassou a espera inicial de um minuto. Depois de ajustar a sondagem, o provedor local e as quatro jornadas no Chromium passaram na cópia limpa. Verificamos o uso recusado do ID token e a revogação mantendo o mesmo access token.
 - O leitor em Node 26 passou nos 14 testes com o R2 desativado. No Chromium a 360 px conferimos o sumário e os 12 capítulos, 23 links internos, 148 blocos de código iguais ao texto e a cópia do primeiro bloco de cada capítulo. O acesso ao sumário sem sessão foi redirecionado.
+
+## Registre a decisão no instante em que ela acontece
+
+Na [aula 4](../pt-br/04%20-%20A%20%C3%BAltima%20edi%C3%A7%C3%A3o%20de%20Leo.md), compare o título e a revisão depois de cada tentativa de escrita. Na 7, uma negociação aprovada precisa anunciar o método e os cabeçalhos necessários ao painel. Na 12, use somente marcadores fictícios distintos. Um alerta deve indicar a verificação que falhou sem imprimir os valores. [Fonte do diagrama](diagramas/convite.mmd).

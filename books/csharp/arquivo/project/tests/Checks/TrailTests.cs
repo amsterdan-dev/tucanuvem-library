@@ -17,15 +17,18 @@ public class TrailTests
         {
             BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
         });
-        var marker = Lab.Secret();
-        using var denied = await http.Post("/conta/entrar?hint=" + marker,
-            new Login("visitante", marker));
+        var queryMarker = "consulta-" + Lab.Secret();
+        var bodyMarker = "corpo-" + Lab.Secret();
+        using var denied = await http.Post("/conta/entrar?hint=" + queryMarker,
+            new Login("visitante", bodyMarker));
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         var observed = sink.Lines.Any(line =>
             line.Contains("/conta/entrar") && line.EndsWith("401", StringComparison.Ordinal));
-        var leaked = sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
         Assert.True(observed);
-        Assert.False(leaked);
+        bool Found(string marker) =>
+            sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
+        Assert.False(Found(queryMarker));
+        Assert.False(Found(bodyMarker));
     }
 
     private sealed class Capture : ILoggerProvider, ILogger

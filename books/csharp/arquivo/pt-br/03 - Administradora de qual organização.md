@@ -240,4 +240,10 @@ Em uma cópia de `Permissions.cs`, retire apenas a comparação entre as organiz
 
 **Resposta comentada.** A lista ainda filtra por organização. O pedido individual de Bia para 1 e o de Rui para 2 chegam à decisão de administrador e passam indevidamente. São os dois casos que denunciam o erro. O [risco de autorização por objeto descrito pela OWASP](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) inclui exatamente essa pergunta sobre o recurso escolhido. No próximo capítulo, o convite de Leo vai separar leitura de exportação.
 
+## Administrar qual pasta?
+
+Rui e Bia têm a mesma função em organizações diferentes. Para testar se a função basta, que informação deve ficar fixa entre os dois pedidos?
+
+**Resposta comentada.** Mantenha a operação e a ata da escola. Mude só a pessoa. Rui administra a escola e pode consultar a ata. Bia administra a oficina e não pode. Depois faça o controle inverso com a folha da oficina. Se trocasse a pessoa e o documento juntos, dois sucessos seriam compatíveis até com um programa que nunca verifica a organização.
+
 **A seguir** · [A última edição de Leo](04%20-%20A%20%C3%BAltima%20edi%C3%A7%C3%A3o%20de%20Leo.md)

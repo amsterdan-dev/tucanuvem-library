@@ -22,24 +22,33 @@ public class SharingTests
         await Expect(ana, "/conta/entrar", await lab.Invite("ana"), HttpStatusCode.NoContent);
         await Expect(leo, "/conta/entrar", await lab.Invite("leo"), HttpStatusCode.NoContent);
         await Expect(bia, "/conta/entrar", await lab.Invite("bia"), HttpStatusCode.NoContent);
+        async Task CheckPaper(string title, string? guest, int revision)
+        {
+            using var check = lab.Services.CreateScope();
+            var stored = await check.ServiceProvider.GetRequiredService<Registry>()
+                .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
+            Assert.Equal(title, stored.Title);
+            Assert.Equal(guest, stored.Guest);
+            Assert.Equal(revision, stored.Revision);
+        }
         const string share = "/documentos/1/convite";
         const string edit = "/documentos/1/titulo";
         await Expect(bia, edit, new Rename("Outra"), HttpStatusCode.NotFound);
+        await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("bia"), HttpStatusCode.BadRequest);
+        await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("leo"), HttpStatusCode.NoContent);
         Assert.Single(JsonNode.Parse(await leo.GetStringAsync("/documentos", ct))!.AsArray());
         Assert.Equal("[]", await leo.GetStringAsync("/documentos/exportar", ct));
         await Expect(leo, share, new Invite("rui"), HttpStatusCode.NotFound);
+        await CheckPaper("Ata da escola", "leo", 1);
         await Expect(leo, edit, new Rename("Revisada"), HttpStatusCode.NoContent);
+        await CheckPaper("Revisada", "leo", 2);
         await Expect(ana, share, new Invite(null), HttpStatusCode.NoContent);
+        await CheckPaper("Revisada", null, 3);
         await Expect(leo, edit, new Rename("Tardia"), HttpStatusCode.NotFound);
         Assert.Equal("[]", await leo.GetStringAsync("/documentos", ct));
-        using var scope = lab.Services.CreateScope();
-        var paper = await scope.ServiceProvider.GetRequiredService<Registry>()
-            .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
-        Assert.Equal("Revisada", paper.Title);
-        Assert.Null(paper.Guest);
-        Assert.Equal(3, paper.Revision);
+        await CheckPaper("Revisada", null, 3);
     }
 
     [Fact]

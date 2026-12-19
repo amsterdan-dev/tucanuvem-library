@@ -85,6 +85,10 @@ O código também recusa o uso das rotas sensíveis de estudo por HTTP. Essa gua
 
 ## Leia os cabeçalhos antes de comemorar o status
 
+O painel pediu para usar `POST`, `Content-Type` e `X-CSRF`. Imagine que a resposta autorize a origem e só permita `GET`. Você daria a integração por concluída? Antes de abrir o teste, liste os cabeçalhos da resposta que precisam sustentar sua decisão.
+
+O ensaio verifica a política configurada para este painel. Reunimos os valores separados por vírgulas e ordenamos os nomes para que uma troca de ordem não pareça mudança de política. A resposta aprovada precisa anunciar os métodos e cabeçalhos combinados. A [documentação de CORS no ASP.NET Core](https://learn.microsoft.com/pt-br/aspnet/core/security/cors?view=aspnetcore-10.0) ajuda a interpretar o que o navegador verifica nessa negociação.
+
 **Arquivo `tests/Checks/OriginTests.cs`**
 
 ```csharp
@@ -113,6 +117,11 @@ public class OriginTests
         if (approved)
         {
             Assert.Equal(origin, Assert.Single(values!));
+            string[] Allowed(string name) => result.Headers.GetValues(name)
+                .SelectMany(v => v.Split(',', StringSplitOptions.TrimEntries))
+                .Select(v => v.ToLowerInvariant()).Order().ToArray();
+            Assert.Equal(new[] { "get", "post" }, Allowed("Access-Control-Allow-Methods"));
+            Assert.Equal(new[] { "content-type", "x-csrf" }, Allowed("Access-Control-Allow-Headers"));
             Assert.Equal("true", Assert.Single(
                 result.Headers.GetValues("Access-Control-Allow-Credentials")));
         }

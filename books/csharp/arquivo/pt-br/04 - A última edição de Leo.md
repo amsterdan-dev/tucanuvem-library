@@ -142,6 +142,23 @@ A [concorrência otimista do EF Core](https://learn.microsoft.com/en-us/ef/core/
 
 ## Observe a consequência sem depender do navegador
 
+## Um título certo pode esconder uma edição indevida
+
+Copie a sequência abaixo e cubra a coluna da revisão. Escreva em que ponto você consultaria a ata se a suspeita fosse uma mudança feita pela oficina.
+
+| Momento | Título esperado | Convidado | Revisão |
+| --- | --- | --- | ---: |
+| Bia recebe a recusa | Ata da escola | Ninguém | 0 |
+| Ana tenta convidar Bia | Ata da escola | Ninguém | 0 |
+| Leo já foi convidado e tenta convidar Rui | Ata da escola | Leo | 1 |
+| Leo edita | Revisada | Leo | 2 |
+| Ana retira o convite | Revisada | Ninguém | 3 |
+| Leo tenta editar de novo | Revisada | Ninguém | 3 |
+
+**Conferência.** Se você olhar apenas no fim, o título escrito por Leo pode ter apagado uma alteração anterior. Consulte a primeira linha antes de tentar o convite. A função `CheckPaper` abre outro escopo para ler o que ficou gravado. Repetir a leitura depois de retirar o convite e depois da tentativa tardia permite distinguir a mudança permitida da que precisa ser recusada.
+
+![O convite coloca Leo na revisão 1. A edição leva à 2 e a revogação à 3. A tentativa posterior mantém a revisão 3.](imagens/convite.png)
+
 **Arquivo `tests/Checks/SharingTests.cs`**
 
 ```csharp
@@ -169,24 +186,33 @@ public class SharingTests
         await Expect(ana, "/conta/entrar", await lab.Invite("ana"), HttpStatusCode.NoContent);
         await Expect(leo, "/conta/entrar", await lab.Invite("leo"), HttpStatusCode.NoContent);
         await Expect(bia, "/conta/entrar", await lab.Invite("bia"), HttpStatusCode.NoContent);
+        async Task CheckPaper(string title, string? guest, int revision)
+        {
+            using var check = lab.Services.CreateScope();
+            var stored = await check.ServiceProvider.GetRequiredService<Registry>()
+                .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
+            Assert.Equal(title, stored.Title);
+            Assert.Equal(guest, stored.Guest);
+            Assert.Equal(revision, stored.Revision);
+        }
         const string share = "/documentos/1/convite";
         const string edit = "/documentos/1/titulo";
         await Expect(bia, edit, new Rename("Outra"), HttpStatusCode.NotFound);
+        await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("bia"), HttpStatusCode.BadRequest);
+        await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("leo"), HttpStatusCode.NoContent);
         Assert.Single(JsonNode.Parse(await leo.GetStringAsync("/documentos", ct))!.AsArray());
         Assert.Equal("[]", await leo.GetStringAsync("/documentos/exportar", ct));
         await Expect(leo, share, new Invite("rui"), HttpStatusCode.NotFound);
+        await CheckPaper("Ata da escola", "leo", 1);
         await Expect(leo, edit, new Rename("Revisada"), HttpStatusCode.NoContent);
+        await CheckPaper("Revisada", "leo", 2);
         await Expect(ana, share, new Invite(null), HttpStatusCode.NoContent);
+        await CheckPaper("Revisada", null, 3);
         await Expect(leo, edit, new Rename("Tardia"), HttpStatusCode.NotFound);
         Assert.Equal("[]", await leo.GetStringAsync("/documentos", ct));
-        using var scope = lab.Services.CreateScope();
-        var paper = await scope.ServiceProvider.GetRequiredService<Registry>()
-            .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
-        Assert.Equal("Revisada", paper.Title);
-        Assert.Null(paper.Guest);
-        Assert.Equal(3, paper.Revision);
+        await CheckPaper("Revisada", null, 3);
     }
 
     [Fact]

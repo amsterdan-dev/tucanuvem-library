@@ -23,6 +23,11 @@ public class OriginTests
         if (approved)
         {
             Assert.Equal(origin, Assert.Single(values!));
+            string[] Allowed(string name) => result.Headers.GetValues(name)
+                .SelectMany(v => v.Split(',', StringSplitOptions.TrimEntries))
+                .Select(v => v.ToLowerInvariant()).Order().ToArray();
+            Assert.Equal(new[] { "get", "post" }, Allowed("Access-Control-Allow-Methods"));
+            Assert.Equal(new[] { "content-type", "x-csrf" }, Allowed("Access-Control-Allow-Headers"));
             Assert.Equal("true", Assert.Single(
                 result.Headers.GetValues("Access-Control-Allow-Credentials")));
         }
