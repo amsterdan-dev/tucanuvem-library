@@ -1,5 +1,7 @@
 # 11. EF Core, migrations e o adaptador PostgreSQL
 
+Você acabou de criar uma tabela na sua bancada. Outra pessoa abre o mesmo código num banco vazio. Como ela vai obter as mesmas colunas e restrições? Vamos guardar no projeto as mudanças necessárias para que os bancos cheguem à mesma estrutura.
+
 ## Mapa do capítulo
 
 - Configurar o provider Npgsql e reconstruir o schema versionado.

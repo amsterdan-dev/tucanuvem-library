@@ -1,5 +1,7 @@
 # 7. Testes que descrevem a regra
 
+A devolução de terça foi registrada duas vezes. O segundo pedido chegou na quarta. Se os dois horários parecerem válidos, como você perceberá uma mudança indevida? Guarde a terça como resultado esperado e force as duas chamadas a usarem instantes diferentes. Vamos transformar esse cuidado em um teste repetível.
+
 ## Mapa do capítulo
 
 - Criar um projeto xUnit pelo SDK e usar `dotnet test`.

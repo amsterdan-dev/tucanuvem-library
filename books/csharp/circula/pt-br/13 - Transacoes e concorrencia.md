@@ -184,3 +184,5 @@ Examine a direção das referências. Dentro da API, somente a composição em `
 ## Exercício
 
 Desenhe as duas operações concorrentes em duas colunas. Na primeira linha coloque `AnyAsync` em ambas. Faça a operação A inserir antes da B. Depois troque a ordem. Em qual ponto cada resposta pode ser enviada com segurança? Pense no que acontece caso a conexão caia depois do commit e antes de o cliente receber a resposta.
+
+**Confira seu raciocínio.** As duas consultas de existência podem dizer sim. A confirmação da gravação permite responder 201. Quem perde a disputa pela chave de empréstimo ativo pode devolver 409 ao reconhecer aquela restrição. Se a conexão cair depois da confirmação, a retirada pode existir mesmo sem o cliente ter recebido o recibo. Uma nova tentativa que encontra conflito não identifica por si só quem venceu.

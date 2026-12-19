@@ -1,5 +1,7 @@
 # 1. Do editor ao primeiro executável
 
+A bibliotecária acabou de receber dois exemplares. Antes de construir a tela que vai mostrar os dois, vamos fazer o computador escrever o nome da biblioteca. Essa primeira linha responde a uma pergunta bem prática. Se você mudar o texto no editor, quem verá a mudança e qual programa terá de rodar de novo?
+
 ## Mapa do capítulo
 
 - Preparar uma bancada com Docker e distinguir editor, SDK e runtime.

@@ -1,5 +1,7 @@
 # 17. A linguagem por trás do backend
 
+Quando copiamos uma ficha, podemos querer duas coisas diferentes. Uma fotografia para guardar como recibo ou outro caminho para chegar à mesma ficha. Antes de rever os recursos de C#, decida em qual desses casos mudar a segunda variável deveria afetar a primeira.
+
 ## Mapa do capítulo
 
 - Revisitar generics, interfaces, records e nulabilidade.

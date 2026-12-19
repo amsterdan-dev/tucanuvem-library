@@ -1,0 +1,11 @@
+flowchart TD
+ subgraph Um processo
+ A[Balcão A] --> T[Trava comum]
+ B[Balcão B] --> T
+ T --> M[(Um catálogo)]
+ end
+ subgraph Dois processos
+ C[Balcão A] --> E[Trava A] --> G[(Catálogo A)]
+ D[Balcão B] --> F[Trava B] --> H[(Catálogo B)]
+ end
+ M ~~~ C

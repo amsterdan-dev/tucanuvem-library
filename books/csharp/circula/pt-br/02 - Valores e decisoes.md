@@ -1,5 +1,7 @@
 # 2A. Tipos numéricos e conversões
 
+Sobram sete exemplares para distribuir igualmente entre dois balcões. A bibliotecária faz duas perguntas. “Quantos entrego a cada balcão agora?” e “Em média, quantos exemplares há por balcão?”. Guarde as duas respostas. Se o computador mostrar o mesmo número nas duas contas, vamos descobrir onde a metade se perdeu.
+
 ## Mapa do capítulo
 
 - Entender o que um tipo diz ao compilador sobre valores e operações.
@@ -137,3 +139,5 @@ O programa imprime a média `3.5`. Na conversão realizada depois da divisão in
 ## Exercício
 
 Troque o número da prateleira por 255 e depois 256. Preveja o resultado dos dois casts. Em seguida, mude o número de exemplares para 9 e compare a divisão inteira, o resto e a média. No [capítulo 2B](02b%20-%20Texto%20e%20decisoes.md), vamos receber a quantidade como texto e transformar essas diferenças em respostas do Circula.
+
+**Confira seu raciocínio.** O maior `byte` é 255. O número 256 vira zero numa conversão sem checagem e provoca uma exceção numa conversão verificada. Já nove livros dão quatro por balcão e sobra um. A média é 4,5. Converter para `double` depois de dividir os inteiros apenas representa o 4 que já perdeu a fração.

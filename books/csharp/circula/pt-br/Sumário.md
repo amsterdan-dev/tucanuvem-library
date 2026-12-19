@@ -1,13 +1,16 @@
 # C# para Backends
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 14 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Aprenda C# enquanto constrói o **Circula**, um sistema de empréstimos para uma biblioteca de bairro. A primeira etapa roda no terminal. Aos poucos, o mesmo projeto ganha uma API HTTP, banco relacional, autenticação e uma imagem de aplicação. Cada capítulo começa com um mapa, explica os mecanismos e termina com um resultado que você pode observar.
+Vamos construir o **Circula**, o programa de empréstimos de uma biblioteca de bairro. A biblioteca tem duas cópias de um romance. Na segunda-feira, uma leitora leva uma delas para casa. O que a bibliotecária precisa anotar para emprestar a outra sem prometer o mesmo exemplar a duas pessoas?
+
+Primeiro vamos escrever um programa que acompanha quantas cópias ainda estão na estante. Logo a bibliotecária vai querer saber **qual** delas saiu. Cada nova pergunta vai nos dar um motivo para aprender um recurso de C#. No fim, dois balcões poderão disputar a última cópia e você terá como conferir a resposta de cada um.
 
 Você precisa de **um editor de texto, um terminal e Docker com Compose**. O primeiro capítulo prepara uma bancada de desenvolvimento com C# 14 e .NET 10 LTS. Você edita os arquivos no computador e executa o código dentro do container. O PostgreSQL 18 entra na terceira parte. Git é opcional para guardar versões. O livro foi escrito em português, com termos técnicos preservados em inglês quando ajudam a reconhecer ferramentas, APIs e documentação.
 
-O Circula termina como um monólito modular em **Clean Architecture**. Catálogo e Empréstimos têm casos de uso separados. O domínio conhece as regras, a aplicação define os contratos de que depende, e os adaptadores implementam acesso ao banco e HTTP. A integração usa dois processos reais para testar o que muda quando o estado é compartilhado.
+Ao construir o atendimento dos dois balcões, você vai separar duas tarefas. Uma é encontrar o exemplar na biblioteca. A outra é decidir se ele pode sair. Quando mudarmos o lugar em que o Circula guarda os dados, você poderá conferir quais regras continuaram funcionando sem alterações.
 
 ## Como estudar com o Circula
 

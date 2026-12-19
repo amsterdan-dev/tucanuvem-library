@@ -141,3 +141,5 @@ A saída mostra o saldo `2` após a primeira chamada e `1` após a segunda. `ref
 ## Exercício
 
 Troque temporariamente `available = RemainingAfterLend(available, quantity);` por uma chamada que descarta o resultado. Rode `1 2 1` e explique por que a segunda tentativa passa. Recoloque a atribuição antes de seguir para [Exemplares e empréstimos](04%20-%20Exemplares%20e%20emprestimos.md).
+
+**Confira seu raciocínio.** O primeiro pedido calcula 1. Sem a atribuição, o balcão continua contando 2, aceita o pedido de dois e volta a ignorar o saldo calculado. No programa correto sobrou um exemplar, por isso o pedido de dois falha e o último pedido de um cabe. A linha impressa logo após a primeira retirada é a primeira pista.

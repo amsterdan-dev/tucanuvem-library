@@ -1,5 +1,7 @@
 # 16. Saúde, publicação e operação
 
+A equipe abre o balcão às oito. O processo já responde, mas o banco ainda está iniciando. A tela pode anunciar que a biblioteca está pronta para emprestar? Precisamos de duas perguntas diferentes para decidir se vale reiniciar o processo ou esperar a dependência.
+
 ## Mapa do capítulo
 
 - Distinguir processo vivo de serviço pronto.

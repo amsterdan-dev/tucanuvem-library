@@ -74,26 +74,55 @@ if [[ $codes != '201 409' ]]; then
     exit 1
 fi
 
-if [[ $(cat "$TMP/a.status") == 201 ]]; then
-    old_loan=$(jq -er '.id' "$TMP/a.json")
-else
-    old_loan=$(jq -er '.id' "$TMP/b.json")
+winner=a
+loser=b
+if [[ $(cat "$TMP/b.status") == 201 ]]; then
+    winner=b
+    loser=a
 fi
+jq -e '.status == 409 and .detail == "O exemplar já saiu."' "$TMP/$loser.json" > /dev/null
+jq -e --arg book "$book" '
+    .bookId == $book and (.id | type == "string")
+    and (.borrowedAt | type == "string") and has("returnedAt") and .returnedAt == null
+    and (has("memberCode") | not)' "$TMP/$winner.json" > /dev/null
+old_loan=$(jq -er '.id' "$TMP/$winner.json")
+
+# Mesmo título em outra cópia. As duas retiradas devem poder coexistir.
+other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
+    -d '{"title":"Exemplar do teste"}' "$SECOND_BASE/books" | jq -er '.id')
+test "$book" != "$other_book"
+other_loan=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
+    -d "$new_loan" "$BASE/books/$other_book/loans" | jq -er '.id')
+test "$other_loan" != "$old_loan"
+expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+
+receipt() {
+    curl -fsS --max-time 15 "${reader[@]}" "$1/loans/$2" |
+        jq -ceS --arg id "$2" --arg book "$3" '
+            select(.id == $id and .bookId == $book and has("returnedAt")
+              and (.borrowedAt | type == "string") and (has("memberCode") | not))'
+}
+
+test "$(receipt "$SECOND_BASE" "$old_loan" "$book")" = "$(jq -cS . "$TMP/$winner.json")"
+other_before=$(receipt "$BASE" "$other_loan" "$other_book")
+jq -e '.returnedAt == null' <<<"$other_before" > /dev/null
 
 expect 403 -X PUT "${reader[@]}" "$BASE/loans/$old_loan/return"
-curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/loans/$old_loan" |
-    jq -e --arg id "$old_loan" --arg book "$book" '
-        .id == $id and .bookId == $book and .returnedAt == null
-        and has("borrowedAt") and (has("memberCode") | not)' > /dev/null
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
-first_return=$(curl -fsS --max-time 15 "${reader[@]}" "$BASE/loans/$old_loan" | jq -er '.returnedAt')
+first_return=$(receipt "$BASE" "$old_loan" "$book")
+jq -e '.returnedAt | type == "string"' <<<"$first_return" > /dev/null
 
 new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$new_loan" "$BASE/books/$book/loans" | jq -er '.id')
 test "$new_id" != "$old_loan"
+test "$new_id" != "$other_loan"
+before=$(receipt "$BASE" "$new_id" "$book")
+jq -e '.returnedAt == null' <<<"$before" > /dev/null
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
-second_return=$(curl -fsS --max-time 15 "${reader[@]}" "$BASE/loans/$old_loan" | jq -er '.returnedAt')
-test "$first_return" = "$second_return"
-curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/loans/$new_id" | jq -e 'has("returnedAt") and .returnedAt == null' > /dev/null
+test "$first_return" = "$(receipt "$BASE" "$old_loan" "$book")"
+test "$before" = "$(receipt "$SECOND_BASE" "$new_id" "$book")"
+test "$other_before" = "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")"
+expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$new_id/return"
+expect 204 -X PUT "${writer[@]}" "$BASE/loans/$other_loan/return"
 
-printf 'OK — autenticação, validação, retirada concorrente e devolução repetida\n'
+printf 'OK — dois exemplares, três recibos e devolução repetida\n'

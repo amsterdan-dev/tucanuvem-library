@@ -113,3 +113,9 @@ Este livro usa um projeto e exemplos próprios. As referências ajudam na sequê
 - **Essential C# 12.0, de Mark Michaelis.** Referência para tratar tipos, generics, delegates, LINQ e operações assíncronas também como mecanismos, com detalhes além da sintaxe inicial. As versões e APIs atuais são checadas na documentação da Microsoft. [Essential C#](https://essentialcsharp.com/)
 
 Para as escolhas de infraestrutura, consulte também a documentação da versão instalada. Os capítulos indicam páginas específicas onde o recurso é usado. [Política de suporte do .NET](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) · [C# no Zed](https://zed.dev/docs/languages/csharp) · [PostgreSQL 18](https://www.postgresql.org/docs/18/)
+
+## Uma biblioteca com devolução por caixa
+
+Na próxima semana os leitores poderão depositar o livro numa caixa e o funcionário registrará a volta no fim do dia. Se ele registrar duas vezes a mesma ficha, que dados você conservaria? Onde mudaria o Circula se a caixa só trouxesse o número do exemplar?
+
+**Resposta comentada.** Uma ficha com o identificador do empréstimo permite repetir a devolução sem fechar uma retirada posterior. Com o número do exemplar apenas, o sistema não consegue distinguir o atraso de uma devolução nova. Antes de criar outra rota, mude o que a caixa registra. Para provar a decisão, empreste, devolva, empreste de novo e reenvie a primeira ficha. Compare os dois recibos e tente uma terceira retirada.

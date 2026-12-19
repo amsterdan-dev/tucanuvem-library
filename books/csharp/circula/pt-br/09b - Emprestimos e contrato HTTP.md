@@ -2,13 +2,13 @@
 
 ## Mapa do capítulo
 
-- Construir o caso de uso de empréstimo e ligar dois ports ao mesmo adaptador.
+- Permitir que o cadastro e a retirada consultem os mesmos exemplares em memória.
 - Observar duas tentativas de retirada e identificar onde o lock protege a regra.
 - Retirar os endpoints de `Program.cs` e conferir o HTTP de ponta a ponta.
 
 ## Do catálogo ao empréstimo
 
-No capítulo 9A, a criação já ficou separada da API e do armazenamento. Vamos manter `CatalogUseCases.cs` e acrescentar Empréstimos. O catálogo decide como registrar e encontrar exemplares. Empréstimos decide como criar e devolver uma retirada. Quando o caso de uso de empréstimo pede que o port grave uma retirada, o port precisa dizer se o exemplar existe e se ainda pode ser emprestado.
+No capítulo 9A, a criação já ficou separada da API e do armazenamento. Vamos manter `CatalogUseCases.cs` e acrescentar Empréstimos. O catálogo decide como registrar e encontrar exemplares. Empréstimos decide como criar e devolver uma retirada. Quem atende ao empréstimo precisa de duas respostas na hora da gravação. O exemplar existe? Ainda está disponível? Vamos escrever essa obrigação numa interface. Chamamos essa interface de porta (`port`) porque ela define o que o código pode pedir sem escolher como guardar as retiradas.
 
 A tabela é o contrato que vamos preservar durante a troca de armazenamento. O prefixo é `/books` para exemplares e `/loans` para empréstimos.
 
@@ -361,6 +361,14 @@ curl -i "$BASE/loans/$LOAN_ID"
 ```
 
 A segunda tentativa de retirada recebe `409`. Ambas as devoluções retornam `204`. O último `GET` mostra a data de devolução. O código do leitor fica fora do recibo. Confira se `bookId` é o ID do exemplar e se `id` é o ID do empréstimo.
+
+## Dois cadeados para a mesma estante
+
+Imagine dois atendentes com uma lista de papel para cada um. Mesmo que ninguém mais possa escrever na lista de A enquanto ele trabalha, o que impede B de anotar a mesma retirada na outra folha?
+
+![No mesmo processo, os dois balcões usam a mesma trava e o mesmo catálogo. Em dois processos as travas e os catálogos são independentes.](imagens/balcoes.png)
+
+Em `MemoryCatalog`, `gate` pertence ao objeto. Se criássemos dois objetos, cada um com o mesmo exemplar cadastrado, cada um poderia aceitar uma retirada. Um único catálogo compartilhado permite proteger a procura e a inclusão juntas. Se a trava terminasse logo depois da procura, dois pedidos poderiam descobrir o exemplar livre antes da primeira inclusão.
 
 ## Dois balcões, um processo
 

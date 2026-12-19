@@ -1,5 +1,7 @@
 # 9A. Da requisição ao cadastro
 
+A biblioteca recebeu uma doação. A atendente cadastrou o título e quer mandar a um colega o endereço da ficha. Basta dizer que o cadastro deu certo? Guarde essa pergunta até encontrar o cabeçalho `Location` na resposta.
+
 ## Mapa do capítulo
 
 - Acompanhar um `POST /books` da entrada JSON até a resposta.

@@ -157,4 +157,6 @@ São duas regras distintas. Uma devolução não pode anteceder a retirada e um 
 
 Crie outro `Book` com o mesmo título e um novo `Guid`. Qual propriedade deve aparecer no recibo para que o sistema consiga distinguir as cópias? Teste uma devolução anterior a `BorrowedAt` em um empréstimo novo e observe a exceção. Use outro empréstimo porque um objeto já devolvido sai de `Return` antes da comparação de horários. Desfaça a chamada que provoca a exceção.
 
+**Confira seu raciocínio.** O `BookId` liga o empréstimo à cópia que saiu. O `Id` do empréstimo distingue duas saídas da mesma cópia. Uma devolução anterior à retirada é impossível e deve falhar. Depois de uma devolução válida, a chamada repetida encontra `ReturnedAt` já preenchido e termina antes de comparar as datas. Use dois empréstimos para observar as duas regras.
+
 Siga para [coleções e LINQ](05%20-%20Colecoes%20e%20LINQ.md) para consultar vários exemplares de uma vez.

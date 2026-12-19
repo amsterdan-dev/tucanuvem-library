@@ -117,4 +117,10 @@ curl -i 'http://127.0.0.1:5086/books?offset=x'
 
 Espere `200` nas duas primeiras chamadas, mesmo se a segunda página estiver vazia. As últimas retornam `400`. Procure `errors.pagination` na resposta de `limit=101`. Em `offset=x`, a conversão falha antes do handler, por isso o erro não contém a mensagem personalizada da paginação.
 
+## A página que encolheu
+
+Imagine quatro fichas em ordem, A, B, C e D. Peça duas por vez. Entre a primeira e a segunda página entra outra ficha que ordena antes de A. Qual título aparece de novo?
+
+**Resposta comentada.** A primeira página trouxe A e B. Agora saltar dois deixa B, C e D. A página devolve B e C. A ordenação resolveu os empates, mas o conjunto mudou entre as consultas. Guardar a última chave lida e pedir as maiores é uma alternativa quando continuar de um ponto é mais importante que saltar para uma página arbitrária.
+
 [Consultas eficientes com EF Core](https://learn.microsoft.com/ef/core/performance/efficient-querying) · [Paginação no EF Core](https://learn.microsoft.com/ef/core/querying/pagination)

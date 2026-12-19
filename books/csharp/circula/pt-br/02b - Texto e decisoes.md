@@ -125,3 +125,9 @@ Espere `2` nas duas tentativas. `./m cli` já inclui o separador `--`. O process
 ## Exercício
 
 Experimente `-- " 1 "` e depois `-- "1,0"`. Preveja a resposta de cada argumento com as regras de parsing escolhidas. Compare também o que ocorre se você trocar temporariamente `||` por `&&` na validação e passar `0`. Restaure a condição antes de iniciar [métodos e repetição](03%20-%20Metodos%20e%20repeticao.md).
+
+## Que pedido passou sem querer?
+
+No ensaio anterior, separe o resultado da conversão da decisão de aceitar o pedido. O que acontece com zero?
+
+**Resposta comentada.** `" 1 "` vira 1 e `"1,0"` não é um inteiro no formato escolhido. Já `"0"` é um inteiro perfeitamente legível. Com `&&`, o primeiro lado da rejeição é falso e o segundo sequer é avaliado. O programa deixa passar o zero. Com `||`, basta a quantidade ser insuficiente para recusar o pedido.

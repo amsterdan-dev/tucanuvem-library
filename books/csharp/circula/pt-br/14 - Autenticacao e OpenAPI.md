@@ -1,5 +1,7 @@
 # 14. Autenticação, autorização e OpenAPI
 
+A leitora pode consultar um exemplar, mas só a equipe do balcão registra a saída. Ao receber uma tentativa de retirada, a biblioteca precisa primeiro reconhecer quem está pedindo. Só então pode conferir o que essa pessoa tem permissão para fazer. Vamos testar as duas decisões separadamente.
+
 ## Mapa do capítulo
 
 - Fazer o host validar JWT e exigir permissões nas operações de escrita.

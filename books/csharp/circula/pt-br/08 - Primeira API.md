@@ -1,5 +1,7 @@
 # 8. A primeira API com ASP.NET Core
 
+Até aqui você estava ao lado do programa, digitando no terminal. Agora a bibliotecária quer consultar um exemplar de outro computador. Que informação precisa viajar até o Circula? E como ela vai distinguir uma ficha que não existe de um servidor que não respondeu?
+
 ## Mapa do capítulo
 
 - Criar o projeto Web e iniciar o Kestrel.

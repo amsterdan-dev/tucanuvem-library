@@ -1,5 +1,7 @@
 # 10. PostgreSQL e as garantias do SQL
 
+O balcão fechou para o almoço. Quando a equipe voltou, o Circula já não encontrava uma ficha que existia de manhã. Antes de culpar a tela, faça uma lista do que se perdeu quando o processo parou. Vamos dar às fichas um lugar que sobreviva ao encerramento do programa.
+
 ## Mapa do capítulo
 
 - Subir um PostgreSQL 18 local e inspecionar o banco com `psql`.

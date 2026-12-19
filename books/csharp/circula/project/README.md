@@ -137,3 +137,7 @@ Encerre processos com Ctrl+C, saia dos terminais com `exit` e volte à raiz do p
 # Máquina
 docker compose -f compose.yaml -f compose.oidc.yaml -f compose.api.yaml down
 ```
+
+## Dois exemplares e três empréstimos
+
+Na [aula 15](../pt-br/15%20-%20Integracao%20de%20ponta%20a%20ponta.md), execute o ensaio de integração acima. As duas rodadas precisam informar `OK — dois exemplares, três recibos e devolução repetida`. A cópia de mesmo título deve ficar disponível para outro empréstimo enquanto a primeira está fora. A devolução atrasada preserva os três recibos, incluindo o horário original. Trocar o exemplar esperado pelo do outro recibo provoca falha mesmo se o GET responder 200. A disputa pode acontecer em sequência. A prova de contenção com duas sessões fica na aula 13. [Fonte do desenho da aula 9B](diagramas/balcoes.mmd).

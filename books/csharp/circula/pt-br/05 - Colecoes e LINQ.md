@@ -115,4 +115,6 @@ A lambda volta a consultar `occupied`. Esse conjunto foi preenchido uma única v
 
 Adicione uma segunda cópia de `O mapa da lua` e outro empréstimo ativo para essa cópia. Acrescente os novos itens a `books` e `loans` antes de construir `byId` e `occupied`. Use `query.GroupBy(book => book.Title)` depois da devolução. Cada grupo tem um título em `Key` e uma contagem com `Count()`. Compare com os totais de `books` para descobrir por que uma biblioteca pode ter duas cópias e exibir só uma disponível.
 
+**Confira seu raciocínio.** O agrupamento conta o que recebeu. Em `books` as duas cópias contribuem para o total. Em `query`, depois da primeira devolução, só a cópia que saiu do conjunto de ocupados entra no grupo. Agrupar primeiro pelo título e apagar a identidade das cópias dificultaria registrar qual delas voltou.
+
 No [próximo capítulo](06%20-%20Arquivos%20e%20async.md), os títulos chegam de um arquivo.

@@ -216,4 +216,6 @@ Espere `Linha 3 inválida`, código `2` e nenhum título impresso. A contagem av
 
 Como você mudaria o programa para manter as linhas válidas e relatar todas as rejeitadas? Compare o que a bibliotecária precisaria saber antes de reenviar o arquivo. Aqui a CLI apenas lista o lote na memória. Ela ainda não grava no catálogo da API.
 
+**Confira seu raciocínio.** Conserve o número original de cada linha mesmo ao pular uma linha em branco. Para aceitar parte do arquivo, registre separadamente números aceitos e recusados e explique como reenviar só os recusados. Se amanhã o programa passar a gravar, reenviar tudo pode cadastrar duas cópias reais ou duplicar a mesma. O título sozinho não distingue os casos.
+
 No [próximo capítulo](07%20-%20Testes%20de%20dominio.md) vamos transformar as regras do empréstimo em testes que rodam sempre que o código mudar.
