@@ -22,12 +22,22 @@ field() {
 post='{"title":"Fila parada","priority":"normal"}'
 call 201 POST /chamados --json "$post"
 path=$(field location)
+trace=$(field x-pauta-filtro)
+[[ $trace == endpoint || $trace == action ]]
+first_id=$(field x-pauta-id)
+test -n "$first_id"
 [[ $path == "/chamados/$(jq -er .id "$body")" ]]
 call 200 GET "$path"
 jq -e '.title=="Fila parada" and .closed==false' "$body" >/dev/null
 call 400 POST /chamados --json '{"title":'
+test -z "$(field x-pauta-filtro)"
+bad_id=$(field x-pauta-id)
+[[ -n $bad_id && $bad_id != "$first_id" ]]
 call 415 POST /chamados -H 'Content-Type: text/plain' -d texto
 call 422 POST /chamados --json '{"title":" ","priority":"alta"}'
+test "$(field x-pauta-filtro)" = "$trace"
+rejected_id=$(field x-pauta-id)
+[[ -n $rejected_id && $rejected_id != "$first_id" && $rejected_id != "$bad_id" ]]
 jq -e '.errors.title and .errors.priority' "$body" >/dev/null
 call 404 GET /chamados/0
 jq -e '.code=="chamado_ausente"' "$body" >/dev/null
@@ -35,6 +45,8 @@ call 401 POST "$path/encerramento"
 call 200 POST /laboratorio/sessoes/leitor
 reader=$(jq -er .accessToken "$body")
 call 403 POST "$path/encerramento" -H "Authorization: Bearer $reader"
+call 200 GET "$path"
+jq -e '.closed==false' "$body" >/dev/null
 call 200 POST /laboratorio/sessoes/supervisor
 boss=$(jq -er .accessToken "$body")
 call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"

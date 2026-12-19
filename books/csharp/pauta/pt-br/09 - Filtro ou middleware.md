@@ -153,6 +153,10 @@ O filtro foi chamado inclusive diante da falha de conversão. Isso não prova qu
 
 Se a equipe quer a proporção de pedidos POST que falham por validação dos campos, que eventos formam o numerador e o denominador? Uma requisição a uma rota inexistente deve contar?
 
+Antes de continuar, retire da conta qualquer rota diferente da criação. Nos três pedidos da tabela, escreva duas frações. Qual é a proporção de recusas de campos entre todas as tentativas? E entre as que entregaram um objeto legível?
+
+**Conferência.** Recebemos três tentativas, duas chegaram ao filtro e uma foi recusada pelo conteúdo. A primeira taxa é 1/3 e a segunda é 1/2. O objeto recusado pode ter vários campos incorretos. Conte a requisição uma única vez. O ensaio separado com `pagina=abc` impede generalizar a ausência da marca para todo erro 400.
+
 **Resposta comentada.** Uma definição possível usa todas as tentativas no endpoint de criação como denominador e os `422` dessa operação como numerador. Registre o resultado depois do processamento, usando a rota selecionada. Assim erros de leitura continuam visíveis no denominador. Se a pergunta for sobre objetos legíveis, ajuste explicitamente a população. A rota inexistente não pertence ao cadastro. Não registre os títulos nem tokens como dimensões da métrica.
 
 **A seguir** · [Uma suíte para os dois hosts](10%20-%20Uma%20su%C3%ADte%20para%20os%20dois%20hosts.md)

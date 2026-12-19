@@ -167,4 +167,10 @@ curl -sS "$url" | jq -r .priority
 
 No próximo capítulo o chamado ganhará um endereço próprio. Para rever os mecanismos deste capítulo, consulte os [tempos de vida dos serviços](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/service-lifetimes), as [diretrizes de descarte de dependências](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/guidelines) e a [instrução lock](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/lock).
 
+## Uma mudança de cada vez
+
+Qual seria o menor ensaio capaz de separar uma loja de dados que esquece tudo de um salvamento que usa informação antiga?
+
+**Resposta comentada.** Faça uma única edição e leia por uma nova requisição antes de permitir a edição de Bruno. Se a alteração já desapareceu, investigue onde cada pedido obtém o estado. Se sobreviveu, só então repita o salvamento a partir da cópia antiga. As duas falhas têm o mesmo sintoma na última tela.
+
 **A seguir** · [O endereço do novo chamado](04%20-%20O%20endere%C3%A7o%20do%20novo%20chamado.md)

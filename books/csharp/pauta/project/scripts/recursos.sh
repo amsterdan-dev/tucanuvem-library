@@ -81,10 +81,20 @@ for host in $hosts; do
     fi
     if (( n>=9 )); then
         call 201 POST /chamados --json "$post"
-        echo "Filtro — $(field x-pauta-filtro)"
-        test -n "$(field x-pauta-filtro)"
+        expected=endpoint
+        if [[ $host == mvc ]]; then expected=action; fi
+        test "$(field x-pauta-filtro)" = "$expected"
+        good=$(field x-pauta-id)
+        test -n "$good"
+        call 422 POST /chamados --json '{"title":" ","priority":"normal"}'
+        test "$(field x-pauta-filtro)" = "$expected"
+        rejected=$(field x-pauta-id)
+        [[ -n $rejected && $rejected != "$good" ]]
         call 400 POST /chamados --json '{"title":'
         test -z "$(field x-pauta-filtro)"
+        malformed=$(field x-pauta-id)
+        [[ -n $malformed && $malformed != "$good" && $malformed != "$rejected" ]]
+        echo "Filtro $expected — três tentativas, duas passagens, uma recusa de campos."
     fi
     echo "OK — $host"
     stop

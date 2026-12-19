@@ -62,9 +62,24 @@ for host in "$a" "$b"; do
     curl -fsS "$host/chamados?after=$((id-1))&limit=1" |
         jq -e --argjson id "$id" '.items[0].id==$id and .next==null' >/dev/null
 done
-test "$(read_tag "$a")" = "$(read_tag "$b")"
+saved=$(read_tag "$a")
+test "$saved" = "$(read_tag "$b")"
+cp "$work/last" "$work/edited.json"
+verify_saved() {
+    local host
+    for host in "$a" "$b"; do
+        test "$(read_tag "$host")" = "$saved"
+        cmp "$work/edited.json" "$work/last"
+        jq -e --argjson x "$winner" --argjson id "$id" \
+            '.id==$id and .title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
+    done
+}
 create "$b" replay
+grep -iq "^Location: $path[[:space:]]*$" "$work/replay.h"
 cmp "$work/a.json" "$work/replay.json"
+verify_saved
 test "$(curl -sS -o /dev/null -w '%{http_code}' "$a/chamados" --json "$bruno" \
     -H "Idempotency-Key: $key")" = 409
+verify_saved
+echo "OK — recibo original e edição preservada nos dois servidores."
 echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."

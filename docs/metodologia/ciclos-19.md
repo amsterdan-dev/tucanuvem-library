@@ -7,8 +7,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | Ordem | Projeto | Passo | Execução e leitura pública |
 | ---: | --- | --- | --- |
 | 1 | [Reembolsos](../../books/csharp/reembolsos/project/README.md) | END | [`0d5e289`](https://github.com/caranguejo-mg/margem-library/actions/runs/50505468251) · [No leitor](https://margem-livros.vercel.app/livros/clean-architecture-em-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
-| 2 | [Circula](../../books/csharp/circula/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 3 | [Pauta](../../books/csharp/pauta/project/README.md) | START | Na fila |
+| 2 | [Circula](../../books/csharp/circula/project/README.md) | END | [`69a98ea`](https://github.com/caranguejo-mg/margem-library/actions/runs/50506308195) · [No leitor](https://margem-livros.vercel.app/livros/c-para-backends-1-edicao-2026-12-14/pt-br/sumario) |
+| 3 | [Pauta](../../books/csharp/pauta/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 | 4 | [Almoxarifado](../../books/csharp/almoxarifado/project/README.md) | START | Na fila |
 | 5 | [Expedição](../../books/csharp/expedicao/project/README.md) | START | Na fila |
 | 6 | [Arquivo](../../books/csharp/arquivo/project/README.md) | START | Na fila |
@@ -30,3 +30,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 
 - **Reembolsos.** [Auditoria, correção e limites](reembolsos.md#correção-depois-da-auditoria). O exemplo com um caminho vazio separa argumento inválido de falha de acesso. As 13 aulas chegam a 68 testes e os dois processos concordam também sobre o operador de Rui.
 - **Circula.** Só consultar se a nova retirada continuava aberta admitia ler o recibo de outro exemplar. Duas cópias do mesmo título, três recibos e uma nova tentativa separam a identidade do exemplar da identidade do empréstimo. A aula 9B explica o limite da trava e a 15 mede o efeito entre dois processos.
+- **Pauta.** Os códigos HTTP deixavam duas dúvidas. A suíte agora lê a ficha entre a recusa e a autorização e compara os dois servidores após a repetição da abertura e após o conflito. As aulas 9 e 10 separam tentativas, passagens pelo filtro e erros de campo.

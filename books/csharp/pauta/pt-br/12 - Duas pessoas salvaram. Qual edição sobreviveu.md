@@ -466,4 +466,10 @@ Se Ana encerrar o chamado no meio da revisão, uma operação de edição comum 
 
 O bloqueio que protege a gravação existe em uma instância. No capítulo 16 vamos colocar os clientes em servidores diferentes e repetir a prova.
 
+## Corrigir o texto sem perder a urgência
+
+Bruno recebe 412. Um colega propõe ler a etiqueta nova e reenviar o formulário antigo com essa etiqueta. Reconstrua os dois campos que seriam enviados.
+
+**Resposta comentada.** A etiqueta é recente, mas a prioridade do formulário ainda é normal. Esse pedido pode ser aceito e apagar a decisão de Ana. Releia a ficha, aplique a correção do título sobre a versão urgente e envie os dados combinados com a etiqueta daquela leitura. Se houver outro conflito, repita a decisão.
+
 **A seguir** · [O cliente tentou de novo](13%20-%20O%20cliente%20tentou%20de%20novo.md)

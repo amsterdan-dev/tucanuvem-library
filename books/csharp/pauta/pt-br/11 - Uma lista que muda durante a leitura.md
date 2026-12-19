@@ -178,4 +178,10 @@ Depois de consultar a primeira página de urgentes, promova a urgente um chamado
 
 **Resposta comentada.** A condição `id > after` exclui esse registro. Para uma fila operacional, pode fazer sentido avisar que há mudanças e oferecer atualizar desde o início. Para uma auditoria exata, precisamos definir um instante de referência e consultar um conjunto consistente. O cursor isolado não fornece essa garantia. Até uma sequência de banco pode entregar números em uma ordem e confirmar transações em outra.
 
+## Quem ficou na página anterior?
+
+A equipe pediu só chamados urgentes. Enquanto o leitor avança, um chamado antigo, cujo número já ficou para trás, passa a urgente. O cursor precisa voltar?
+
+**Resposta comentada.** Se a consulta exige um identificador maior que o último visitado, essa ficha não aparecerá ao continuar. O cursor responde o que vem depois naquela ordem. Para detectar mudanças em fichas antigas, o cliente precisa atualizar a lista ou consumir um histórico de alterações.
+
 **A seguir** · [Duas pessoas salvaram. Qual edição sobreviveu?](12%20-%20Duas%20pessoas%20salvaram.%20Qual%20edi%C3%A7%C3%A3o%20sobreviveu.md)

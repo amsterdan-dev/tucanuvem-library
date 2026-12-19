@@ -221,4 +221,10 @@ unset leitor chefe
 
 **Resposta comentada.** Na etapa atual o primeiro corpo é legível, mas a operação conflita com o estado e recebe `409`. O segundo nem passa pela leitura do DTO e recebe `400`. A representação deve continuar encerrada. No capítulo 12 o primeiro pedido também precisará da versão lida no GET. A pergunta sobre quem pode editar cada chamado em uma organização com várias equipes exigiria uma política que examinasse o recurso e o usuário juntos.
 
+## Uma consulta antes da intervenção
+
+Como mostrar que a tentativa de Bruno não encerrou o chamado mesmo que a resposta tenha sido 403?
+
+**Resposta comentada.** Comece com um chamado aberto. Leia a ficha logo depois da tentativa proibida, antes do pedido de Ana. Exija que continue aberta. Se a primeira conferência ocorrer só depois da intervenção permitida, encontrar a ficha fechada não dirá quem mudou o estado.
+
 **A seguir** · [Do endpoint ao controller](08%20-%20Do%20endpoint%20ao%20controller.md)

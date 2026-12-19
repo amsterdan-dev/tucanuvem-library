@@ -203,4 +203,10 @@ curl -i "$u" --json '{"title":"Papéis","priority":"normal"}'
 
 **Resposta comentada.** Cinco unidades entram, seis são recusadas. O limite é inclusivo porque o código usa `>`. Troque o valor da variável para zero e tente iniciar outra vez depois de parar A. Procure `MaxTitle deve estar entre 1 e 200` antes de procurar um erro de rede no cliente. Reinicie sem a variável para voltar ao padrão. A forma livre na máquina também aceita `./m dotnet run --project src/Pauta.Api --no-launch-profile -- --urls http://0.0.0.0:5094 --Pauta:MaxTitle=5`. Nesse caso o valor vem da linha de comando da aplicação.
 
+## Dois erros no mesmo formulário
+
+Um título em branco e uma prioridade desconhecida chegaram juntos. Quantos pedidos falharam? Quantas correções o cliente precisa apresentar?
+
+**Resposta comentada.** Uma resposta 422 corresponde a um pedido. A coleção de erros aponta dois campos. Somar os campos para calcular o percentual de requisições rejeitadas pode levar o painel a exibir mais de 100%.
+
 **A seguir** · [Erros que o cliente entende](06%20-%20Erros%20que%20o%20cliente%20entende.md)

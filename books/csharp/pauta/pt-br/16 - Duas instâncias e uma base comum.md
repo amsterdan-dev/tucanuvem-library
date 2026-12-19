@@ -441,11 +441,15 @@ COPY src/ src/
 RUN dotnet publish src/Pauta.Api -c Release --no-restore -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
+RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Pauta.Api.dll"]
 ```
+
+Na primeira execução com a imagem mínima, os dois servidores conseguiram ler a ficha e ainda assim emitiram o aviso de biblioteca ausente para `libgssapi_krb5.so.2`. O pacote `libgssapi-krb5-2` fornece essa dependência nativa no ambiente de execução. Instalá-lo na primeira etapa do build deixaria o aviso intacto, pois só copiamos os arquivos publicados para a imagem que atende os pedidos. O exercício continua usando a credencial temporária do laboratório.
 
 A primeira etapa restaura os pacotes e publica o projeto em Release. Copiar a definição do projeto antes dos fontes permite aproveitar a camada de restauração quando só o C# muda. A segunda parte recebe a saída publicada. A API roda com o usuário sem privilégios da imagem de runtime. O SDK fica na etapa de construção.
 
@@ -573,17 +577,42 @@ for host in "$a" "$b"; do
     curl -fsS "$host/chamados?after=$((id-1))&limit=1" |
         jq -e --argjson id "$id" '.items[0].id==$id and .next==null' >/dev/null
 done
-test "$(read_tag "$a")" = "$(read_tag "$b")"
+saved=$(read_tag "$a")
+test "$saved" = "$(read_tag "$b")"
+cp "$work/last" "$work/edited.json"
+verify_saved() {
+    local host
+    for host in "$a" "$b"; do
+        test "$(read_tag "$host")" = "$saved"
+        cmp "$work/edited.json" "$work/last"
+        jq -e --argjson x "$winner" --argjson id "$id" \
+            '.id==$id and .title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
+    done
+}
 create "$b" replay
+grep -iq "^Location: $path[[:space:]]*$" "$work/replay.h"
 cmp "$work/a.json" "$work/replay.json"
+verify_saved
 test "$(curl -sS -o /dev/null -w '%{http_code}' "$a/chamados" --json "$bruno" \
     -H "Idempotency-Key: $key")" = 409
+verify_saved
+echo "OK — recibo original e edição preservada nos dois servidores."
 echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
 ```
 
 As duas criações começam com a mesma chave. Comparamos a resposta, o ID e o endereço. A leitura de versão confirma que as duas APIs enxergam a mesma ficha. O teste aceita qualquer ordem de chegada dos PUTs. Escolhido o vencedor pelos status, lê os campos nos dois servidores, exige uma etiqueta nova e força outra tentativa com a versão antiga. Depois confere a etiqueta e o conteúdo novamente.
 
 No final, repetimos a abertura mesmo depois de uma edição. A resposta deve continuar igual ao recibo inicial. Reaproveitar a chave para dados diferentes deve produzir `409`. Cada caso apanha um erro que uma mera contagem de respostas de sucesso deixaria passar.
+
+## A primeira resposta e a ficha de hoje
+
+Ana já editou o chamado. Uma repetição da abertura devolve o título original. Isso significa que o sistema apagou a edição? Preencha duas colunas antes de olhar `verify_saved`. O que você espera ler no recibo de criação e o que espera obter ao consultar o endereço devolvido?
+
+![A abertura produz o recibo inicial. Uma edição muda a ficha. Repetir a abertura recupera o primeiro recibo e o GET continua lendo a ficha editada.](imagens/recibo.png)
+
+**Pista.** Pense numa segunda via do protocolo que o balcão imprimiu quando a impressora quebrou. O papel conta o que aconteceu naquele momento.
+
+**Conferência.** Guarde a ficha e a etiqueta logo depois da disputa. Ao repetir a criação, compare o corpo e o endereço com o primeiro recibo. Agora faça uma nova leitura nos dois servidores. Exija a versão salva e os dados de quem venceu. Repita a leitura depois do 409. Se o servidor restaurasse a ficha antiga para gerar o recibo, a comparação entre recibos passaria. O primeiro GET após a repetição denunciaria a perda. Aqui `cmp` compara os bytes porque controlamos as duas representações. Um cliente que aceite ordens diferentes das propriedades precisaria comparar os campos.
 
 ## Execute primeiro o comando completo
 

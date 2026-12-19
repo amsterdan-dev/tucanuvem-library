@@ -151,3 +151,9 @@ curl -i http://127.0.0.1:5094/pausa
 **Resposta comentada.** A linha de entrada e o cabeçalho já foram produzidos. A resposta termina com `503`. O `return` impede a chamada a `next` e pula o segundo log do nosso observador. Outros componentes ainda podem registrar a conclusão. Retire o trecho e confira o `404`. Esse experimento mostra o efeito da posição de cada instrução no [pipeline de middleware](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/?view=aspnetcore-10.0).
 
 No capítulo seguinte, vamos perguntar quem guarda o chamado **entre** as requisições. Para rever a ordem de seleção e execução, consulte o [roteamento no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/routing?view=aspnetcore-10.0).
+
+## O mesmo endereço no histórico
+
+Bruno clicou duas vezes. As duas capturas mostram o mesmo caminho e o mesmo status. Qual pista permite procurar a execução de cada tentativa? Ela também identifica a ficha?
+
+**Resposta comentada.** Guarde o identificador da requisição de cada resposta e procure as duas execuções. O caminho pode nomear o mesmo chamado. O identificador acompanha o atendimento de uma tentativa. Se não houver conexão, pode nem existir uma resposta da qual copiar a pista.

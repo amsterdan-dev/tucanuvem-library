@@ -205,4 +205,10 @@ curl -fsS "$u/$id" | jq .priority
 
 A solução ainda esquece os recibos na reinicialização e consome memória a cada chave. Uma API de várias organizações precisaria vincular a chave à operação e à identidade autorizada, decidir por quanto tempo honrá-la e proteger os dados guardados. A chave sozinha não prova identidade. No capítulo 16 vamos resolver a sobrevivência ao processo. Ainda precisaremos distinguir o compromisso de gravar um chamado de efeitos externos como enviar uma notificação.
 
+## O que identifica a intenção?
+
+Dois chamados iguais chegaram com segundos de diferença. Um pode ser a repetição de um envio sem resposta. O outro pode vir de uma segunda impressora. Como escolher o que deve ser reaproveitado?
+
+**Resposta comentada.** O cliente guarda a chave criada para cada intenção antes de enviar. Ao perder a resposta, repete o mesmo pedido com a mesma chave. Uma abertura independente recebe outra chave. Comparar só título e prioridade juntaria dois incidentes legítimos.
+
 **A seguir** · [O cliente foi embora e a API continuou trabalhando](14%20-%20O%20cliente%20foi%20embora%20e%20a%20API%20continuou%20trabalhando.md)

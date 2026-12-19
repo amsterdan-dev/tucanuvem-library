@@ -24,6 +24,8 @@ echo $?
 
 Crie `scripts` ao lado de `src`. A função `call` recebe status esperado, método, caminho e as demais opções do `curl`. Repare na separação entre a verificação do protocolo e as asserções do caso de uso. O roteiro cria e encerra seu próprio chamado. Use apenas as instâncias de estudo.
 
+Antes de automatizar, escolha em que momento observar cada efeito. O próximo `curl` vai substituir os cabeçalhos e o corpo da resposta anterior. Guarde a marca do filtro na criação válida e compare com a do formulário recusado. Identifique também qual chamada exige uma leitura **antes** de o supervisor agir.
+
 **Arquivo `scripts/http.sh`**
 
 ```bash
@@ -51,12 +53,22 @@ field() {
 post='{"title":"Fila parada","priority":"normal"}'
 call 201 POST /chamados --json "$post"
 path=$(field location)
+trace=$(field x-pauta-filtro)
+[[ $trace == endpoint || $trace == action ]]
+first_id=$(field x-pauta-id)
+test -n "$first_id"
 [[ $path == "/chamados/$(jq -er .id "$body")" ]]
 call 200 GET "$path"
 jq -e '.title=="Fila parada" and .closed==false' "$body" >/dev/null
 call 400 POST /chamados --json '{"title":'
+test -z "$(field x-pauta-filtro)"
+bad_id=$(field x-pauta-id)
+[[ -n $bad_id && $bad_id != "$first_id" ]]
 call 415 POST /chamados -H 'Content-Type: text/plain' -d texto
 call 422 POST /chamados --json '{"title":" ","priority":"alta"}'
+test "$(field x-pauta-filtro)" = "$trace"
+rejected_id=$(field x-pauta-id)
+[[ -n $rejected_id && $rejected_id != "$first_id" && $rejected_id != "$bad_id" ]]
 jq -e '.errors.title and .errors.priority' "$body" >/dev/null
 call 404 GET /chamados/0
 jq -e '.code=="chamado_ausente"' "$body" >/dev/null
@@ -64,6 +76,8 @@ call 401 POST "$path/encerramento"
 call 200 POST /laboratorio/sessoes/leitor
 reader=$(jq -er .accessToken "$body")
 call 403 POST "$path/encerramento" -H "Authorization: Bearer $reader"
+call 200 GET "$path"
+jq -e '.closed==false' "$body" >/dev/null
 call 200 POST /laboratorio/sessoes/supervisor
 boss=$(jq -er .accessToken "$body")
 call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
@@ -75,7 +89,7 @@ call 409 PUT "$path" --json "$post"
 - `set -euo pipefail` ajuda a interromper o roteiro em falhas de comandos, variáveis ausentes e erros em um pipeline. `trap` remove a pasta criada por essa execução.
 - A linha `: > "$body"` esvazia o arquivo. Se a próxima resposta não tiver conteúdo e o cliente não reescrever o arquivo, não queremos analisar o JSON do pedido anterior.
 - `shift 3` consome os três parâmetros fixos. `"$@"` preserva o restante, inclusive um cabeçalho com espaços.
-- O teste compara o ID com `Location` e usa o endereço retornado. Só depois confere título e estado. Na autorização, a última leitura certifica que o supervisor realmente alterou o chamado.
+- O teste compara o ID com `Location` e usa o endereço retornado. Só depois confere título e estado. A leitura entre as duas tentativas de encerramento protege contra uma falha discreta. Seria possível fechar o chamado e devolver 403. A consulta intermediária exige que ele continue aberto. A última leitura confere o efeito do pedido autorizado.
 
 Rode a suíte contra a API que já está aberta.
 

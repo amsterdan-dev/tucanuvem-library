@@ -1,11 +1,14 @@
 # APIs REST com ASP.NET Core
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Às 9h02, Ana marca um chamado como urgente. Às 9h03, Bruno corrige um erro de digitação no mesmo chamado. A correção aparece. A urgência desaparece. Os dois têm uma confirmação de sucesso.
+Vamos construir o **Pauta**, o sistema em que uma equipe de suporte anota os pedidos de ajuda. A impressora do estoque parou. Ana e Bruno abriram a mesma ficha, que ainda dizia “prioridade normal”.
 
-Vamos construir o **Pauta**, uma API de chamados de suporte. A pergunta que orienta o livro é simples de fazer e difícil de responder com precisão. Quando a API diz que deu certo, em que o cliente pode confiar?
+Ana descobriu que os pedidos do dia estavam presos na impressora. Marcou a ficha como urgente e salvou. Bruno, que ainda tinha a primeira versão aberta, corrigiu um erro de digitação e salvou o formulário inteiro. A correção apareceu, mas a urgência sumiu. Os dois receberam uma confirmação de sucesso.
+
+Primeiro vamos reproduzir a perda da edição de Ana. Depois você vai ensinar o programa a reconhecer uma ficha desatualizada e dar a Bruno a oportunidade de conservar as duas mudanças. A conversa entre o programa do balcão e o serviço que guarda as fichas será nossa entrada no estudo das APIs.
 
 ## Como estudar
 
