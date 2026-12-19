@@ -2,6 +2,25 @@
 
 O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) ordena as propostas. A [tabela gerada](../titulos-e-capas.md) liga cada obra ao sumário, projeto, animal e fundo. Para o ponto de partida dos 20 títulos, consulte as [provas por obra](livros-2026-12-18.md) e o [registro de reconstruções](../validacao.md). Preserve o histórico. Acrescente aqui apenas mudanças de estado, com a prova ou o próximo teste.
 
+## Escrita e revisão da Margem
+
+19/12/2026 · **Oito rodadas concluídas localmente.** O [guia de escrita](escrita.md) reúne as decisões para toda a biblioteca, com exemplos e critérios para conferir as passagens. O autor escolheu as sete primeiras e delegou a última. Use as preferências conforme a finalidade do trecho. As letras identificam as versões comparadas naquela rodada.
+
+| Passagem | Escolha | O que preservar |
+| --- | --- | --- |
+| 1 · Conceito | A | Apresentar o objetivo, explicar a dificuldade e o mecanismo, dar nome ao princípio |
+| 2 · Abertura de capítulo | A | Retomar uma conquista, explicar o problema e a decisão que o estudante aprenderá a tomar |
+| 3 · Código | B + C | Explicar cada parte relevante e depois acompanhar a execução com dados e resultados |
+| 4 · Arquitetura | B + C | Implementações, comparação sob a mesma mudança, consequência observável e condição para rever a escolha |
+| 5 · Diagnóstico | B + C | Reprodução controlada, investigação por hipóteses, evidência, recuperação e limites |
+| 6 · Exercícios | D | Progredir de ajuda guiada a requisitos com pistas opcionais e desafios autônomos |
+| 7 · Analogias | D | Usar conforme a dificuldade, reconectar ao projeto e explicar os limites |
+| 8 · Transição | D, escolhida pelo agente a pedido do autor | Fechar o aprendizado e combinar experimento e desenho quando esclarecerem o passo seguinte |
+
+**Apresentação da obra.** O autor apontou que o [sumário de Reembolsos](../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) pressupunha a relação entre a corrida e a lista do financeiro e adiantava termos técnicos. A abertura foi reescrita localmente. [Apresente o projeto a quem acaba de conhecê-lo](escrita.md#como-apresentar-o-livro) e construa o vocabulário ao longo da obra. O autor também confirmou [Mermaid em todos os livros](../didatica.md#diagramas-em-mermaid). A revisão `947c33e` do leitor exibiu como código os 11 blocos de Pátio e os 12 de Travessa na conferência local de `renderMarkdown`.
+
+**Prova local.** Com a base `d292c19`, o reconstrutor de Reembolsos conferiu 47 arquivos finais. Em Docker, os testes das versões dos capítulos 3 a 11 passaram. Em duas execuções do mesmo arquivo, a primeira linha voltou como `Registrado` no capítulo 6 e como `Repetido` no 7. O código de saída foi 3 em ambas as versões. Na cópia com a abertura revista, o leitor `947c33e` passou nos 17 testes. A revisão do texto pelos critérios do guia ainda não inclui uma leitura-piloto da nova abertura.
+
 ## Estudos de caso
 
 19/12/2026 · **Balcão avaliado localmente, com correções pendentes.** O [parecer do projeto e dos 25 capítulos](balcao.md) separa a referência privada da loja construída com as aulas. A referência passou em 22 testes .NET e 6 de navegador. A loja reconstruída passou em 27 testes .NET e 17 cenários selecionados no navegador. A geração da senha sem OpenSSL falhou na referência. O validador coloca a configuração do Orval na raiz. O capítulo 6 indica a pasta correta. A correção foi ensaiada apenas em cópia. Não houve alteração na loja, no livro, nos anexos ou no verificador do acervo.

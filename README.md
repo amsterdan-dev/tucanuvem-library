@@ -8,7 +8,7 @@ Este é o repositório privado dos livros, traduções, capas, imagens, anexos e
 
 [Plano da metodologia e progresso](docs/metodologia/plano.md) · [Didática e profundidade](docs/didatica.md) · [Validação dos projetos](docs/validacao.md)
 
-O [manual editorial](EDITORIAL.md) orienta as novas obras. Consulte [decisões e retomada](docs/metodologia/memoria.md) antes de escolher o próximo trabalho.
+O [manual editorial](EDITORIAL.md) orienta as novas obras. O [guia de escrita e revisão](docs/metodologia/escrita.md) traz exemplos de apresentação, capítulos, exercícios e pareceres. Consulte [decisões e retomada](docs/metodologia/memoria.md) antes de escolher o próximo trabalho.
 
 ## Biblioteca pública
 

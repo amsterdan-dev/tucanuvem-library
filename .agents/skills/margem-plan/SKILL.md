@@ -9,4 +9,4 @@ Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDI
 
 1. Compare a promessa com volumes existentes. Defina leitor, incidente, decisão final em outro domínio e extensão fora do escopo.
 2. No guia do projeto associe estado inicial, previsão, ação, evidência persistida, erro, recuperação e transferência a cada capítulo. Para conceito, use caso e contraprova.
-3. Simule aprender na ordem proposta. Elimine dependências circulares. Devolva sequência e argumento sobre onde a ajuda diminui.
+3. Aplique o [guia de escrita](../../../docs/metodologia/escrita.md). Separe a apresentação do projeto da preparação técnica. Para cada conceito novo, identifique o primeiro exemplo que dará sentido ao termo. Simule a leitura em ordem, elimine dependências circulares e indique onde o estudante passa de exercícios guiados a decisões autônomas.

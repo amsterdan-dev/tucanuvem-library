@@ -8,7 +8,7 @@
 
 **9/9 · Metodologia concluída.** O [Cofre](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) foi publicado e verificado em produção. Consulte as [provas de independência e da prévia](ensaios.md) e o [mapa das dez etapas executáveis](../../books/csharp/cofre/project/README.md).
 
-**Estudos de caso.** Consulte o [parecer do Balcão](balcao.md), a [memória de retomada](memoria.md) e a [fila atualizada](../colecao-dotnet.md).
+**Depois das nove etapas.** O [guia de escrita](escrita.md) consolida as oito escolhas de estilo e a apresentação da obra. Consulte a [memória de retomada](memoria.md) para a sequência dos estudos de caso e a [fila](../colecao-dotnet.md) para as propostas futuras.
 
 ## Entregas e critérios de conclusão
 
@@ -55,4 +55,5 @@
 | 18/12/2026 | 7 | [Validações e contraprovas](ensaios.md#falhas-controladas-e-recuperação) em cópias locais. Os fluxos foram preparados para a próxima execução autorizada. Nenhum Actions disparado. |
 | 18/12/2026 | 9 | [Cofre em rascunho local](../../books/csharp/cofre/book.json). Dez capítulos, dez falhas intencionais e recuperações, nove extensões compiladas, anexo, tatu-bola e gesto. [Duas prévias e revisão](ensaios.md#prévia-do-cofre). Sem produção. |
 | 18/12/2026 | Entrega | [Deploy do leitor](https://github.com/caranguejo-mg/books/actions/runs/50426086225) e [publicação do acervo](https://github.com/caranguejo-mg/margem-library/actions/runs/50426455950) confirmados. Busca por tatu-bola, 11 páginas, download e hashes de capa e anexo verificados na [Margem](https://margem-livros.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). |
+| 19/12/2026 | Escrita e revisão | [Oito escolhas e orientação para apresentações](escrita.md). Atualização local do manual e das skills de planejamento, escrita e revisão. Abertura do [sumário de Reembolsos](../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) revisada. Avaliação da coleção ainda pendente. |
 | 19/12/2026 | Estudo de caso · Balcão | [Parecer técnico e pedagógico](balcao.md). Referência testada antes do livro, 25 capítulos reconstruídos e 17 pacotes conferidos. Pendências de Docker, validação da vitrine, retomada e didática. Somente análise local. |

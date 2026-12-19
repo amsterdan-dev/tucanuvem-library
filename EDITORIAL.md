@@ -10,6 +10,12 @@ Quem está começando pode ter copiado um exemplo que funciona e ainda não sabe
 
 Converse em português brasileiro. Chame o leitor de você, preserve os nomes da API e traduza a ideia na primeira aparição. “O servidor reconheceu Bia. Quem disse que ela pode ler a pasta de Ana?” abre espaço para distinguir autenticação de autorização. “Basta configurar as políticas adequadas” esconde a pergunta decisiva. Evite tratar um erro como distração de quem aprende. Mostre que observação faria uma pessoa competente abandonar a mesma hipótese.
 
+## Da primeira página ao vocabulário técnico
+
+Apresente o projeto a quem ainda desconhece a história. Explique quem terá ajuda, qual é o problema e o que o estudante vai construir. Antes de falar em importar um arquivo, explique o que há na lista e por que ela repete um pedido. Construa os conceitos ao longo da obra. Dê a cada termo técnico um exemplo e uma razão para aparecer naquele ponto.
+
+Use o [guia de escrita e revisão](docs/metodologia/escrita.md) para distinguir a apresentação da obra da abertura de cada capítulo, explicar código, justificar decisões, investigar falhas e graduar o apoio nos exercícios. Ele inclui exemplos de analogias, transições e um [modelo de parecer](docs/metodologia/escrita.md#como-revisar).
+
 ## Da encomenda à última página
 
 A [fila](docs/colecao-dotnet.md) reúne propostas. O [ciclo](AGENTS.md#ciclo-de-cada-livro) define quem pode iniciar e entregar cada uma. Registre o alcance do sim e as restrições vigentes na [memória](docs/metodologia/memoria.md). Um pedido de trabalho local continua valendo na retomada. Identifique em que pasta está o original antes de tocar nele.
@@ -25,6 +31,8 @@ A [fila](docs/colecao-dotnet.md) reúne propostas. O [ciclo](AGENTS.md#ciclo-de-
 Uma explicação completa permite prever o efeito da próxima mudança. Siga uma operação até onde o efeito pode ser observado. Quem tomou a decisão? Que informação tinha naquele instante? Se a confirmação se perder, qual parte ainda estará gravada? Ponha lado a lado duas soluções com a mesma carga, a mesma falha e o mesmo orçamento. Explique qual custo estamos aceitando e que mudança de contexto justificaria trocar de escolha.
 
 Uma aula conceitual pode terminar com um diagrama anotado, duas sequências de eventos e um veredito verificável. Uma aula executável precisa também de entradas, comando, resultado e inspeção do estado. Um teste vermelho por falta de banco nada diz sobre o teto de uma diária. Procure o sintoma exato da hipótese e mostre o controle que continuou funcionando. Em experiências com tempo, declare condições e variação. Em segurança, delimite o laboratório e a ameaça que permanece.
+
+Quando a explicação depender da ordem das chamadas, das relações entre projetos ou de uma mudança de estado, use [diagramas em Mermaid](docs/didatica.md#diagramas-em-mermaid). Mostre ao leitor como interpretar o desenho com um exemplo do capítulo.
 
 ## Pesquisa que o leitor pode conferir
 

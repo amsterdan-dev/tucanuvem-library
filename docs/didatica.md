@@ -6,6 +6,10 @@ Ao definir o problema, consulte o [inventário e guia de títulos](titulos-e-cap
 
 Antes de abrir um livro ao público, registre a autoria, identifique o material reutilizado e confira permissões e créditos em imagens, código e anexos. A biblioteca pública utiliza somente o acervo próprio.
 
+## A primeira leitura
+
+Siga o [guia de escrita](metodologia/escrita.md#como-apresentar-o-livro). Planeje quais palavras o leitor já conhece e quando o próprio projeto dará sentido às novas. Na apresentação, mantenha o episódio em linguagem cotidiana até que a relação entre os fatos esteja clara. Faça a passagem para a programação mostrando o que o estudante vai construir. Reserve ferramentas e pré-requisitos para a preparação.
+
 ## Planeje de trás para frente
 
 Comece com a situação que o estudante deverá resolver sozinho. Escreva o que ele verá, o que poderá medir e qual erro plausível deve descobrir. Declare pré-requisitos, conhecimentos retomados de outros volumes e limites do laboratório. Use a [fila da coleção](colecao-dotnet.md) para evitar repetições. Em outras disciplinas, preserve a mesma exigência de demonstração e transferência.
@@ -20,15 +24,24 @@ Escolha o número de capítulos pela progressão necessária. Um capítulo novo 
 
 ## O percurso de cada capítulo
 
-1. **Abra com uma situação concreta.** Apresente a pessoa afetada, o comportamento observável e a consequência. Convide o leitor a prever o resultado antes da resposta. Retome o incidente no final.
+1. **Ligue a abertura ao que já se aprendeu.** Retome uma conquista ou situação conhecida. Mostre quem é afetado, a limitação atual e a decisão que o capítulo ensina a tomar. Convide o leitor a fazer uma previsão quando ele já tiver elementos para isso.
 2. **Construa o modelo mental.** Defina os termos na primeira ocorrência. Mostre quem chama quem, os dados que atravessam a fronteira e a sequência de estados. Use uma tabela ou um desenho pequeno quando ajudar, com explicação em texto e um exemplo percorrido passo a passo.
 3. **Explique por que a escolha existe.** Comece pela solução mais simples que resolve o caso anterior. Exponha onde ela deixa de servir. Compare alternativas reais sob o mesmo cenário, considerando custo, complexidade, segurança, manutenção e efeitos de falhas. Diga em quais condições escolheria outra opção. Em um padrão, explique também quando removê-lo.
 4. **Implemente uma mudança verificável.** Nomeie arquivo e diretório, terminal e estado anterior. Identifique arquivo completo, substituição precisa, recorte ilustrativo e pseudocódigo. Explique a função dos trechos importantes e as opções novas dos comandos. Nada indispensável pode depender de adivinhação, de um clone privado ou de código omitido. Se houver anexo, explique as decisões que ele materializa.
 5. **Faça a prova.** Dê comando, entradas, saída significativa, código de retorno e forma de observar o estado real. Em gravações, confira o efeito persistido e sua quantidade. Quando a história disser que o cliente repetiu um pedido, compare a intenção, o corpo e os identificadores nas duas chamadas. Faça cada contagem no instante que a tabela anuncia. Em concorrência, explicite como reproduzir a disputa. Em desempenho, use a mesma carga, indique hardware e variação. Mostre o limite da evidência.
 6. **Investigue um erro de verdade.** Em cópia descartável, quebre uma garantia de propósito. Mostre sintoma, hipótese, como confirmá-la, correção e nova execução. Uma falha de compilação ou de infraestrutura não satisfaz uma prova que deveria falhar numa asserção específica.
 7. **Retire a ajuda aos poucos.** Resolva um exemplo, proponha uma variação com pistas e depois outro problema sem entregar o algoritmo. Coloque respostas comentadas depois da tentativa, com raciocínio, evidências, erros frequentes e outras respostas defensáveis. Retome a ideia mais tarde em outro domínio. Peça uma decisão final por escrito com risco, alternativa, evidência e condição para reconsiderar.
+8. **Feche o problema e prepare a continuação.** Recapitule o que o leitor agora consegue fazer e a evidência que o demonstra. Use um experimento quando a versão atual já revela o próximo problema. Desenhe as relações se a mudança for difícil de acompanhar. Termine a obra com uma decisão que o estudante consiga defender sozinho.
 
 Em um capítulo conceitual, substitua a implementação por um caso resolvido, um contraexemplo e uma decisão verificável. A prova pode ser uma simulação em papel ou uma revisão de modelo com critérios explícitos. Proteja o espaço de explicação entre blocos longos de código.
+
+## Diagramas em Mermaid
+
+Todos os livros da Margem podem usar Mermaid. Dê prioridade ao diagrama quando o leitor precisaria guardar várias relações na cabeça para acompanhar a explicação. Escolha o desenho pela pergunta que ele ajuda a responder. Um diagrama de sequência mostra quem aguarda a resposta de quem. Um fluxograma ajuda a comparar caminhos. Um diagrama de estados mostra quais transições são possíveis.
+
+Diga o que observar e o que cada seta significa. Em Reembolsos, por exemplo, desenhe separadamente as chamadas em execução e as referências entre projetos. No primeiro desenho, siga o pedido de Lia de `Solicitar` até `Memoria.Obter`. No segundo, mostre por que `Infra` referencia `Aplicacao`, onde fica a interface `IRegistro`. Explique no texto por que o sentido muda. Quem lê sem a figura também deve conseguir acompanhar a decisão.
+
+Guarde o fonte editável junto ao projeto ou nos materiais de autoria. Renderize o diagrama e confira se nomes, direção das setas e resultados correspondem ao exemplo. Enquanto o leitor da Margem exibir blocos `mermaid` como código, inclua o desenho em PNG ou WebP na pasta `imagens/` do idioma e use texto alternativo no Markdown. Mostre o código do diagrama no capítulo quando ele também fizer parte da aula. Confira rótulos e contraste no celular e nos dois temas. Use palavras ou formas para distinguir os caminhos que a cor destaca.
 
 ## Fontes, escrita e revisão
 
@@ -46,4 +59,4 @@ Em um capítulo conceitual, substitua a implementação por um caso resolvido, u
 
 ## Critério de revisão
 
-Leia cada conclusão e tente responder **por que funciona, como sei, em que caso falha, como recupero e quando eu escolheria outra solução**. Se a resposta exigir buscar fora do material um passo essencial, aprofunde a explicação e refaça a prova antes de dar o capítulo por concluído.
+Use os [critérios de revisão por passagem](metodologia/escrita.md#como-revisar). Leia cada conclusão e tente responder **por que funciona, como sei, em que caso falha, como recupero e quando eu escolheria outra solução**. Se a resposta exigir buscar fora do material um passo essencial, aprofunde a explicação e refaça a prova antes de dar o capítulo por concluído.

@@ -10,7 +10,7 @@ Você está em **`caranguejo-mg/margem-library`**, repositório privado dos orig
 
 Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](docs/metodologia/memoria.md) e as [skills locais](.agents/skills/). Abra `margem-book/SKILL.md` para a sequência completa. Se a ferramenta não descobrir skills, abra o arquivo diretamente.
 
-**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md).
+**Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md) e o [guia de escrita e revisão](docs/metodologia/escrita.md). Na apresentação, explique o projeto para quem acaba de conhecê-lo. Introduza o vocabulário técnico ao construir os conceitos. Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md).
 
 **Antes de ilustrar**, siga o [guia de capas](docs/capas/README.md) e consulte o [registro de animais e cores](docs/capas/colecao.json). Cada livro tem um único animal e uma cor de fundo exclusivos na coleção inteira. Use uma cena de ponta a ponta, sem texto, símbolos de marca ou moldura. Título e projeto ficam no cartão. Atualize o registro, gere o painel e o inventário, execute `conferir` e compare as miniaturas.
 
