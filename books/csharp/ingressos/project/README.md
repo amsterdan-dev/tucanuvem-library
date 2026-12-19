@@ -137,3 +137,7 @@ Procure as mensagens “200 + 409, recibo repetido, cancelamento e nova reserva�
 - Instalação limpa da referência com conflito intencional de porta e troca do mapeamento. As 49 provas passaram antes e depois da parada. Um recibo gravado pelo HTTP sobreviveu com o mesmo histórico e o mapa persistido. O comando completo do ensaio e o atalho passaram em redes distintas.
 - Na primeira restauração de pacotes, o SDK pode informar uma dificuldade ao consultar workloads opcionais. Este projeto não usa cargas de trabalho adicionais. Verifique o sucesso da restauração e da compilação. A recarga desativa recursos estáticos e atualização de páginas HTML só para a API JSON.
 - As provas usam dados sintéticos. Não aferimos vazão, tolerância à perda do cluster, outras arquiteturas de processador, Windows ou macOS.
+
+## A cadeira depois da revenda
+
+Na [decisão do capítulo 7](diagramas/segunda-via.mmd), confira o alvo do cancelamento. O validador também o ignora em uma cópia e exige falha no caso da revenda. No capítulo 10 o cliente pede uma segunda via, troca a cadeira indevidamente e consulta o mapa antes e depois da atualização.

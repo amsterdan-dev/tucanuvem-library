@@ -59,6 +59,10 @@ for key in {01..13}; do
             sed -i 's/ExecuteNonQueryAsync(ct) == 1/ExecuteNonQueryAsync(ct) >= 0/' src/Api/Banco.cs
             negative DisputaTests.OperacaoEmDuasPosicoes 'Assert.False() Failure' ;;
         07)
+            cp src/Api/Bilheteria.cs "$work/confirmar.cs"
+            sed -i 's/return original == p/return (original with { Cancelar = p.Cancelar }) == p/' src/Api/Bilheteria.cs
+            negative RepeticaoTests.DepoisDeLiberar 'Assert.Null() Failure'
+            cp "$work/confirmar.cs" src/Api/Bilheteria.cs
             sed -i 's/return original == p/return original.Operacao == p.Operacao/' src/Api/Bilheteria.cs
             negative RepeticaoTests.CorpoAlterado 'Assert.Null() Failure' ;;
         08)
@@ -81,4 +85,4 @@ for key in {01..13}; do
             negative ContratoTests.CamposObrigatorios 'Expected: BadRequest' ;;
     esac
 done
-echo 'Treze etapas reconstruídas e treze defeitos detectados.'
+echo 'Treze etapas reconstruídas com defeitos detectados em todas elas.'

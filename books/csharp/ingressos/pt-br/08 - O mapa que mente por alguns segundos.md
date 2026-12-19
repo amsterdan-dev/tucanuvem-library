@@ -212,4 +212,10 @@ São 32 casos. O teste de atraso pede de novo o 3 com a versão correta e recebe
 
 **Experimente.** Em `Ler`, quando não houver linha, monte o mapa com `Consulta.Montar(await banco.Listar(id, ct))`. O caso `LeituraAtrasada` agora acusa uma leitura que esconde o atraso e aumenta o custo justamente quando falta a projeção. Restaure o mapa inicial. Na próxima aula vamos fazer o botão trabalhar menos.
 
+## Um mapa adiantado no relógio
+
+A tela foi atualizada há um segundo. A reserva foi aceita há dez segundos. Você pode garantir que a cor da cadeira já mudou?
+
+**Resposta comentada.** O relógio diz quando alguém leu a tela. A posição do último evento aplicado diz até onde a tela acompanhou a história. Consulte o número no recibo e compare com a versão do mapa. Se faltar a venda, uma nova tentativa de venda continua sujeita à decisão da escrita.
+
 **A seguir** · [9. Retomar da linha certa](09%20-%20Retomar%20da%20linha%20certa.md)

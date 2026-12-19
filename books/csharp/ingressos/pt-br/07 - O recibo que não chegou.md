@@ -1,8 +1,12 @@
 # 7. O recibo que não chegou
 
-O cartão de rede do guichê falha depois da gravação. A cliente mostra a tela sem resposta. Se você gerar outra operação, a cadeira já estará ocupada. Se devolver 409, a cliente pode sair achando que perdeu uma reserva que lhe pertence.
+A cliente pediu a poltrona 3. O guichê perdeu a conexão antes de mostrar o recibo. Lia abre outra tela e vê a cadeira ocupada. Pela própria cliente? Por alguém do outro guichê? O desenho de uma cadeira ocupada cabe nas duas histórias.
+
+Se a primeira venda foi gravada, tentar uma nova compra e mostrar apenas “lugar ocupado” faria a cliente ir embora sem o ingresso que já reservou. Precisamos poder perguntar pelo resultado daquele pedido.
 
 Combinemos um protocolo. Antes de enviar, o cliente cria e guarda a chave da operação junto com o pedido. Para tentar **a mesma coisa**, reenvia os mesmos dados à mesma sessão. A API devolve o recibo original. Mudar lugar, alvo ou versão esperada exige uma nova decisão do cliente.
+
+![Na mesma sessão, procure a operação. Se já existe e o pedido confere, devolva o recibo. Se o pedido mudou, recuse. Se não existe, avalie a venda.](imagens/segunda-via.png)
 
 ## Dois caminhos para o mesmo resultado
 
@@ -76,6 +80,17 @@ public class RepeticaoTests
         Assert.Equal(s, await loja.Executar(id, liberar, ct));
         Assert.Equal(2, (await banco.Listar(id, ct)).Count);
         Assert.Contains(3, (await loja.Ver(id, ct)).Livres);
+
+        var nova = new Pedido(Guid.NewGuid(), 3, 2);
+        Assert.Equal(new Recibo(nova.Operacao, 3), await loja.Executar(id, nova, ct));
+        var outro = new Bilheteria(new Banco(fonte));
+        Assert.Equal(r, await outro.Executar(id, p, ct));
+        Assert.Equal(s, await outro.Executar(id, liberar, ct));
+        Assert.Null(await outro.Executar(id, liberar with { Cancelar = nova.Operacao }, ct));
+        Assert.DoesNotContain(3, (await outro.Ver(id, ct)).Livres);
+        var fatos = await banco.Listar(id, ct);
+        Assert.Equal(3, fatos.Count);
+        Assert.Equal(nova.Operacao, fatos.Last().Operacao);
     }
 
     [Fact]
@@ -124,6 +139,20 @@ public class RepeticaoTests
 ```
 
 Espere trinta aprovações. Oito requisições idênticas devem receber o mesmo recibo. Só uma linha representa a venda.
+
+## O recibo continua valendo como ingresso?
+
+Siga `DepoisDeLiberar` com um papel. Chame a primeira reserva de A, o cancelamento de B e a segunda reserva de C. Dobre o papel depois de cada linha. Na parte visível, marque quem pode se sentar agora.
+
+| Operação aceita | Posição na história | Poltrona 3 |
+| --- | --- | --- |
+| A reserva | 1 | Reservada por A |
+| B cancela A | 2 | Livre |
+| C reserva | 3 | Reservada por C |
+
+Outro guichê recebe novamente A. Precisa devolver o recibo 1. Recebe B e devolve o recibo 2. Nenhum dos dois pedidos acrescenta uma linha. Para saber se A ainda dá direito à cadeira, leia também o cancelamento. Um comprovante de venda não resolve o controle de entrada.
+
+Agora mantenha o número de B e troque só o alvo de A para C. Responder com o recibo de B faria o atendente acreditar que cancelou C. É por isso que conferimos `Cancelar` mesmo quando o lugar, a operação e a versão esperada coincidem. O último fato ainda precisa pertencer a C.
 
 ## Rode a API de verdade
 

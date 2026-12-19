@@ -21,6 +21,17 @@ public class RepeticaoTests
         Assert.Equal(s, await loja.Executar(id, liberar, ct));
         Assert.Equal(2, (await banco.Listar(id, ct)).Count);
         Assert.Contains(3, (await loja.Ver(id, ct)).Livres);
+
+        var nova = new Pedido(Guid.NewGuid(), 3, 2);
+        Assert.Equal(new Recibo(nova.Operacao, 3), await loja.Executar(id, nova, ct));
+        var outro = new Bilheteria(new Banco(fonte));
+        Assert.Equal(r, await outro.Executar(id, p, ct));
+        Assert.Equal(s, await outro.Executar(id, liberar, ct));
+        Assert.Null(await outro.Executar(id, liberar with { Cancelar = nova.Operacao }, ct));
+        Assert.DoesNotContain(3, (await outro.Ver(id, ct)).Livres);
+        var fatos = await banco.Listar(id, ct);
+        Assert.Equal(3, fatos.Count);
+        Assert.Equal(nova.Operacao, fatos.Last().Operacao);
     }
 
     [Fact]

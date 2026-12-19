@@ -12,8 +12,16 @@ public class ReciboTests
         var ct = TestContext.Current.CancellationToken;
         await using var app = new Ensaio();
         using var http = app.CreateClient();
-        var r = await http.PostAsJsonAsync(url + "/comandos", new Pedido(Guid.NewGuid(), 3, 0), ct);
+        var primeiro = new Pedido(Guid.NewGuid(), 3, 0);
+        var r = await http.PostAsJsonAsync(url + "/comandos", primeiro, ct);
+        r.EnsureSuccessStatusCode();
         var recibo = await r.Content.ReadFromJsonAsync<Recibo>(ct);
+        Assert.Equal(new Recibo(primeiro.Operacao, 1), recibo);
+        using var repetida = await http.PostAsJsonAsync(url + "/comandos", primeiro, ct);
+        Assert.Equal(HttpStatusCode.OK, repetida.StatusCode);
+        Assert.Equal(recibo, await repetida.Content.ReadFromJsonAsync<Recibo>(ct));
+        using var troca = await http.PostAsJsonAsync(url + "/comandos", primeiro with { Lugar = 4 }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, troca.StatusCode);
         var alvo = url + $"?minima={recibo!.Versao}";
         var resposta = await http.GetAsync(alvo, ct);
         Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);

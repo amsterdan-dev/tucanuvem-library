@@ -108,8 +108,16 @@ public class ReciboTests
         var ct = TestContext.Current.CancellationToken;
         await using var app = new Ensaio();
         using var http = app.CreateClient();
-        var r = await http.PostAsJsonAsync(url + "/comandos", new Pedido(Guid.NewGuid(), 3, 0), ct);
+        var primeiro = new Pedido(Guid.NewGuid(), 3, 0);
+        var r = await http.PostAsJsonAsync(url + "/comandos", primeiro, ct);
+        r.EnsureSuccessStatusCode();
         var recibo = await r.Content.ReadFromJsonAsync<Recibo>(ct);
+        Assert.Equal(new Recibo(primeiro.Operacao, 1), recibo);
+        using var repetida = await http.PostAsJsonAsync(url + "/comandos", primeiro, ct);
+        Assert.Equal(HttpStatusCode.OK, repetida.StatusCode);
+        Assert.Equal(recibo, await repetida.Content.ReadFromJsonAsync<Recibo>(ct));
+        using var troca = await http.PostAsJsonAsync(url + "/comandos", primeiro with { Lugar = 4 }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, troca.StatusCode);
         var alvo = url + $"?minima={recibo!.Versao}";
         var resposta = await http.GetAsync(alvo, ct);
         Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);
@@ -149,5 +157,11 @@ Três casos novos e 38 no total. O primeiro pede a versão do recibo antes da at
 **Experimente.** Troque `mapa.Versao < v` por `mapa.Versao <= v` e execute `ReciboTests`. Observe qual consulta falha. Restaure a condição.
 
 **Decisão para o cliente.** Limite a espera com um prazo, faça poucas novas consultas com intervalos crescentes e permita sair com o recibo. Guarde a maior versão vista por sessão se quiser impedir que a tela volte no tempo. O mesmo número em outra sessão não tem significado. E se a pessoa realmente quiser ver a versão 1, mesmo depois da versão 2? Vamos separar essa intenção.
+
+## Dois conflitos, duas decisões
+
+No teste `Aguarda` há dois pedidos com resposta 409. Qual deles pode funcionar mais tarde sem alterar um único dado? O que acontece se você atender aos dois com um botão de repetir?
+
+**Resposta comentada.** A consulta com versão mínima pode funcionar quando o projetor alcançar o recibo. Já o envio para o lugar 4 reutiliza a operação do 3. Esperar não muda o pedido original. Mostre o recibo ao atendente e peça uma nova decisão para a troca. A repetição idêntica da reserva do 3 já devolveu 200 antes de o mapa chegar à versão 1.
 
 **A seguir** · [11. Quatro cadeiras livres e duas vendas](11%20-%20Quatro%20cadeiras%20livres%20e%20duas%20vendas.md)

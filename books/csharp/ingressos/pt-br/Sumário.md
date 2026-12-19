@@ -1,11 +1,12 @@
 # CQRS e Event Sourcing com C# e PostgreSQL
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Dois guichês disputam a poltrona 3. Uma venda perde a resposta, o mapa continua verde e, depois de um cancelamento, outra pessoa ocupa o mesmo lugar. O que você precisa guardar para explicar quem tem direito à cadeira?
+Lia vende ingressos para a última sessão de um curta. No primeiro guichê, uma cliente reserva a poltrona 3. A impressora para antes de entregar o recibo. No segundo guichê, outra pessoa aponta para a mesma cadeira. A quem Lia deve entregá-la?
 
-Em **Ingressos**, você constrói uma API com C#, ASP.NET Core e PostgreSQL. Primeiro separa as decisões de escrita das consultas (CQRS). Depois faz do histórico de eventos a fonte para reconstruir a sessão (Event Sourcing). No fim, duas instâncias atendem a bilheteria e uma terceira recupera o mapa em outro banco.
+No projeto **Ingressos**, cada guichê vai pedir autorização para vender. O mapa na entrada pode demorar a mostrar uma venda. Vamos descobrir quem pode dar a resposta final e como refazer o mapa a partir do que já aconteceu. Vamos escrever o programa da bilheteria em C# com ASP.NET Core e guardar a história de cada sessão no PostgreSQL.
 
 ## Como estudar
 

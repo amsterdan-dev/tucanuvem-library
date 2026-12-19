@@ -1,0 +1,6 @@
+flowchart TD
+ A["Pedido na mesma sessão"] --> B{"Operação já aceita?"}
+ B -->|Sim| C{"Mesmo pedido completo?"}
+ B -->|Não| D["Avaliar pelas regras atuais"]
+ C -->|Sim| E["Segunda via do recibo"]
+ C -->|Não| F["Recusar a troca"]
