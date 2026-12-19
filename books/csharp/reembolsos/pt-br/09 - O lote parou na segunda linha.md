@@ -4,6 +4,8 @@ Paulo chega com três papéis. Na frente há a despesa 43, atrás a 41 e por úl
 
 Cubra as respostas abaixo e escreva o estado que espera encontrar em outra conexão. A resposta depende de uma escolha do capítulo anterior. Onde começa e termina a transação?
 
+Para cada papel, anote se chegou a ser lido, se deixou um pagamento e o que o relatório dirá ao reenviar **o arquivo inteiro** depois de retirar a causa da falha. No último papel, distinga um código desconhecido de uma linha que ninguém chegou a ler.
+
 ## Duas escalas de falha
 
 Cada linha confirmada encerra uma transação. O arquivo inteiro atravessa várias. A 43 sobrevive. A 41 volta a ficar aberta. A linha 999 nem chega ao caso de uso. Uma importação que exigisse “tudo ou nada” precisaria de outro contrato e outro limite de transação.
@@ -147,6 +149,50 @@ public class FalhaTests
         cmd.CommandText = "SELECT canal FROM auditoria";
         Assert.Equal(respostas[0] ? "Http" : "Arquivo", cmd.ExecuteScalar());
     }
+
+    [Fact]
+    public async Task GanhadorAssociado()
+    {
+        using var host = new Cenario();
+        var banco = host.Banco;
+        using var rendezvous = new Barrier(2);
+        var ct = TestContext.Current.CancellationToken;
+        var r = await Task.WhenAll(CanalReal(Canal.Http), CanalReal(Canal.Arquivo));
+        var vencedor = Assert.Single(r, x => x.s.Situacao == Situacao.Registrado);
+        Assert.Single(r, x => x.s.Situacao == Situacao.Repetido);
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            SELECT p.codigo, p.centavos, a.canal
+            FROM pagamentos p LEFT JOIN auditoria a ON a.codigo=p.codigo
+            """;
+        using var linhas = cmd.ExecuteReader();
+        Assert.True(linhas.Read());
+        Assert.Equal(41, linhas.GetInt32(0));
+        Assert.Equal(4280, linhas.GetInt32(1));
+        Assert.Equal(vencedor.canal.ToString(), linhas.GetString(2));
+        Assert.False(linhas.Read());
+
+        Task<(Canal canal, Resposta s)> CanalReal(Canal canal) => Task.Run(() =>
+        {
+            var registro = new DepoisDaLeitura(new Registro(banco), rendezvous);
+            return (canal, new Solicitar(registro).Executar(41, "lia", canal));
+        }, ct);
+    }
+
+    private sealed class DepoisDaLeitura(IRegistro interno, Barrier ambos) : IRegistro
+    {
+        public Dominio.Despesa? Obter(int codigo)
+        {
+            var item = interno.Obter(codigo);
+            if (!ambos.SignalAndWait(TimeSpan.FromSeconds(10)))
+                throw new TimeoutException("Faltou a outra leitura");
+            return item;
+        }
+
+        public bool TentarGravar(Dominio.Lancamento item, string pessoa, Canal canal) =>
+            interno.TentarGravar(item, pessoa, canal);
+    }
 }
 ```
 
@@ -156,9 +202,19 @@ public class FalhaTests
 ./m test
 ```
 
-Confira três casos novos e 43 no total. Os dois primeiros usam a mesma falha na auditoria em canais distintos. Procure o texto do gatilho no corpo HTTP e na saída do lote. Ele serve ao diagnóstico interno. A aplicação não deve devolvê-lo ao solicitante. Logs e acesso a esses logs são outra preocupação operacional.
+Confira quatro casos novos e 47 no total. Os dois primeiros usam a mesma falha na auditoria em canais distintos. Procure o texto do gatilho no corpo HTTP e na saída do lote. Ele serve ao diagnóstico interno. A aplicação não deve devolvê-lo ao solicitante. Logs e acesso a esses logs são outra preocupação operacional.
 
 O terceiro caso dá a duas tarefas uma leitura antiga de propósito. Mesmo se uma começar a escrever depois que a outra terminar, ambas calcularam o lançamento com a despesa aberta. O teste aceita qualquer vencedora e exige a mesma origem no carimbo. Ele verifica a disputa e deixa de fora medições de carga.
+
+## Duas pessoas podem ouvir “registrado”?
+
+O terceiro teste conversa diretamente com o banco. Imagine que a gravação responda `false` e que `Solicitar` ignore a resposta ao atender o celular. O teste anterior perceberia?
+
+`GanhadorAssociado` faz os pedidos passarem pelo caso de uso. `DepoisDaLeitura` guarda a resposta de cada consulta até as duas terminarem. A barreira funciona como uma porta que abre quando chegam dois participantes. Se um faltar, a espera tem limite e o teste falha. Nenhuma conexão fica presa durante a espera.
+
+**Diagnóstico.** O terceiro teste ainda passaria. No quarto, os dois leram a despesa aberta. Só um pode anunciar `Registrado`. O canal dessa resposta precisa coincidir com a linha da 41 de 4.280 centavos. Uma contagem correta no banco deixaria passar duas promessas de sucesso.
+
+**Retomada dos três papéis.** Reenviar tudo depois do reparo produz `Repetido` na 43, `Registrado` na 41 e `Inexistente` no 999. Dessa vez o lote termina com 3, pois conseguiu ler até o fim e houve recusas.
 
 ## Exercício · Uma mentira no painel de operações
 

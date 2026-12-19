@@ -77,7 +77,7 @@ public static class Entrada
 
     public static int Rodar(string[] args, Func<IRegistro> criar, TextWriter saida)
     {
-        if (args.Length != 2 || args[0] is not ("lia" or "rui"))
+        if (args.Length != 2 || args[0] is not ("lia" or "rui") || string.IsNullOrEmpty(args[1]))
         {
             saida.WriteLine("Informe lia ou rui e um arquivo.");
             return 2;
@@ -110,7 +110,7 @@ public static class Entrada
 | Saída | Significado nesta etapa |
 | ---: | --- |
 | 0 | Nenhuma linha recusada, inclusive arquivo vazio |
-| 2 | Argumentos ausentes ou identidade desconhecida |
+| 2 | Argumentos ausentes, caminho vazio ou identidade desconhecida |
 | 3 | Pelo menos uma linha inválida ou recusada |
 | 4 | Falha de acesso ao arquivo |
 
@@ -154,6 +154,16 @@ public class EntradaTests
     [Fact]
     public void FaltaCaminho() =>
         Assert.Equal(2, Entrada.Rodar(["lia"], () => new Memoria(), TextWriter.Null));
+
+    [Fact]
+    public void CaminhoVazioNaoAbreRegistro()
+    {
+        using var saida = new StringWriter();
+        var rc = Entrada.Rodar(["lia", ""],
+            () => throw new InvalidOperationException(), saida);
+        Assert.Equal(2, rc);
+        Assert.Contains("Informe lia ou rui", saida.ToString());
+    }
 }
 ```
 
@@ -169,7 +179,11 @@ public class EntradaTests
 
 ## Duas execuções que deveriam divergir
 
-O exemplo pressupõe um terminal interativo. O lote mistura linhas válidas e inválidas de propósito.
+A loja mandou a Paulo uma lista com duas despesas de Lia e uma de Rui. Paulo quer testar a parte do programa que já conhece a regra de Lia. Ele vai representar Lia no primeiro ensaio. É isso que significa escrever `lia` no comando.
+
+Antes de executar, anote o que espera da linha 3. A despesa 42 existe e pertence a Rui. Ela precisa desaparecer da lista? Interromper o trabalho? Ou aparecer no relatório com uma explicação?
+
+Execute o arquivo. Compare a terceira e a quarta linhas. Em qual delas o programa conseguiu procurar a despesa?
 
 ```bash
 # Máquina
@@ -179,7 +193,7 @@ docker compose exec dev dotnet run --project src/Lote -- lia "amostras/turno A.j
 echo $?
 ```
 
-Confira cinco casos novos e 35 no total. `dotnet run` compila e executa o projeto. Depois do separador `--` vêm os argumentos do programa. As aspas conservam o caminho com espaço. Confira o código imediatamente, pois o próximo comando o substituirá.
+Confira seis casos novos e 37 no total. `dotnet run` compila e executa o projeto. Depois do separador `--` vêm os argumentos do programa. As aspas conservam o caminho com espaço. Confira o código imediatamente, pois o próximo comando o substituirá.
 
 ```text
 1 41 Registrado
@@ -188,6 +202,8 @@ Confira cinco casos novos e 35 no total. `dotnet run` compila e executa o projet
 4 - Invalida
 5 43 Registrado
 ```
+
+A despesa 42 foi encontrada. Lia não é sua titular. O relatório diz `Proibido`. A quarta linha nem sequer forneceu o número da despesa. A resposta é `Invalida`. As duas permitem prosseguir até a 43. Se a empresa quiser permitir que Paulo solicite pagamentos por outras pessoas, terá de definir essa autorização.
 
 A saída é 3. Vamos repassar os dois argumentos pelo atalho e usar a repetição como experimento.
 
@@ -241,6 +257,23 @@ echo $?
 Em um script com `set -e`, capture a saída diferente de zero com `rc=0` seguido de `./m lote lia "amostras/turno A.jsonl" || rc=$?`. Assim você ainda poderá examinar `$rc` e decidir como prosseguir.
 
 O primeiro e o quinto registros voltaram a aparecer como novos. Os programas executam a mesma regra. Cada um ganhou uma memória vazia. Nem o volume que guarda o cache do SDK nem o fato de estarmos dentro do mesmo container transforma um dicionário em armazenamento compartilhado.
+
+## E quando o nome do arquivo desaparece?
+
+Uma variável pode estar vazia. As aspas preservam o argumento mesmo assim. Preveja qual das saídas 0, 2 ou 4 representa essa situação.
+
+```bash
+# Máquina
+arquivo=""
+docker compose exec -T dev dotnet run --project src/Lote -- lia "$arquivo"
+echo $?
+./m lote lia "$arquivo"
+echo $?
+```
+
+Ambos devolvem 2. Não há nome para procurar. Já um nome válido que aponta para um arquivo inexistente produz 4. Um arquivo legível, mas sem linhas, produz 0. Em `CaminhoVazioNaoAbreRegistro`, a fábrica lança uma exceção se for chamada. Por que manter essa armadilha mesmo conferindo o código de saída?
+
+**Resposta comentada.** Alguém poderia abrir o banco antes de validar os argumentos. Uma pane no banco passaria a esconder até um simples erro de uso. A fábrica denuncia essa inversão. Conservamos espaços no caminho porque fazem parte de nomes como `turno A.jsonl`.
 
 ## Exercício · Uma execução verde demais
 

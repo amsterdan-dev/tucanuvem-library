@@ -1,10 +1,14 @@
 # 3. A seta que volta
 
-Paulo tenta reaproveitar `Despesa`. Consegue criar o objeto e pedir o reembolso. Em seguida pergunta de onde vem a despesa e o que fazer se a gravação perder a corrida. Até aqui, só o endpoint sabia a sequência completa.
+Paulo tenta reaproveitar `Despesa`. Consegue criar o objeto e pedir o reembolso. Em seguida pergunta de onde vem a despesa e o que fazer se outra pessoa já tiver registrado o pagamento. Até aqui, só o endpoint sabia a sequência completa.
 
 Escreva em três cartões “obter”, “decidir” e “tentar gravar”. Onde estaria o cartão “responder 409” se o destinatário fosse um arquivo?
 
 ## Escreva o contrato de quem precisa dos dados
+
+Paulo já sabe o que pedir. “Procure a despesa 41. Se ainda estiver em aberto, tente guardar o lançamento.” Agora cubra com a mão o código do dicionário. Que duas perguntas ainda precisam de resposta?
+
+A primeira é “qual é a situação da 41?”. A segunda é “consegui guardar o lançamento?”. Vamos escrever essas duas perguntas no projeto que toma a decisão. Elas viram os métodos `Obter` e `TentarGravar` de `IRegistro`.
 
 Vamos chamar a sequência de **caso de uso**. `Aplicacao` passa a referenciar `Dominio`. `Infra` vai fornecer a memória e referenciar `Aplicacao`. É a aplicação que especifica do que depende para trabalhar.
 
@@ -129,7 +133,7 @@ public sealed class Solicitar(IRegistro registro)
 }
 ```
 
-`IRegistro` é uma porta de saída. Ela nomeia duas operações de que este fluxo precisa. O contrato de `TentarGravar` é estreito. Verdadeiro confirma a inclusão. Falso significa que a chave já foi ocupada. Uma pane de armazenamento precisa seguir outro caminho. Traduzir toda exceção para falso faria Paulo investigar duplicidades fictícias.
+`Solicitar` depende de duas respostas. Ele pode pedi-las a qualquer objeto que cumpra `IRegistro`. Essa interface, escrita por quem precisa das respostas, é uma **porta de saída**. O código que atende a esses pedidos com o dicionário será o **adaptador**. O contrato de `TentarGravar` é estreito. Verdadeiro confirma a inclusão. Falso significa que a chave já foi ocupada. Uma pane de armazenamento precisa seguir outro caminho. Traduzir toda exceção para falso faria Paulo investigar duplicidades fictícias.
 
 O método público de `Solicitar` já é uma porta de entrada. Seus tipos podem ser usados pelo importador. Uma interface adicional para cada classe teria pouco efeito aqui. Em [Ports and Adapters, de Alistair Cockburn](https://alistair.cockburn.us/hexagonal-architecture/), observe quem inicia a conversa e quem é chamado pela aplicação.
 
@@ -210,16 +214,15 @@ app.MapPost("/despesas/{codigo:int}/reembolsos", (int codigo, Solicitar caso) =>
 
 O código que escolhe as implementações fica na inicialização do programa, a **raiz de composição**. Mantemos o dicionário por toda a vida do servidor com `AddSingleton` e criamos o caso de uso no escopo da requisição com `AddScoped`. Se a memória também nascesse a cada pedido, o segundo clique encontraria uma conta vazia. Vale conferir os [tempos de vida da injeção de dependência do .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection).
 
-```text
-Em execução, leia como "chama"
-HTTP → rota → Solicitar → Memoria.Obter
-                       → Despesa.Reembolsar
-                       → Memoria.TentarGravar
+## Leia uma seta de cada vez
 
-Ao compilar, leia como "referencia diretamente"
-Api   → Aplicacao → Dominio
-Api   → Infra     → Aplicacao
-```
+Quando o pedido chega, `Solicitar` chama `Obter`. `Memoria` atende. Se a despesa existe e permite o reembolso, `Solicitar` tenta gravar. Cubra o desenho e nomeie quem recebe cada chamada.
+
+![Durante o pedido, Solicitar usa Memoria para obter a despesa, consulta a Despesa e volta a Memoria para gravar.](imagens/chamadas.png)
+
+Agora feche a aplicação e abra os arquivos `.csproj`. Como `Aplicacao` consegue compilar sem citar `Infra`? O compilador precisa conhecer as perguntas e os tipos das respostas. Eles já estão em `Aplicacao` e `Dominio`. Quem implementa o acordo é que precisa conhecê-lo.
+
+![Na compilação, Api referencia Infra e Aplicacao. Infra referencia Aplicacao. Aplicacao referencia Dominio.](imagens/referencias.png)
 
 O segundo desenho lista as referências declaradas nos arquivos de projeto. O SDK também permite usar tipos de dependências transitivas. `Infra` usa `Despesa` através da referência a `Aplicacao`. Observe a seta que mudou de sentido. `Solicitar` chama uma implementação que seu código não precisa nomear. O compilador conhece `IRegistro`, declarado do lado de dentro.
 

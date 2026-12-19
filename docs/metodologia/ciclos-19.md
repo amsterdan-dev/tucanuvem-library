@@ -1,0 +1,31 @@
+# Revisão dos 19 livros e projetos
+
+Pedido de 19/12/2026. A autorização cobre uma entrega por obra. O [ciclo](memoria.md#como-acompanhar-cada-ciclo) parte do diagnóstico do projeto e da leitura, passa pela correção e pelos testes em Docker e termina quando o conteúdo está disponível no leitor público. A revisão editorial é técnica e pedagógica, sem piloto com alunos.
+
+Os resultados abaixo correspondem ao último fechamento registrado. Cada linha de produção identifica o commit do livro, a execução e o sumário conferido. O registro pode entrar no commit seguinte, pois a execução só existe após o envio. O conteúdo não exige alterar o programa do leitor.
+
+| Ordem | Projeto | Passo | Execução e leitura pública |
+| ---: | --- | --- | --- |
+| 1 | [Reembolsos](../../books/csharp/reembolsos/project/README.md) | C | Validado localmente, aguardando confirmação no app |
+| 2 | [Circula](../../books/csharp/circula/project/README.md) | START | Na fila |
+| 3 | [Pauta](../../books/csharp/pauta/project/README.md) | START | Na fila |
+| 4 | [Almoxarifado](../../books/csharp/almoxarifado/project/README.md) | START | Na fila |
+| 5 | [Expedição](../../books/csharp/expedicao/project/README.md) | START | Na fila |
+| 6 | [Arquivo](../../books/csharp/arquivo/project/README.md) | START | Na fila |
+| 7 | [Tarifa](../../books/csharp/tarifa/project/README.md) | START | Na fila |
+| 8 | [Cotador](../../books/csharp/cotador/project/README.md) | START | Na fila |
+| 9 | [Oficina](../../books/csharp/oficina/project/README.md) | START | Na fila |
+| 10 | [Avisos](../../books/csharp/avisos/project/README.md) | START | Na fila |
+| 11 | [Vitrine](../../books/csharp/vitrine/project/README.md) | START | Na fila |
+| 12 | [Ingressos](../../books/csharp/ingressos/project/README.md) | START | Na fila |
+| 13 | [Sonda](../../books/csharp/sonda/project/README.md) | START | Na fila |
+| 14 | [Radar](../../books/csharp/radar/project/README.md) | START | Na fila |
+| 15 | [Escala](../../books/csharp/escala/project/README.md) | START | Na fila |
+| 16 | [Virada](../../books/csharp/virada/project/README.md) | START | Na fila |
+| 17 | [Pátio](../../books/csharp/patio/project/README.md) | START | Na fila |
+| 18 | [Travessa](../../books/csharp/travessa/project/README.md) | START | Na fila |
+| 19 | [Cofre](../../books/csharp/cofre/project/README.md) | START | Na fila |
+
+## Diagnóstico, intervenção e prova
+
+- **Reembolsos.** [Auditoria, correção e limites](reembolsos.md#correção-depois-da-auditoria). O exemplo com um caminho vazio separa argumento inválido de falha de acesso. As 13 aulas chegam a 68 testes e os dois processos concordam também sobre o operador de Rui.

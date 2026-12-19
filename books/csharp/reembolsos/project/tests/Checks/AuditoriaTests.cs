@@ -41,4 +41,20 @@ public class AuditoriaTests
         cmd.CommandText = "SELECT COUNT(*) FROM auditoria";
         Assert.Equal(0L, cmd.ExecuteScalar());
     }
+
+    [Fact]
+    public void TitularDiferente()
+    {
+        using var host = new Cenario();
+        var banco = host.Banco;
+        var caso = new Solicitar(new Registro(banco));
+        Assert.Equal(Situacao.Registrado, caso.Executar(42, "rui", Canal.Arquivo).Situacao);
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT operador||':'||canal||':'||instante FROM auditoria WHERE codigo=42";
+        var antes = Assert.IsType<string>(cmd.ExecuteScalar());
+        Assert.StartsWith("rui:Arquivo:", antes);
+        Assert.Equal(Situacao.Repetido, caso.Executar(42, "rui", Canal.Http).Situacao);
+        Assert.Equal(antes, cmd.ExecuteScalar());
+    }
 }

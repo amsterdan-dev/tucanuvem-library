@@ -48,4 +48,23 @@ public class ImportarTests
         Assert.Equal(Situacao.Proibido, linhas[0].Resultado);
         Assert.Equal(Situacao.Inexistente, linhas[1].Resultado);
     }
+
+    [Fact]
+    public void SoUmaLinha()
+    {
+        var dados = new Memoria();
+        var leitor = new StringReader("{\"despesa\":41}\n{\"despesa\":43}");
+        var r = new Importar(new Solicitar(dados)).Executar(leitor, "lia");
+        Assert.False(dados.Obter(41)!.Reembolsada);
+        Assert.False(dados.Obter(43)!.Reembolsada);
+        using var it = r.GetEnumerator();
+        Assert.True(it.MoveNext());
+        Assert.Equal(new Retorno(1, 41, Situacao.Registrado), it.Current);
+        Assert.True(dados.Obter(41)!.Reembolsada);
+        Assert.False(dados.Obter(43)!.Reembolsada);
+        Assert.True(it.MoveNext());
+        Assert.Equal(new Retorno(2, 43, Situacao.Registrado), it.Current);
+        Assert.True(dados.Obter(43)!.Reembolsada);
+        Assert.False(it.MoveNext());
+    }
 }

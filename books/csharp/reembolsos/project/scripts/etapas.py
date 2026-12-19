@@ -1,6 +1,7 @@
 """Reconstrói os arquivos ensinados sem executar o texto livre nem os terminais."""
 from pathlib import Path
 import re
+import tarfile
 import shlex
 import sys
 
@@ -68,6 +69,13 @@ if __name__ == '__main__':
             if not {'bin', 'obj'}.intersection(name.parts) and name.as_posix() not in stages['13']:
                 raise ValueError('Fonte sem capítulo em ' + str(name))
     print(len(stages['13']), 'arquivos conferidos com a referência.')
+    for key in ('06', '10'):
+        with tarfile.open(book / 'arquivos' / f'reembolsos-{key}.tar.gz') as tar:
+            assert sorted(tar.getnames()) == sorted(stages[key]), key
+            for item in tar:
+                assert item.isfile() and item.mode == (0o755 if item.name == 'm' else 0o644)
+                if tar.extractfile(item).read().decode() != stages[key][item.name]:
+                    raise ValueError('Retomada divergente em ' + key + ' / ' + item.name)
     if len(sys.argv) == 2:
         for key, data in stages.items():
             write(Path(sys.argv[1]) / key, data)

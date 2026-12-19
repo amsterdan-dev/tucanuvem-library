@@ -147,6 +147,14 @@ app.Run();
 
 O emissor pode ser compartilhado porque não guarda informação de uma requisição para outra. `Emitir` e a fonte são resolvidos por escopo. A ausência de um comprovante acessível produz 404, tanto para uma despesa alheia quanto para uma ainda em aberto. O POST do capítulo 4 tomou uma decisão diferente sobre revelar a existência do cadastro.
 
+## Duas cópias do recibo errado
+
+Lia já recebeu pela corrida de R$ 42,80 e pela despesa de R$ 8,70. Ela pede duas vezes o comprovante da corrida. O teste compara os dois textos e confirma que são iguais. Você aceitaria a entrega?
+
+Prepare uma demonstração que convença Paulo. Ele quer o valor certo no papel e quer ter certeza de que baixar o recibo preservou os lançamentos que já estavam no extrato.
+
+**Pista opcional.** E se o programa imprimisse o número pedido no alto do comprovante e sempre escolhesse o menor valor da pessoa?
+
 ## Verifique o que não aconteceu
 
 **Arquivo `tests/Checks/EmitirTests.cs`**
@@ -216,6 +224,27 @@ public class EmitirTests
         Assert.Equal(texto, await http.GetStringAsync(url, ct));
         Assert.Single(new Extrato(host.Banco).Listar("lia"));
     }
+
+    [Fact]
+    public void DoisValores()
+    {
+        using var host = new Cenario();
+        var banco = host.Banco;
+        var caso = new Solicitar(new Registro(banco));
+        Assert.Equal(Situacao.Registrado, caso.Executar(43, "lia", Canal.Arquivo).Situacao);
+        Assert.Equal(Situacao.Registrado, caso.Executar(41, "lia", Canal.Http).Situacao);
+        var extrato = new Extrato(banco);
+        var antes = extrato.Listar("lia").ToArray();
+        Assert.Equal(new LinhaExtrato[] {
+            new(41, 4280, "Http"), new(43, 870, "Arquivo")
+        }, antes);
+        var recibo = new Emitir(new Pagamentos(banco), new Simples());
+        Assert.Equal("Despesa 41 | 4280 centavos", recibo.Executar(41, "lia"));
+        Assert.Equal("Despesa 43 | 870 centavos", recibo.Executar(43, "lia"));
+        Assert.Equal("Despesa 41 | 4280 centavos", recibo.Executar(41, "lia"));
+        Assert.Null(recibo.Executar(41, "rui"));
+        Assert.Equal(antes, extrato.Listar("lia").ToArray());
+    }
 }
 ```
 
@@ -225,7 +254,9 @@ public class EmitirTests
 ./m test
 ```
 
-Cinco casos novos, 51 ao todo. O espião conta chamadas. Para as três entradas sem pagamento próprio, o contador precisa ficar em zero. Na leitura autorizada, o mesmo caso de uso trabalha com dois emissores. O teste HTTP baixa a segunda via duas vezes e volta ao extrato para conferir que o lançamento continua único.
+Seis casos novos, 56 ao todo. O espião conta chamadas. Para as três entradas sem pagamento próprio, o contador precisa ficar em zero. Na leitura autorizada, o mesmo caso de uso trabalha com dois emissores. O teste HTTP baixa a segunda via duas vezes e volta ao extrato para conferir que o lançamento continua único.
+
+**Confira sua demonstração.** `DoisValores` guarda o extrato e pede a 41, a 43 e a 41 de novo. Os valores têm de ser 4.280, 870 e 4.280 centavos, nessa ordem. Escolher sempre o menor valor produziria duas cópias idênticas da 41, ambas erradas. Rui continua sem acesso. Conferir o extrato inteiro ao final revela uma troca de valores que uma contagem deixaria passar. Para saber se houve uma tentativa de escrita desfeita, teríamos de observar a tentativa em si.
 
 ## Exercício · Um parâmetro decorativo
 

@@ -119,7 +119,9 @@ Agora dois endpoints precisam identificar a pessoa. Extraímos `Identificar` na 
 ## Compare os caminhos
 
 ```text
-POST → Solicitar → Despesa → tentativa de gravação e auditoria
+POST → Solicitar → Despesa.Reembolsar
+       Solicitar ← lançamento aprovado pela despesa
+       Solicitar → tentativa de gravação e auditoria
 GET  → Extrato   → consulta filtrada → linhas para a tela
 ```
 
@@ -188,12 +190,12 @@ public class ExtratoTests
 ./m test
 ```
 
-São três casos novos e 46 no total. A primeira história mistura operadores, canais e ordem de chegada. Verifique os valores e a sequência. Uma lista de dois elementos ainda estaria errada se um deles pertencesse a Rui.
+São três casos novos e 50 no total. A primeira história mistura operadores, canais e ordem de chegada. Verifique os valores e a sequência. Uma lista de dois elementos ainda estaria errada se um deles pertencesse a Rui.
 
-## Exercício · Dinheiro que sumiu da tela
+## Uma origem desconhecida vale zero?
 
-Troque `LEFT JOIN auditoria` por `JOIN auditoria` e rode a classe. Por que o caso mais movimentado continua verde?
+Reconstrua o extrato de Lia supondo que a 41 foi paga no capítulo 7 e a 43 no 8, por arquivo. Desenhe as duas linhas em ordem de código. Agora retire a palavra `LEFT` da junção com a auditoria e rode `./m only ExtratoTests`. Qual valor Lia deixaria de ver?
 
-**Resposta comentada.** Todos os lançamentos criados hoje recebem carimbo. Só a história que representa um pagamento anterior à auditoria revela a perda. O banco conserva o lançamento, mas a consulta o exclui. Restaure a junção externa. A compatibilidade com dados antigos precisa de exemplos próprios.
+**Conferência.** Antes da mudança, a 41 traz 4.280 centavos sem origem conhecida e a 43 traz 870 com `Arquivo`. Com a junção interna a 41 desaparece. A tela passa a mostrar só R$ 8,70 dos R$ 51,50 devidos. Se você preservou o volume em que **ambas** foram pagas no 7, as duas origens serão desconhecidas e a junção interna perderá as duas linhas. Restaure `LEFT JOIN` e confira os testes.
 
 **A seguir** · [11. A segunda via](11%20-%20A%20segunda%20via.md)

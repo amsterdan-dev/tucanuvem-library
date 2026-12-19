@@ -74,4 +74,48 @@ public class FalhaTests
         cmd.CommandText = "SELECT canal FROM auditoria";
         Assert.Equal(respostas[0] ? "Http" : "Arquivo", cmd.ExecuteScalar());
     }
+
+    [Fact]
+    public async Task GanhadorAssociado()
+    {
+        using var host = new Cenario();
+        var banco = host.Banco;
+        using var rendezvous = new Barrier(2);
+        var ct = TestContext.Current.CancellationToken;
+        var r = await Task.WhenAll(CanalReal(Canal.Http), CanalReal(Canal.Arquivo));
+        var vencedor = Assert.Single(r, x => x.s.Situacao == Situacao.Registrado);
+        Assert.Single(r, x => x.s.Situacao == Situacao.Repetido);
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            SELECT p.codigo, p.centavos, a.canal
+            FROM pagamentos p LEFT JOIN auditoria a ON a.codigo=p.codigo
+            """;
+        using var linhas = cmd.ExecuteReader();
+        Assert.True(linhas.Read());
+        Assert.Equal(41, linhas.GetInt32(0));
+        Assert.Equal(4280, linhas.GetInt32(1));
+        Assert.Equal(vencedor.canal.ToString(), linhas.GetString(2));
+        Assert.False(linhas.Read());
+
+        Task<(Canal canal, Resposta s)> CanalReal(Canal canal) => Task.Run(() =>
+        {
+            var registro = new DepoisDaLeitura(new Registro(banco), rendezvous);
+            return (canal, new Solicitar(registro).Executar(41, "lia", canal));
+        }, ct);
+    }
+
+    private sealed class DepoisDaLeitura(IRegistro interno, Barrier ambos) : IRegistro
+    {
+        public Dominio.Despesa? Obter(int codigo)
+        {
+            var item = interno.Obter(codigo);
+            if (!ambos.SignalAndWait(TimeSpan.FromSeconds(10)))
+                throw new TimeoutException("Faltou a outra leitura");
+            return item;
+        }
+
+        public bool TentarGravar(Dominio.Lancamento item, string pessoa, Canal canal) =>
+            interno.TentarGravar(item, pessoa, canal);
+    }
 }

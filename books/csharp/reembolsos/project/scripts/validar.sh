@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 11 15 20 30 35 38 40 43 46 51 61 63)
+counts=(0 4 11 15 20 31 37 40 43 47 50 56 66 68)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -39,6 +39,17 @@ for key in {01..13}; do
     grep -Fxq "  total: $total" "$work/result"
     grep -Fxq "  succeeded: $total" "$work/result"
     echo "OK $key com $total casos"
+    if [[ $key == 06 || $key == 13 ]]; then
+        conferir_saida() {
+            local esperado=$1 caminho=$2 rc=0
+            dotnet run --no-build --project src/Lote -- lia "$caminho" >"$work/lote" || rc=$?
+            test "$rc" = "$esperado"
+        }
+        conferir_saida 2 ""
+        conferir_saida 4 "$work/ausente"
+        touch "$work/vazio"
+        ArquivoReembolsos="$work/teste.db" conferir_saida 0 "$work/vazio"
+    fi
     case "$key" in
         01)
             sed -i 's/return Results.Conflict()/return Results.Ok()/' src/Api/Program.cs

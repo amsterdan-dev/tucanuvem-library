@@ -1,0 +1,5 @@
+flowchart TD
+ A[Pagamento pendente] --> B{Carimbo}
+ B -->|Gravou| C[Confirmar os dois]
+ B -->|Erro| D[Desfazer pagamento]
+ style D fill:#ffdfd3,stroke:#9e4826

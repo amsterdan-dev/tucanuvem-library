@@ -365,6 +365,22 @@ public class AuditoriaTests
         cmd.CommandText = "SELECT COUNT(*) FROM auditoria";
         Assert.Equal(0L, cmd.ExecuteScalar());
     }
+
+    [Fact]
+    public void TitularDiferente()
+    {
+        using var host = new Cenario();
+        var banco = host.Banco;
+        var caso = new Solicitar(new Registro(banco));
+        Assert.Equal(Situacao.Registrado, caso.Executar(42, "rui", Canal.Arquivo).Situacao);
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT operador||':'||canal||':'||instante FROM auditoria WHERE codigo=42";
+        var antes = Assert.IsType<string>(cmd.ExecuteScalar());
+        Assert.StartsWith("rui:Arquivo:", antes);
+        Assert.Equal(Situacao.Repetido, caso.Executar(42, "rui", Canal.Http).Situacao);
+        Assert.Equal(antes, cmd.ExecuteScalar());
+    }
 }
 ```
 
@@ -375,7 +391,17 @@ public class AuditoriaTests
 ./m test
 ```
 
-Os dois casos de auditoria elevam o conjunto a 40. O [gatilho SQLite](https://www.sqlite.org/lang_createtrigger.html) é criado apenas no banco temporário. `RAISE(ABORT, ...)` interrompe a inserção do carimbo. Sair da transação sem confirmar desfaz a escrita anterior. Uma leitura por outra conexão verifica a despesa aberta. Retirar o gatilho permite concluir a mesma operação.
+Os três casos de auditoria elevam o conjunto a 43. O [gatilho SQLite](https://www.sqlite.org/lang_createtrigger.html) é criado apenas no banco temporário. `RAISE(ABORT, ...)` interrompe a inserção do carimbo. Sair da transação sem confirmar desfaz a escrita anterior. Uma leitura por outra conexão verifica a despesa aberta. Retirar o gatilho permite concluir a mesma operação.
+
+## O carimbo que falta e o carimbo de outra pessoa
+
+![O pagamento e o carimbo ficam pendentes até a confirmação. Se o carimbo falhar, a transação é desfeita.](imagens/transacao.png)
+
+A 41 paga no capítulo 7 antecede a criação da tabela. Criar a tabela hoje não recupera quem fez o pedido ontem. No teste `TitularDiferente` use uma despesa nova, a 42. Ela chega pelo arquivo de Rui e volta pelo celular dele. Anote qual operador, canal e instante devem permanecer.
+
+**Conferência.** Compare o carimbo inteiro antes e depois. Deve continuar com `rui`, `Arquivo` e a hora da primeira gravação. Conferir só despesas de Lia deixaria passar um programa que escreve `lia` em todas as fichas. Dois instantes podem coincidir no mesmo segundo. A mudança de canal torna a substituição visível até nesse caso.
+
+O ensaio de falha usa um banco que avisa quando a instrução falha. Um gatilho que silenciosamente ignore a inserção deixaria um pagamento sem carimbo neste código. Se o esquema admitir isso, confira também se a segunda instrução afetou uma linha antes de confirmar e defina como os dois programas comunicarão a falha.
 
 ## Exercício · Um carimbo que nunca falha
 

@@ -12,7 +12,7 @@ public static class Entrada
 
     public static int Rodar(string[] args, Func<IRegistro> criar, TextWriter saida)
     {
-        if (args.Length != 2 || args[0] is not ("lia" or "rui"))
+        if (args.Length != 2 || args[0] is not ("lia" or "rui") || string.IsNullOrEmpty(args[1]))
         {
             saida.WriteLine("Informe lia ou rui e um arquivo.");
             return 2;

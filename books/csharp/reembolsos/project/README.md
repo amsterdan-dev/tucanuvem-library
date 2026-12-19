@@ -17,12 +17,12 @@ export REEMBOLSOS_PORT=5570
 ./m dotnet --version
 ./m dotnet restore Reembolsos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 63
+./m test --no-build --minimum-expected-tests 68
 ./m mapa
 ./m watch
 ```
 
-Confira o SDK 10.0.405, 63 casos no conjunto e seis verificações do mapa. A bancada cria um `.env` com os IDs de usuário e grupo se ele ainda não existir. O último comando mantém a API em execução. Ela aparece no loopback do computador. A porta interna continua sendo 5570 mesmo ao alterar a porta da máquina.
+Confira o SDK 10.0.405, 68 casos no conjunto e seis verificações do mapa. A bancada cria um `.env` com os IDs de usuário e grupo se ele ainda não existir. O último comando mantém a API em execução. Ela aparece no loopback do computador. A porta interna continua sendo 5570 mesmo ao alterar a porta da máquina.
 
 ## Envie a mesma despesa pelos dois canais
 
@@ -126,15 +126,15 @@ A rotina recusa um destino existente. Para preservar alterações, mantenha sua 
 | 02 | 11 | Não marcar a despesa reembolsada |
 | 03 | 15 | Inverter a interpretação da tentativa de gravar |
 | 04 | 20 | Esquecer a autorização na aplicação |
-| 05 | 30 | Aceitar duas chaves iguais na mesma linha |
-| 06 | 35 | Inverter os resultados do lote |
-| 07 | 38 | Aceitar uma escrita que não afetou nenhuma linha |
-| 08 | 40 | Omitir o comando de auditoria |
-| 09 | 43 | Confundir a interrupção técnica com uma recusa de negócio |
-| 10 | 46 | Excluir do extrato pagamentos anteriores à auditoria |
-| 11 | 51 | Receber o titular sem usá-lo no filtro |
-| 12 | 61 | Acrescentar uma referência de Importacao para Infra |
-| 13 | 63 | Ligar o emissor antigo ao servidor |
+| 05 | 31 | Aceitar duas chaves iguais na mesma linha |
+| 06 | 37 | Inverter os resultados do lote |
+| 07 | 40 | Aceitar uma escrita que não afetou nenhuma linha |
+| 08 | 43 | Omitir o comando de auditoria |
+| 09 | 47 | Confundir a interrupção técnica com uma recusa de negócio |
+| 10 | 50 | Excluir do extrato pagamentos anteriores à auditoria |
+| 11 | 56 | Receber o titular sem usá-lo no filtro |
+| 12 | 66 | Acrescentar uma referência de Importacao para Infra |
+| 13 | 68 | Ligar o emissor antigo ao servidor |
 
 ## Reconstrução editorial
 
@@ -163,7 +163,7 @@ docker compose -p reembolsos-ensaio -f compose.rede.yaml up --build --abort-on-c
 docker compose -p reembolsos-ensaio -f compose.rede.yaml down --volumes --rmi local
 ```
 
-Como alternativa, `./m wire` escolhe o nome e solicita a limpeza na saída. O cliente em outro container testa a rota de prontidão, as recusas 401 e 403, as duas ordens de chegada dos lançamentos, o extrato e o recibo. Espere “Uma vez por despesa, nas duas direções.” e código zero. A disputa com tarefas e leituras da mesma fotografia fica em `FalhaTests`.
+Como alternativa, `./m wire` escolhe o nome e solicita a limpeza na saída. O cliente em outro container testa a rota de prontidão, as recusas 401 e 403, as duas ordens de chegada dos lançamentos, o extrato, os dois recibos e o carimbo da 42. Espere “Uma vez por despesa, nas duas direções.” e código zero. A disputa com tarefas e leituras da mesma fotografia fica em `FalhaTests`.
 
 ## Limites do projeto
 

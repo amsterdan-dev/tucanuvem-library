@@ -111,13 +111,17 @@ public sealed class Importar(Solicitar solicitar)
 }
 ```
 
-`Linha` é um DTO privado do adaptador de entrada. Seu trabalho termina quando obtemos um código. `JsonUnmappedMemberHandling.Disallow` rejeita campos desconhecidos. No .NET 10 podemos também [recusar propriedades duplicadas](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). Experimente prever o que aconteceria se uma linha declarasse 43 e depois 41 com a mesma chave.
+`Linha` existe só para transportar o que veio escrito no arquivo. Terminou a leitura do número, o objeto cumpriu seu papel. Um objeto assim recebe o nome de **objeto de transferência de dados** ou DTO. `JsonUnmappedMemberHandling.Disallow` rejeita campos desconhecidos. No .NET 10 podemos também [recusar propriedades duplicadas](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). Experimente prever o que aconteceria se uma linha declarasse 43 e depois 41 com a mesma chave.
 
 `Ler` captura apenas erros de JSON. Um código válido e ausente no cadastro chega a `Solicitar` e produz `Inexistente`. Um erro de leitura do arquivo precisa chegar ao programa responsável pela execução.
 
 ## Uma sutileza na hora de observar
 
-`yield return` entrega um resultado de cada vez. Só chamar `Executar` e guardar o enumerável não processa o arquivo. Percorrê-lo consome o `TextReader` e pode fazer gravações. Guarde os resultados se precisar revisá-los. Os testes usam `ToArray` para materializar as poucas linhas de exemplo.
+`yield return` entrega um resultado de cada vez. Só chamar `Executar` e guardar o enumerável não processa o arquivo. Percorrê-lo consome o `TextReader` e pode fazer gravações. Guarde os resultados se precisar revisá-los. `ToArray` percorre tudo antes de devolver o resultado. Serve para comparar um relatório pronto. Será que nos deixaria perceber se a segunda despesa tivesse sido paga antes da hora?
+
+Desenhe uma coluna para a 41 e outra para a 43. Marque as despesas pagas ao pedir a sequência, depois de ler uma linha e depois de ler duas. No teste `SoUmaLinha`, `MoveNext` pede o próximo resultado e `Current` deixa examiná-lo.
+
+**Conferência.** Primeiro as duas estão abertas. Depois só a 41 está paga. Por último as duas aparecem pagas. Se alguém passar a montar todo o relatório antes de devolvê-lo, a última medição continuará correta. É a medição no meio do trabalho que protege quem interrompe a leitura. Compare a [execução de um iterador em C#](https://learn.microsoft.com/pt-br/dotnet/csharp/language-reference/statements/yield) com as três medições.
 
 **Arquivo `tests/Checks/ImportarTests.cs`**
 
@@ -172,6 +176,25 @@ public class ImportarTests
         Assert.Equal(Situacao.Proibido, linhas[0].Resultado);
         Assert.Equal(Situacao.Inexistente, linhas[1].Resultado);
     }
+
+    [Fact]
+    public void SoUmaLinha()
+    {
+        var dados = new Memoria();
+        var leitor = new StringReader("{\"despesa\":41}\n{\"despesa\":43}");
+        var r = new Importar(new Solicitar(dados)).Executar(leitor, "lia");
+        Assert.False(dados.Obter(41)!.Reembolsada);
+        Assert.False(dados.Obter(43)!.Reembolsada);
+        using var it = r.GetEnumerator();
+        Assert.True(it.MoveNext());
+        Assert.Equal(new Retorno(1, 41, Situacao.Registrado), it.Current);
+        Assert.True(dados.Obter(41)!.Reembolsada);
+        Assert.False(dados.Obter(43)!.Reembolsada);
+        Assert.True(it.MoveNext());
+        Assert.Equal(new Retorno(2, 43, Situacao.Registrado), it.Current);
+        Assert.True(dados.Obter(43)!.Reembolsada);
+        Assert.False(it.MoveNext());
+    }
 }
 ```
 
@@ -181,7 +204,7 @@ public class ImportarTests
 ./m test
 ```
 
-Espere dez casos novos e 30 no conjunto. Os testes combinam uma chamada direta e o leitor de linhas sobre a mesma memória. Ainda não envolvem a pilha HTTP real. A prova com os dois programas vem depois.
+Espere onze casos novos e 31 no conjunto. Os testes combinam uma chamada direta e o leitor de linhas sobre a mesma memória. Ainda não envolvem a pilha HTTP real. A prova com os dois programas vem depois.
 
 ## Exercício · Duas chaves iguais
 

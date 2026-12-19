@@ -11,7 +11,7 @@ RUN mkdir /dados && chown "$APP_UID" /dados
 ENV ArquivoReembolsos=/dados/ensaio.db
 
 FROM base AS client
-RUN apt-get update && apt-get install -y --no-install-recommends curl jq \
+RUN apt-get update && apt-get install -y --no-install-recommends curl jq sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/lote .
 COPY scripts/rede.sh .

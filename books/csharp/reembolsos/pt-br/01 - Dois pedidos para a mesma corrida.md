@@ -6,7 +6,7 @@ Lia chega à loja mais cedo e paga o táxi do próprio bolso. No intervalo, abre
 
 — Recebi o seu pedido. Só não sei qual dos dois.
 
-Antes de decidir quantos projetos criar, escreva o que Paulo precisa enxergar. A corrida aprovada vale 4.280 centavos. Duas tentativas para a mesma despesa devem deixar um lançamento. O segundo pedido recebe um conflito. Um número desconhecido deixa a conta como estava.
+Antes de decidir quantos projetos criar, escreva o que Paulo precisa enxergar. A corrida aprovada vale 4.280 centavos. Duas tentativas para a mesma despesa devem deixar um lançamento. Na segunda tentativa, a resposta precisa avisar que aquela despesa já entrou. Chamaremos essa resposta de conflito. Um número desconhecido deixa a conta como estava.
 
 ## Monte a bancada
 
@@ -170,7 +170,11 @@ app.Run();
 public partial class Program;
 ```
 
-Há uma única despesa no piloto. O número vem da rota, o valor vem do cadastro simulado no servidor. `TryAdd` disputa uma chave de maneira atômica no dicionário compartilhado pelas requisições desta instância. Encerrar o processo apaga a lembrança do reembolso. Deixe essa limitação à vista.
+Há uma única despesa no piloto. O número vem da rota, o valor vem do cadastro simulado no servidor. Imagine uma ficha com o número 41 e espaço para um único valor. Separamos duas ações no papel, procurar uma ficha vazia e preenchê-la. O que pode acontecer se dois atendentes terminarem a procura antes que o primeiro escreva?
+
+`TryAdd` reúne a verificação e a inclusão numa operação **atômica**. Quem conseguir incluir a chave 41 recebe `true`. Quem encontrar a chave ocupada recebe `false`. Os pedidos ao mesmo servidor consultam o mesmo dicionário. Preveja agora a resposta se o servidor for fechado e aberto outra vez.
+
+**Conferência.** Um novo processo começa com um dicionário vazio. A primeira tentativa depois da partida voltará a ser aceita. Vamos guardar essa dívida para o momento em que dois programas precisarem concordar.
 
 **Arquivo `tests/Checks/Cenario.cs`**
 

@@ -200,6 +200,12 @@ O [artigo de Robert C. Martin sobre Clean Architecture](https://blog.cleancoder.
 
 Espere sete casos da entidade e onze no conjunto. Os quatro anteriores continuam exercitando a resposta HTTP. A menor unidade monetária permitida aparece no caso de um centavo.
 
+## Onde fica a lembrança do primeiro pedido?
+
+Desenhe dois quadrados. No primeiro, crie uma despesa aberta e chame `Reembolsar` duas vezes no mesmo objeto. No outro, crie duas despesas abertas com os mesmos dados e faça uma chamada em cada uma. Quantos lançamentos cada quadrado consegue produzir? Localize a linha que guarda a resposta da primeira chamada.
+
+**Confira o raciocínio.** No primeiro quadrado, o objeto guarda a marca `Reembolsada`. A segunda chamada a encontra. No segundo, cada cópia ainda se vê em aberto. Você obteve duas autorizações em memória para o mesmo código. Ainda falta alguém decidir quantos desses lançamentos podem ser guardados.
+
 ## Exercício · Uma proteção esconde a falta da outra
 
 Troque `Reembolsada = true` por `Reembolsada = false`. Antes de executar, escolha qual classe deve acusar o erro. Rode `./m only BalcaoTests` e `./m only DespesaTests`.

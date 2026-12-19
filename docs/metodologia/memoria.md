@@ -2,6 +2,24 @@
 
 O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) ordena as propostas. A [tabela gerada](../titulos-e-capas.md) liga cada obra ao sumário, projeto, animal e fundo. Para o ponto de partida dos 20 títulos, consulte as [provas por obra](livros-2026-12-18.md) e o [registro de reconstruções](../validacao.md). Preserve o histórico. Acrescente aqui apenas mudanças de estado, com a prova ou o próximo teste.
 
+## Ciclo atual
+
+**Reembolsos · C concluída.** A entrega fica em aberto até a conferência pública do commit. Veja o [registro dos 19 livros e projetos](ciclos-19.md). O pedido cobre a revisão e a publicação individual dessas obras, começando pelo Reembolsos. Balcão e Encontros já tinham sido entregues e ficaram fora deste lote.
+
+## Como acompanhar cada ciclo
+
+**START → A → B → C → END**. Ao retomar, mudar de etapa ou encerrar, mostre ao autor o nome do trabalho, o último passo comprovado, o próximo passo e se a entrega está local ou em produção. Atualize o bloco “Ciclo atual” e preserve o histórico abaixo. Conclua o ciclo antes de propor o próximo, salvo mudança de prioridade do autor.
+
+| Passo | Trabalho | Como reconhecer a conclusão |
+| --- | --- | --- |
+| START · Escopo | Definir a obra ou mudança, o resultado esperado e os limites do pedido | O autor pediu ou aprovou o trabalho e sabemos o que conferir no app |
+| A · Diagnóstico ou plano | Em revisões, auditar primeiro o projeto e depois o livro. Em obras novas, planejar as aulas e as provas | Há um roteiro verificável com os problemas ou objetivos e critérios de aceite |
+| B · Projeto | Construir ou corrigir a implementação e testar em Docker | Os testes demonstram o comportamento esperado e acusam os defeitos relevantes |
+| C · Livro e validação local | Atualizar texto, exercícios e recursos. Reconstruir as aulas com o material do estudante e conferir no leitor | A revisão técnica e pedagógica e os testes locais foram registrados. A versão está pronta para entrega |
+| END · Produção verificada | Fazer commit, enviar, acompanhar a execução do SHA e verificar o resultado no app público | A versão pedida está acessível na Margem e foi conferida sem login. Registrar commit, execução e link público |
+
+Em livros novos, repita B e C capítulo por capítulo. Para mudanças no site, B cobre a implementação e C inclui a validação da interface. Se o pedido limitar o trabalho à auditoria ou à cópia local, indique onde parou e respeite esse limite. Enquanto a publicação ou a conferência pública estiver pendente, mantenha END em aberto. Siga o [ciclo de cada livro](../../AGENTS.md#ciclo-de-cada-livro) e a [conferência da entrega](../../AGENTS.md#7-entrega-e-evidências).
+
 ## Escrita e revisão da Margem
 
 19/12/2026 · **Oito rodadas concluídas localmente.** O [guia de escrita](escrita.md) reúne as decisões para toda a biblioteca, com exemplos e critérios para conferir as passagens. O autor escolheu as sete primeiras e delegou a última. Use as preferências conforme a finalidade do trecho. As letras identificam as versões comparadas naquela rodada.
@@ -20,6 +38,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 **Apresentação da obra.** O autor apontou que o [sumário de Reembolsos](../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) pressupunha a relação entre a corrida e a lista do financeiro e adiantava termos técnicos. A abertura foi reescrita localmente. [Apresente o projeto a quem acaba de conhecê-lo](escrita.md#como-apresentar-o-livro) e construa o vocabulário ao longo da obra. O autor também confirmou [Mermaid em todos os livros](../didatica.md#diagramas-em-mermaid). A revisão `947c33e` do leitor exibiu como código os 11 blocos de Pátio e os 12 de Travessa na conferência local de `renderMarkdown`.
 
 **Prova local.** Com a base `d292c19`, o reconstrutor de Reembolsos conferiu 47 arquivos finais. Em Docker, os testes das versões dos capítulos 3 a 11 passaram. Em duas execuções do mesmo arquivo, a primeira linha voltou como `Registrado` no capítulo 6 e como `Repetido` no 7. O código de saída foi 3 em ambas as versões. Na cópia com a abertura revista, o leitor `947c33e` passou nos 17 testes. A revisão do texto pelos critérios do guia ainda não inclui uma leitura-piloto da nova abertura.
+
+19/12/2026 · **Reembolsos auditado localmente.** O [parecer do projeto e das 13 aulas](reembolsos.md) distingue a abertura local da base `256f067`. Os 63 testes e as quatro provas adicionais passaram no original. As [contraprovas](reembolsos.md#quatro-defeitos-que-os-63-casos-aceitaram) isolaram quatro alterações incorretas que a suíte original aceitava. O argumento vazio no importador produziu uma exceção real. A próxima etapa proposta começa pela [correção do projeto](reembolsos.md#ordem-de-correção), depois o livro. A abertura preexistente foi preservada. Auditoria sem publicação.
 
 ## Estudos de caso
 

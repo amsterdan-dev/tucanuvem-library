@@ -13,7 +13,7 @@ Antes de implementar, separe duas perguntas. Quem fez o pedido? Essa pessoa pode
 | Titular diferente | 403 | A pessoa não pode agir sobre a despesa |
 | Titular correto e reembolso existente | 409 | O pedido já foi registrado |
 
-Esta política permite inferir que a despesa de outra pessoa existe. O momento do pagamento continua privado. Em um produto que também precisa ocultar a existência, considere usar uma resposta indistinguível da ausência e reveja as consultas correspondentes.
+Esta política permite inferir que a despesa de outra pessoa existe. Mantenha a identidade de Rui e peça a 41 antes e depois do pagamento de Lia. A resposta é 403 nas duas vezes. Se o programa consultasse o pagamento antes de conferir o titular, um 409 revelaria a Rui que a despesa já foi paga. A comparação vale enquanto a identidade se mantiver fixa. Qualquer pessoa pode trocar o cabeçalho da nossa simulação. Em um produto que também precisa ocultar a existência, considere usar uma resposta indistinguível da ausência e reveja as consultas correspondentes.
 
 Vamos comparar o titular dentro do caso de uso, antes de verificar a marca de pagamento. Assim, uma segunda entrada recebe a mesma restrição. A discussão sobre [autorização baseada em recursos no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/resource-based?view=aspnetcore-10.0) ajuda a entender por que só olhar a rota não resolve a pergunta.
 

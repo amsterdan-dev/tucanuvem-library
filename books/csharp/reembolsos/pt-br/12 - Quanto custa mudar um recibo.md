@@ -148,7 +148,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class MapaTe
 ./m test
 ```
 
-`Detailed` permite ver os três projetos em cada grupo de verificações. Exigimos os seis casos. Com os quatro de formato, a suíte chega a 61.
+`Detailed` permite ver os três projetos em cada grupo de verificações. Exigimos os seis casos. Com os quatro de formato, a suíte chega a 66.
 
 ## Compare duas formas de organizar o trabalho
 
@@ -183,14 +183,37 @@ docker compose exec dev dotnet watch --project src/Api run --no-launch-profile -
 docker compose exec dev bash
 ```
 
+## O que já estava pago?
+
+Preveja o resultado antes de fazer o POST. Num banco novo, o celular de Lia registra a 41 e recebe 200. No volume em que o arquivo do capítulo 7 já pagou a corrida, a resposta será 409. Como conferir o valor se o conflito vier sem corpo?
+
 ```bash
 # dev
-base=http://localhost:5570
-curl -fsS -X POST -H 'X-Operador: lia' "$base/despesas/41/reembolsos" | jq .
+(
+  set -eo pipefail
+  base=http://localhost:5570
+  corpo=$(mktemp)
+  trap 'rm -f -- "$corpo"' EXIT
+  status=$(curl -sS -o "$corpo" -w '%{http_code}' -X POST \
+      -H 'X-Operador: lia' "$base/despesas/41/reembolsos")
+  echo "HTTP $status"
+  case "$status" in
+    200) jq -e '.codigo == 41 and .centavos == 4280' "$corpo" ;;
+    409) curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
+           jq -e '[.[] | select(.codigo == 41)] | length == 1 and .[0].centavos == 4280' ;;
+    *) echo "Resposta inesperada" >&2; exit 1 ;;
+  esac
+)
 exit
 ```
 
-`-X POST` escolhe o método sem corpo. `-H` fornece a identidade fictícia. `jq` exibe a resposta. Confira 4.280 centavos. No mesmo terminal, fora do container, processe o arquivo. Se a 41 voltar a aparecer como nova, confira se a API e o lote enxergam o mesmo `ArquivoReembolsos`.
+`-X POST` escolhe o método e `-H` informa a identidade simulada. `-o` separa o corpo do código exibido por `-w`. Se vier 200, confira o próprio lançamento. Se vier 409, procure a 41 no extrato. Nos dois casos, espere `true`. O conflito sozinho nada diz sobre o valor.
+
+Por que tanto cuidado? Com `curl -f` o conflito faz o cliente falhar. Sem dados para processar, `jq` pode terminar normalmente. O último programa pode fazer a sequência parecer bem-sucedida com o terminal vazio. `pipefail` torna a falha do primeiro programa visível e `jq -e` recusa uma comparação falsa. Os parênteses limitam essas opções ao ensaio e o `trap` retira o arquivo temporário ao sair.
+
+## Compare o lote com a resposta do celular
+
+Fora do contêiner, processe o arquivo. Se a 41 voltar a aparecer como nova, confira se a API e o lote enxergam o mesmo `ArquivoReembolsos`.
 
 ```bash
 # Máquina B
@@ -199,7 +222,7 @@ echo $?
 ./m shell
 ```
 
-A primeira linha deve trazer `Repetido` e a quinta, `Registrado`. Espere saída 3. A nova sessão precisa definir `base` outra vez.
+A primeira linha deve trazer `Repetido`. A quinta traz `Registrado` se a 43 estava em aberto e `Repetido` se já entrou pelo arquivo do capítulo 7. Espere saída 3. A nova sessão precisa definir `base` outra vez.
 
 ```bash
 # dev
@@ -268,6 +291,6 @@ Dentro do `ItemGroup` de `src/Importacao/Importacao.csproj`, acrescente temporar
 <ProjectReference Include="../Infra/Infra.csproj" />
 ```
 
-**Resposta comentada.** O adaptador agora pode chamar a infraestrutura diretamente. Ainda não fez isso. A referência aparece nas declarações mesmo quando o assembly compilado não a utiliza. O teste `DeclaracoesDoProjeto` encontra a diferença. Retire a linha, rode `./m mapa` e confirme os 61 casos com `./m test`.
+**Resposta comentada.** O adaptador agora pode chamar a infraestrutura diretamente. Ainda não fez isso. A referência aparece nas declarações mesmo quando o assembly compilado não a utiliza. O teste `DeclaracoesDoProjeto` encontra a diferença. Retire a linha, rode `./m mapa` e confirme os 66 casos com `./m test`.
 
 **A seguir** · [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md)

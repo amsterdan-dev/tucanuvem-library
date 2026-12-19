@@ -25,7 +25,11 @@ grep -Fx '2 43 Registrado' /tmp/saida
 post 43 lia 409
 post 42 rui 200
 curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
-    jq -e 'length == 2 and (map(.centavos) | add) == 5150 and map(.canal) == ["Http","Arquivo"]'
+    jq -e 'map([.codigo,.centavos,.canal]) == [[41,4280,"Http"],[43,870,"Arquivo"]]'
+test "$(sqlite3 -readonly "$ArquivoReembolsos" \
+    'SELECT operador,canal FROM auditoria WHERE codigo=42')" = 'rui|Http'
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/41/comprovante" |
+    grep -Fx 'Despesa 41 | R$ 42,80'
 curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/43/comprovante" |
     grep -Fx 'Despesa 43 | R$ 8,70'
 echo 'Uma vez por despesa, nas duas direções.'

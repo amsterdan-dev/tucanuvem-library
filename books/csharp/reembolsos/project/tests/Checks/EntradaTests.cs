@@ -33,4 +33,14 @@ public class EntradaTests
     [Fact]
     public void FaltaCaminho() =>
         Assert.Equal(2, Entrada.Rodar(["lia"], () => new Memoria(), TextWriter.Null));
+
+    [Fact]
+    public void CaminhoVazioNaoAbreRegistro()
+    {
+        using var saida = new StringWriter();
+        var rc = Entrada.Rodar(["lia", ""],
+            () => throw new InvalidOperationException(), saida);
+        Assert.Equal(2, rc);
+        Assert.Contains("Informe lia ou rui", saida.ToString());
+    }
 }

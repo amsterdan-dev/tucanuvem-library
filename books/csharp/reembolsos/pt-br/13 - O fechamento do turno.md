@@ -66,10 +66,10 @@ public class ContratoTests
 # Máquina
 ./m only ContratoTests
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 63
+./m test --no-build --minimum-expected-tests 68
 ```
 
-Dois casos novos completam 63. O POST recebe a identidade simulada pelo cabeçalho e o código pela rota. Não usa o corpo, mesmo se alguém mandar outro valor. O arquivo, por sua vez, recusa campos desconhecidos. As entradas têm políticas de formato distintas e protegem o mesmo valor de negócio. Se o contrato HTTP precisar rejeitar explicitamente qualquer corpo, acrescente essa exigência ao adaptador e ajuste o teste de contrato.
+Dois casos novos completam 68. O POST recebe a identidade simulada pelo cabeçalho e o código pela rota. Não usa o corpo, mesmo se alguém mandar outro valor. O arquivo, por sua vez, recusa campos desconhecidos. As entradas têm políticas de formato distintas e protegem o mesmo valor de negócio. Se o contrato HTTP precisar rejeitar explicitamente qualquer corpo, acrescente essa exigência ao adaptador e ajuste o teste de contrato.
 
 ## Publique dois executáveis para o ensaio local
 
@@ -106,7 +106,7 @@ RUN mkdir /dados && chown "$APP_UID" /dados
 ENV ArquivoReembolsos=/dados/ensaio.db
 
 FROM base AS client
-RUN apt-get update && apt-get install -y --no-install-recommends curl jq \
+RUN apt-get update && apt-get install -y --no-install-recommends curl jq sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/lote .
 COPY scripts/rede.sh .
@@ -179,7 +179,11 @@ grep -Fx '2 43 Registrado' /tmp/saida
 post 43 lia 409
 post 42 rui 200
 curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
-    jq -e 'length == 2 and (map(.centavos) | add) == 5150 and map(.canal) == ["Http","Arquivo"]'
+    jq -e 'map([.codigo,.centavos,.canal]) == [[41,4280,"Http"],[43,870,"Arquivo"]]'
+test "$(sqlite3 -readonly "$ArquivoReembolsos" \
+    'SELECT operador,canal FROM auditoria WHERE codigo=42')" = 'rui|Http'
+curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/41/comprovante" |
+    grep -Fx 'Despesa 41 | R$ 42,80'
 curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/43/comprovante" |
     grep -Fx 'Despesa 43 | R$ 8,70'
 echo 'Uma vez por despesa, nas duas direções.'
@@ -198,6 +202,8 @@ docker compose -p reembolsos-ensaio -f compose.rede.yaml down --volumes --rmi lo
 `-p` separa os recursos do ensaio dos de estudo e `-f` escolhe a composição. A saída de `client` encerra os serviços e determina o resultado. O segundo comando remove os containers, a rede, o volume descartável e as imagens locais do ensaio sem etiquetas personalizadas.
 
 Confira “Uma vez por despesa, nas duas direções.” e código zero no primeiro comando. Lia tem dois lançamentos. Os 4.280 centavos da 41 e os 870 da 43 somam R$ 51,50. Rui não entra na conta dela. O comprovante da 43 precisa dizer R$ 8,70.
+
+Imagine que a 41 apareça com 870 centavos e a 43 com 4.280. A soma ainda dá R$ 51,50. Por isso o cliente compara as linhas completas, na ordem prevista, e lê os dois comprovantes. A consulta somente para leitura do `sqlite3` verifica diretamente se o operador da 42 é Rui e o canal é `Http`. Essa prova conhece a tabela por dentro. O contrato público do extrato deliberadamente esconde o operador.
 
 ## Repita com isolamento
 
@@ -267,6 +273,8 @@ A parada preserva o volume `perfil` da bancada. Para voltar, use `./m up` e `./m
 ## A decisão que fica com você
 
 O financeiro quer reembolsos parciais. Em quatro linhas, identifique a regra que deixa de valer, diga quem decide se ainda há saldo, escolha a chave de uma tentativa e proponha uma disputa capaz de derrubar seu desenho.
+
+**Pista opcional.** Compare uma tentativa de R$ 30 reenviada por engano com dois pedidos legítimos de R$ 30 cada. Que informação permite distinguir as histórias?
 
 Uma resposta possível começa conservando o identificador da despesa e dando a cada solicitação um identificador estável. A regra passa a limitar a soma ao valor aprovado. Duas solicitações de R$ 30 podem ler ao mesmo tempo o saldo de R$ 42,80. O armazenamento precisa proteger a atualização de saldo junto do lançamento. Uma chave por solicitação impede repetições da mesma solicitação, mas sozinha não impede que duas solicitações diferentes excedam o saldo.
 

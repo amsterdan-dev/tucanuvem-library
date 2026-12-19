@@ -4,6 +4,8 @@ Paulo coloca os relatórios do capítulo anterior na mesa. Os dois dizem “Regi
 
 Ponha um terceiro retângulo fora deles. Ele vai guardar a despesa aprovada e, quando existir, o pagamento. API e lote podem encerrar sem apagar esse retângulo.
 
+![API e lote têm objetos Banco separados que abrem o mesmo arquivo no volume.](imagens/processos.png)
+
 ## Dê ao banco a última palavra sobre a chave
 
 Vamos usar SQLite pela biblioteca `Microsoft.Data.Sqlite`. Ela permite observar a instrução que ganha a disputa e testar duas conexões no mesmo arquivo. A aplicação usa chamadas síncronas, de acordo com as [limitações assíncronas desse provedor](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/async). Isso ocupa a thread durante a operação e precisa ser reavaliado sob carga.
@@ -193,7 +195,7 @@ app.MapPost("/despesas/{codigo:int}/reembolsos", (int codigo, HttpRequest req, S
     public static int Rodar(string[] args, Func<IRegistro> criar, TextWriter saida)
 ```
 
-A API resolve a configuração pelo contêiner de serviços. O programa de linha de comando consulta a variável de ambiente. Ambos recebem `/state/student/reembolsos.db`. O serviço que guarda o caminho é compartilhado. Cada operação abre e fecha sua própria conexão. A inicialização explícita cria o esquema antes de atender.
+A API resolve a configuração pelo contêiner de serviços. O programa de linha de comando consulta a variável de ambiente. Ambos recebem `/state/student/reembolsos.db`. Cada programa cria seu próprio objeto `Banco`. Os dois abrem o mesmo arquivo no volume. Copiar o caminho para dois contêineres com volumes diferentes daria a cada um um histórico particular. Cada operação abre e fecha sua própria conexão. A inicialização explícita cria o esquema antes de atender.
 
 A partir de agora, proteja o arquivo de estudo. Cada servidor de teste apontará para um arquivo temporário exclusivo. A prova da integração vai usar o mesmo arquivo temporário nos dois canais de um cenário.
 
@@ -292,7 +294,19 @@ public class CanaisTests
 ./m test
 ```
 
-A primeira linha aplica a nova variável ao container. Confira três casos novos e 38 ao todo. Leia `UmaVezNosDoisSentidos` duas vezes. Comece pelo lote. Depois deixe o HTTP vencer. A consulta à soma encontra 4.280 centavos nos dois percursos. Há dois adaptadores reais no processo de teste. Ainda precisamos confrontar os executáveis em processos distintos.
+A primeira linha aplica a nova variável ao container. Confira três casos novos e 40 ao todo. Leia `UmaVezNosDoisSentidos` duas vezes. Comece pelo lote. Depois deixe o HTTP vencer. A consulta à soma encontra 4.280 centavos nos dois percursos. Há dois adaptadores reais no processo de teste. Ainda precisamos confrontar os executáveis em processos distintos.
+
+## Compare os dois relatórios do turno
+
+Em um volume novo, execute o comando abaixo duas vezes. Guarde as cinco linhas e a saída de cada rodada. Que medida separa o resultado de hoje daquele que vimos no capítulo anterior?
+
+```bash
+# Máquina
+./m lote lia "amostras/turno A.jsonl"
+echo $?
+```
+
+**Confira.** Na primeira rodada, as linhas 1 e 5 registram a 41 e a 43. Na segunda, ambas dizem `Repetido`. As linhas 2, 3 e 4 continuam iguais. A saída continua sendo 3 nas duas rodadas. No capítulo anterior, a linha 1 voltava a dizer `Registrado`. Se o seu primeiro relatório já indicou repetições, investigue o volume que montou antes de mudar a regra. Guarde esse banco para as próximas aulas.
 
 ## Exercício · Um sucesso falso
 
