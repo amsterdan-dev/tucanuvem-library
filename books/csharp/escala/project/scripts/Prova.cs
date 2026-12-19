@@ -167,6 +167,21 @@ static async Task Conferir(string[] args)
         if (etapa < 5) return;
         await Cli("cobertura juntas", 18, "Lia viu=2 Rui viu=2", "cobertura=0 recibos=2");
         await Cli("cobertura fila", 0, "Lia viu=2 Rui viu=1", "cobertura=1 recibos=1");
+
+if (etapa == 5)
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Saida.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "turno, pessoa, motivo);", "turno, \"Rui\", motivo);");
+                await Compilar();
+                await Cli("cobertura fila", 19, "cobertura=1 recibos=1", "pares incorretos=2");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("cobertura fila", 0, "cobertura=1 recibos=1");
+        }
         if (etapa < 6) return;
         await Cli("repetir gravacao", 18, "tentativa=1 conflito=40001",
             "tentativa=2 base=2 autorizada=True", "cobertura=0 recibos=2");

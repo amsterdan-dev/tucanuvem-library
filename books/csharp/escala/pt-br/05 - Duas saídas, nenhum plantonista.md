@@ -15,9 +15,24 @@ Verifique o resultado de duas formas.
 
 Um teste que só contasse recibos poderia chamar de sucesso o incidente que abriu o livro.
 
+![Dois balcões leem duas presenças antes de autorizar as saídas. Se o segundo contar só depois da primeira saída, verá uma pessoa e recusará o pedido.](imagens/portao.png)
+
 ## Mude um único instante
 
 Na versão `juntas`, a leitura de B ocorre antes de A alterar qualquer linha. Em `fila` ela acontece depois da confirmação de A. Nos dois casos começamos as duas transações antes de consultar a lista e mantemos o isolamento padrão da aula anterior.
+
+## Um recibo e uma pessoa ainda podem estar errados
+
+Lia saiu. Rui ficou. A impressora registrou a saída em nome de Rui. Conte a equipe. Conte os recibos. Os totais parecem bons. Qual linha está errada?
+
+| Pessoa | Continua ativa? | Tem recibo de saída? | O que investigar |
+| --- | --- | --- | --- |
+| Lia | Não | Não | Falta o recibo |
+| Rui | Sim | Sim | Há um recibo indevido |
+
+As duas linhas estão erradas. Para uma presença correta, as duas respostas são opostas. Por isso a igualdade entre `ativa` e a existência do recibo conta **erros**. A junção pela esquerda, `LEFT JOIN`, mantém Lia na consulta mesmo sem recibo. Com uma junção que exigisse os dois lados, perderíamos justamente a pessoa que saiu sem comprovante.
+
+Repare nas duas contagens. `count(r.pessoa)` deixa de fora as linhas em que falta o recibo. `count(*) FILTER` conta as linhas que obedecem à condição. Vamos calcular tudo na mesma consulta para examinar o mesmo instante. Contamos com as chaves do capítulo 2 para ter no máximo um recibo por pessoa e turno.
 
 **Arquivo `Escala/Cobertura.cs`**
 
@@ -52,9 +67,24 @@ static class Cobertura
     public static async Task<int> Auditar(NpgsqlDataSource fonte, string turno)
     {
         await using var c = await fonte.OpenConnectionAsync();
-        int ativas = await Dados.Contar(c, turno);
-        int recibos = await Dados.Contar(c, turno, true);
+        await using var cmd = new NpgsqlCommand("""
+            SELECT count(*) FILTER (WHERE p.ativa), count(r.pessoa),
+                   count(*) FILTER (WHERE p.ativa = (r.pessoa IS NOT NULL))
+            FROM presenca p LEFT JOIN recibo r USING (turno, pessoa)
+            WHERE p.turno = $1
+            """, c);
+        cmd.Parameters.AddWithValue(turno);
+        await using var leitura = await cmd.ExecuteReaderAsync();
+        await leitura.ReadAsync();
+        long ativas = leitura.GetInt64(0);
+        long recibos = leitura.GetInt64(1);
+        long divergencias = leitura.GetInt64(2);
         Console.WriteLine($"cobertura={ativas} recibos={recibos}");
+        if (divergencias != 0)
+        {
+            Console.WriteLine($"pares incorretos={divergencias}");
+            return 19;
+        }
         return (ativas, recibos) switch { (0, 2) => 18, (1, 1) => 0, _ => 19 };
     }
 }
@@ -138,6 +168,12 @@ Use uma leitura externa para conferir as identidades. Repita `./m cobertura junt
 ./m sql -c "SELECT p.pessoa, p.ativa, r.motivo FROM presenca p LEFT JOIN recibo r USING (turno,pessoa) WHERE turno='portao' ORDER BY pessoa;"
 ./m cobertura fila
 ```
+
+## Provoque a troca de nome
+
+Numa cópia do projeto, procure em `Saida.Registrar` a última chamada de `Dados.Gravar`. Somente na inserção do recibo, substitua o argumento `pessoa` por `"Rui"`. Preveja as três contagens e execute `./m cobertura fila`. Confira o código com `echo "$?"` imediatamente depois.
+
+**Resposta comentada.** O total continua em uma pessoa e um recibo. Agora aparecem `pares incorretos=2` e retorno 19. A referência a Rui é válida porque ele existe naquele turno. A chave estrangeira sozinha não sabe que Lia pediu a saída. Restaure o argumento, rode o mesmo comando e espere zero. No ensaio `juntas` as identidades estão certas e a cobertura continua errada. São duas perguntas independentes.
 
 ## Colocar na fila é uma solução?
 

@@ -1,11 +1,12 @@
 # Transações, ACID e concorrência com PostgreSQL e C#
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 18 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Uma feira de livros abre com dois voluntários no portão. Os dois pedem dispensa. Cada atendente vê alguém para cobrir o turno e autoriza a saída. Quando a coordenadora chega, encontra um portão vazio e dois recibos perfeitamente válidos.
+A feira de livros abre com Lia e Rui no portão. Cada um pede para sair em um balcão diferente. Os dois atendentes consultam a escala e autorizam a saída. Quando a coordenadora chega, encontra dois recibos e ninguém para receber o público. Como cada atendente pôde acreditar que alguém ficaria?
 
-No **Escala**, você vai reconstruir o incidente em C# com um PostgreSQL real. A cada passo, anote a previsão, provoque a falha, faça a menor mudança que explica o resultado e confira por outra conexão. Você vai descobrir por que até duas transações atômicas podem tomar decisões incompatíveis. No plantão final, duas instâncias de uma API ASP.NET Core recebem pedidos simultâneos e precisam explicar à coordenação quem ficou.
+Em **Escala**, vamos refazer o turno. Primeiro vamos conferir o que cada atendente viu e de quem é cada recibo. Depois vamos decidir o que deve acontecer quando os pedidos chegam juntos. No último plantão, dois programas em C# vão disputar a decisão usando o mesmo banco PostgreSQL.
 
 ## Antes de abrir o portão
 

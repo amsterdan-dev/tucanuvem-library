@@ -171,4 +171,10 @@ Rui pode receber autorização enquanto o servidor rejeita a transação. Imagin
 
 Compare o desenho das duas setas com a [explicação de Serializable no PostgreSQL 18](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-SERIALIZABLE) e confira [o que deve ser refeito depois de uma falha de serialização](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html). Agora você consegue explicar por que o atendente precisa consultar a lista outra vez. A próxima pergunta é quem pode impedir uma inscrição depois de encerrado o turno.
 
+## Quem tem de ler outra vez?
+
+O segundo balcão perdeu a disputa. Um colega quer repetir a gravação com a mesma decisão porque o nome no recibo está certo. Que parte da prova do portão isso deixa de fora?
+
+**Resposta comentada.** A decisão dependia de quantas pessoas poderiam ficar. Depois de desfazer a tentativa, releia as presenças e só então decida. Repetir apenas o registro preserva o nome correto e ainda pode esvaziar o portão.
+
 [Voltar ao sumário](Sum%C3%A1rio.md)

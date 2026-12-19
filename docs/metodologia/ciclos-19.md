@@ -19,8 +19,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | 11 | [Vitrine](../../books/csharp/vitrine/project/README.md) | END | [`a050b40`](https://github.com/caranguejo-mg/margem-library/actions/runs/50513223673) · [No leitor](https://margem-livros.vercel.app/livros/desempenho-observabilidade-e-operacao-de-apis-1-edicao-2026-12-17/pt-br/sumario) |
 | 12 | [Ingressos](../../books/csharp/ingressos/project/README.md) | END | [`df4ec74`](https://github.com/caranguejo-mg/margem-library/actions/runs/50513937199) · [No leitor](https://margem-livros.vercel.app/livros/cqrs-e-event-sourcing-com-c-e-postgresql-1-edicao-2026-12-17/pt-br/sumario) |
 | 13 | [Sonda](../../books/csharp/sonda/project/README.md) | END | [`a4de68d`](https://github.com/caranguejo-mg/margem-library/actions/runs/50514651557) · [No leitor](https://margem-livros.vercel.app/livros/redes-de-computadores-e-http-para-quem-desenvolve-apis-1-edicao-2026-12-17/pt-br/sumario) |
-| 14 | [Radar](../../books/csharp/radar/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 15 | [Escala](../../books/csharp/escala/project/README.md) | START | Na fila |
+| 14 | [Radar](../../books/csharp/radar/project/README.md) | END | [`6f6f980`](https://github.com/caranguejo-mg/margem-library/actions/runs/50515510478) · [No leitor](https://margem-livros.vercel.app/livros/processadores-concorrencia-e-paralelismo-com-c-1-edicao-2026-12-18/pt-br/sumario) |
+| 15 | [Escala](../../books/csharp/escala/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 | 16 | [Virada](../../books/csharp/virada/project/README.md) | START | Na fila |
 | 17 | [Pátio](../../books/csharp/patio/project/README.md) | START | Na fila |
 | 18 | [Travessa](../../books/csharp/travessa/project/README.md) | START | Na fila |
@@ -42,3 +42,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 - **Ingressos.** Uma segunda via não decide a posse atual da poltrona. A prova atravessa venda, cancelamento e revenda com três linhas. O cliente HTTP distingue um pedido alterado do atraso do mapa, ambos com 409.
 - **Sonda.** Um 404 de ícone podia servir de prova contra a ficha. O navegador agora exige endereço, sequência e resultado específicos antes e depois da intervenção de controle. Três exemplos enganosos precedem os três incidentes.
 - **Radar.** Um encerramento limpo escondia trabalho ainda ativo. A simulação expõe as duas fontes do cancelamento e a prova exige a ordem das medições nos três modos. Também rejeita o registro invertido.
+- **Escala.** Os totais permitiam um recibo em nome de quem ficou. A auditoria agora cruza presença e comprovante num único comando. A troca intencional de Lia por Rui mantém os dois totais, gera duas divergências e devolve 19.

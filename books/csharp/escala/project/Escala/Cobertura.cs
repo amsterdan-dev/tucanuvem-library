@@ -28,9 +28,24 @@ static class Cobertura
     public static async Task<int> Auditar(NpgsqlDataSource fonte, string turno)
     {
         await using var c = await fonte.OpenConnectionAsync();
-        int ativas = await Dados.Contar(c, turno);
-        int recibos = await Dados.Contar(c, turno, true);
+        await using var cmd = new NpgsqlCommand("""
+            SELECT count(*) FILTER (WHERE p.ativa), count(r.pessoa),
+                   count(*) FILTER (WHERE p.ativa = (r.pessoa IS NOT NULL))
+            FROM presenca p LEFT JOIN recibo r USING (turno, pessoa)
+            WHERE p.turno = $1
+            """, c);
+        cmd.Parameters.AddWithValue(turno);
+        await using var leitura = await cmd.ExecuteReaderAsync();
+        await leitura.ReadAsync();
+        long ativas = leitura.GetInt64(0);
+        long recibos = leitura.GetInt64(1);
+        long divergencias = leitura.GetInt64(2);
         Console.WriteLine($"cobertura={ativas} recibos={recibos}");
+        if (divergencias != 0)
+        {
+            Console.WriteLine($"pares incorretos={divergencias}");
+            return 19;
+        }
         return (ativas, recibos) switch { (0, 2) => 18, (1, 1) => 0, _ => 19 };
     }
 }
