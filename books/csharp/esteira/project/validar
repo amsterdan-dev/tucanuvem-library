@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+provar(){
+  local n=$1 destino codigo esperado
+  destino=$(mktemp -d)
+  DESTINO="$destino" bash montar "$n" preparar
+  esperado=$(sed -n "s/^$n //p" criterios)
+  [[ -n "$esperado" ]]
+  local dll="$destino/bin/Release/net10.0/Esteira.dll"
+  dotnet "$dll" aula
+  codigo=0
+  dotnet "$dll" erro >"$destino/erro.log" 2>&1 || codigo=$?
+  cat "$destino/erro.log"
+  [[ "$codigo" == 42 ]] && grep -Fxq "FALHA $n $esperado" "$destino/erro.log" || { echo "Defeito inesperado em $n"; exit 1; }
+  dotnet "$dll" aula
+  echo "RECUPERADA $n"
+}
+if (($#));then for n in "$@";do provar "$n";done
+else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi

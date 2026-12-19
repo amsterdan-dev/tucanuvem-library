@@ -310,5 +310,17 @@
       220
     ],
     "fundo": "#8C3A14"
+  },
+  "esteira": {
+    "titulo": "Programação assíncrona, concorrência e internals do .NET",
+    "projeto": "Esteira",
+    "situacao": "A última oferta sobrevive à interrupção?",
+    "animal": "Salmão-vermelho",
+    "paleta": "Creme de baunilha",
+    "amostra": [
+      157,
+      145
+    ],
+    "fundo": "#FDF0B5"
   }
 }

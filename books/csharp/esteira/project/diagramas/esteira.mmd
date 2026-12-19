@@ -1,0 +1,7 @@
+flowchart TB
+    A["Linhas em ordem"] --> B["Até 4096 por lote"]
+    B --> C["Canal com duas vagas"]
+    C --> D["Conferência por intervalos"]
+    D --> E["Ofertas e marco"]
+    E --> F["Confirmação"]
+    F -. "na retomada" .-> A

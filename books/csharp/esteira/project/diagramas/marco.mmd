@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant L as Leitora
+    participant B as Banco
+    participant C as Caixa
+    L->>B: Grava 1 e recibo 1
+    L->>B: Confirma
+    L->>B: Envia 2
+    Note over L,B: Falha antes do recibo
+    L->>B: Desfaz
+    C->>B: Consulta
+    B-->>C: Uma linha e recibo 1

@@ -1,0 +1,125 @@
+# 19. A demora que a média esconde
+
+A conferência ficou mais rápida, diz o relatório. Ana responde que o caixa demorou mais para mostrar o preço. É possível os dois estarem certos?
+
+Uma medida conta quantas linhas passaram pela esteira em um segundo. A outra acompanha quanto uma pessoa esperou por uma resposta. Um programa pode aumentar a primeira acumulando trabalho em grandes lotes e alongar justamente as esperas que mais incomodam no balcão.
+
+## Escolha uma carga que permita comparação
+
+Em `aulas/19.cs` produza 24.576 registros de 512 bytes, contando a quebra de linha. São seis lotes de 4.096 e um arquivo de 12 MiB. O conteúdo fica definido pelo número da posição. A geração usa UTF-8 sem marcador inicial, caracteres ASCII e uma única quebra de linha. Antes de medir, valide o tamanho e calcule a identificação do arquivo por leitura progressiva.
+
+O destino receberá um atraso adicional de 40 milissegundos por lote. Esse atraso simula espera, não reproduz todos os efeitos de um disco saturado. Seis lotes em um gravador implicam cerca de 240 milissegundos de espera solicitada. Vamos aproveitar a janela para consultar `/vivo` repetidamente no próprio ASP.NET Core.
+
+```csharp
+static partial class Esteira
+{
+    static async Task<string> CriarArquivo(string caminho, int linhas)
+    {
+        await using (var saida = new StreamWriter(caminho, false, new System.Text.UTF8Encoding(false), 65536))
+        {
+            saida.NewLine = "\n";
+            foreach (var linha in Gerar(linhas, 511)) saida.WriteLine(linha);
+        }
+        if (new FileInfo(caminho).Length != 512L * linhas) throw new Exception("largura");
+        await using var entrada = File.OpenRead(caminho);
+        return Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(entrada));
+    }
+
+    static async Task<long> Medir(NpgsqlConnection db, string arquivo, string origem, int linhas,
+                            bool reter, int atraso)
+    {
+        await using var app = Servidor();
+        await app.StartAsync();
+        using var cliente = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        async Task<double> Pulso()
+        {
+            var relogio = Stopwatch.StartNew();
+            using var resposta = await cliente.GetAsync("/vivo");
+            resposta.EnsureSuccessStatusCode();
+            return relogio.Elapsed.TotalMilliseconds;
+        }
+        await Pulso();
+        List<double> tempos = [];
+        int coletas = GC.CollectionCount(2);
+        long bytes = GC.GetTotalAllocatedBytes();
+        var total = Stopwatch.StartNew();
+        long adiantado = 0;
+        async Task Trabalho()
+        {
+            using var leitor = File.OpenText(arquivo);
+            using var copia = reter ? new StringReader(await leitor.ReadToEndAsync()) : null;
+            adiantado = leitor.BaseStream.Position;
+            await Importar(db, 19, origem, (TextReader?)copia ?? leitor, default, atraso: atraso);
+            GC.KeepAlive(copia);
+        }
+        var trabalho = Trabalho();
+        do
+        {
+            tempos.Add(await Pulso());
+            await Task.Delay(5);
+        } while (!trabalho.IsCompleted);
+        await trabalho;
+        total.Stop();
+        using var processo = Process.GetCurrentProcess();
+        tempos.Sort();
+        int indice = (int)Math.Ceiling(tempos.Count * 0.95) - 1;
+        long gravadas = await Contar(db, 19);
+        Console.WriteLine($"linhas={gravadas} linhas/s={linhas / total.Elapsed.TotalSeconds:F0} " +
+            $"amostras={tempos.Count} p95ms={tempos[indice]:F2} picoMiB={processo.PeakWorkingSet64 >> 20} " +
+            $"alocadosMiB={(GC.GetTotalAllocatedBytes() - bytes) >> 20} gen2={GC.CollectionCount(2) - coletas}");
+        if (gravadas != linhas) throw new Exception("resultado incompleto");
+        Console.WriteLine($"bytes antes da primeira oferta={adiantado}");
+        return adiantado;
+    }
+
+    public static async Task Aula19(bool erro, string[] args)
+    {
+        await using var db = await Abrir();
+        await Preparar(db);
+        const int linhas = 24576;
+        string caminho = Path.Combine(Pasta, "ensaio.txt");
+        string origem = await CriarArquivo(caminho, linhas);
+        long adiantado = await Medir(db, caminho, origem, linhas, erro, 40);
+        Exigir(adiantado < 512L * linhas, "leitura integral");
+    }
+}
+```
+
+## O que o cronômetro inclui
+
+A aplicação faz uma visita inicial para que a primeira abertura da conexão HTTP não domine as medidas. Em seguida inicia a importação. O mesmo cliente faz uma requisição por vez e espera cinco milissegundos entre tentativas. O relógio do lote inclui esse pequeno intervalo final de observação e a abertura do arquivo. Gerar os dados, preparar o banco e calcular o identificador ficaram de fora.
+
+Uma espera simulada permite isolar o efeito do destino. Como experimento adicional, troque o último argumento de `Medir` de 40 para 0. Quantas linhas por segundo a passagem ganha? Compare amostras, tempo total e o estado dos trabalhadores antes de concluir que a leitura ficou mais eficiente. Preserve a mesma alteração nos dois modos e restaure o valor original.
+
+```bash
+docker compose run --rm -T dev bash montar 19 aula
+docker compose run --rm -T dev bash montar 19 erro
+
+./m aula 19
+./m erro 19
+docker compose run --rm -T dev bash validar 19
+```
+
+Observe `bytes antes da primeira oferta`. A posição do arquivo é lida antes de entregar o leitor à importação. Na versão que guarda tudo, os 12.582.912 bytes já passaram pelo leitor. Na versão direta, a posição ainda é zero. Aqui essa posição serve para detectar a materialização antecipada, sem ser usada como recibo de negócio. A asserção verifica um mecanismo estável. Uma disputa de milissegundos seria uma péssima prova automática de correção.
+
+## Calcule o percentil
+
+Ordene os tempos do menor ao maior. Com 75 medições, 95% de 75 vale 71,25. Arredondando para cima, escolha a 72ª medida, índice 71 no vetor. Esse é o percentil 95 pelo método usado aqui. Ele mostra um limite alcançado pela grande maioria das observações, sem revelar sozinho quão ruins foram os três últimos tempos.
+
+| Passagem observada | Linhas/s | Amostras | P95 em ms | Pico do processo em MiB | MiB alocados | Coletas de geração 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direta | 53.604 | 75 | 1,25 | 92 | 27 | 1 |
+| Com cópia inteira | 46.381 | 88 | 1,08 | 142 | 73 | 3 |
+| Direta repetida | 56.699 | 71 | 1,04 | 90 | 27 | 1 |
+
+Nessas execuções, evitar a cópia reduziu o pico e as alocações. O percentil da versão com cópia caiu entre os dois resultados do caminho direto. Seria errado anunciar uma melhora inequívoca de latência. `PeakWorkingSet64` acompanha o pico de memória residente do processo inteiro, inclusive a preparação. `GetTotalAllocatedBytes` soma alocações gerenciadas no intervalo aproximado. Somar esses números seria misturar um pico com o fluxo de trabalho.
+
+## O cliente que deixa de fazer perguntas
+
+Quando uma consulta demora, o cliente espera por ela e deixa de mandar as próximas. Por isso o ensaio pode perder justamente os pedidos que uma fila de clientes independentes faria durante o travamento. A rota mede um sinal de vida, sem consulta de preço ao banco. O cliente divide CPU com o servidor. Registre essas limitações antes de comparar o valor com a experiência de uma loja real.
+
+**Próximo teste.** Para avaliar a tela de fotos de uma loja, crie um cliente em processo separado, agende chegadas em ritmo conhecido e registre atrasos em relação ao instante previsto, inclusive falhas e desistências. Meça a rota que de fato busca as fotos. Para o nosso próximo compromisso falta outra prova. Mesmo com pouca memória, conseguimos sobreviver a uma parada no meio da remessa de dez milhões?
+
+---
+
+[O retrato da memória](18%20-%20O%20retrato%20da%20mem%C3%B3ria.md) · [Sumário](Sum%C3%A1rio.md) · [Dez milhões antes da abertura](20%20-%20Dez%20milh%C3%B5es%20antes%20da%20abertura.md)

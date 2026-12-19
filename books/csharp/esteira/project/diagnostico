@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /livro
+pasta=$(mktemp -d)
+etapa=${2:-18}
+DESTINO="$pasta" bash montar "$etapa" preparar
+cd "$pasta"
+dotnet bin/Release/net10.0/Esteira.dll "${1:-erro}" plantao > estado.txt 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+sleep 1
+echo "pid=$pid"
+dotnet-counters collect -p "$pid" --counters System.Runtime --format csv --duration 00:00:04 -o contadores
+dotnet-trace collect -p "$pid" --profile dotnet-common,dotnet-sampled-thread-time --duration 00:00:03 -o carga.nettrace
+dotnet-trace report carga.nettrace topN -n 8
+dotnet-dump collect -p "$pid" --type Heap -o memoria
+dotnet-dump analyze memoria -c 'dumpheap -stat -type Esteira+Copia' -c 'dumpheap -stat -type System.Byte[]' -c clrthreads -c exit
+echo "Pasta de trabalho: $pasta"

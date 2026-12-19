@@ -1,0 +1,10 @@
+sequenceDiagram
+    participant P as Produtor
+    participant F as Canal de uma vaga
+    participant M as Mesa
+    P->>F: Entrega 1
+    P->>F: Pede envio de 2
+    Note over P,F: Falta espaço
+    F->>M: Retira 1
+    F-->>P: Envio de 2 concluído
+    F->>M: Retira 2

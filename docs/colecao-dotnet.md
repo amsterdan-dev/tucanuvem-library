@@ -36,7 +36,7 @@ A trilha usa uma feira de livros como cenário comum. Cada projeto funciona sozi
 
 ## Segunda fase · fila aprovada
 
-Virada e Cofre foram publicados. A partir de Esteira, a fila aguarda proposta individual. Consulte a [memória](metodologia/memoria.md). Os nomes de projeto são os nomes de trabalho acordados.
+Virada e Cofre foram publicados. Em 19/12/2026 o autor aprovou do Esteira ao Legado em sequência, incluindo a publicação de cada obra. Consulte o [andamento do lote](metodologia/volumes-14-24.md). Consulte a [memória](metodologia/memoria.md). Os nomes de projeto são os nomes de trabalho acordados.
 
 ### 12. Virada — Publicação, CI/CD e infraestrutura de APIs .NET
 
@@ -55,6 +55,8 @@ Um serviço de documentos com PostgreSQL e armazenamento de objetos compatível 
 **Prova.** Em ambiente isolado, valide o fluxo permitido e recusas de acesso entre pessoas, alterações de campos protegidos e consumo excessivo de recursos. Confira a ausência de efeitos indevidos em documentos, objetos e registros de auditoria.
 
 ### 14. Esteira — Programação assíncrona, concorrência e internals do .NET
+
+[Sumário](../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) · [Projeto e ensaios](../books/csharp/esteira/project/README.md) · [Progresso](metodologia/volumes-14-24.md)
 
 Importe milhões de registros com memória limitada. Explique CLR, alocação e GC, threads, ThreadPool, Tasks, async/await, ValueTask, IAsyncEnumerable, cancelamento, paralelismo, exclusão mútua, SemaphoreSlim, coleções concorrentes, Channels, pressão de produtores e streaming. Investigue bloqueio, corrida e esgotamento de threads com dotnet-counters, dotnet-trace e dotnet-dump.
 

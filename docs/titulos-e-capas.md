@@ -45,6 +45,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | [Pátio](../books/csharp/patio/project/README.md) | A lista de tarefas sai do ar e a mesma oficina ainda registra peças no catálogo | [Abelha](../books/csharp/patio/pt-br/imagens/capa.webp) | Verde-limão `#8AE102` |
 | [Infraestrutura distribuída no meu Linux](../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | [Travessa](../books/csharp/travessa/project/README.md) | Uma bancada fecha enquanto a outra precisa cumprir o pedido de uma travessa sem perder nem duplicar a tarefa | [Formiga-cortadeira](../books/csharp/travessa/pt-br/imagens/capa.webp) | Coral-salmão `#FB8284` |
 | [Segurança de APIs com ASP.NET Core](../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | [Cofre](../books/csharp/cofre/project/README.md) | Quem pode abrir o recibo? | [Tatu-bola](../books/csharp/cofre/pt-br/imagens/capa.webp) | Cobre queimado `#8C3A14` |
+| [Programação assíncrona, concorrência e internals do .NET](../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | [Esteira](../books/csharp/esteira/project/README.md) | A última oferta sobrevive à interrupção? | [Salmão-vermelho](../books/csharp/esteira/pt-br/imagens/capa.webp) | Creme de baunilha `#FDF0B5` |
 
 <!-- capas:fim -->
 

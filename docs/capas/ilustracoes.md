@@ -154,3 +154,9 @@ Make a precise local edit of the walking ant legs in the bottom third of this il
 [Tatu-bola](../../books/csharp/cofre/pt-br/imagens/capa.webp) · Cobre queimado. Uma gota na ponta da folha faz o tatu erguer o focinho.
 
 Iconic Brazilian three-banded armadillo (tatu-bola), curling into a ball under a single broad teal bent leaf just as one big turquoise raindrop tips off the point of that leaf, towards its curious upturned nose. In side view: pointed long tapered peach snout, small dark nose and two upright rounded ears, little digging claws tucked against its chest. The hero almost forms a circle, its three big curved overlapping indigo, periwinkle and violet armor plates edged in lavender make a beautifully legible striped arc. Large round rump and small armored tail curled around bottom. The dominant open negative space behind the hero and across the upper left corner is a saturated deep copper brown, burnt umber #8A421E. Terra-cotta ground, big flat silhouetted foliage along the bottom only. Keep those vast warm brown areas calm. Portrait 1024x1536.
+
+## Esteira
+
+[Salmão-vermelho](../../books/csharp/esteira/pt-br/imagens/capa.webp) · Creme de baunilha. Um salmão em curva acaba de lançar a cauda para fora do rio. Uma gota acompanha o salto à direita. Corpo coral, cabeça verde profunda e nadadeiras índigo recortados contra céu creme. Espuma branca sobre ondas de três azuis na base.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

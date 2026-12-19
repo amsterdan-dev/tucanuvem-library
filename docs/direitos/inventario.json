@@ -307,6 +307,44 @@
       }
     }
   },
+  "books/csharp/esteira/pt-br": {
+    "projeto": "Esteira",
+    "paginas": 21,
+    "referencias": [
+      "creativecommons.org",
+      "devblogs.microsoft.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/alcance.png": {
+        "origem": "project/diagramas/alcance.mmd",
+        "sha256": "e78ebd9361470d4754d3e6cdfa17848895bbd7dbbfc8f8cbe7eebbed3d5e623f"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Salmão-vermelho",
+        "sha256": "b387b40c2b08e81e83b62041af7ff25ab31617b49c4ca1b6eb04911d599ed0fc"
+      },
+      "imagens/esteira.png": {
+        "origem": "project/diagramas/esteira.mmd",
+        "sha256": "36cdc40461f1b050274c3f549227ef01d32bf7adc09c4e5d244a519856ea032a"
+      },
+      "imagens/fila.png": {
+        "origem": "project/diagramas/fila.mmd",
+        "sha256": "eaefb3e3b3742eccb1b6eb29d119980a679017f858209c84f130b92401765fb9"
+      },
+      "imagens/marco.png": {
+        "origem": "project/diagramas/marco.mmd",
+        "sha256": "e0062058a8941f1f12ebe65145b147f0d569c7d04996efcbfcba90fdeac21e7b"
+      },
+      "arquivos/esteira.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "564e23a7157c9bbbe311f4ade3d80bd204a0753a8d59eec9faf1cf0a87c323f8"
+      }
+    }
+  },
   "books/csharp/expedicao/pt-br": {
     "projeto": "Expedição",
     "paginas": 19,
