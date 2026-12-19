@@ -4,11 +4,13 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Cofre · C concluída.** A entrega fica em aberto até a conferência pública do commit. Veja o [registro dos 19 livros e projetos](ciclos-19.md). O pedido cobre a revisão e a publicação individual dessas obras, começando pelo Reembolsos. Balcão e Encontros já tinham sido entregues e ficaram fora deste lote.
+**19 ciclos concluídos em produção.** Veja o [registro dos 19 livros e projetos](ciclos-19.md). O pedido cobre a revisão e a publicação individual dessas obras, começando pelo Reembolsos. Balcão e Encontros já tinham sido entregues e ficaram fora deste lote.
 
 ## Como acompanhar cada ciclo
 
 **START → A → B → C → END**. Ao retomar, mudar de etapa ou encerrar, mostre ao autor o nome do trabalho, o último passo comprovado, o próximo passo e se a entrega está local ou em produção. Atualize o bloco “Ciclo atual” e preserve o histórico abaixo. Conclua o ciclo antes de propor o próximo, salvo mudança de prioridade do autor.
+
+Em uma sequência de livros, avise o autor na conversa assim que concluir cada obra. Informe a posição no lote, o nome, o resultado conferido, o link público quando houver e qual obra vem a seguir. Se a sequência já foi autorizada, continue sem aguardar resposta. Respeite os limites de publicação do pedido.
 
 | Passo | Trabalho | Como reconhecer a conclusão |
 | --- | --- | --- |
