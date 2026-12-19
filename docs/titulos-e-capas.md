@@ -49,6 +49,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Design avançado de APIs e integrações públicas](../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | [Conector](../books/csharp/conector/project/README.md) | O caixa e o painel concordam durante a troca? | [Camaleão](../books/csharp/conector/pt-br/imagens/capa.webp) | Verde-petróleo profundo `#004A45` |
 | [Aplicações SaaS e Multi-tenancy com ASP.NET Core](../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | [Condomínio](../books/csharp/condominio/project/README.md) | A vizinha pode trabalhar durante a restauração? | [Castor](../books/csharp/condominio/pt-br/imagens/capa.webp) | Laranja poente `#FD6D0E` |
 | [Sistemas distribuídos e microsserviços com .NET](../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | [Viagem](../books/csharp/viagem/project/README.md) | Uma reserva vale quando a resposta se perde? | [Andorinha](../books/csharp/viagem/pt-br/imagens/capa.webp) | Lavanda de altitude `#CAB3FD` |
+| [Comunicação em tempo real com SignalR, WebSockets e SSE](../books/csharp/central/pt-br/Sum%C3%A1rio.md) | [Central](../books/csharp/central/project/README.md) | O que chegou à tela quando o sinal voltou? | [Golfinho](../books/csharp/central/pt-br/imagens/capa.webp) | Amora ao entardecer `#A10265` |
 
 <!-- capas:fim -->
 

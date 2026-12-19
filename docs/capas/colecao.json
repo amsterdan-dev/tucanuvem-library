@@ -358,5 +358,17 @@
       182
     ],
     "fundo": "#CAB3FD"
+  },
+  "central": {
+    "titulo": "Comunicação em tempo real com SignalR, WebSockets e SSE",
+    "projeto": "Central",
+    "situacao": "O que chegou à tela quando o sinal voltou?",
+    "animal": "Golfinho",
+    "paleta": "Amora ao entardecer",
+    "amostra": [
+      206,
+      168
+    ],
+    "fundo": "#A10265"
   }
 }

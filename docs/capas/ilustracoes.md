@@ -178,3 +178,9 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Andorinha](../../books/csharp/viagem/pt-br/imagens/capa.webp) · Lavanda de altitude. A ave azul de peito claro vira acima dos picos. A cauda bifurcada traça duas linhas no céu lavanda e a asa aponta para fora do vale.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Central
+
+[Golfinho](../../books/csharp/central/pt-br/imagens/capa.webp) · Amora ao entardecer. O golfinho salta para a esquerda, num arco acima da água. A cauda acompanha o respingo contra o céu de cor amora. Um semicírculo de sol entre o mar e o céu.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

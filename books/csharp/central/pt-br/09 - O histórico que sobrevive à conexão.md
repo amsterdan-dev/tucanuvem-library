@@ -1,0 +1,102 @@
+# 9. O histórico que sobrevive à conexão
+
+Duas atendentes respondem ao mesmo tempo. A primeira tenta mandar “Oi”, perde a confirmação e aperta enviar novamente. A segunda manda “Olá”. Ao abrir o histórico, Bia deveria encontrar duas saudações ou três?
+
+O texto não identifica a intenção. Duas pessoas podem escrever exatamente a mesma frase. Uma única pessoa pode tentar enviar a mesma solicitação duas vezes. Vamos dar um identificador ao pedido e uma posição ao resultado confirmado.
+
+## Separe dois tipos de unicidade
+
+| Chave | Pergunta respondida |
+| --- | --- |
+| Sala e pedido | Já aceitei esta intenção? |
+| Sala e posição | Qual mensagem ocupa este lugar no histórico? |
+
+Cada sala guarda o último número utilizado. Ao escrever, bloqueamos a linha daquela sala, procuramos uma repetição e só então reservamos a posição seguinte. O incremento e a mensagem ficam na mesma transação. Uma reversão retira os dois. Uma sala recebe uma ordem local de gravação. Salas diferentes podem avançar independentemente.
+
+Por que evitar simplesmente calcular `max(posicao) + 1`? Imagine duas conexões lendo 41 antes que qualquer uma grave. As duas proporiam 42. A chave primária protegeria o banco, mas alguém precisaria tratar o conflito. Preferimos coordenar os escritores da mesma sala no momento da escolha.
+
+## Dispute o mesmo pedido
+
+Em `aulas/09.cs`, `Preparar` reinicia apenas as duas tabelas descartáveis. `Registrar` abre uma conexão própria por chamada. `FOR UPDATE` mantém a exclusão entre escritores até o fim da transação. A busca por repetição também compara o texto. Reutilizar o pedido com conteúdo diferente provoca conflito de unicidade e reversão. Uma API deve traduzir esse conflito para um erro claro, sem divulgar o detalhe interno do banco.
+
+```csharp
+static partial class Central
+{
+    static async Task Preparar()
+    {
+        await using var db = await Abrir();
+        await Alterar(db, """
+            CREATE TABLE IF NOT EXISTS salas(id text PRIMARY KEY, ultima bigint NOT NULL);
+            CREATE TABLE IF NOT EXISTS mensagens(
+                sala text REFERENCES salas(id), posicao bigint, pedido text NOT NULL, texto text NOT NULL,
+                PRIMARY KEY(sala,posicao), UNIQUE(sala,pedido));
+            TRUNCATE mensagens,salas;
+            INSERT INTO salas VALUES ('azul',0),('verde',0);
+            """);
+    }
+
+    static async Task<long> Registrar(string sala, string pedido, string texto)
+    {
+        await using var db = await Abrir();
+        await using var tx = await db.BeginTransactionAsync();
+        await Valor(db, "SELECT ultima FROM salas WHERE id=$1 FOR UPDATE", sala);
+        if (await Valor(db, "SELECT posicao FROM mensagens WHERE sala=$1 AND pedido=$2 AND texto=$3",
+                        sala, pedido, texto) is long repetida) return repetida;
+        long p = (long)(await Valor(db, "UPDATE salas SET ultima=ultima+1 WHERE id=$1 RETURNING ultima",
+                                   sala))!;
+        await Alterar(db, "INSERT INTO mensagens VALUES($1,$2,$3,$4)", sala, p, pedido, texto);
+        await Valor(db, "SELECT pg_notify('central',$1)", sala);
+        await tx.CommitAsync();
+        return p;
+    }
+
+    static async Task<Mensagem[]> Ler(string sala, long apos)
+    {
+        await using var db = await Abrir();
+        await using var cmd = Comando(db, """
+            SELECT posicao,texto FROM mensagens WHERE sala=$1 AND posicao>$2 ORDER BY posicao
+            """, sala, apos);
+        await using var r = await cmd.ExecuteReaderAsync();
+        List<Mensagem> lista = [];
+        while (await r.ReadAsync()) lista.Add(new(sala, r.GetInt64(0), r.GetString(1)));
+        return lista.ToArray();
+    }
+
+    public static async Task Aula09(bool erro, string[] args)
+    {
+        await Preparar();
+        var gravadas = await Task.WhenAll(Registrar("azul", "a", "Oi"),
+            Registrar("azul", erro ? "c" : "a", "Oi"), Registrar("azul", "b", "Olá"));
+        var linhas = await Ler("azul", 0);
+        Console.WriteLine($"posições={string.Join(",", gravadas)} linhas={linhas.Length}");
+        Exigir(gravadas[0] == gravadas[1] && gravadas[0] != gravadas[2] &&
+               linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "posição duplicada");
+    }
+}
+```
+
+```bash
+docker compose run --rm -T dev bash montar 09 aula
+docker compose run --rm -T dev bash montar 09 erro
+
+./m aula 09
+./m erro 09
+docker compose run --rm -T dev bash validar 09
+```
+
+As três chamadas concorrem. Os dois pedidos `a` precisam retornar o mesmo número, o `b` precisa retornar outro e o conjunto ordenado deve conter 1 e 2. A ordem de chegada dos participantes pode variar. Na contraprova a repetição ganha outro identificador. Agora o banco registra três intenções válidas. O problema está antes da escrita.
+
+```bash
+docker compose exec -T db psql -U postgres -d conversas -v ON_ERROR_STOP=1 -c 'SELECT sala,posicao,pedido,texto FROM mensagens ORDER BY sala,posicao'
+./m sql -c 'SELECT sala,posicao,pedido,texto FROM mensagens ORDER BY sala,posicao'
+```
+
+## O custo de uma ordem estrita
+
+A linha da sala fica concorrida quando muitos escritores usam o mesmo atendimento. Mantenha a transação curta. Não aguarde uma chamada de rede enquanto segura o bloqueio. `pg_notify` participa da transação do PostgreSQL e será explicado no capítulo 11. A credencial administrativa está limitada ao ensaio. Um serviço real precisa de privilégios restritos e autorização por sala antes da escrita.
+
+Em uma bilheteria, duas filas de atendimento podem ter senhas número 1. Se houver uma única ordem de embarque para ambas, a unidade que precisa ordenar deixa de ser a fila local. A regra do domínio indica onde concentrar o custo.
+
+---
+
+[Quem pode entrar na sala](08%20-%20Quem%20pode%20entrar%20na%20sala.md) · [Sumário](Sum%C3%A1rio.md) · [Mensagens que chegam fora de ordem](10%20-%20Mensagens%20que%20chegam%20fora%20de%20ordem.md)

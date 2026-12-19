@@ -1,0 +1,9 @@
+sequenceDiagram
+    participant T as Tela
+    participant C as Central
+    T->>C: Há novidade?
+    C-->>T: Lista vazia
+    T->>C: Abra o fluxo SSE
+    C-->>T: 1 · Onde ficou a caixa?
+    C-->>T: 2 · Na portaria
+    C-->>T: 3 · Peça a ficha 27

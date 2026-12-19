@@ -1,0 +1,8 @@
+sequenceDiagram
+    participant T as Tela
+    participant C as Central
+    T->>C: Ler histórico
+    C-->>T: Só a posição 1
+    C->>C: Grava 2 e emite sinal
+    T->>C: Começar a ouvir
+    Note over T,C: O sinal de 2 ficou para trás

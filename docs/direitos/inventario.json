@@ -69,6 +69,45 @@
       }
     }
   },
+  "books/csharp/central/pt-br": {
+    "projeto": "Central",
+    "paginas": 15,
+    "referencias": [
+      "creativecommons.org",
+      "html.spec.whatwg.org",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Golfinho",
+        "sha256": "a69ac819df4d58b89f08ce5778284d2ce20c19d5c1bd221415d763060c8e98e4"
+      },
+      "imagens/espera.png": {
+        "origem": "project/diagramas/espera.mmd",
+        "sha256": "0ad7d9e0bb00b0a2d0fcf77a48d3d44b41dd3740905cf69ebf7ecc4f5d15599a"
+      },
+      "imagens/intervalo.png": {
+        "origem": "project/diagramas/intervalo.mmd",
+        "sha256": "abab601e903a34e4e430ac605b33a1b45d42fb00111b310d6bbf3aef6cfddde5"
+      },
+      "imagens/lacuna.png": {
+        "origem": "project/diagramas/lacuna.mmd",
+        "sha256": "8cfe3603336c65a6a27f40d9fc29924a9f6413d42ef7e0199a1962a110ba343c"
+      },
+      "imagens/troca.png": {
+        "origem": "project/diagramas/troca.mmd",
+        "sha256": "b15af544bac9985af313bfa5c733c56cace7163d8aff7a40b486429ebc194104"
+      },
+      "arquivos/central.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "0a65e6f85f2ca52fb03b13c911e12b6e1eb6f852a13fd2d9748d53ede37aafe1"
+      }
+    }
+  },
   "books/csharp/circula/pt-br": {
     "projeto": "Circula",
     "paginas": 21,

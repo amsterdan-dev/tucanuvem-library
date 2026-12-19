@@ -9,8 +9,8 @@ Use o [roteiro](memoria.md#como-acompanhar-cada-ciclo). START confirma o escopo.
 | 14 | Esteira | Importar dez milhões de linhas com memória limitada e explicar um incidente | END · produção conferida |
 | 15 | Conector | Evoluir um contrato com dois clientes em produção | END · produção conferida |
 | 16 | Condomínio | Restaurar uma empresa sem expor ou parar as demais | END · produção conferida |
-| 17 | Viagem | Recuperar uma confirmação parcial e uma compensação interrompida | C · 16 etapas. Aguardando ativação |
-| 18 | Central | Recuperar a conversa em outra réplica | START autorizado |
+| 17 | Viagem | Recuperar uma confirmação parcial e uma compensação interrompida | END · produção conferida |
+| 18 | Central | Recuperar a conversa em outra réplica | C · 14 etapas. Aguardando ativação |
 | 19 | Placar | Recompor o ranking sob escrita concorrente | START autorizado |
 | 20 | Acervo | Trocar e reverter o índice mantendo atualizações | START autorizado |
 | 21 | Galeria | Proteger o custo da consulta sem quebrar o cliente anterior | START autorizado |
@@ -27,3 +27,5 @@ Registre abaixo o commit, a execução e o endereço de cada edição após abri
 **Conector · 2 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/design-avancado-de-apis-e-integracoes-publicas-1-edicao-2026-12-19/pt-br/sumario) · [Leitor e3101aa](https://github.com/caranguejo-mg/books/actions/runs/50536335296) · [Acervo 805f43d](https://github.com/caranguejo-mg/margem-library/actions/runs/50536667487). Catálogo `3c70217c4d8135f677e28a044e9e885c06c83c0de08607032cc898d8b5861224`. 24 objetos enviados, 17 páginas indexadas e 22 livros reaproveitados. Conferência sem login dos 17 artigos, dos seis recursos e de duas rotas 404. Casos de referência dispensados. [Parecer e evidências](../../books/csharp/conector/project/README.md).
 
 **Condomínio · 3 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/aplicacoes-saas-e-multi-tenancy-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 2a9d6d8](https://github.com/caranguejo-mg/books/actions/runs/50538914247) · [Acervo 5375645](https://github.com/caranguejo-mg/margem-library/actions/runs/50539200522). Catálogo `8b96d6ed738216b22aec1b5eef0c3ca2f4b335d724f198315956b70d736dbee0`. 24 objetos enviados, 17 páginas indexadas e 23 livros reaproveitados. Conferidos os 17 artigos e os seis recursos, duas rotas 404 e dispensa dos dois casos de referência. [Parecer e evidências](../../books/csharp/condominio/project/README.md).
+
+**Viagem · 4 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/sistemas-distribuidos-e-microsservicos-com-net-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 3975bd5](https://github.com/caranguejo-mg/books/actions/runs/50541390478) · [Acervo b6e55f0](https://github.com/caranguejo-mg/margem-library/actions/runs/50541675932). Catálogo `934bb39eb815fbd627c737ec6fcff8f86147f8ef571805be07b4d4d5a5dd0208`. 24 objetos enviados, 17 páginas indexadas e 24 livros reaproveitados. Conferidos 17 artigos, seis recursos, duas rotas 404 e dispensa dos estudos de caso. [Provas do projeto e do livro](../../books/csharp/viagem/project/README.md).

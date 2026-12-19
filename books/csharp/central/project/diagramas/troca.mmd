@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant B as Bia
+    participant A as Instância A
+    participant R as Instância B
+    B->>A: Entrar em azul
+    A-->>B: Mensagem 1
+    A--xB: Conexão cai
+    R->>R: Histórico tem 2 e 3
+    B->>R: Entrar em azul
+    B->>R: Ler depois de 1
+    R-->>B: Mensagens 2 e 3
