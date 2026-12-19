@@ -119,4 +119,10 @@ Imagine dois `XADD` com o mesmo corpo. Que identificador deve chegar ao banco?
 
 **Resposta comentada.** Preserve `shipment` nas duas requisições e confirme cada ID do broker depois do efeito correspondente. Se a chave de negócio fosse o ID de publicação, uma segunda publicação ganharia outra etiqueta. A experiência demonstra processamento idempotente na entrega repetida, dentro do contrato de armazenamento que construímos. A sobrevivência do próprio Redis a uma falha de disco é uma investigação separada.
 
+## Quem contou duas vezes?
+
+O consumidor processou duas entregas e o depósito tem uma etiqueta. O relatório deveria exibir um ou dois?
+
+**Resposta comentada.** Use nomes diferentes para as medidas. Foram duas entregas ao consumidor e uma emissão confirmada. Para ligar as duas observações, conserve a identidade da remessa. Um total agregado pode esconder uma remessa duplicada junto de outra que nunca foi processada.
+
 **A seguir** · [Uma dependência que compila](14%20-%20Uma%20depend%C3%AAncia%20que%20compila.md)

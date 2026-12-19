@@ -211,4 +211,10 @@ O limite `>= 1` virou `> 1`. É equivalente? Que entrada falta? E se alguém tro
 
 **Resposta comentada.** Um grama distingue o primeiro par. O segundo par aceita exatamente os mesmos inteiros. Não vale fabricar um teste dependente da grafia para eliminar uma transformação equivalente. A troca de sinal, por sua vez, cobra 960 em vez de 1.440 centavos em 501 g. Um caso novo revelou o erro mesmo sem mudar a cobertura de linhas ou de ramos.
 
+## Volte ao chamado de Bia
+
+Um relatório aponta que o retorno da segunda tentativa foi executado. Como demonstrar que o teste protege o número impresso?
+
+**Resposta comentada.** Repita a alteração do capítulo 2 que zera o número só na volta. A execução alcança o mesmo retorno e o depósito ainda tem uma emissão. A comparação com a primeira confirmação deve falhar. A linha executada informa onde o programa passou. A recusa da alteração mostra qual observação a suíte realmente exige.
+
 **A seguir** · [A fila das cinco da tarde](17%20-%20A%20fila%20das%20cinco%20da%20tarde.md)

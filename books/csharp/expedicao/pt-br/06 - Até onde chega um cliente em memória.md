@@ -223,4 +223,10 @@ Em `Program.cs`, mude apenas `statusCode: 409` para `statusCode: 400`. Preserve 
 
 Um último cuidado. Nosso cliente usa alguns dos mesmos tipos C# da aplicação. Uma alteração coordenada dos dois lados pode passar pelo teste e quebrar um consumidor independente. No próximo capítulo vamos sair do processo e ler os campos pelo nome que viaja na rede.
 
+## Onde parar uma investigação
+
+O cliente em memória recebeu a resposta correta. O terminal de Bia informou que não conseguiu se conectar. Qual evidência falta antes de mudar a rota?
+
+**Resposta comentada.** Confirme que o processo iniciou e que o cliente alcança o endereço e a porta em que ele escuta. A prova em memória entrega o pedido à aplicação sem depender dessa ligação. Repita o mesmo corpo ao passar para a rede para manter a comparação útil.
+
 **A seguir** · [O pacote que saiu da máquina](07%20-%20O%20pacote%20que%20saiu%20da%20m%C3%A1quina.md)

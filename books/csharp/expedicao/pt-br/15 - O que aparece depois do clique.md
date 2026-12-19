@@ -110,6 +110,12 @@ try {
     assert.equal(response.status(), code)
     assert.deepEqual(response.request().postDataJSON(), { shipment, grams })
     const body = await response.json()
+    if (code === 200) {
+      assert.equal(body.shipment, shipment)
+      assert.equal(body.grams, grams)
+    } else {
+      assert.equal(body.status, 409)
+    }
     const expected = code === 409 ? 'Confira o peso da remessa'
       : 'Etiqueta #' + body.number + ' · ' + grams + ' g'
     await page.getByRole('status').getByText(expected, { exact: true }).waitFor()
@@ -119,6 +125,7 @@ try {
   assert.ok(Number.isInteger(first) && first > 0)
   assert.equal(await send(501, 200), first)
   await send(502, 409)
+  assert.equal(await send(501, 200), first)
   console.log('OK — emissão, repetição e conflito no navegador')
 } finally {
   await browser.close()
@@ -126,6 +133,8 @@ try {
 ```
 
 O teste encontra os controles por rótulo ou função. Ele começa a ouvir a rede **antes** do clique. Se assinasse o evento depois, uma resposta rápida poderia escapar. Esperar só pelo texto da segunda emissão seria ainda mais perigoso. A primeira mensagem já contém exatamente o que queremos ler na segunda.
+
+Por isso a quarta chamada volta aos 501 g depois da recusa de 502 g. A tela ainda mostrava o aviso. Para passar, precisa sair desse estado, exibir o número original e recuperar o peso correto. Se o botão permanecer bloqueado após o conflito, o quarto clique também denunciará o problema. A resposta HTTP permite conferir a remessa mesmo que a tela só mostre peso e número.
 
 A janela tem 360 pixels de largura. Conferimos o pedido efetivo e o texto depois da resposta. A identidade nasce no teste e passa pelo formulário. O número nasce no servidor e deve voltar ao mesmo operador. Um clique que não envia nada, um peso convertido para texto e uma mensagem errada produzem sintomas diferentes.
 

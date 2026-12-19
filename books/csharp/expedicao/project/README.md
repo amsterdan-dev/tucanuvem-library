@@ -168,3 +168,7 @@ Ambiente Linux com Docker Engine 29.10.2, Compose 5.8.1, SDK 10.0.405 e runtime 
 - As 18 etapas reconstruídas a partir do Markdown conferiram 59 arquivos com a referência. Na etapa 14, a mensagem completa mostrou a chamada de `Desk.Send` para o construtor de `HttpClient`. A etapa 11, recuperada em separado, passou com 29 casos e o pacto local.
 - Uma cópia limpa executou os 37 casos xUnit e as rotinas de contrato, medição, rede, banco, navegador, carga e migração. Duas chamadas concorrentes devolveram o mesmo número. O parceiro confirmou sete pedidos nas quatro histórias de falha e o banco preservou quatro etiquetas. A mensagem repetida terminou sem pendências. A migração preservou a etiqueta após recriar a API.
 - No leitor em Docker com Node 26, os 14 testes passaram com R2 desativado. O Chromium conferiu as 19 páginas a 360 px, os 35 links internos e a correspondência dos 204 blocos com o Markdown. Verificamos a cópia do primeiro bloco em cada capítulo e o redirecionamento sem sessão.
+
+## Perda, conflito e recuperação
+
+A [aula 2](../pt-br/02%20-%20Uma%20resposta%20perdida%2C%20uma%20etiqueta.md) distingue dois defeitos. Trocar a chave gera etiquetas adicionais. Zerar o número devolvido após a perda conserva a contagem, mas muda a resposta. A reconstrução exige falha nos dois ensaios independentes. No roteiro de rede e no navegador, 501, 501, 502 e 501 gramas devem produzir respectivamente sucesso, repetição, conflito e recuperação da etiqueta original. [Fonte da figura](diagramas/perda.mmd).

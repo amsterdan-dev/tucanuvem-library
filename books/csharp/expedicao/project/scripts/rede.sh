@@ -38,6 +38,8 @@ test "$(jq .number "$tmp/first")" = "$(jq .number "$tmp/again")"
 post conflict 409 etiquetas --json "$(jq '.grams=502' <<<"$data")"
 grep -iq '^Content-Type: application/problem+json' "$tmp/conflict.h"
 jq -e '.status==409' "$tmp/conflict" >/dev/null
+post recovered 200 etiquetas --json "$data"
+jq -e --slurpfile original "$tmp/first" '. == $original[0]' "$tmp/recovered" >/dev/null
 post broken 400 etiquetas --json '{'
 echo 'OK — repetição, conflito e JSON inválido'
 

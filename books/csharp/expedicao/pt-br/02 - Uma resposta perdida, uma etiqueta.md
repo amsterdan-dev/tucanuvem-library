@@ -8,6 +8,10 @@ Caio localiza dois horários. Às 10h03min12s a transportadora registrou uma eti
 
 Retome a bancada com `./m up` se precisar. Mantenha a implementação do capítulo 1 e acrescente os três casos abaixo antes de corrigi-la.
 
+Numere uma folha de papel e dobre-a ao meio. Na parte da transportadora, anote a etiqueta que acaba de ser criada. Na metade de Bia, não escreva nada. Essa é a nossa perda de resposta. A transportadora sabe o número e Bia ainda não. O que precisa atravessar a segunda tentativa para que ambas possam reconhecer o mesmo envio?
+
+![A transportadora guarda a etiqueta. A primeira resposta se perde. O balcão tenta de novo com a mesma remessa e recebe a etiqueta guardada.](imagens/perda.png)
+
 **Arquivo `tests/Checks/RetryTests.cs`**
 
 ```csharp
@@ -19,12 +23,17 @@ public class RetryTests
     private sealed class LostReply(Depot depot) : ICarrier
     {
         public int Attempts { get; private set; }
+        public Label? FirstConfirmation { get; private set; }
 
         public Label Issue(Guid key, Parcel parcel)
         {
             Attempts++;
             var confirmed = depot.Issue(key, parcel);
-            if (Attempts == 1) throw new TimeoutException();
+            if (Attempts == 1)
+            {
+                FirstConfirmation = confirmed;
+                throw new TimeoutException();
+            }
             return confirmed;
         }
     }
@@ -42,6 +51,10 @@ public class RetryTests
         Assert.Equal(2, carrier.Attempts);
         Assert.Equal(parcel.Shipment, label.Shipment);
         Assert.Equal(1, depot.Count);
+        var original = Assert.IsType<Label>(carrier.FirstConfirmation);
+        Assert.Equal(parcel.Grams, original.Grams);
+        Assert.True(original.Number > 0);
+        Assert.Equal(original, label);
     }
 
     [Fact]
@@ -51,10 +64,12 @@ public class RetryTests
         var parcel = new Parcel(Guid.NewGuid(), 500);
 
         var first = new Desk(depot).Send(parcel);
+        var other = new Desk(depot).Send(new Parcel(Guid.NewGuid(), parcel.Grams));
         var again = new Desk(depot).Send(parcel);
 
+        Assert.NotEqual(first.Number, other.Number);
         Assert.Equal(first, again);
-        Assert.Equal(1, depot.Count);
+        Assert.Equal(2, depot.Count);
     }
 
     [Fact]
@@ -75,7 +90,9 @@ public class RetryTests
 
 Leia `LostReply.Issue` com o dedo na linha que chama o depósito. Quando a exceção é lançada, o depósito já guardou a etiqueta. Não precisamos desligar uma placa de rede ou acertar um intervalo de milissegundos. Estamos escolhendo uma ordem precisa de acontecimentos. O teste de unidade ainda não dirá como o cliente HTTP de uma transportadora real informa esse problema.
 
-O primeiro caso observa duas tentativas e um único efeito. O segundo cria outro atendente sobre a mesma transportadora. Uma chave guardada apenas em um campo de `Desk` não seria suficiente. O terceiro muda a intenção e depois confere se o registro original continua disponível.
+O primeiro caso guarda a confirmação que só a transportadora viu. Depois de contar as tentativas e as etiquetas, compara os campos da confirmação com a resposta que chegou ao balcão. O depósito poderia ter uma etiqueta só e o balcão ainda assim imprimir o número errado.
+
+O segundo caso intercala duas caixas de mesmo peso e cria outro atendente sobre a mesma transportadora. Os números das duas etiquetas devem ser diferentes. Quando voltamos à primeira caixa, queremos recuperar exatamente sua etiqueta. Uma chave guardada apenas em um campo de `Desk` não seria suficiente. O terceiro muda a intenção e depois confere se o registro original continua disponível.
 
 ## Faça o erro aparecer na linha certa
 
@@ -135,6 +152,12 @@ exit
 ```
 
 Com o servidor novo, espere 1, 1 e 409. A última chamada muda o peso. `-o` descarta o corpo e `-w` imprime o status. Pare A. Ao reiniciar o processo o depósito esquece as chaves. Essa é a fronteira da nossa garantia por enquanto.
+
+## O número que ninguém conferiu
+
+Depois da correção, mude apenas o retorno dentro do `catch` para `return Attempt() with { Number = 0 };`. Sem executar, diga se a contagem do depósito muda. Agora rode a classe como no início da aula. Procure a primeira comparação que encontrou a diferença e restaure a linha.
+
+**Resposta comentada.** O depósito tem uma etiqueta e a transportadora recebeu duas chamadas. O número foi perdido na volta ao balcão. `Assert.Equal(original, label)` detecta essa alteração porque `Label` é um registro e seus campos participam da igualdade. O número positivo observado no depósito impede que duas cópias igualmente inválidas passem por esse teste.
 
 ## Guarde a seleção por classe
 

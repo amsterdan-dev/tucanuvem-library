@@ -119,6 +119,8 @@ test "$(jq .number "$tmp/first")" = "$(jq .number "$tmp/again")"
 post conflict 409 etiquetas --json "$(jq '.grams=502' <<<"$data")"
 grep -iq '^Content-Type: application/problem+json' "$tmp/conflict.h"
 jq -e '.status==409' "$tmp/conflict" >/dev/null
+post recovered 200 etiquetas --json "$data"
+jq -e --slurpfile original "$tmp/first" '. == $original[0]' "$tmp/recovered" >/dev/null
 post broken 400 etiquetas --json '{'
 echo 'OK — repetição, conflito e JSON inválido'
 
@@ -135,6 +137,10 @@ Leia a função `post` como um pequeno protocolo. Os três primeiros argumentos 
 A única repetição automática fica na sondagem de prontidão. Depois dela existem dois envios deliberados da mesma remessa. Se o cliente repetisse silenciosamente qualquer `POST`, perderíamos a capacidade de contar as tentativas. Os limites de tempo evitam uma espera infinita.
 
 O JSON agora é lido por `jq`. Renomear `number` no servidor sem avisar ao cliente pode deixar o teste com os tipos C# compartilhados verde. Este cliente exige o campo no contrato publicado. Ainda precisamos do teste interno que observa a contagem real no depósito. Duas respostas iguais, sozinhas, não demonstram que um parceiro cobrou uma única vez.
+
+## Depois da recusa, qual etiqueta sobrou?
+
+A requisição com 502 g precisa falhar. Mas um programa defeituoso poderia trocar o peso guardado antes de responder com o conflito. Para separar essas versões, repita o pedido de 501 g **depois** da recusa. `--slurpfile` carrega o primeiro JSON numa lista. Há um único documento, por isso usamos a posição zero. Compare o objeto inteiro, incluindo o número original. Essa leitura externa mostra o que o próximo cliente obteria. No capítulo 10 também vamos contar registros no banco.
 
 ## Faça a prova por extenso
 

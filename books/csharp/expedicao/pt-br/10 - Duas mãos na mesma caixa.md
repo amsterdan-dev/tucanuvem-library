@@ -265,4 +265,10 @@ Uma execução mostrou `[6, 6]` e apenas duas linhas ao final, uma de 501 e outr
 
 **Resposta comentada.** A [sequência de identidade](https://www.postgresql.org/docs/18/functions-sequence.html) pode avançar até em uma transação desfeita ou em uma tentativa que encontra conflito. Conte efeitos por remessa e compare os números recebidos. Fixar o próximo número no teste misturaria a política da sequência com a promessa feita a Bia.
 
+## O mesmo número em dois lugares
+
+Duas respostas trouxeram o mesmo número positivo. O banco contém uma linha com esse peso. Como provar que essa linha pertence às duas chamadas?
+
+**Resposta comentada.** Guarde o identificador enviado pelos dois clientes. Compare a remessa, o número e o peso de cada resposta com a linha persistida para aquela chave. Só contar linhas com 750 g não permite separar duas caixas desse peso num banco reutilizado. O ensaio usa uma base própria para controlar os demais registros.
+
 **A seguir** · [A confirmação que ficou do outro lado](11%20-%20A%20confirma%C3%A7%C3%A3o%20que%20ficou%20do%20outro%20lado.md)

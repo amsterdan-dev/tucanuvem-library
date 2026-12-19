@@ -1,11 +1,14 @@
 # Testes de APIs em .NET
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Bia tem uma caixa, duas etiquetas e duas cobranças da transportadora. A aplicação mostrou uma mensagem de sucesso. O painel da equipe também está verde. Qual teste teria evitado a segunda cobrança?
+Vamos construir o **Expedição**, o programa que Bia usa para preparar as caixas de uma loja. Para cada caixa, a transportadora emite uma etiqueta e cobra pelo envio.
 
-Vamos construir o **Expedição**, uma API de etiquetas e cotações em ASP.NET Core. A cada capítulo, procure duas coisas na bancada. Que observação faria você recusar uma mudança? Como demonstrar que o teste realmente percebe o erro?
+Bia pediu uma etiqueta. A impressora ficou em silêncio. Ela pediu de novo, colou a etiqueta que saiu e despachou a caixa. À tarde chegaram duas cobranças. É possível que a transportadora tenha registrado o primeiro pedido sem que Bia recebesse a resposta?
+
+Primeiro vamos escrever um teste que aprova esse programa com o defeito ainda presente. Depois você vai escolher onde interromper a resposta e o que conferir na segunda tentativa. Ao longo do livro, levaremos a mesma pergunta do código em C# até a tela de Bia. Como saber se o teste percebeu o erro que importa?
 
 ## Antes de abrir a primeira caixa
 

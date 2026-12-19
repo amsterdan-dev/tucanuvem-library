@@ -245,4 +245,10 @@ Rode `./m only CarrierTests`. Essa expectativa, sozinha, comprova que a transpor
 
 **Resposta comentada.** O dublê acusa uma chamada extra no momento em que ela ocorre. Se o balcão fabricar a resposta sem chamar a transportadora, a asserção interna nunca roda. Para exigir exatamente uma chamada precisamos conferir a contagem também ao final. Esse cuidado é especialmente importante quando a interação representa uma cobrança. Para uma consulta sem efeito, exigir uma contagem rígida pode apenas impedir uma otimização legítima.
 
+## Um teste que pode passar na hora errada
+
+Você poderia provar o instante exato de vencimento dormindo dez minutos antes da consulta? Compare uma execução que acorda um segundo depois do prazo com uma que acorda no próprio limite.
+
+**Resposta comentada.** Um segundo depois, tanto a regra que aceita a igualdade quanto a que a rejeita já recusam a cotação. Acordar tarde esconde o erro. Fixar o relógio permite visitar o limite em todas as rodadas e reservar um teste separado para a integração com o ambiente.
+
 **A seguir** · [A falha que os exemplos deixaram passar](05%20-%20A%20falha%20que%20os%20exemplos%20deixaram%20passar.md)

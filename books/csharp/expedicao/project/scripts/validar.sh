@@ -41,8 +41,13 @@ for stage in {01..18}; do
     # Os defeitos são introduzidos apenas em cópias temporárias e independentes.
     case "$stage" in
         02)
+            cp src/Shipping/Dispatch.cs "$tmp/original.cs"
             sed -i 's/Issue(parcel.Shipment, parcel)/Issue(Guid.NewGuid(), parcel)/' src/Shipping/Dispatch.cs
-            prove_failure RetryTests 'Actual:   2' ;;
+            prove_failure RetryTests 'Actual:   2'
+            cp "$tmp/original.cs" src/Shipping/Dispatch.cs
+            sed -i '/catch (TimeoutException)/,$ s/return Attempt();/return Attempt() with { Number = 0 };/' src/Shipping/Dispatch.cs
+            prove_failure RetryTests 'UmaRespostaPerdidaNaoDuplicaAEtiqueta'
+            grep -Fq 'Assert.Equal() Failure' "$tmp/failure" ;;
         03)
             sed -i 's/(extra + 249) \/ 250/extra \/ 250/' src/Shipping/Postage.cs
             prove_failure PostageTests 'grams: 501, cents: 1440' ;;
