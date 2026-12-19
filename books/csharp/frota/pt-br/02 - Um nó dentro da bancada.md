@@ -25,9 +25,9 @@ services:
     privileged: true
     hostname: estacao
     mem_limit: 2400m
-    cpus: 3
+    cpus: 2
     environment:
-      GOMAXPROCS: "3"
+      GOMAXPROCS: "2"
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |

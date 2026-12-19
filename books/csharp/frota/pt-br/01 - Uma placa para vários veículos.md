@@ -6,7 +6,7 @@ Podemos fazer essa troca sem apagar a informação? Vamos trabalhar primeiro com
 
 ## Comece numa máquina de estudo
 
-Use uma máquina descartável com Docker para contêineres Linux, Compose v2, Bash e editor. Validamos em Linux x86-64, com cgroups v2. Disponha de memória para o nó de até 2.400 MiB, o cliente, o processo de construção e o próprio Docker. A primeira montagem precisa de internet e espaço para várias imagens.
+Use uma máquina descartável com Docker para contêineres Linux, Compose v2, Bash e editor. Validamos em Linux x86-64, com cgroups v2. Reserve pelo menos duas CPUs para o Docker. O nó limita seu consumo a duas. Disponha de memória para o nó de até 2.400 MiB, o cliente, o processo de construção e o próprio Docker. A primeira montagem precisa de internet e espaço para várias imagens.
 
 **Leia antes de subir.** O projeto executa uma distribuição de Kubernetes chamada [K3s](https://docs.k3s.io/advanced) dentro de um contêiner em [modo privilegiado](https://docs.docker.com/reference/cli/docker/container/run/). Essa permissão amplia o acesso do nó ao kernel e aos dispositivos do computador. Use um ambiente exclusivo que possa descartar. Não use um computador compartilhado, servidor de produção ou máquina com informações sensíveis. Pare aqui se o seu ambiente não permite esse privilégio. Não desative proteções para contornar a restrição.
 

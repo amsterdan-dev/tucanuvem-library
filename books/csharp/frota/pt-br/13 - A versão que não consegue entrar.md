@@ -72,6 +72,8 @@ O prazo do comando diz quanto o observador ficou esperando. O campo `progressDea
 
 Depois da recuperação, acompanhe o número de revisões. O histórico pode ganhar uma revisão nova ao voltar para um modelo antigo. Conferimos o valor de `EDICAO`, os destinos e a retirada do candidato, em vez de exigir que o número diminua.
 
+O cliente pode avisar que desfazer a revisão não atualiza a anotação da última aplicação declarativa. Usamos a reversão para treinar a resposta imediata ao incidente. Depois dela, confira o arquivo versionado e o estado efetivo. Nesta bancada, o arquivo já declara v1. Em um fluxo contínuo, corrija também a origem da implantação para que o próximo envio não recoloque o defeito.
+
 Antes de repetir essa estratégia em um sistema com dados, pergunte se o programa anterior ainda entende os registros gravados pela versão nova. Retomar um modelo de pod não desfaz uma migração de banco.
 
 ---
