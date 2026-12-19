@@ -6,12 +6,16 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 import tarfile
+from avisos import aviso, conferir, NOME
 
 book = sys.argv[1]
 source = Path('/livro/pt-br')
 out = Path('/etapas')
 project = {}
 manifest = {}
+licenca = aviso(book, source.parent)
+for pacote in (source / 'arquivos').glob('*.tar.gz'):
+    conferir(pacote, licenca)
 
 
 def write(name, data):
@@ -201,6 +205,9 @@ for ch in range(1, last + 1):
         if book == 'eshop-on-web' and ch == 17:
             test, = [b for b in blocks if 'class HoldBoundaryTests' in b]
             write('.prova/HoldBoundaryTests.cs', test)
+    if book == 'mymeetings' and ch == 7:
+        # Primeiro ponto de retomada, antes dos anexos incrementais.
+        write(NOME, licenca)
     # Só as alterações. Preserve arquivos gerados em capítulos anteriores.
     folder = out / f'{ch:02}'
     folder.mkdir()

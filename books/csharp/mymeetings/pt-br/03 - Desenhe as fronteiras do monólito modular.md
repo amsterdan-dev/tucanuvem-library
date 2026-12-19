@@ -15,9 +15,9 @@ Imagine explicar uma aprovação a três pessoas. A pessoa de produto precisa id
 
 ## 1. C1 · Quem usa o sistema?
 
-![Contexto original do MyMeetings. O membro e a pessoa administradora interagem com o sistema, que se relaciona com serviços externos de e-mail e pagamento.](imagens/c4-contexto.png)
+![Contexto do MyMeetings em português. O membro e a pessoa administradora interagem com o sistema, que se relaciona com serviços externos de e-mail e pagamento.](imagens/c4-contexto.png)
 
-*Figura 1. Contexto do sistema. Kamil Grzybek, licença MIT.*
+*Figura 1. Contexto do sistema. Versão em português baseada no C4 de Kamil Grzybek, licença MIT.*
 
 O membro usa o MyMeetings para propor grupos e participar de encontros. Uma pessoa com permissão de moderação avalia as propostas. O serviço de e-mail e o provedor de pagamentos aparecem fora do sistema. Neste recorte do fluxo, o e-mail atende à confirmação da conta, e a decisão de publicar um grupo continua dentro do MyMeetings. Os detalhes de SMTP, pagamentos, PostgreSQL e classes C# aparecem quando a pergunta exige abrir alguma das caixas.
 
@@ -33,7 +33,7 @@ Para o C4, um *container* é uma aplicação executável ou um armazenamento de 
 
 ![C2 adaptado ao fluxo de grupos. Membro e moderador usam a aplicação TanStack Start e SolidJS. O servidor web chama a API .NET 10. A API usa PostgreSQL 18 e envia e-mail ao Mailpit no laboratório.](imagens/c4-containers-atual.png)
 
-*Figura 3. Adaptação desta edição para a stack atual, no recorte da proposta de grupo.*
+*Figura 3. Adaptação da Tucanuvem para a proposta de grupo com as tecnologias desta edição. Baseada no C4 de Kamil Grzybek, licença MIT.*
 
 A aplicação web atual usa TanStack Start com SolidJS e renderização no servidor. Ela chama a API em ASP.NET Core sobre .NET 10 LTS. O OpenAPI descreve o contrato HTTP, e o Orval gera código de cliente a partir desse contrato. O PostgreSQL 18 recebe os dados por meio da API. No ambiente local, o Mailpit recebe os e-mails enviados via SMTP. O desenho acompanha o produto atualizado. A interface e o e-mail entram mais adiante na construção.
 
@@ -57,9 +57,9 @@ Para seguir a proposta, procure três tipos de seta.
 
 A API poderá chamar `IMeetingsModule` para enviar uma proposta e `IAdministrationModule` para encaminhar uma aprovação. A fachada permite ao host chamar uma operação do módulo sem conhecer seus repositórios. O acesso ao repositório é uma decisão interna. No caminho entre os dois módulos, o contrato é um evento de integração. O diagrama geral também contém relações de outros fluxos, como a de Registrations com UserAccess. Aqui vamos examinar a fronteira entre Meetings e Administration. [ADR das fachadas de módulo](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/docs/architecture-decision-log/0006-create-facade-between-api-and-business-module.md)
 
-![Recorte original das bibliotecas de Meetings e Administration. Cada lado contém Application, Domain e Infrastructure. A dependência para o outro módulo chega aos contratos de IntegrationEvents.](imagens/c4-componentes-dos-modulos.png)
+![Recorte em português das bibliotecas de Meetings e Administration. Cada lado contém Application, Domain e Infrastructure. A dependência para o outro módulo chega aos contratos de IntegrationEvents.](imagens/c4-componentes-dos-modulos.png)
 
-*Figura 5. Recorte de componentes para Meetings e Administration. Kamil Grzybek, licença MIT.*
+*Figura 5. Meetings e Administration. Recorte em português baseado no C4 de Kamil Grzybek, licença MIT.*
 
 No recorte, **Application** coordena os casos de uso e depende do **Domain**, que contém o comportamento e as regras do negócio. **Infrastructure** conecta as operações a armazenamento, mensageria e processamento em segundo plano. **IntegrationEvents** expõe os contratos que outro módulo precisa conhecer. Separar por assemblies permite que `internal` esconda detalhes do restante da solução. Também dá aos testes de arquitetura uma forma concreta de verificar quais projetos dependem de quais outros. [Estrutura de um módulo no projeto original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#32-module-level-view) · [Visibilidade internal em C#](https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/internal)
 
@@ -75,13 +75,13 @@ O papel restrito existe só durante o exercício. O acesso compartilhado do apli
 
 ![Lia envia a proposta. Meetings a guarda, Administration decide e Meetings publica o grupo se houver aprovação.](imagens/percurso-03.png)
 
-*Encontros · Margem. Uma seta que o compilador não vê*
+*Encontros · Tucanuvem. Uma seta que o compilador não vê*
 
 ## 4. C4 · Onde vive uma regra?
 
-![Diagrama de código original do agregado MeetingGroup. O grupo tem identidade e localização, contém membros do grupo e oferece operações para criar encontros e gerenciar participantes.](imagens/c4-codigo-grupo.png)
+![Diagrama de código em português do agregado MeetingGroup. O grupo tem identidade e localização, contém membros do grupo e oferece operações para criar encontros e gerenciar participantes.](imagens/c4-codigo-grupo.png)
 
-*Figura 6. Diagrama de código do agregado MeetingGroup. Kamil Grzybek, licença MIT.*
+*Figura 6. Agregado MeetingGroup. Versão em português baseada no C4 de Kamil Grzybek, licença MIT.*
 
 A classe `MeetingGroup` representa o grupo que passa a existir depois da proposta aprovada. No diagrama, procure `CreateBasedOnProposal`. Essa operação pertence a Meetings e trabalha com os dados da proposta. Olhe também a relação com `MeetingGroupMember`. Uma ação como entrar no grupo precisa respeitar o comportamento do agregado, por meio de uma operação do próprio grupo. A proposta ainda em avaliação tem seu próprio modelo. Assim o ciclo de aprovação e o ciclo de vida do grupo ganham lugares distintos no código. [Agregado MeetingGroup no projeto original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Domain/MeetingGroups/MeetingGroup.cs)
 

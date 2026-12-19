@@ -18,7 +18,7 @@ O ADR 0017 do MyMeetings original automatiza esse tipo de decisão. Kamil Grzybe
 
 ![Componentes de Meetings e Administration, com dependências entre os módulos apontando para contratos de eventos.](imagens/c4-componentes-dos-modulos.png)
 
-*Figura 1. Recorte C4 original de Kamil Grzybek, retomado no capítulo 3. Licença MIT.*
+*Figura 1. Recorte em português do capítulo 3, baseado no C4 de Kamil Grzybek, licença MIT.*
 
 ## 1. Transforme as setas em regras que o teste consegue ler
 

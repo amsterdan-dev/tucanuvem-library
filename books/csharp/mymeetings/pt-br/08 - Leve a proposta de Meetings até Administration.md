@@ -81,7 +81,7 @@ A saída pode continuar pendente enquanto a entrada já existe. Falta a confirma
 
 ![A proposta e o aviso são gravados juntos. Se o aviso chegar de novo, o recibo anterior é preservado. O envio pode então ser confirmado.](imagens/percurso-08.png)
 
-*Encontros · Margem. A menor gravação que permite tentar de novo*
+*Encontros · Tucanuvem. A menor gravação que permite tentar de novo*
 
 ## 2. Confirme a proposta e a outbox juntas
 

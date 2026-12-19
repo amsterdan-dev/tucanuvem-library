@@ -1,4 +1,4 @@
-# Escrever para a Margem
+# Escrever para a Tucanuvem
 
 Um carro sai depois de 101 minutos. O caixa cobra R$ 16, exatamente o teto da diária. A pessoa que implementou o limite quer encerrar a tarefa. Você aceitaria a entrega?
 
@@ -40,6 +40,10 @@ Na preparação, anote a pergunta e a versão. Consulte primeiro especificaçõe
 
 Se o experimento contradisser a documentação, reduza o caso, confira versões, configuração e dados de partida. Publique a divergência como limitação enquanto ela existir. Escreva exemplos próprios e registre origem, licença, alterações e créditos de qualquer material incorporado. Uma página pública pode servir como referência sem autorizar redistribuição.
 
+A política autorizada da Tucanuvem atribui CC BY-NC-ND 4.0 ao texto original, MIT ao código próprio dos exemplos e projetos e direitos reservados às capas e ilustrações próprias. Preserve as condições de terceiros. Inclua [o aviso MIT](docs/direitos/codigo-mit.txt) no projeto e em cada pacote e os links das licenças no sumário. Verifique novas autorias antes de aplicar as mesmas condições.
+
+Antes de marcar uma obra como pública, siga a [conferência de direitos](docs/direitos/README.md). Explique no sumário a responsabilidade editorial, o papel real da IA quando utilizada, a independência em relação às marcas e o alcance dos avisos em anexos. Diferencie imagem reproduzida, tradução, adaptação e desenho novo. Verifique os termos de cada origem. Não atribua ao livro inteiro a licença de uma dependência.
+
 ## A bancada do estudante
 
 O [roteiro de validação](docs/validacao.md) rege a reconstrução e as exceções. Para novos livros de programação, mantenha uma referência independente em `project/`. Editor, Bash e Docker com Compose bastam para o percurso principal. Explique o comando completo antes de construir o atalho `./m`. Deixe a CLI livre, ensine a investigar por dentro do contêiner, persistir, parar e retomar. Identifique qual volume será perdido antes de um descarte. Isole ensaios destrutivos. Um anexo precisa de instruções de uso e de uma prova de equivalência com o projeto.
@@ -48,7 +52,7 @@ Leia os [limites dos estudos de caso](docs/auditoria-estudos.md) antes de promet
 
 ## O que chega à estante
 
-Siga o [cadastro](README.md#adicionar-um-livro). Em toda nova obra própria, use o mesmo título no primeiro `#` do sumário e no `name` da ficha. Na linha de autoria escreva literalmente `- **Autora:** Margem`. Margem é a assinatura editorial escolhida para os cartões. Preserve créditos pessoais, autoria preexistente, colaboradores e atribuições em seção própria. Não altere retroativamente as fichas antigas para preencher uma lacuna visual.
+Siga o [cadastro](README.md#adicionar-um-livro). Em toda nova obra própria, use o mesmo título no primeiro `#` do sumário e no `name` da ficha. Na linha de autoria escreva literalmente `- **Autora:** Tucanuvem`. Tucanuvem é a assinatura editorial escolhida para os cartões. Preserve créditos pessoais, autoria preexistente, colaboradores e atribuições em seção própria. Ao trocar a marca, mantenha as fichas e os endereços estáveis. A assinatura dos 21 sumários foi atualizada em 19/12/2026.
 
 O [guia de títulos](docs/titulos-e-capas.md) liga a promessa do título à cena do projeto. Consulte o [registro de espécies e fundos](docs/capas/colecao.json) e o [processo de ilustração](docs/capas/README.md). Veja a miniatura entre as vizinhas. O leitor deve distinguir o animal pela silhueta e entender o acontecimento sem texto na arte. No site, confira [produto](https://github.com/caranguejo-mg/books/blob/main/PRODUCT.md) e [gestos](https://github.com/caranguejo-mg/books/blob/main/DESIGN.md#gestos-das-capas). A capa parada precisa dizer tanto quanto a animada.
 

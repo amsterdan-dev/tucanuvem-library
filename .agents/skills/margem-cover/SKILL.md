@@ -1,9 +1,9 @@
 ---
 name: margem-cover
-description: Planejar, criar, integrar ou revisar capa de animal e cor exclusiva na Margem.
+description: Planejar, criar, integrar ou revisar capa de animal e cor exclusiva na Tucanuvem.
 ---
 
-# Margem · cover
+# Tucanuvem · cover
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [README.md](../../../docs/capas/README.md) e [ilustracoes.md](../../../docs/capas/ilustracoes.md) e [colecao.json](../../../docs/capas/colecao.json).
 

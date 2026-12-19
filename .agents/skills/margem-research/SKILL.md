@@ -1,9 +1,9 @@
 ---
 name: margem-research
-description: Pesquisar e atualizar uma afirmação técnica de livro Margem com fontes e prova de versão.
+description: Pesquisar e atualizar uma afirmação técnica de livro Tucanuvem com fontes e prova de versão.
 ---
 
-# Margem · research
+# Tucanuvem · research
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [didatica.md](../../../docs/didatica.md) e [validacao.md](../../../docs/validacao.md).
 

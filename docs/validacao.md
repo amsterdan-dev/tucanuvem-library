@@ -8,7 +8,7 @@ A versão pública lê apenas fichas com `access` igual a `public`. Confirme ace
 
 ## Rodar na máquina de revisão
 
-Na raiz do acervo, com Bash, Docker Engine e Compose v2, escolha a pasta de um livro. Execute em uma cópia limpa que você tenha revisado, sem apontar para o ambiente pessoal do aluno. A primeira execução baixa imagens e dependências. Não carregue credenciais da Margem.
+Na raiz do acervo, com Bash, Docker Engine e Compose v2, escolha a pasta de um livro. Execute em uma cópia limpa que você tenha revisado, sem apontar para o ambiente pessoal do aluno. A primeira execução baixa imagens e dependências. Não carregue credenciais da Tucanuvem.
 
 ```bash
 bash .github/validar-livro.sh ingressos
@@ -37,6 +37,8 @@ Nos dois estudos de caso, confira também a solução de referência. Entre em `
 O leitor tem sua própria validação de tipos, build, catálogo e testes. Confira o SHA fixado em `READER_REVISION` e siga a [seção 4 do guia](../AGENTS.md#4-validar-mesmo-com-apenas-este-repositório). Uma prova de projeto isolada não valida o catálogo.
 
 ## Validação editorial
+
+Para mudanças em edições públicas, rode a [conferência de direitos](direitos/README.md) e revise os arquivos de origem antes de atualizar a lista de recursos.
 
 Na raiz do acervo com Node 26, `node .github/editorial.mjs` lê também os rascunhos da coleção. Confere os destinos dos guias, as nove skills, a identidade, o projeto e os capítulos numerados no sumário. No Cofre compara também assinatura, navegação e montagem de cada etapa. Rode [a conferência de capas](capas/README.md#verificar-uma-edição-sem-gravar-no-acervo). O job de validação executa ambos antes do leitor fixado. Para o site, `npm run check` inclui `tests/metodologia.test.mjs`. Quando só existe uma amostra de livros sem o registro do acervo, a comparação com a fauna fica explicitamente dispensada.
 
@@ -123,7 +125,7 @@ O livro foi montado e testado por etapas, sempre em Docker. `bash .github/valida
 
 `bash scripts/plantao.sh` cria um projeto exclusivo com duas imagens aprovadas pela CI e recuperadas por digest. Verifica TLS, reaplicação, compatibilidade nos dois sentidos, parada curta com 502, drenagem com 201, recusa de destino indisponível e mudança de tráfego. O canário com falha teve dez erros em dez pedidos e controle limpo. A rotina voltou à azul com retorno 23 e confirmou os 81 aceitos no SQL. Na nova passagem sem falha, promoveu a verde com retorno zero e conferiu 96 aceitos. Os totais incluem a carga concorrente e variam. A auditoria devolveu 27 ao suprimir uma trilha e também ao duplicar a amostra em ensaio separado. A seleção do Actions usa o executor editorial. O ensaio de infraestrutura roda separadamente em máquina com Docker local.
 
-A prévia descartável com Node.js 26, leitor `82fb87d` e `TEST_R2` desligado passou nos 11 testes com 18 edições, 301 páginas, 731 links internos e 71 arquivos. Em 390 e 1366 px, o Chromium conferiu os 176 blocos de código, a cópia do primeiro de cada aula, os retornos ao sumário e as 18 capas. A edição contém texto e código originais e a ilustração gerada para a Margem. Não houve leitura-piloto humana.
+A prévia descartável com Node.js 26, leitor `82fb87d` e `TEST_R2` desligado passou nos 11 testes com 18 edições, 301 páginas, 731 links internos e 71 arquivos. Em 390 e 1366 px, o Chromium conferiu os 176 blocos de código, a cópia do primeiro de cada aula, os retornos ao sumário e as 18 capas. A edição contém texto e código originais e a ilustração gerada para a Tucanuvem. Não houve leitura-piloto humana.
 
 ## Virada · primeira parte local de 18 de dezembro de 2026
 

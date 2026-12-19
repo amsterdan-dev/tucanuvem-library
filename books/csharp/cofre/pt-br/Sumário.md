@@ -1,7 +1,13 @@
 # Segurança de APIs com ASP.NET Core
 
-- **Autora:** Margem
+- **Autora:** Tucanuvem
 - Projeto **Cofre** · 1ª edição · .NET 10 e PostgreSQL 18
+
+> **Como esta edição foi feita.** Tucanuvem é a assinatura editorial. Usamos inteligência artificial na escrita e na revisão do texto, nos exemplos de código e na criação da capa. Os exercícios do projeto foram testados em Docker.
+>
+> Esta é uma publicação independente, sem vínculo, autorização, patrocínio ou aprovação da Microsoft ou dos demais titulares das marcas citadas.
+>
+> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.vercel.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.vercel.app/termos).
 
 Na sexta-feira, Ana entregou um recibo à cooperativa. Na segunda, percebeu que tinha enviado o endereço do documento à colega da mesa ao lado. Bia vai conseguir ler o recibo de Ana?
 
@@ -28,4 +34,4 @@ O desafio é decidir se **um recibo de texto** pode circular entre pessoas. O ar
 
 ## Créditos e fontes
 
-Texto, aplicação didática e direção da capa da Margem. Ilustração original do tatu-bola gerada com ImageGen. Os exemplos usam APIs públicas dos projetos citados em cada capítulo. O anexo contém o código didático e as receitas de instalação. As imagens de ambiente e bibliotecas são obtidas dos respectivos distribuidores na primeira construção.
+Texto, aplicação didática e direção da capa da Tucanuvem. Ilustração original do tatu-bola gerada com ImageGen. Os exemplos usam APIs públicas dos projetos citados em cada capítulo. O anexo contém o código didático e as receitas de instalação. As imagens de ambiente e bibliotecas são obtidas dos respectivos distribuidores na primeira construção.

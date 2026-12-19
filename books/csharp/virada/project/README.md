@@ -2,7 +2,7 @@
 
 [Sumário](../pt-br/Sum%C3%A1rio.md) · [Padrão editorial](../../../../docs/didatica.md) · [Validação](../../../../docs/validacao.md)
 
-**1ª edição de 18 de dezembro de 2026.** A pasta de referência corresponde ao fim do capítulo 15. Para construir a partir do zero siga os arquivos e substituições do [livro](https://margem-livros.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario). Para recuperar versões anteriores use as instruções abaixo.
+**1ª edição de 18 de dezembro de 2026.** A pasta de referência corresponde ao fim do capítulo 15. Para construir a partir do zero siga os arquivos e substituições do [livro](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario). Para recuperar versões anteriores use as instruções abaixo.
 
 Bia e Caio disputam um único início de revisão na oficina. Uma tentativa de promoção precisa manter a identidade da compilação, o contrato do recibo e a exclusividade da reserva. O plantão final reverte uma regressão sob carga contínua e reconcilia os recibos com o PostgreSQL. Todo o ensaio acontece em Docker local, sem domínio público nem serviços comerciais.
 
@@ -136,7 +136,7 @@ Para testar também o empacotamento real, em `project/` execute `bash scripts/en
 
 O agendamento é pontual. Não modelamos a duração da manutenção. O teste concorrente não força uma ordem de execução. O cliente e a API usam o mesmo código de contrato e o banco da CI nasce vazio. Os pedidos são sintéticos. A regra de grupo enviada pelo cliente, o simulador de falhas, o registro sem autenticação e a autoridade efêmera destinam-se exclusivamente à bancada. O laboratório não mede capacidade nem tolerância à perda da máquina.
 
-**Autoria.** Texto e projeto originais da Margem. A cena da capa foi gerada para o volume e está registrada na [direção das ilustrações](../../../../docs/capas/ilustracoes.md). As referências técnicas aparecem junto das decisões nos capítulos. Ainda não houve leitura-piloto humana.
+**Autoria.** Texto e projeto originais da Tucanuvem. A cena da capa foi gerada para o volume e está registrada na [direção das ilustrações](../../../../docs/capas/ilustracoes.md). As referências técnicas aparecem junto das decisões nos capítulos. Ainda não houve leitura-piloto humana.
 
 ## O que o banco não conta
 

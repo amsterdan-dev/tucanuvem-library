@@ -2,11 +2,23 @@
 
 [Guia de capas](README.md) · [Painel da coleção](colecao.webp) · [Registro de animais e cores](colecao.json)
 
+## Trecho comum para novas capas
+
+Comece pelo gesto na escala do cartão. Escolha o instante em que o movimento muda alguma coisa na cena. Uma fruta quase toca o bico. Uma pata acaba de levantar areia. Dê ao olhar um destino visível e deixe espaço para o movimento. Especifique como a luz separa o bicho do fundo. No tamanho de um selo, a espécie e o gesto precisam sobreviver.
+
+> Ilustração vertical 2:3 até as bordas. Uma espécie, uma ação e um detalhe do ambiente que responda a ela. Use uma silhueta de leitura imediata, massas de cor com recortes suaves, uma área de descanso e três planos de profundidade. Defina o ponto de vista, o sentido do movimento e a luz de acordo com o habitat. Preserve a cor de fundo reservada, com contraste claro entre o animal e a paisagem. Mantenha a arte sem moldura, palavras, marcas, assinaturas ou personagens conhecidos.
+
+Complete com o animal, a ação, a composição e a paleta da nova ficha. Use os elementos observáveis das capas da coleção. Evite pedir imitação de artistas ou estúdios e não use uma cena alheia como molde. Se o resultado lembrar uma obra específica, registre a dúvida, mude o enquadramento, o gesto e o cenário e compare de novo antes de aceitar. Guarde a origem e as permissões para qualquer insumo externo. Confira o [registro de revisão](../direitos/README.md).
+
+## Histórico das primeiras 21 capas
+
+O texto em inglês e a referência abaixo documentam a produção original. Para criar outra capa, use exclusivamente o trecho novo acima e a ficha da nova cena.
+
 A referência de linguagem visual é o [trabalho de ilustração da Kurzgesagt](https://kurzgesagt.org/what-we-do?visit=videos). Na Margem, a cena precisa funcionar em um cartão estreito. Distingue-se a espécie pelo contorno, acompanha-se o olhar do animal e percebe-se um acontecimento. A composição muda de um livro para outro.
 
 As capas foram criadas com a ferramenta integrada `image_gen`, com fundo opaco. Para cada cena, o pedido combinou o trecho comum com o texto do projeto, separados por uma linha em branco. Em Travessa houve também uma correção localizada. Os pedidos em inglês documentam a criação. Para uma nova capa, escreva uma cena própria e confira a imagem final. A geração pode variar, inclusive na cor. O [registro](colecao.json) informa as cores medidas nos WebP.
 
-## Trecho comum
+### Instrução antiga arquivada
 
 Create a finished full-bleed 2:3 VERTICAL DIGITAL BOOK COVER. Only the art, straight edge-to-edge complete picture, in the playful 2D vector art direction of Kurzgesagt – In a Nutshell's illustrated nature animations and richly designed science posters. One original animal character, no pre-existing mascots. No mockup, absolutely NO words, no letters, no numbers, no title, no text ornament, no insignia, no watermark, no border or framing device, no type area. All four corners are part of the scene. This is a beautifully art-directed collectible series about animals. The viewer will identify each book by the iconic outline of its hero at thumbnail size.
 Art direction: graphic, delightfully clever, a cut from an impeccably handcrafted vector animation. Cut the animal down to remarkably simple interlocking rounded geometric shapes with clean flowing Bezier curves and an instantly recognizable pose. Confident crisp silhouettes WITHOUT outlines. A simple circular eye, a dark pupil and one tiny highlight give the animal a personality, no extra expression. Graphic large areas of saturated solid color, a few subtle two-tone gradients only where needed for light, highly intentional curved cel shadows. The world is built in three or four readable graphic layers with striking figure/ground contrast, rhythmic, beautifully composed shapes, and a generous quiet space around the focal point. An asymmetrical snapshot of a single little event. Background and foreground continue off the edges of the portrait. The hero occupies most of the cover and is easy to read when very small. Every mark feels designed. No fussy detail. No fur or feather strokes, no photographic lighting, no gloss, no beveled 3D shapes, no texture, no airbrush, no grain, no stippling, no hatching, no glow bloom, no rays of light, no glints sprinkled everywhere, no generic swoosh particles, no concentric badges, no interface graphics, no crowded landscape, no animals besides this one. NOT a reproduction of any existing illustration.

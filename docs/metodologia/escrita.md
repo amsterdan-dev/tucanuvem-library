@@ -1,6 +1,6 @@
-# Guia de escrita e revisão da Margem
+# Guia de escrita e revisão da Tucanuvem
 
-Este guia ajuda quem escreve ou revisa os livros da Margem a explicar assuntos difíceis sem perder a profundidade. Comece pelo que o leitor já entende. Mostre o que ainda falta descobrir e dê a ele uma maneira de verificar se entendeu.
+Este guia ajuda quem escreve ou revisa os livros da Tucanuvem a explicar assuntos difíceis sem perder a profundidade. Comece pelo que o leitor já entende. Mostre o que ainda falta descobrir e dê a ele uma maneira de verificar se entendeu.
 
 As orientações valem para toda a biblioteca. Os exemplos acompanham [Reembolsos](../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md), um sistema que ajuda uma empresa a controlar as despesas dos funcionários. Cada passagem usa a versão do projeto disponível naquele capítulo. São modelos de escrita que você pode adaptar a outras disciplinas.
 
@@ -8,7 +8,7 @@ O [manual editorial](../../EDITORIAL.md) orienta as decisões da obra. O [guia d
 
 [Apresentação](#como-apresentar-o-livro) · [Conceitos](#1-conceitos-abstratos) · [Aberturas](#2-abertura-de-capítulo) · [Código](#3-explicação-de-código) · [Arquitetura](#4-decisões-de-arquitetura) · [Diagnóstico](#5-diagnóstico-e-recuperação) · [Exercícios](#6-exercícios-e-desafios) · [Analogias](#7-analogias) · [Transições](#8-encerramento-e-transição) · [Revisão](#como-revisar)
 
-## A voz da Margem
+## A voz da Tucanuvem
 
 Converse com o estudante em português brasileiro. Use “vamos” para acompanhar uma construção e “você” para devolver uma decisão ao leitor. Comece pelo assunto. Mantenha o tom de um livro técnico que dá tempo para entender. Explique o que muda, por que muda e o que observar depois.
 

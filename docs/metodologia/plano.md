@@ -1,6 +1,6 @@
-# Metodologia da Margem · plano de trabalho
+# Metodologia da Tucanuvem · plano de trabalho
 
-**Objetivo.** Um agente que acabou de abrir os repositórios deve conseguir encontrar o próximo trabalho, justificar as escolhas da Margem, retomar um livro com segurança e demonstrar a qualidade do resultado. A prova final será feita sem acesso às conversas anteriores.
+**Objetivo.** Um agente que acabou de abrir os repositórios deve conseguir encontrar o próximo trabalho, justificar as escolhas da Tucanuvem, retomar um livro com segurança e demonstrar a qualidade do resultado. A prova final será feita sem acesso às conversas anteriores.
 
 **Início em 18/12/2026.** O primeiro pedido cobria o plano e a auditoria. O autor ampliou o trabalho para as nove etapas e confirmou Cofre em regime local.
 

@@ -1,9 +1,9 @@
 ---
 name: margem-naming
-description: Escolher ou avaliar títulos, nomes de projetos, conflitos de identidade e promessa de um livro Margem.
+description: Escolher ou avaliar títulos, nomes de projetos, conflitos de identidade e promessa de um livro Tucanuvem.
 ---
 
-# Margem · naming
+# Tucanuvem · naming
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [titulos-e-capas.md](../../../docs/titulos-e-capas.md) e [colecao.json](../../../docs/capas/colecao.json).
 

@@ -1,9 +1,9 @@
 ---
 name: margem-plan
-description: Planejar volume da Margem, pré-requisitos, projeto independente, capítulos e mapa de provas.
+description: Planejar volume da Tucanuvem, pré-requisitos, projeto independente, capítulos e mapa de provas.
 ---
 
-# Margem · plan
+# Tucanuvem · plan
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [didatica.md](../../../docs/didatica.md) e [colecao-dotnet.md](../../../docs/colecao-dotnet.md).
 

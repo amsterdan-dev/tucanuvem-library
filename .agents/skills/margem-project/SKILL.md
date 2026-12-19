@@ -1,9 +1,9 @@
 ---
 name: margem-project
-description: Construir, reconstruir ou testar em Docker um projeto didático e seus anexos na Margem.
+description: Construir, reconstruir ou testar em Docker um projeto didático e seus anexos na Tucanuvem.
 ---
 
-# Margem · project
+# Tucanuvem · project
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [didatica.md](../../../docs/didatica.md) e [validacao.md](../../../docs/validacao.md) e [validar-livro.sh](../../../.github/validar-livro.sh).
 

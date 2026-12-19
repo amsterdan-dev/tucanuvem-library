@@ -4,6 +4,10 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Tucanuvem · entrega autorizada em 19/12/2026.** O responsável aprovou o endereço [tucanuvem.vercel.app](https://tucanuvem.vercel.app), a identificação pública, o contato e as licenças do [inventário](../direitos/README.md). A assinatura editorial é Tucanuvem. Preserve avisos e créditos de terceiros. O registro de marca e a compra de domínio próprio ficam fora da entrega.
+
+## Ciclos anteriores
+
 **19 ciclos concluídos em produção.** Veja o [registro dos 19 livros e projetos](ciclos-19.md). O pedido cobre a revisão e a publicação individual dessas obras, começando pelo Reembolsos. Balcão e Encontros já tinham sido entregues e ficaram fora deste lote.
 
 ## Como acompanhar cada ciclo
@@ -18,11 +22,11 @@ Em uma sequência de livros, avise o autor na conversa assim que concluir cada o
 | A · Diagnóstico ou plano | Em revisões, auditar primeiro o projeto e depois o livro. Em obras novas, planejar as aulas e as provas | Há um roteiro verificável com os problemas ou objetivos e critérios de aceite |
 | B · Projeto | Construir ou corrigir a implementação e testar em Docker | Os testes demonstram o comportamento esperado e acusam os defeitos relevantes |
 | C · Livro e validação local | Atualizar texto, exercícios e recursos. Reconstruir as aulas com o material do estudante e conferir no leitor | A revisão técnica e pedagógica e os testes locais foram registrados. A versão está pronta para entrega |
-| END · Produção verificada | Fazer commit, enviar, acompanhar a execução do SHA e verificar o resultado no app público | A versão pedida está acessível na Margem e foi conferida sem login. Registrar commit, execução e link público |
+| END · Produção verificada | Fazer commit, enviar, acompanhar a execução do SHA e verificar o resultado no app público | A versão pedida está acessível na Tucanuvem e foi conferida sem login. Registrar commit, execução e link público |
 
 Em livros novos, repita B e C capítulo por capítulo. Para mudanças no site, B cobre a implementação e C inclui a validação da interface. Se o pedido limitar o trabalho à auditoria ou à cópia local, indique onde parou e respeite esse limite. Enquanto a publicação ou a conferência pública estiver pendente, mantenha END em aberto. Siga o [ciclo de cada livro](../../AGENTS.md#ciclo-de-cada-livro) e a [conferência da entrega](../../AGENTS.md#7-entrega-e-evidências).
 
-## Escrita e revisão da Margem
+## Escrita e revisão da Tucanuvem
 
 19/12/2026 · **Oito rodadas concluídas localmente.** O [guia de escrita](escrita.md) reúne as decisões para toda a biblioteca, com exemplos e critérios para conferir as passagens. O autor escolheu as sete primeiras e delegou a última. Use as preferências conforme a finalidade do trecho. As letras identificam as versões comparadas naquela rodada.
 
@@ -83,7 +87,7 @@ Comece pelo pedido. Abra os arquivos mesmo que a ferramenta não faça descobert
 
 | Escolha | Razão e alternativa | Consequência e ocasião para rever |
 | --- | --- | --- |
-| Assinar novos originais como Margem | A editora responde pelo conjunto. Nomes pessoais pedem autorização individual | Manter os créditos. Rever por obra em caso de coautoria. Os 20 cartões históricos permanecem intactos |
+| Assinar novos originais como Tucanuvem | A editora responde pelo conjunto. Nomes pessoais pedem autorização individual | Manter os créditos. Rever por obra em caso de coautoria. A assinatura editorial dos 21 livros foi atualizada em 19/12/2026 |
 | Uma aprovação por título, com precedência do limite local | A fila organiza ideias enquanto a encomenda compromete trabalho | Transportar a restrição para a próxima sessão. Rever ao receber autorização específica |
 | Estudar sem clone privado | Um leitor público precisa reconstruir o projeto com editor, Bash e Docker | Publicar só recursos revisados. Separar as exceções históricas. Reavaliar dependências a cada edição |
 | Capas por espécie e fundo | Um título desenhado na imagem seria ilegível no cartão pequeno | Registrar cor medida e avaliar o conjunto. Revisar se duas silhuetas se confundirem |

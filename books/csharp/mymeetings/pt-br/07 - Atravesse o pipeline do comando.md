@@ -29,7 +29,7 @@ Mova mentalmente o registro para depois da validação. O envio válido continua
 
 ![A chegada é registrada antes da validação. Dados válidos seguem para gravação, os inválidos são recusados. O resultado volta a quem registrou a chegada.](imagens/percurso-07.png)
 
-*Encontros · Margem. Duas entradas e dois caminhos de volta*
+*Encontros · Tucanuvem. Duas entradas e dois caminhos de volta*
 
 ## 1. Faça o comando passar pelo MediatR
 

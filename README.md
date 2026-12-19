@@ -1,10 +1,10 @@
-# Margem · acervo
+# Tucanuvem · acervo
 
-Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Margem](https://margem-livros.vercel.app). O site fica em [`books`](https://github.com/caranguejo-mg/books). **Para publicar conteúdo, faça push na `main` de `margem-library`.** A atualização chega ao leitor sem novo deploy na Vercel.
+Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.vercel.app). O site fica em [`books`](https://github.com/caranguejo-mg/books). **Para publicar conteúdo, faça push na `main` de `margem-library`.** A atualização chega ao leitor sem novo deploy na Vercel.
 
 [Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
-[Inventário e guia de títulos](docs/titulos-e-capas.md) · [Modelo e conferência das capas](docs/capas/README.md) · [Coleção de C# e .NET](docs/colecao-dotnet.md)
+[Direitos, identidade e licenças](docs/direitos/README.md) · [Inventário e guia de títulos](docs/titulos-e-capas.md) · [Modelo e conferência das capas](docs/capas/README.md) · [Coleção de C# e .NET](docs/colecao-dotnet.md)
 
 [Plano da metodologia e progresso](docs/metodologia/plano.md) · [Didática e profundidade](docs/didatica.md) · [Validação dos projetos](docs/validacao.md)
 
@@ -18,7 +18,7 @@ A leitura é livre, sem senha. Os repositórios e o bucket continuam privados. O
 
 1. O [GitHub Actions](.github/workflows/acervo.yml) valida o acervo com uma revisão fixa do leitor, inclusive em mudanças só de documentação. Pull requests para `main` só validam. No push para `main`, o [filtro](.github/precisa-publicar.sh) dispensa o publicador para documentação isolada. O Markdown em `books/` conta como conteúdo.
 2. O [publicador](https://github.com/caranguejo-mg/books/blob/main/scripts/publish.mjs) envia ao Cloudflare R2 privado um arquivo por hash SHA-256 ausente do catálogo ativo. Os arquivos ficam em `objects/<hash>`. Depois de gravar e verificar `catalogs/<hash>`, o publicador troca `current.json` com uma escrita condicional.
-3. O servidor da Margem na Vercel verifica a autorização de cada obra no catálogo e lê o R2 diretamente pela API S3, com permissão somente de leitura. O navegador recebe os livros públicos pelo site, sem acesso às chaves do R2. Cada instância verifica a versão ativa na primeira requisição após 15 segundos de cache.
+3. O servidor da Tucanuvem na Vercel verifica a autorização de cada obra no catálogo e lê o R2 diretamente pela API S3, com permissão somente de leitura. O navegador recebe os livros públicos pelo site, sem acesso às chaves do R2. Cada instância verifica a versão ativa na primeira requisição após 15 segundos de cache.
 
 ## Antes de editar
 
@@ -79,7 +79,11 @@ Em `pt-br/Sumário.md`, use o título do livro como primeiro título de nível 1
 ```markdown
 # Filas em Go
 
-- **Autora:** Margem
+- **Autora:** Tucanuvem
+
+> **Como esta edição foi feita.** Tucanuvem é a assinatura editorial. Esta é uma publicação independente. Descreva aqui quem preparou a edição, o uso real de IA, os testes e os créditos pertinentes.
+
+> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.vercel.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.vercel.app/termos).
 
 1. [Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)
 ```
@@ -183,7 +187,7 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    npm --prefix ../books run check
    ```
 
-   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../books run dev` e abra [a Margem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, os metadados ou o sumário.
+   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../books run dev` e abra [a Tucanuvem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, os metadados ou o sumário.
 
 2. Com os testes aprovados, adapte a mensagem à operação e envie a mudança. Prefira um commit por alteração que possa precisar de reversão independente.
 
@@ -193,7 +197,7 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    ```
 
 3. Abra [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml) e escolha a execução do seu commit. Confira se **Publicar no R2 privado** executou **Sincronizar objetos e ativar o catálogo** com sucesso. Se a publicação aparecer como `skipped`, a execução não atualizou a biblioteca.
-4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://margem-livros.vercel.app), confira sem login a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
+4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Tucanuvem](https://tucanuvem.vercel.app), confira sem login a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
 
 ### Quando a publicação é pulada
 

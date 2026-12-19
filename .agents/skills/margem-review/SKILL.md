@@ -1,9 +1,9 @@
 ---
 name: margem-review
-description: Revisar tecnicamente e pedagogicamente uma obra Margem, testar profundidade, links e reconstrução.
+description: Revisar tecnicamente e pedagogicamente uma obra Tucanuvem, testar profundidade, links e reconstrução.
 ---
 
-# Margem · review
+# Tucanuvem · review
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [exemplos.md](../../../docs/metodologia/exemplos.md) e [validacao.md](../../../docs/validacao.md) e [didatica.md](../../../docs/didatica.md).
 

@@ -1,9 +1,9 @@
 ---
 name: margem-publish
-description: Ensaiar a prévia ou conduzir a publicação autorizada de conteúdo Margem e conferir o R2.
+description: Ensaiar a prévia ou conduzir a publicação autorizada de conteúdo Tucanuvem e conferir o R2.
 ---
 
-# Margem · publish
+# Tucanuvem · publish
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [README.md](../../../README.md) e [AGENTS.md](../../../AGENTS.md#4-validar-mesmo-com-apenas-este-repositório) e [AGENTS.md](../../../AGENTS.md#7-entrega-e-evidências).
 

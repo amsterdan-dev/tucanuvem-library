@@ -1,4 +1,4 @@
-# Como escrever e validar os livros da Margem
+# Como escrever e validar os livros da Tucanuvem
 
 **Prioridade do autor para todos os livros, inclusive encomendas fora da coleção.** Didática envolvente e profundidade técnica. O estudante precisa conseguir explicar o mecanismo, tomar decisões, executar o que aprendeu e reconhecer quando a solução falha. Uma lista de assuntos, uma coleção de receitas e um projeto pronto deixam essa tarefa incompleta.
 
@@ -37,11 +37,11 @@ Em um capítulo conceitual, substitua a implementação por um caso resolvido, u
 
 ## Diagramas em Mermaid
 
-Todos os livros da Margem podem usar Mermaid. Dê prioridade ao diagrama quando o leitor precisaria guardar várias relações na cabeça para acompanhar a explicação. Escolha o desenho pela pergunta que ele ajuda a responder. Um diagrama de sequência mostra quem aguarda a resposta de quem. Um fluxograma ajuda a comparar caminhos. Um diagrama de estados mostra quais transições são possíveis.
+Todos os livros da Tucanuvem podem usar Mermaid. Dê prioridade ao diagrama quando o leitor precisaria guardar várias relações na cabeça para acompanhar a explicação. Escolha o desenho pela pergunta que ele ajuda a responder. Um diagrama de sequência mostra quem aguarda a resposta de quem. Um fluxograma ajuda a comparar caminhos. Um diagrama de estados mostra quais transições são possíveis.
 
 Diga o que observar e o que cada seta significa. Em Reembolsos, por exemplo, desenhe separadamente as chamadas em execução e as referências entre projetos. No primeiro desenho, siga o pedido de Lia de `Solicitar` até `Memoria.Obter`. No segundo, mostre por que `Infra` referencia `Aplicacao`, onde fica a interface `IRegistro`. Explique no texto por que o sentido muda. Quem lê sem a figura também deve conseguir acompanhar a decisão.
 
-Guarde o fonte editável junto ao projeto ou nos materiais de autoria. Renderize o diagrama e confira se nomes, direção das setas e resultados correspondem ao exemplo. Enquanto o leitor da Margem exibir blocos `mermaid` como código, inclua o desenho em PNG ou WebP na pasta `imagens/` do idioma e use texto alternativo no Markdown. Mostre o código do diagrama no capítulo quando ele também fizer parte da aula. Confira rótulos e contraste no celular e nos dois temas. Use palavras ou formas para distinguir os caminhos que a cor destaca.
+Guarde o fonte editável junto ao projeto ou nos materiais de autoria. Renderize o diagrama e confira se nomes, direção das setas e resultados correspondem ao exemplo. Enquanto o leitor da Tucanuvem exibir blocos `mermaid` como código, inclua o desenho em PNG ou WebP na pasta `imagens/` do idioma e use texto alternativo no Markdown. Mostre o código do diagrama no capítulo quando ele também fizer parte da aula. Confira rótulos e contraste no celular e nos dois temas. Use palavras ou formas para distinguir os caminhos que a cor destaca.
 
 ## Fontes, escrita e revisão
 

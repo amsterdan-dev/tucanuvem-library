@@ -1,6 +1,6 @@
 # Travessa · Infraestrutura distribuída no meu Linux
 
-Projeto independente da Margem. A aplicação reaproveita o código autoral de Tarefas do Pátio, inclusive Solid Start, o contrato de itens, categorias e anexos e as restrições do banco. As adições operacionais pertencem a esta pasta. Não é preciso ter o outro projeto. Use apenas registros sintéticos, sem contas, chaves ou serviços externos.
+Projeto independente da Tucanuvem. A aplicação reaproveita o código autoral de Tarefas do Pátio, inclusive Solid Start, o contrato de itens, categorias e anexos e as restrições do banco. As adições operacionais pertencem a esta pasta. Não é preciso ter o outro projeto. Use apenas registros sintéticos, sem contas, chaves ou serviços externos.
 
 ## Mapa de provas
 

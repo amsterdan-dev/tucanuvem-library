@@ -1,3 +1,4 @@
+import './direitos.mjs'
 // Auditoria offline do acervo, incluindo o que a indexação pública não lê.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -19,7 +20,7 @@ function links(file) {
     }
   }
 }
-for (const file of ['EDITORIAL.md', ...['plano','memoria','exemplos','ensaios'].map(p => 'docs/metodologia/' + p + '.md')])
+for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/marca.md', ...['plano','memoria','exemplos','ensaios'].map(p => 'docs/metodologia/' + p + '.md')])
   links(file)
 
 const skills = 'book plan research writing naming project cover review publish'.split(' ')
@@ -50,7 +51,7 @@ for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d =
   const ordem = [...indice.matchAll(/\]\(([^)]+\.md)\)/g)].map(m=>decodeURIComponent(m[1]))
   for (const nome of arquivos) assert(ordem.includes(nome), 'sumário ' + base + '/' + nome)
   if (pasta.name === 'cofre') {
-    assert(indice.startsWith('# ' + livro.name + '\n\n- **Autora:** Margem\n'), 'assinatura Cofre')
+    assert(indice.startsWith('# ' + livro.name + '\n\n- **Autora:** Tucanuvem\n'), 'assinatura Cofre')
     assert.deepEqual(ordem, arquivos, 'ordem Cofre')
     assert.equal(arquivos.length, readdirSync(projeto + 'aulas').length, 'etapas Cofre')
     for (const nome of arquivos) {

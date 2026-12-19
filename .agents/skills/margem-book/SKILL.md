@@ -1,9 +1,9 @@
 ---
 name: margem-book
-description: Conduzir a criação ou retomada de um livro Margem do aceite ao registro da entrega.
+description: Conduzir a criação ou retomada de um livro Tucanuvem do aceite ao registro da entrega.
 ---
 
-# Margem · book
+# Tucanuvem · book
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [colecao-dotnet.md](../../../docs/colecao-dotnet.md) e [AGENTS.md](../../../AGENTS.md#ciclo-de-cada-livro).
 

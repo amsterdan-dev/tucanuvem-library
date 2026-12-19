@@ -1,0 +1,982 @@
+{
+  "books/csharp/almoxarifado/pt-br": {
+    "projeto": "Almoxarifado",
+    "paginas": 17,
+    "referencias": [
+      "creativecommons.org",
+      "dotnet.microsoft.com",
+      "github.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Esquilo",
+        "sha256": "e2b8d4ebbc31dd47db7e914bfcd7fc34e9606d84eca67cc8a47f2b1c5003e00a"
+      },
+      "imagens/pagina.png": {
+        "origem": "project/diagramas/pagina.mmd",
+        "sha256": "5beb99ef160ab835d819b2055c821dc8b35693909fb7dca2b62a804b6dea95bb"
+      }
+    }
+  },
+  "books/csharp/arquivo/pt-br": {
+    "projeto": "Arquivo",
+    "paginas": 13,
+    "referencias": [
+      "cheatsheetseries.owasp.org",
+      "creativecommons.org",
+      "github.com",
+      "learn.microsoft.com",
+      "openid.net",
+      "owasp.org",
+      "tucanuvem.vercel.app",
+      "www.keycloak.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Onça-pintada",
+        "sha256": "adb7879fd577ba5055af07b36823fc20934b5a360c2aa9e1ed026ddde235ac63"
+      },
+      "imagens/convite.png": {
+        "origem": "project/diagramas/convite.mmd",
+        "sha256": "b1c8b9f1bb37c6b23209b9ad0dd25bcc8a2301d7b1edc000b7dd619f27e31f20"
+      }
+    }
+  },
+  "books/csharp/avisos/pt-br": {
+    "projeto": "Avisos",
+    "paginas": 14,
+    "referencias": [
+      "aws.amazon.com",
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "microservices.io",
+      "tucanuvem.vercel.app",
+      "www.rabbitmq.com"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Lobo-guará",
+        "sha256": "487c58169a1a974d9aa5b28f6e2c24cddacdf170d3d88db0ea98854987dc6c0f"
+      },
+      "imagens/confirmacoes.png": {
+        "origem": "project/diagramas/confirmacoes.mmd",
+        "sha256": "395f8d92d498cc7cca4e29a0d602abebca0320b0e65cb64576da197369120940"
+      }
+    }
+  },
+  "books/csharp/circula/pt-br": {
+    "projeto": "Circula",
+    "paginas": 21,
+    "referencias": [
+      "code.visualstudio.com",
+      "creativecommons.org",
+      "docs.docker.com",
+      "dotnet.microsoft.com",
+      "dotnetz2h.com",
+      "essentialcsharp.com",
+      "github.com",
+      "hub.docker.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.csharptutorial.net",
+      "www.keycloak.org",
+      "www.nuget.org",
+      "www.postgresql.org",
+      "www.robmiles.com",
+      "zed.dev"
+    ],
+    "recursos": {
+      "imagens/balcoes.png": {
+        "origem": "project/diagramas/balcoes.mmd",
+        "sha256": "16851e1f11838cbe87fae2beed13025b497610433fd58563ddd1d80deb53bad8"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Tucano-toco",
+        "sha256": "d6da502ea051e2c0c50be6ab3212176dbf78b9973e4da6a659dddffa638a821d"
+      }
+    }
+  },
+  "books/csharp/cofre/pt-br": {
+    "projeto": "Cofre",
+    "paginas": 11,
+    "referencias": [
+      "api-security.owasp.org",
+      "asvs.owasp.org",
+      "cheatsheetseries.owasp.org",
+      "creativecommons.org",
+      "docs.getmoto.org",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Tatu-bola",
+        "sha256": "f50817a193fa81c310c739513fe2b91e6be300938aed88ca07b8a36a665660c5"
+      },
+      "imagens/recibos.png": {
+        "origem": "project/diagramas/recibos.mmd",
+        "sha256": "12a26c27c83f920b9f56362a8433f2636243b16f616bfd934fd8fbc8ad392670"
+      },
+      "arquivos/cofre.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "42a85c7af5219d1ec173d2bd3542a79d3ad69f0d572a2e82eb3d6126086966da"
+      }
+    }
+  },
+  "books/csharp/cotador/pt-br": {
+    "projeto": "Cotador",
+    "paginas": 14,
+    "referencias": [
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "nvlpubs.nist.gov",
+      "tucanuvem.vercel.app",
+      "www.informit.com"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Beija-flor",
+        "sha256": "b348f7af5aade18608cee43af99b60f92572617ddab763abdcc3849815a18049"
+      },
+      "imagens/decisao.png": {
+        "origem": "project/diagramas/decisao.mmd",
+        "sha256": "9d1950209825204f60966373b7de5069fdcc94e688fc8690b0e815cc045296f9"
+      }
+    }
+  },
+  "books/csharp/escala/pt-br": {
+    "projeto": "Escala",
+    "paginas": 16,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "hub.docker.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Flamingo",
+        "sha256": "781c9c6ee90c4e4f1d6fd2549639f4b6fee9bbb8d32128de25666506fc17de4b"
+      },
+      "imagens/portao.png": {
+        "origem": "project/diagramas/portao.mmd",
+        "sha256": "9aa38931adbdbb3c04e244cee09b3f17cd53bbe5811aaa48c342fc93d08f4544"
+      }
+    }
+  },
+  "books/csharp/eshop-on-web/pt-br": {
+    "projeto": "Balcão",
+    "paginas": 26,
+    "referencias": [
+      "127.0.0.1",
+      "caddyserver.com",
+      "creativecommons.org",
+      "developer.mozilla.org",
+      "docs.docker.com",
+      "dotnet.testcontainers.org",
+      "github.com",
+      "grafana.com",
+      "hub.docker.com",
+      "learn.microsoft.com",
+      "mailpit.axllent.org",
+      "opentelemetry.io",
+      "orval.dev",
+      "playwright.dev",
+      "prometheus.io",
+      "tanstack.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.oasdiff.com",
+      "www.postgresql.org",
+      "www.rfc-editor.org",
+      "www.w3.org",
+      "xunit.net"
+    ],
+    "recursos": {
+      "imagens/caminho.png": {
+        "origem": "project/docs/diagramas/caminho.mmd",
+        "sha256": "29d500533e37610e88ccbc24b0d8f688ed4c716f0f8b3218ed86d56529c90344"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Caranguejo",
+        "sha256": "5961526cb5eb5a8d176862eb95a0b9498748c2f6f88c05cdb2b6fd6f33788afe"
+      },
+      "imagens/pagamento.png": {
+        "origem": "project/docs/diagramas/pagamento.mmd",
+        "sha256": "c4fc5308d219d7ca913a5ed3ba94d275c391bc4a7ecf050ff4b22a62a79fa9d7"
+      },
+      "imagens/reserva.png": {
+        "origem": "project/docs/diagramas/reserva.mmd",
+        "sha256": "f2e298873016c29fd843221953d976dd2b98db0110bfd9cad1e08b4018112e38"
+      },
+      "arquivos/balcao-catalogo.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "42c93c419b627dda9c1a12cacdee8140dc186ede5f8256c7e3c826bbb00213ea"
+      },
+      "arquivos/balcao-retomada-08.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "da01364c516ae8a4a1656e22741558f358373ac3c9e5a1086fb039679c3ba627"
+      },
+      "arquivos/balcao-retomada-14.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "559f88e5b6c3530f47d0ff91b08afcbe42520b6516749ad0d4fb38181e1887e3"
+      },
+      "arquivos/balcao-retomada-20.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "b94d19424bb949e84959e5f0805a2c34628be2657fd7aad44df299cdfad2b70c"
+      },
+      "arquivos/eshop-capitulo-09.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "69facd2174ac41534c24c037f7a3148140b6708e83b598e20b6059e385c5fab9"
+      },
+      "arquivos/eshop-capitulo-10.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "e505d0c65713daf91b8214237c48a595778deef615121833c2efbf1cf103f066"
+      },
+      "arquivos/eshop-capitulo-11.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "6a7adacbf3216e2e99346c2336923eb517f979bdcf3bdf08f9207835c80a57c0"
+      },
+      "arquivos/eshop-capitulo-12.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "b5d0419917288d026a0e18c3c8b68396e6b651ac7f8b9a5d5b42f101c99c8a0e"
+      },
+      "arquivos/eshop-capitulo-13.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "4df0a5fad5555bc0e3148927dc795154127c7d3050dfa0d87e6ed1cb2bd5f061"
+      },
+      "arquivos/eshop-capitulo-14.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "87b80baa6d216b1f83202ab0ce285495cd074d7e00e5a4bcb56cdf65ed8ff8d8"
+      },
+      "arquivos/eshop-capitulo-15.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "8793f87486c6913cae78c128bb06256573330d38ca00d9ab351f2aae0c5ba4a5"
+      },
+      "arquivos/eshop-capitulo-16.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "5ce8a27c04d58204828dd6709102f895b41ecff88d8c5c0e83da338faa309925"
+      },
+      "arquivos/eshop-capitulo-17.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "97fab734bb8e29c5140540d24e1a9c1286fe317f1ec63d8d648539c48cc6e044"
+      },
+      "arquivos/eshop-capitulo-18.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "9aa80b99aaded661c1c6973819b5541d99f057878fb11f67b93dddeb58f9cb7f"
+      },
+      "arquivos/eshop-capitulo-19.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "72e9a5d5390ade91e3da0f01ace3a0c56e003ca5167092f2442e7d79f45f19ad"
+      },
+      "arquivos/eshop-capitulo-20.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "3c13fc46b75904eab95b7be76aa42f65c9ac65274a4ad3cd3375a9a7320a1cd0"
+      },
+      "arquivos/eshop-capitulo-21.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "c8289f403fadbef00506037e64fe699861dd1aa16028a749b8aa3e351d089465"
+      },
+      "arquivos/eshop-capitulo-22.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "a20fe3751d4baaa4618f2c49682d9e772da3a63fd63fad94c452123a37d7def9"
+      },
+      "arquivos/eshop-capitulo-23.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "bee6cc015a592856309cd53a49061b1dc7a6ebac5c26fb6763911f27a5382b37"
+      },
+      "arquivos/eshop-capitulo-24.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "2f3992d3297a5a0d75f2b2b5e552fa1886e3e0c6120c3098d6ebd1e4184e063d"
+      },
+      "arquivos/eshop-capitulo-25.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "b438a22ee3b81a0698b826ac00920848797cf12706112ee19a98c356a960809b"
+      }
+    }
+  },
+  "books/csharp/expedicao/pt-br": {
+    "projeto": "Expedição",
+    "paginas": 19,
+    "referencias": [
+      "127.0.0.1",
+      "creativecommons.org",
+      "docs.docker.com",
+      "docs.nunit.org",
+      "dotnet.testcontainers.org",
+      "fscheck.github.io",
+      "github.com",
+      "grafana.com",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "playwright.dev",
+      "redis.io",
+      "stryker-mutator.io",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.nuget.org",
+      "www.postgresql.org",
+      "xunit.net"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Pinguim",
+        "sha256": "9d9e18a57ae9aef9a2dd665bc70d134275dd4e237aecd25ce9034f6b731ccbbf"
+      },
+      "imagens/perda.png": {
+        "origem": "project/diagramas/perda.mmd",
+        "sha256": "a048679bcbb917773d73cbb5703bfe477fd04b61e0204882c1cc6fc6a7811544"
+      }
+    }
+  },
+  "books/csharp/ingressos/pt-br": {
+    "projeto": "Ingressos",
+    "paginas": 14,
+    "referencias": [
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Borboleta-azul",
+        "sha256": "bdb99f3c0c2134117b34168699379ffaa75cec7d3f784dc05390cc7956524b29"
+      },
+      "imagens/segunda-via.png": {
+        "origem": "project/diagramas/segunda-via.mmd",
+        "sha256": "9725ae4268cad274c8180a0c2ae3daaf0c60e42e93f53856930688073e2409a4"
+      }
+    }
+  },
+  "books/csharp/mymeetings/pt-br": {
+    "projeto": "Encontros",
+    "paginas": 27,
+    "referencias": [
+      "127.0.0.1",
+      "autofac.readthedocs.io",
+      "c4model.com",
+      "caddyserver.com",
+      "creativecommons.org",
+      "dbup.readthedocs.io",
+      "docs.docker.com",
+      "docs.fluentvalidation.net",
+      "docs.github.com",
+      "docs.nunit.org",
+      "dotnet.microsoft.com",
+      "github.com",
+      "grafana.com",
+      "hub.docker.com",
+      "learn.microsoft.com",
+      "mailpit.axllent.org",
+      "martinfowler.com",
+      "mymeetings.localhost",
+      "opentelemetry.io",
+      "orval.dev",
+      "playwright.dev",
+      "spec.openapis.org",
+      "tanstack.com",
+      "tucanuvem.vercel.app",
+      "vite.dev",
+      "www.eventstorming.com",
+      "www.npgsql.org",
+      "www.nuget.org",
+      "www.postgresql.org",
+      "www.w3.org"
+    ],
+    "recursos": {
+      "imagens/arquitetura-geral.png": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/Architecture_high_level.png",
+        "sha256": "f3a30a33d44e3252a446f45574c0787a6d985b1bc10c94f827245f4bbca1c967"
+      },
+      "imagens/c4-codigo-grupo.png": {
+        "origem": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+        "sha256": "86b6444a744ea5f4f4271a9026a588bd103119f40c1140ebed0054e61d7e6ffd"
+      },
+      "imagens/c4-componentes-dos-modulos.png": {
+        "origem": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+        "sha256": "d6a95c900b032d309c43f440032752c5698126dbdf86d83487a17b0cccc59d2b"
+      },
+      "imagens/c4-componentes.png": {
+        "origem": "MIT · Kamil Grzybek · docs/C4/C3_Components.png",
+        "sha256": "9f9ac8eb09757718ea648285af0308e119a6577dd4c107b62093caacd9c08d17"
+      },
+      "imagens/c4-containers-atual.png": {
+        "origem": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+        "sha256": "b1480041bace85abcad570d7dab767a0818c9ef1c69fe9fa8b37f5213a32ccef"
+      },
+      "imagens/c4-containers.png": {
+        "origem": "MIT · Kamil Grzybek · docs/C4/C2_Containers.png",
+        "sha256": "333699e86ac9615bb0afb6dbfdab841dc349d2488ea62bcac7ee58d09c437a25"
+      },
+      "imagens/c4-contexto.png": {
+        "origem": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+        "sha256": "0261c24fa325b17afc3550c9f1302bd19e1c929a747c87f6449f7843be7b39f0"
+      },
+      "imagens/cadastro.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/User_Registration.jpg",
+        "sha256": "53dde6e3422cc70fa05714bed3a870aa226619dd9454499b7923b0cca334d271"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Baleia-jubarte",
+        "sha256": "04ac1d20dacb6c1c8fd31bb41cd48adb9fbfc17614d034674358c1ecf3313227"
+      },
+      "imagens/ci-original.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/ci.jpg",
+        "sha256": "f4d52782a47a933bf6e033a50fad412da7347f879660a549c39cd48375313796"
+      },
+      "imagens/cqrs.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/CQRS.jpg",
+        "sha256": "698f79b5c1bcd94097bbc9e2a519bf20cc35cd0fe88487572fdf568c7603089e"
+      },
+      "imagens/decorators.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/Decorator.jpg",
+        "sha256": "c38a1d516df251163ab15a83ea206c1e3f2217b9f1f41c96640008b60ad1e393"
+      },
+      "imagens/event-storming-payments-alta-resolucao.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/Payments_EventStorming_Design_HighRes.jpg",
+        "sha256": "2f6f97970f819dc9edd7cae458210837e11a28b1a25ff47849a2eb5c63939ce1"
+      },
+      "imagens/event-storming-payments.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/Payments_EventStorming_Design.jpg",
+        "sha256": "f6e02fa077446336d3bfcd2db3d4bd6ea5a26d7eb6ad82b386b7d47cd712e23d"
+      },
+      "imagens/organizacao-do-encontro.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/Meeting_Organization.jpg",
+        "sha256": "5b240c1a684ce1b98c89548124c55655727d4e15d9ddbd185e7d400cc1d7b236"
+      },
+      "imagens/outbox-gravacao.png": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/OutboxSave.png",
+        "sha256": "8146b70ab29c0e7e0685e79f3882e5bf0d6c97317001c875d593ae85683df352"
+      },
+      "imagens/outbox-inbox.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/OutboxInbox.jpg",
+        "sha256": "6e2a9285b3f4e5b4aef03bb3982ce37f473943e0793c67ead0e3d99c37e31913"
+      },
+      "imagens/percurso-03.png": {
+        "origem": "project/docs/diagramas/percurso-03.mmd",
+        "sha256": "a02ed3d6539ab1f552d43851a80360db5e6c693112914fb0d7d6ccee9005283b"
+      },
+      "imagens/percurso-07.png": {
+        "origem": "project/docs/diagramas/percurso-07.mmd",
+        "sha256": "8bcd31e6a1e56c37be0971f55c90f413ab15e0678397a176cc95bcb99c706764"
+      },
+      "imagens/percurso-08.png": {
+        "origem": "project/docs/diagramas/percurso-08.mmd",
+        "sha256": "01beba1f16b48e2c31e4e6ab24b9496bf47a25431c65b827a0955522af9a8607"
+      },
+      "imagens/percurso-14.png": {
+        "origem": "project/docs/diagramas/percurso-14.mmd",
+        "sha256": "f87a3c2b5336afbe663340f492d4a811cfc7d02c9a71b9129f8b1991ddc18a5b"
+      },
+      "imagens/percurso-15.png": {
+        "origem": "project/docs/diagramas/percurso-15.mmd",
+        "sha256": "58c812af431ba897956beff99c45ebc38953f958bb09582739e4c22237ce590e"
+      },
+      "imagens/percurso-25.png": {
+        "origem": "project/docs/diagramas/percurso-25.mmd",
+        "sha256": "84668a8931e68bd3d3bc532ff9821dcda236a7030c16e81769eb2dc960bae8db"
+      },
+      "imagens/proposta-de-grupo.jpg": {
+        "origem": "MIT · Kamil Grzybek · docs/Images/Meeting_Group_Creation.jpg",
+        "sha256": "4802582073b25e491eacd4eec2678b64777a305dcf6f8bb0c0dbf3cae9a0c936"
+      },
+      "arquivos/encontros-retomada-07.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "97615b1b69935be45e655979379d7f9f3e3d41445e996bf4f4df58ca72133c27"
+      },
+      "arquivos/encontros-retomada-14.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "c4c15e84ba44af5dcf8f155e6be01d1eaeaa4ea3c1fbf4da0ea15a55c57f77ce"
+      },
+      "arquivos/encontros-retomada-20.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "afd0260b744dd5d0a75c5d5bb1f4b3ff3d07c497a0ba45c6c528ad176ff1cc8b"
+      },
+      "arquivos/mymeetings-capitulo-08-postgresql.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "27166858b8f17db6d0431cf022a3e14126644b0f0be00561f47bee004f57c2d2"
+      },
+      "arquivos/mymeetings-capitulo-09-postgresql.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "06cf149f05b63895106fbd29a4f45fbff641bfb59843849fdd87e6e138ce3d4b"
+      },
+      "arquivos/mymeetings-capitulo-10-identidade.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "0d1375630208daba6e9d5c978468ddfead83e7e2caf91e567d5f6284af2ca947"
+      },
+      "arquivos/mymeetings-capitulo-11-catalogo.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "c82d3b3f43e824b1098c3d9bd8f591cac37487082c6a7492c92fbad29fcfb178"
+      },
+      "arquivos/mymeetings-capitulo-12-encontros.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "7329634b14dfe807d23a7039940c5bd2e232d4f7504d809e680a0c71b5994528"
+      },
+      "arquivos/mymeetings-capitulo-13-inscricoes.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "36313f64613789c1da148b8cac516dcefb094f37e80224497a9ae44cc6207307"
+      },
+      "arquivos/mymeetings-capitulo-14-lista-de-espera.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "78e04968f364940c124d52090cd65ccd5089123edb39ce0458942ebbec079204"
+      },
+      "arquivos/mymeetings-capitulo-15-assinaturas.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "d3d60a4461fb05b0731838d7c0830c38e7b86b239c3d698d02dd3cc77bbde53c"
+      },
+      "arquivos/mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "500da8630de356668327b2d16c0557a358ce44a92aca3c0cab9172dd2c6f9603"
+      },
+      "arquivos/mymeetings-capitulo-17-renovacoes.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "50f5a6db207b849de81a95f1e3a6ed02af69a47415f5390ef561a30ea4fab346"
+      },
+      "arquivos/mymeetings-capitulo-18-contrato-openapi.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "d8d7df989717d6cefc423f94e35925c9fb5fcff520584a62d6a647ab74596cc4"
+      },
+      "arquivos/mymeetings-capitulo-19-cliente-ssr.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "91db6b5be065496860994e3dc22552d58fbc20dadec8b81f6ef1f81fde435b19"
+      },
+      "arquivos/mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "893bdc240d32ab64d4b03432de152ae367120e064443ecdb5552e54d0521a977"
+      },
+      "arquivos/mymeetings-capitulo-21-hot-reload.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "68a02826b9f774326d65c4dcb7ec3f8df8d22c7ea013ac623a61bd047bd2a8aa"
+      },
+      "arquivos/mymeetings-capitulo-22-testes-release.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "7b3f9a772dab67b52520a0b6d21b205122c42cd0dc29e446ac6876cb6afc5a55"
+      },
+      "arquivos/mymeetings-capitulo-23-openapi-chromium.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "1809af6a7730b5cc9e8f8ecce81acc1ea24d644337d739f37223cd1cc9218b6a"
+      },
+      "arquivos/mymeetings-capitulo-24-pipeline-ci.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "90072f4cd607c13b791ba1eacda2b5b94ba22104aebfdce0fec5853b6fb1baf8"
+      },
+      "arquivos/mymeetings-capitulo-25-opentelemetry-grafana.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "064ef2fa42797d21e00206878f24281edd6f7f6a923e0c0664f302d5ef3dcd12"
+      },
+      "arquivos/mymeetings-capitulo-26-staging-https.tar.gz": {
+        "origem": "Estudo com aviso MIT",
+        "sha256": "2df45f9c085f696e647e17e35be2e91564328e9f6a30e967c8bf1e03d709ffed"
+      }
+    }
+  },
+  "books/csharp/oficina/pt-br": {
+    "projeto": "Oficina",
+    "paginas": 14,
+    "referencias": [
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "tucanuvem.vercel.app",
+      "www.dddcommunity.org",
+      "www.eventstorming.com",
+      "www.sqlite.org"
+    ],
+    "recursos": {
+      "imagens/amanha.png": {
+        "origem": "project/diagramas/amanha.mmd",
+        "sha256": "e1cb93a79adfab074a1eb4c5364a3cffc8e75746e61c7a58a812a7aea7bd2ec7"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Pica-pau",
+        "sha256": "fc257dcc9809c10a1027f860bbda85fc621430c17f832736d1c435314006eeec"
+      }
+    }
+  },
+  "books/csharp/patio/pt-br": {
+    "projeto": "Pátio",
+    "paginas": 12,
+    "referencias": [
+      "caddyserver.com",
+      "creativecommons.org",
+      "docs.docker.com",
+      "docs.github.com",
+      "documentation.ubuntu.com",
+      "github.com",
+      "grafana.com",
+      "learn.microsoft.com",
+      "letsencrypt.org",
+      "man.openbsd.org",
+      "opentelemetry.io",
+      "prometheus.io",
+      "redis.io",
+      "restic.readthedocs.io",
+      "sre.google",
+      "tanstack.com",
+      "tucanuvem.vercel.app",
+      "ubuntu.com",
+      "www.freedesktop.org",
+      "www.hostinger.com",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Abelha",
+        "sha256": "aa2c42ab77daee09413c3d724fc594fb781e99bf24614ee3ad8272240382aaa8"
+      },
+      "imagens/desenho-01.png": {
+        "origem": "project/diagramas/desenho-01.mmd",
+        "sha256": "f7cf33743c394e12df2546fdcfb1847283349fd1db909860135b301968537326"
+      },
+      "imagens/desenho-02.png": {
+        "origem": "project/diagramas/desenho-02.mmd",
+        "sha256": "470d38f63f45999768997b07bf7c875c2f92d4b32ca8a0529bf0542cf9ef8caa"
+      },
+      "imagens/desenho-03.png": {
+        "origem": "project/diagramas/desenho-03.mmd",
+        "sha256": "74e7bae9e030fa04da7a72131c540c5c9a7e825e7322d92e7bfb39313b35069b"
+      },
+      "imagens/desenho-04.png": {
+        "origem": "project/diagramas/desenho-04.mmd",
+        "sha256": "b1510e8a255e9f9a84ff35044a27b8a5b5bc011ad0ae57851557d143bdbcc05d"
+      },
+      "imagens/desenho-05.png": {
+        "origem": "project/diagramas/desenho-05.mmd",
+        "sha256": "4fd1047c4d3b7775960a5b8bdbdd5f07cf81dac21ae091445c06d35e326d9077"
+      },
+      "imagens/desenho-06.png": {
+        "origem": "project/diagramas/desenho-06.mmd",
+        "sha256": "10ba392ca5156ce635ac70b30c70dfa584f3c7625d15894166278de60eeb4cdf"
+      },
+      "imagens/desenho-07.png": {
+        "origem": "project/diagramas/desenho-07.mmd",
+        "sha256": "949d2b11a0261ddfd1389948aa62a21da73418e8eb92693f0230a66327e87f37"
+      },
+      "imagens/desenho-08.png": {
+        "origem": "project/diagramas/desenho-08.mmd",
+        "sha256": "aaf3948cdb1fbaf57f148dbfeb4e112a05b5b384d6e6210a0b91901e4f8f41d4"
+      },
+      "imagens/desenho-09.png": {
+        "origem": "project/diagramas/desenho-09.mmd",
+        "sha256": "72ba9b3677816d9a88a438ed0ed1582973961d6a25f5b6ec85a295413e749fc1"
+      },
+      "imagens/desenho-10.png": {
+        "origem": "project/diagramas/desenho-10.mmd",
+        "sha256": "f7c1fd118b44e358ae0df38e9bfc91356124bc21f191cf918991449737af0159"
+      },
+      "imagens/desenho-11.png": {
+        "origem": "project/diagramas/desenho-11.mmd",
+        "sha256": "f98a8ad003f3025901f8e867c2a509e6e8832a4a5e9c4d6a8a266058e4c98d9b"
+      },
+      "arquivos/patio.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "6f123dd9b7c25c0bb36e46fe4a9df1356b9cf423595602d73751c838b0cae602"
+      }
+    }
+  },
+  "books/csharp/pauta/pt-br": {
+    "projeto": "Pauta",
+    "paginas": 17,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "dotnet.microsoft.com",
+      "github.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Perereca-de-olhos-vermelhos",
+        "sha256": "dec2ae869fa5e6c8701c647b926dd171552d795d6d1573a20a27116f13a40073"
+      },
+      "imagens/recibo.png": {
+        "origem": "project/diagramas/recibo.mmd",
+        "sha256": "24f62b8d2c15989e83d23bdca80d560a91d2f032b1c64bea8107986593c74860"
+      }
+    }
+  },
+  "books/csharp/radar/pt-br": {
+    "projeto": "Radar",
+    "paginas": 16,
+    "referencias": [
+      "creativecommons.org",
+      "devblogs.microsoft.com",
+      "docs.docker.com",
+      "dotnet.microsoft.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.kernel.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Polvo",
+        "sha256": "9e922261c49fde6a954220b5d8c78050f3485a8ddcc21d4bc8d96c2e3c94bced"
+      },
+      "imagens/dois-instantes.png": {
+        "origem": "project/diagramas/dois-instantes.mmd",
+        "sha256": "a236b8f4eb7188cb21f0b7fdc632a8e95e9355493b5ee0e1a53db3187c923681"
+      }
+    }
+  },
+  "books/csharp/reembolsos/pt-br": {
+    "projeto": "Reembolsos",
+    "paginas": 14,
+    "referencias": [
+      "alistair.cockburn.us",
+      "blog.cleancoder.com",
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "tucanuvem.vercel.app",
+      "www.jimmybogard.com",
+      "www.sqlite.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Bicho-preguiça",
+        "sha256": "4a0a917d2e5f4757c438f5f600507e6b502069719d4f7a27281baa128227e640"
+      },
+      "imagens/chamadas.png": {
+        "origem": "project/diagramas/chamadas.mmd",
+        "sha256": "b34029293cdbbd3912f36f531c32f765a8ede2fd69e34814b6824597a8c2b9d9"
+      },
+      "imagens/processos.png": {
+        "origem": "project/diagramas/processos.mmd",
+        "sha256": "8852a830ab867482dc78978aa2ccea2fec7d0e4f808ba6512fe2f8511716891c"
+      },
+      "imagens/referencias.png": {
+        "origem": "project/diagramas/referencias.mmd",
+        "sha256": "bd1d184528502031bec2ff74e2652f7aa6567c419ca17f0447c5d05038a97135"
+      },
+      "imagens/transacao.png": {
+        "origem": "project/diagramas/transacao.mmd",
+        "sha256": "5af7180b47e1f47aa0ab2441dfc2cc30f29afec4df1ee3b5baaaedf3d4f74f71"
+      },
+      "arquivos/reembolsos-06.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "38a6a600ea2437dde9590aa507283df2a19e013c65b1b3e21566fe897a68df39"
+      },
+      "arquivos/reembolsos-10.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "efc4eebb39607c3e116fb0e99d07c701dc2e8dbf3f819fbbe4a157bed5d18b70"
+      }
+    }
+  },
+  "books/csharp/sonda/pt-br": {
+    "projeto": "Sonda",
+    "paginas": 16,
+    "referencias": [
+      "bind9.readthedocs.io",
+      "caddyserver.com",
+      "creativecommons.org",
+      "curl.se",
+      "developer.mozilla.org",
+      "docs.docker.com",
+      "learn.microsoft.com",
+      "nodejs.org",
+      "playwright.dev",
+      "tucanuvem.vercel.app",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Tamanduá-bandeira",
+        "sha256": "1f2834d348211737004a1b52cf94e7b946744d65d4110243feb65acb67d6de8c"
+      },
+      "imagens/cartaz.png": {
+        "origem": "project/diagramas/cartaz.mmd",
+        "sha256": "0ce5fcc6c7f28cfed3954c247d29d954d1a2ce26fb868b5febe081185708000f"
+      }
+    }
+  },
+  "books/csharp/tarifa/pt-br": {
+    "projeto": "Tarifa",
+    "paginas": 13,
+    "referencias": [
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "martinfowler.com",
+      "refactoring.com",
+      "tucanuvem.vercel.app",
+      "www.informit.com",
+      "xunit.net"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Tartaruga-marinha",
+        "sha256": "76e20f914b2a83796f11784cf957b44b335603967d2edbfb25acb5dfef74b58d"
+      },
+      "imagens/datas.png": {
+        "origem": "project/diagramas/datas.mmd",
+        "sha256": "92830b5c6f61e583c129782f3d8dd3e81851be3b2f289b51dad9c34e00738f58"
+      }
+    }
+  },
+  "books/csharp/travessa/pt-br": {
+    "projeto": "Travessa",
+    "paginas": 13,
+    "referencias": [
+      "aws.amazon.com",
+      "cloudinit.readthedocs.io",
+      "creativecommons.org",
+      "docs.ansible.com",
+      "docs.haproxy.org",
+      "docs.kernel.org",
+      "docs.openssl.org",
+      "documentation.ubuntu.com",
+      "etcd.io",
+      "grafana.com",
+      "learn.microsoft.com",
+      "libvirt.org",
+      "man7.org",
+      "netplan.readthedocs.io",
+      "opentelemetry.io",
+      "prometheus.io",
+      "redis.io",
+      "sre.google",
+      "tanstack.com",
+      "tucanuvem.vercel.app",
+      "ubuntu.com",
+      "www.haproxy.com",
+      "www.hostinger.com",
+      "www.jaegertracing.io",
+      "www.keepalived.org",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.qemu.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Formiga-cortadeira",
+        "sha256": "28e7e97affd563539f4f2b68a6a04c5613a3800cc42bd58ee3a4396a859ce9be"
+      },
+      "imagens/desenho-01.png": {
+        "origem": "project/diagramas/desenho-01.mmd",
+        "sha256": "ef0b60c5e198275febde49c8ac7dc602d8ac4d4471280d892be84fca080ee52c"
+      },
+      "imagens/desenho-02.png": {
+        "origem": "project/diagramas/desenho-02.mmd",
+        "sha256": "344e7abc30cf12c5326e291023abd0840b713ca580193405142b8b889b9e5aaa"
+      },
+      "imagens/desenho-03.png": {
+        "origem": "project/diagramas/desenho-03.mmd",
+        "sha256": "22e50a00dc4b88e2270c5336810925b63ec01a8d8f159df775759431dd2210d0"
+      },
+      "imagens/desenho-04.png": {
+        "origem": "project/diagramas/desenho-04.mmd",
+        "sha256": "1b7992f0628ea5fc45e190c752850969ebc2f5b2fff64a2da27c949a580bb536"
+      },
+      "imagens/desenho-05.png": {
+        "origem": "project/diagramas/desenho-05.mmd",
+        "sha256": "370646651d552ac95016cef27123332ff7d7e5d1850255b63275e45b7501dfab"
+      },
+      "imagens/desenho-06.png": {
+        "origem": "project/diagramas/desenho-06.mmd",
+        "sha256": "5c28e8eb123780fd49afe86f9ed6c03d8562fe560b0a585d3afeb7555b3b306d"
+      },
+      "imagens/desenho-07.png": {
+        "origem": "project/diagramas/desenho-07.mmd",
+        "sha256": "29749be7fcd77a98089a698bd0749bba17ceac123ea05e6852f2d785b9ff7aa8"
+      },
+      "imagens/desenho-08.png": {
+        "origem": "project/diagramas/desenho-08.mmd",
+        "sha256": "7be1e2541cb9c8ebc0f5a5a3779315830bbc777ef842477b0cc213367bab671a"
+      },
+      "imagens/desenho-09.png": {
+        "origem": "project/diagramas/desenho-09.mmd",
+        "sha256": "b464b83ad630430724ef3a2125af3e299713d85c11f6e77fe9c2a9308f63eb3f"
+      },
+      "imagens/desenho-10.png": {
+        "origem": "project/diagramas/desenho-10.mmd",
+        "sha256": "871958463308c4d06915965156883dfebded8a51bdef84b521262c794905faca"
+      },
+      "imagens/desenho-11.png": {
+        "origem": "project/diagramas/desenho-11.mmd",
+        "sha256": "dcba73c2a7120d2949c9792800c2997b752e3e4ee3e0cfd0d00350710ff2c17b"
+      },
+      "imagens/desenho-12.png": {
+        "origem": "project/diagramas/desenho-12.mmd",
+        "sha256": "3ec208a9a91a4447035ed708863848cd7dfa68c99164b65172687daf45517c84"
+      },
+      "arquivos/travessa.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "6c1acd73c401f6d47529781e26c3e884a0459fa075ac3b236b16891060bf261f"
+      }
+    }
+  },
+  "books/csharp/virada/pt-br": {
+    "projeto": "Virada",
+    "paginas": 16,
+    "referencias": [
+      "creativecommons.org",
+      "curl.se",
+      "distribution.github.io",
+      "docs.docker.com",
+      "docs.openssl.org",
+      "learn.microsoft.com",
+      "man7.org",
+      "nginx.org",
+      "sre.google",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Raposa-do-ártico",
+        "sha256": "e526bc60a822c4bf8cbdfd35a86ae915f2d3cd87aa1506c94bc860b0026b70c8"
+      },
+      "imagens/trilha.png": {
+        "origem": "project/diagramas/trilha.mmd",
+        "sha256": "b2726f3cb562c903cad0f399f09563454834e9a6e4abf0571b72b7bc26afe16c"
+      }
+    }
+  },
+  "books/csharp/vitrine/pt-br": {
+    "projeto": "Vitrine",
+    "paginas": 14,
+    "referencias": [
+      "creativecommons.org",
+      "grafana.com",
+      "learn.microsoft.com",
+      "opentelemetry.io",
+      "sre.google",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Coruja-suindara",
+        "sha256": "4448cc249e59894250957b175228a345d7727b9f40ad2294eac035c563195246"
+      },
+      "imagens/vaga.png": {
+        "origem": "project/diagramas/vaga.mmd",
+        "sha256": "5e7c9ebefe8be70a2eef6d595d1f1b9226b42690845398943bf42043bea4ed6c"
+      }
+    }
+  }
+}

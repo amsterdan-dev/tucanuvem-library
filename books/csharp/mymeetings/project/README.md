@@ -2,7 +2,7 @@
 
 Full Modular Monolith .NET application with Domain-Driven Design approach.
 
-**Margem · Encontros.** Esta é a referência modernizada de MyMeetings. Para reconstruir a solução das aulas, comece pelo [livro](../pt-br/Sum%C3%A1rio.md). Para experimentar esta versão, vá ao [laboratório](#laboratório-da-margem-com-docker-compose). O histórico e os diagramas de Kamil Grzybek continuam abaixo.
+**Tucanuvem · Encontros.** Esta é a referência modernizada de MyMeetings. Para reconstruir a solução das aulas, comece pelo [livro](../pt-br/Sum%C3%A1rio.md). Para experimentar esta versão, vá ao [laboratório](#laboratório-da-margem-com-docker-compose). O histórico e os diagramas de Kamil Grzybek continuam abaixo.
 
 ## Announcement
 
@@ -1835,7 +1835,7 @@ List of technologies, frameworks and libraries used for implementation:
 
 ## 5. How to Run
 
-### Laboratório da Margem com Docker Compose
+### Laboratório da Tucanuvem com Docker Compose
 
 Use o terminal Bash e o Docker com Compose. Os testes a seguir criam ambientes separados, sem a configuração da sua aplicação. Para acompanhar uma proposta na aplicação de referência, abra este terminal na pasta que contém `docker-compose.yml`.
 

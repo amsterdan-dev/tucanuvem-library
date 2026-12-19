@@ -32,6 +32,8 @@ A ferramenta não reconhece sinônimos, anatomia, texto desenhado ou cores visua
 
 ## Criar o próximo volume
 
+Use o [trecho para novas capas](ilustracoes.md#trecho-comum-para-novas-capas) com a ficha da cena. As instruções em inglês seguintes pertencem ao histórico das primeiras artes. Registre o resultado da [revisão individual](../direitos/README.md), inclusive qualquer material de referência usado.
+
 1. Escolha o par título e projeto com o [guia de nomes](../titulos-e-capas.md). Prepare a pasta, o `book.json` e o `pt-br/Sumário.md`. Consulte as reservas antes de escolher o animal e o ambiente. Registre a nova cena em [ilustrações](ilustracoes.md).
 2. Acrescente uma entrada ao [registro](colecao.json) com a pasta real como chave. Por exemplo, o projeto Balcão fica em `eshop-on-web`. A ordem das chaves determina a ordem do painel e da tabela. Preserve a ordem dos livros existentes.
 3. Prepare uma ilustração PNG opaca, em tamanho final, com o nome da pasta do livro seguido de `.png`. Guarde a entrada fora de `books/`. Escolha um ponto no interior de uma área ampla da cor dominante da paisagem, longe do animal, das bordas e de reflexos. Registre a posição em `amostra`.

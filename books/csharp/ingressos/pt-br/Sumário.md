@@ -1,8 +1,14 @@
 # CQRS e Event Sourcing com C# e PostgreSQL
 
-- **Autora:** Margem
+- **Autora:** Tucanuvem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
+
+> **Como esta edição foi feita.** Tucanuvem é a assinatura editorial. Usamos inteligência artificial na escrita e na revisão do texto, nos exemplos de código e na criação da capa. Os exercícios do projeto foram testados em Docker.
+>
+> Esta é uma publicação independente, sem vínculo, autorização, patrocínio ou aprovação da Microsoft ou dos demais titulares das marcas citadas.
+>
+> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.vercel.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.vercel.app/termos).
 
 Lia vende ingressos para a última sessão de um curta. No primeiro guichê, uma cliente reserva a poltrona 3. A impressora para antes de entregar o recibo. No segundo guichê, outra pessoa aponta para a mesma cadeira. A quem Lia deve entregá-la?
 

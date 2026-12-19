@@ -1,0 +1,19 @@
+{
+  "arquitetura-geral.png": "MIT · Kamil Grzybek · docs/Images/Architecture_high_level.png",
+  "c4-codigo-grupo.png": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+  "c4-componentes-dos-modulos.png": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+  "c4-componentes.png": "MIT · Kamil Grzybek · docs/C4/C3_Components.png",
+  "c4-containers-atual.png": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+  "c4-containers.png": "MIT · Kamil Grzybek · docs/C4/C2_Containers.png",
+  "c4-contexto.png": "Adaptação do C4 · Kamil Grzybek · MIT · docs/C4",
+  "cadastro.jpg": "MIT · Kamil Grzybek · docs/Images/User_Registration.jpg",
+  "ci-original.jpg": "MIT · Kamil Grzybek · docs/Images/ci.jpg",
+  "cqrs.jpg": "MIT · Kamil Grzybek · docs/Images/CQRS.jpg",
+  "decorators.jpg": "MIT · Kamil Grzybek · docs/Images/Decorator.jpg",
+  "event-storming-payments-alta-resolucao.jpg": "MIT · Kamil Grzybek · docs/Images/Payments_EventStorming_Design_HighRes.jpg",
+  "event-storming-payments.jpg": "MIT · Kamil Grzybek · docs/Images/Payments_EventStorming_Design.jpg",
+  "organizacao-do-encontro.jpg": "MIT · Kamil Grzybek · docs/Images/Meeting_Organization.jpg",
+  "outbox-gravacao.png": "MIT · Kamil Grzybek · docs/Images/OutboxSave.png",
+  "outbox-inbox.jpg": "MIT · Kamil Grzybek · docs/Images/OutboxInbox.jpg",
+  "proposta-de-grupo.jpg": "MIT · Kamil Grzybek · docs/Images/Meeting_Group_Creation.jpg"
+}

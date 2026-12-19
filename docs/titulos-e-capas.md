@@ -6,7 +6,9 @@ O inventário inclui livros publicados e rascunhos locais, todos com projetos pr
 
 ## O nome da biblioteca
 
-**Margem** fica reservado para a biblioteca. É o espaço da página onde alguém registra uma pergunta, uma correção ou um exemplo próprio. O nome funciona na conversa, como em “li na Margem”, e no desenho do leitor, que marca a seleção na margem dos índices. Também permite acrescentar outras áreas além de C# e .NET. Uma apresentação possível para quem ainda não conhece o site é **Margem · Biblioteca de programação**.
+**Tucanuvem** identifica a biblioteca e assina as edições próprias. É uma palavra só, com apenas a inicial maiúscula e sem acento. O tucano recebe o leitor na paisagem da estante. A nuvem liga essa cena à leitura pela internet. Teste a frase “Li na Tucanuvem”. A assinatura completa é **Tucanuvem · Biblioteca de engenharia**.
+
+Reserve Tucanuvem para a biblioteca. O tucano de Circula continua sendo a capa daquele volume. A [pesquisa de anterioridade](direitos/marca.md) registra o alcance da triagem. Nomes técnicos antigos e registros de entregas são históricos.
 
 ## Como consultar o inventário
 

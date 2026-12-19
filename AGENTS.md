@@ -1,12 +1,14 @@
-# Margem · instruções para agentes do acervo
+# Tucanuvem · instruções para agentes do acervo
+
+**Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Preserve os nomes técnicos dos repositórios, das skills `margem-*`, do armazenamento local e do domínio ativo até uma migração autorizada. Referências a Margem em auditorias e entregas antigas são históricas. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
 
 Você está em **`caranguejo-mg/margem-library`**, repositório privado dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
-**Regra principal** — um push de conteúdo na `main` pode alterar a [biblioteca em produção](https://margem-livros.vercel.app). Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/books](https://github.com/caranguejo-mg/books) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/books/blob/main/AGENTS.md). Não é necessário criar um deploy na Vercel nem obter chaves do R2 para editar livros.
+**Regra principal** — um push de conteúdo na `main` pode alterar a [biblioteca em produção](https://tucanuvem.vercel.app). Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/books](https://github.com/caranguejo-mg/books) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/books/blob/main/AGENTS.md). Não é necessário criar um deploy na Vercel nem obter chaves do R2 para editar livros.
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
-**Para retomar a metodologia da Margem**, consulte o [plano de nove etapas e o histórico](docs/metodologia/plano.md). O andamento desse plano é independente da fila de livros.
+**Para retomar a metodologia da Tucanuvem**, consulte o [plano de nove etapas e o histórico](docs/metodologia/plano.md). O andamento desse plano é independente da fila de livros.
 
 Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](docs/metodologia/memoria.md) e as [skills locais](.agents/skills/). Abra `margem-book/SKILL.md` para a sequência completa. Se a ferramenta não descobrir skills, abra o arquivo diretamente.
 
@@ -20,7 +22,7 @@ Para C# e .NET, consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotn
 
 1. Proponha um título por vez e pergunte ao autor se pode fazê-lo. Aguarde o sim antes de começar. Se o próprio autor já pediu aquele livro, siga com o pedido. A fila editorial ajuda a escolher a próxima proposta.
 2. A aprovação do título autoriza o ciclo completo daquele livro. Escreva primeiro em `draft` local, construa e valide o projeto capítulo por capítulo, prepare capa e anexos e faça a revisão técnica e pedagógica.
-3. Com a revisão e os testes concluídos, publique na Margem e confira o resultado em produção conforme a seção 7. Dispense uma segunda confirmação de publicação. Se o autor pedir para manter o trabalho local, pausar ou aguardar revisão, respeite essa condição até ele liberar a entrega.
+3. Com a revisão e os testes concluídos, publique na Tucanuvem e confira o resultado em produção conforme a seção 7. Dispense uma segunda confirmação de publicação. Se o autor pedir para manter o trabalho local, pausar ou aguardar revisão, respeite essa condição até ele liberar a entrega.
 4. Informe o resultado verificado e pergunte se pode fazer o próximo título. Aguarde a resposta para começar o novo ciclo.
 
 ## Leitura pública
@@ -76,7 +78,7 @@ margem-library/
 
 - Cada subpasta de livro precisa de `book.json` e ao menos uma edição em `pt-br/` ou `en/`. Use UTF-8 e respeite maiúsculas, espaços e acentos. Categorias e idiomas desconhecidos podem ser ignorados silenciosamente. Acrescentar suporte requer primeiro um leitor compatível.
 - **Identidade.** Exemplo válido de `book.json` em uma linha — `{"name":"Filas em Go","edition":"1ª edição","publication":"2026-12-16","project":"Fila","access":"draft"}`. Use a data real em `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. Os três campos formam o identificador da URL. Evite duplicatas após normalizar caixa, acentos e pontuação. Uma nova edição bibliográfica ganha outra pasta. Traduções da mesma edição compartilham os metadados.
-- **Ficha.** O primeiro título `#` do sumário e uma linha como `- **Autora:** Margem` alimentam o cartão. A preferência é pelo sumário em português. Preserve a autoria, o ISBN e as referências existentes. A capa usa `imagens/capa.webp`. Com capas nos dois idiomas, a última processada pelo indexador prevalece.
+- **Ficha.** O primeiro título `#` do sumário e uma linha como `- **Autora:** Tucanuvem` alimentam o cartão. A preferência é pelo sumário em português. Preserve a autoria, o ISBN e as referências existentes. A capa usa `imagens/capa.webp`. Com capas nos dois idiomas, a última processada pelo indexador prevalece.
 - **Catálogo.** O indexador encontra os livros pelas pastas e os ordena automaticamente pelo título exibido, inclusive nos filtros por categoria. Não crie listas manuais para cadastrar livros.
 - **Capítulos.** Em cada idioma, inclusive inglês, use o nome exato `Sumário.md` e pelo menos mais um `.md` diretamente nessa pasta. O sumário vem primeiro, depois aberturas como `00 - Introdução.md`, capítulos citados na ordem dos links e demais Markdown por nome.
 - **Links.** Use nomes normais no disco e destinos relativos codificados no Markdown, como `[Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)`. O rótulo aparece na navegação. O nome do arquivo gera o identificador do capítulo. O título de seção afeta a âncora. Evite colisões com outros capítulos e com `sumario`.
@@ -252,7 +254,7 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 Na raiz do acervo, use uma sessão Bash dedicada. Execute um bloco por vez. Preserve as variáveis e funções entre comandos. **Se algo falhar, interrompa a etapa. Depois do primeiro push, priorize a restauração da seção 8.5 mesmo se uma verificação falhar.**
 
 1. Confirme acesso de escrita à `main` do acervo e leitura do Actions, do bucket privado e dos [deployments do projeto margem](https://vercel.com/amsterdan-vasconcelos-projects-abee6310/margem/deployments). Use `gh`, `wrangler` e `vercel` já autenticados, `jq`, `sha256sum` e Node 26. Combine uma janela sem outros envios.
-2. Abra o [sumário em produção](https://margem-livros.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) com sessão válida. Se o endereço mudou, localize MyMeetings na biblioteca. Confirme título e idioma. Guarde em memória o texto visível do artigo e a lista ordenada dos destinos dos links. Use sempre a mesma região da página. Não cole o livro em logs.
+2. Abra o [sumário em produção](https://tucanuvem.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) com sessão válida. Se o endereço mudou, localize MyMeetings na biblioteca. Confirme título e idioma. Guarde em memória o texto visível do artigo e a lista ordenada dos destinos dos links. Use sempre a mesma região da página. Não cole o livro em logs.
 3. Confira a seção 1. Verifique que `origin` aponta para `caranguejo-mg/margem-library` na leitura e na escrita. Não prossiga com publicação pendente, branch divergente ou outras alterações.
 
 ```sh
@@ -269,7 +271,7 @@ test "$base" = "$(git rev-parse origin/main)"
 gh run list -R "$repo" -w acervo.yml -b main -L 10 --json status,headSha,url
 prova=$(mktemp -d)
 inicio=$(node -p 'Date.now()')
-marca="Teste temporário da Margem MM-$inicio."
+marca="Teste temporário da Tucanuvem MM-$inicio."
 printf '%s\n' "$prova" "$base" "$inicio" "$marca" | tee "$prova/referencia"
 sha256sum "$arquivo" | tee "$prova/original.sha256"
 ```
@@ -282,7 +284,7 @@ Consulte a Vercel pelo domínio. Execute o Wrangler fora do clone para isolar o 
 
 ```sh
 deploy_ativo_margem() {
-  vercel api /v13/deployments/margem-livros.vercel.app --raw |
+  vercel api /v13/deployments/tucanuvem.vercel.app --raw |
     jq -e 'select(.name=="margem" and .target=="production" and .readyState=="READY"
       and .projectId and .id) | {projectId,id,sha:(.meta.margemCommit // .gitSource.sha // .meta.githubCommitSha)}'
 }

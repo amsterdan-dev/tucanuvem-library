@@ -98,7 +98,7 @@ Anote a primeira etapa que você consegue provar e a próxima que ainda precisa 
 
 ![Depois de buscar o pedido pelo ID, procure uma decisão. Se ela existe, siga o aviso até Meetings. Se falta, confira a pauta e a chegada do pedido.](imagens/percurso-25.png)
 
-*Encontros · Margem. A busca vazia não encerra a investigação*
+*Encontros · Tucanuvem. A busca vazia não encerra a investigação*
 
 ## Exercício 2 · Deixe o painel aberto e siga a proposta
 

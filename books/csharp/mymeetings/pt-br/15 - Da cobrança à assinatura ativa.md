@@ -32,7 +32,7 @@ Leia o código nessa ordem. Comece pelo pedido da cobrança. Em seguida veja com
 
 ![A cobrança começa pendente. Após o pagamento, a agenda ainda depende de receber a ativação e conferir o prazo.](imagens/percurso-15.png)
 
-*Encontros · Margem. Três perguntas para abrir o anexo*
+*Encontros · Tucanuvem. Três perguntas para abrir o anexo*
 
 ## 1. Separe a cobrança da confirmação
 

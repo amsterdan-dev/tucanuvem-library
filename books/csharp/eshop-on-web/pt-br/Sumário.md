@@ -1,9 +1,17 @@
 # Carrinho, estoque e pedidos com ASP.NET Core
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
-- **Autora:** Margem
+- **Autora:** Tucanuvem
 - **Idioma** · Português do Brasil
 - **Projeto da coleção** · Balcão (estudo de eShopOnWeb)
+
+> **Como esta edição foi feita.** Tucanuvem é a assinatura editorial. Usamos inteligência artificial na escrita e na revisão do texto, nos exemplos de código e na criação da capa. Os exercícios do projeto foram testados em Docker.
+>
+> Esta é uma publicação independente, sem vínculo, autorização, patrocínio ou aprovação da Microsoft ou dos demais titulares das marcas citadas.
+>
+> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.vercel.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.vercel.app/termos).
+>
+> O estudo parte de eShopOnWeb, da .NET Foundation e colaboradores. Cada pacote inclui `AVISO-MIT.txt`. Preserve esse arquivo ao compartilhar material derivado. A licença do projeto de referência está no fim deste sumário.
 
 Neste livro, vamos construir o **Balcão**, uma loja pela internet. Nela, os clientes vão poder escolher produtos, fazer pedidos e acompanhar as compras.
 

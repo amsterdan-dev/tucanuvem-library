@@ -71,10 +71,11 @@ if __name__ == '__main__':
     print(len(stages['13']), 'arquivos conferidos com a referência.')
     for key in ('06', '10'):
         with tarfile.open(book / 'arquivos' / f'reembolsos-{key}.tar.gz') as tar:
-            assert sorted(tar.getnames()) == sorted(stages[key]), key
+            expected = {**stages[key], 'LICENSE-CODE.txt': (root / 'LICENSE-CODE.txt').read_text()}
+            assert sorted(tar.getnames()) == sorted(expected), key
             for item in tar:
                 assert item.isfile() and item.mode == (0o755 if item.name == 'm' else 0o644)
-                if tar.extractfile(item).read().decode() != stages[key][item.name]:
+                if tar.extractfile(item).read().decode() != expected[item.name]:
                     raise ValueError('Retomada divergente em ' + key + ' / ' + item.name)
     if len(sys.argv) == 2:
         for key, data in stages.items():

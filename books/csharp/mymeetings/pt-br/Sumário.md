@@ -2,9 +2,17 @@
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil
-- **Autora:** Margem
+- **Autora:** Tucanuvem
 - **Projeto da coleção** · Encontros
 - **Projeto de referência** · MyMeetings, de Kamil Grzybek
+
+> **Como esta edição foi feita.** Tucanuvem é a assinatura editorial. Usamos inteligência artificial na escrita e na revisão do texto, nos exemplos de código e na criação da capa. Os exercícios do projeto foram testados em Docker.
+>
+> Esta é uma publicação independente, sem vínculo, autorização, patrocínio ou aprovação da Microsoft ou dos demais titulares das marcas citadas.
+>
+> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.vercel.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.vercel.app/termos).
+>
+> O estudo parte de Modular Monolith with DDD, de Kamil Grzybek. Cada pacote inclui `AVISO-MIT.txt`. Preserve esse arquivo ao compartilhar material derivado. A licença do projeto de referência está no fim deste sumário.
 
 Lia quer reunir, no Recife, pessoas que gostam de conversar sobre arquitetura de software. Ela ainda não conhece ninguém na cidade com esse interesse. Como as pessoas vão descobrir o grupo?
 

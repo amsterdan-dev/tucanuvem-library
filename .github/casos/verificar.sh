@@ -10,7 +10,8 @@ scripts="$steps/scripts"
 mkdir "$scripts"
 cp .github/casos/*.{py,sh} ".github/casos/$book.json" "$scripts/"
 docker run --rm --network none --user "$(id -u):$(id -g)" \
-    -v "$scripts:/scripts:ro" -v "$project/pt-br:/livro/pt-br:ro" -v "$steps:/etapas" \
+    -v "$scripts:/scripts:ro" -v "$project/pt-br:/livro/pt-br:ro" -v "$project/project/LICENSE:/livro/project/LICENSE:ro" \
+    -v "$project/project/LICENSE-CODE.txt:/livro/project/LICENSE-CODE.txt:ro" -v "$steps:/etapas" \
     python:3.13-slim python /scripts/reconstruir.py "$@"
 if [[ ${2:-} == --registrar ]]; then exit 0; fi
 chmod 755 "$steps"

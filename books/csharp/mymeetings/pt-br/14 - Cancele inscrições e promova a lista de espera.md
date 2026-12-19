@@ -50,7 +50,7 @@ Agora mande os dois pedidos de Lia quase juntos. A primeira transação que enco
 
 ![Se Lia ainda ocupa a vaga, Rui entra e Bia passa à primeira posição. Se Lia já saiu, o cancelamento mantém a fila. Os dois caminhos terminam com 204.](imagens/percurso-14.png)
 
-*Encontros · Margem. Anote as pessoas antes de contar as vagas*
+*Encontros · Tucanuvem. Anote as pessoas antes de contar as vagas*
 
 ## 2. Cancele e promova no mesmo commit
 

@@ -1,9 +1,9 @@
 ---
 name: margem-writing
-description: Escrever, aprofundar ou reescrever capítulo, exercício e resposta comentada em português da Margem.
+description: Escrever, aprofundar ou reescrever capítulo, exercício e resposta comentada em português da Tucanuvem.
 ---
 
-# Margem · writing
+# Tucanuvem · writing
 
 Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [didatica.md](../../../docs/didatica.md) e [exemplos.md](../../../docs/metodologia/exemplos.md).
 

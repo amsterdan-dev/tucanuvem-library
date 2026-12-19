@@ -2,7 +2,7 @@
 
 Loja didática baseada no [eShopOnWeb da Microsoft](https://github.com/MicrosoftLearning/eShopOnWeb/tree/4306a451e8e376ab4c11bb68ceb894f55b3947f8). O catálogo de demonstração e as imagens foram adaptados do original, distribuído sob licença MIT.
 
-## Laboratório da Margem com Docker Compose
+## Laboratório da Tucanuvem com Docker Compose
 
 Na pasta deste README, abra um terminal Bash. Isole a prova de backend com um nome único e uma chave temporária. O banco fica em memória, sem portas publicadas. O SDK recebe a origem para leitura e compila uma cópia descartável.
 

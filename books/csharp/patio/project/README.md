@@ -1,6 +1,6 @@
 # Pátio · Minha primeira VPS em produção
 
-Material de acompanhamento do volume da Margem · 1ª edição, 18/12/2026
+Material de acompanhamento do volume da Tucanuvem · 1ª edição, 18/12/2026
 
 Dois módulos de uma oficina de cerâmica. Tarefas organiza o trabalho e Catálogo registra peças. Ambos aceitam um anexo pequeno por registro. As imagens compartilham código, mas cada instância recebe identidade, credenciais, rede e revisão próprias. Os scripts partem desta pasta em Bash. Nenhuma conta real é necessária no ensaio.
 

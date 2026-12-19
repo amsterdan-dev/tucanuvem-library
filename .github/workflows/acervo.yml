@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  READER_REVISION: 818e5e61ade92441000664166a506978948e26e9
+  READER_REVISION: a8b22d20686b347f7e03fc453de1b5076aa806d3
   BIBLIOTECA_DIR: ${{ github.workspace }}/acervo/books
 
 jobs:
@@ -66,6 +66,7 @@ jobs:
         working-directory: acervo
         run: |
           node .github/editorial.mjs
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo python:3.13-slim python -B .github/casos/avisos.py
           docker build -f docs/capas/Dockerfile -t margem-capas:local docs/capas
           docker run --rm --init --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" margem-capas:local conferir
       - working-directory: leitor

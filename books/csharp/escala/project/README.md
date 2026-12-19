@@ -2,7 +2,7 @@
 
 [Sumário](../pt-br/Sum%C3%A1rio.md) · [Didática](../../../../docs/didatica.md) · [Validação](../../../../docs/validacao.md)
 
-**Estado em 18/12/2026.** Os 15 capítulos estão concluídos e o projeto foi construído etapa por etapa usando Docker.  O [livro no leitor](https://margem-livros.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) contém o código necessário para reconstruir o projeto. A pasta de referência permanece no acervo privado.
+**Estado em 18/12/2026.** Os 15 capítulos estão concluídos e o projeto foi construído etapa por etapa usando Docker.  O [livro no leitor](https://tucanuvem.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) contém o código necessário para reconstruir o projeto. A pasta de referência permanece no acervo privado.
 
 ## Como reproduzir o incidente
 
