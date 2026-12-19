@@ -1,5 +1,7 @@
 # 6. Separe escrita e leitura com CQRS
 
+Lia anotou o número que apareceu ao enviar a proposta. Ela quer conferir o que escreveu. Como procurar o pedido certo se outra pessoa escolheu o mesmo nome?
+
 ## Mapa do capítulo
 
 - Distinguir a intenção de propor um grupo da consulta que alimenta a lista.
@@ -257,6 +259,14 @@ public sealed class MeetingsAutofacModule : Module
 
 O registro serve as duas interfaces a partir de **uma única instância** do armazenamento. Com isso, um GET em outra requisição consegue ler o registro de um POST anterior. Os handlers e a fachada continuam com o escopo da requisição explicado no capítulo 4. Quando a API reiniciar, o dicionário em memória começará vazio.
 
+## Siga um número por três leituras
+
+Copie o `id` devolvido pela escrita. Chame-o de P. Na primeira consulta, procure a linha de P e confira também o nome. Na segunda, consulte sem escrever nada. Uma leitura que criasse uma proposta produziria uma linha a mais. Agora recrie só a API e procure P pela terceira vez.
+
+É tentador atribuir a perda à separação entre o código que recebe o pedido e o que responde à consulta. Faça o experimento mental inverso. Se um único método gravasse e lesse a mesma lista em memória, o que sobraria depois que o processo terminasse? A mesma lista vazia.
+
+Guarde o resultado. No capítulo 8 vamos enviar um novo pedido e repetir a terceira leitura com dados persistentes. O ID de hoje serve de comparação. Uma proposta que se perdeu na memória não surgirá no banco novo.
+
 ## 4. Traduza HTTP em comando e consulta
 
 Crie `src/MyMeetings.Api/Modules/Meetings/ProposeMeetingGroupRequest.cs`.
@@ -322,18 +332,17 @@ COPY src/Modules/Meetings/MyMeetings.Meetings.Domain/MyMeetings.Meetings.Domain.
 
 ### Exercício 1 · Compare um recibo de escrita com a lista de leitura
 
-Use Bash e Python 3 na raiz de `mymeetings-livro`. Para repetir o roteiro com uma coleção inicialmente vazia, o comando recria só o serviço da API depois do build. O PostgreSQL e o volume continuam disponíveis.
+Use Bash e Docker na raiz de `mymeetings-livro`. Para repetir o roteiro com uma coleção inicialmente vazia, o comando recria só o serviço da API depois do build. O PostgreSQL e o volume continuam disponíveis.
 
 ```bash
-export BASE_URL="http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}"
-
 docker compose up -d --build
 docker compose up -d --no-deps --force-recreate api
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+export BASE_URL="http://$(docker compose port api 8080)"
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 
-python3 - <<'PY'
+docker run --rm -i --network host -e BASE_URL python:3.13-slim python - <<'PY'
 import json
 import os
 from urllib.error import HTTPError
@@ -404,16 +413,17 @@ O recibo do POST traz um ID. O GET mostra onde encontrá-lo e o estado `InVerifi
 
 ### Exercício 2 · Descubra o que a memória preserva
 
-Continue no mesmo terminal. O bloco reinicia a API e espera que ela volte a responder ao health check.
+Continue no mesmo terminal. Ao reiniciar, uma porta escolhida pelo Docker pode mudar. Consulte o endereço publicado outra vez. Assim você distingue uma lista vazia de uma pergunta enviada à porta antiga.
 
 ```bash
 docker compose restart api
+export BASE_URL="http://$(docker compose port api 8080)"
 
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 
-LISTA="$(curl -fsS "$BASE_URL/api/meetings/meetingGroupProposals")"
+LISTA="$(./m curl -fsS "$BASE_URL/api/meetings/meetingGroupProposals")"
 test "$LISTA" = '[]'
 printf '%s\n' "$LISTA"
 ```

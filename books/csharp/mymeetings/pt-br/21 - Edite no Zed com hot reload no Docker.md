@@ -1,5 +1,7 @@
 # 21. Edite no Zed com hot reload no Docker
 
+Você salvou uma frase nova e a página mudou. Depois mudou o endereço de uma rota e o antigo continuou respondendo. O que precisa acontecer entre salvar um arquivo e o programa passar a usá-lo?
+
 ## Mapa do capítulo
 
 - Sobrepor um Compose de desenvolvimento ao ambiente da API e do frontend.
@@ -49,21 +51,23 @@ A regra da API sincroniza o código C# e os projetos referenciados. O `dotnet wa
 
 Arquivos `bin/` e `obj/` ficam fora da sincronização. Uma mudança em `.csproj` passa pela regra de reconstrução, que restaura as dependências no build. Mudanças no banco continuam sendo migrations explícitas. Rodar de novo o migrador é o passo que aplica um script novo. Isso permite saber quando o código mudou e quando o schema mudou.
 
-## Exercício 1 · Abra o ambiente no Zed
+## O arquivo chegou. A mudança entrou em vigor?
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 20. Baixe o [anexo incremental do capítulo 21](arquivos/mymeetings-capitulo-21-hot-reload.tar.gz) ao lado de `MyMeetings.slnx`. Abra a pasta no Zed. Para esta etapa, use Bash, Docker com Compose Watch, `tar` e, para o último exercício, Python 3. O Make é um atalho. Os builds e os processos de desenvolvimento usam .NET e Node dentro do Docker.
+Separe três perguntas. O arquivo novo chegou ao contêiner? O processo aplicou a alteração? A aba aberta usou o resultado? Um “sim” para a primeira ainda deixa duas perguntas em aberto.
+
+No exercício do controller, mantenha o Watch em um terminal. Em outro, na mesma pasta e com as mesmas variáveis, rode `docker compose -f compose.yaml -f compose.web.yaml -f compose.dev.yaml exec -T api grep X-MyMeetings-Watch /src/src/MyMeetings.Api/Modules/UserAccess/SessionsController.cs` depois de salvar. Compare a linha encontrada com o cabeçalho da resposta. O arquivo prova a sincronização. O cabeçalho prova que a nova chamada executou o método alterado.
+
+Agora pense num registro de rota feito na partida. Mudar o arquivo que contém esse registro pode exigir executar a partida de novo. Em uma cópia, compare a rota antiga e a nova antes e depois de `docker compose -f compose.yaml -f compose.web.yaml -f compose.dev.yaml restart api`. Se a ferramenta já tiver reiniciado o processo, confira o log. O mesmo ID de contêiner não garante que o processo interno seja o mesmo.
+
+## Exercício 1 · Abra o ambiente no seu editor
+
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 20. Baixe o [anexo incremental do capítulo 21](arquivos/mymeetings-capitulo-21-hot-reload.tar.gz) ao lado de `MyMeetings.slnx`. Abra a pasta no editor de sua escolha. O Zed é opcional. Use Bash e Docker com Compose Watch. Os builds e os processos de desenvolvimento usam .NET e Node dentro do Docker.
 
 ```bash
-tar -tzf mymeetings-capitulo-21-hot-reload.tar.gz
-tar -xzf mymeetings-capitulo-21-hot-reload.tar.gz
+./m tar -tzf mymeetings-capitulo-21-hot-reload.tar.gz
+./m tar -xzf mymeetings-capitulo-21-hot-reload.tar.gz
 
 docker compose -f compose.yaml -f compose.web.yaml -f compose.dev.yaml config --quiet
-make dev
-```
-
-Sem Make, use o comando que o alvo executa.
-
-```bash
 docker compose -f compose.yaml -f compose.web.yaml -f compose.dev.yaml up --build --watch
 ```
 
@@ -84,19 +88,27 @@ public ActionResult<CsrfTokenResponse> Csrf()
 ```
 
 ```bash
-curl -fsS -D - -o /dev/null \
+./m curl -fsS -D - -o /dev/null \
   "http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}/api/userAccess/csrf" |
   grep -i '^X-MyMeetings-Watch:'
 ```
 
-Espere `X-MyMeetings-Watch: api-recarregada`. Volte os dois trechos aos valores do capítulo e confirme que o título e o header de teste também voltaram ao estado inicial. Encerre o processo do Watch com **Ctrl+C**. Se precisar remover a rede e os containers dessa sessão, execute `make dev-down`.
+Espere `X-MyMeetings-Watch: api-recarregada`. Volte os dois trechos aos valores do capítulo e confirme que o título e o header de teste também voltaram ao estado inicial. Encerre o processo do Watch com **Ctrl+C**. Se precisar remover a rede e os containers dessa sessão, execute `docker compose -f compose.yaml -f compose.web.yaml -f compose.dev.yaml down`.
 
 ## Exercício 3 · Verifique as duas atualizações automaticamente
 
 O roteiro cria uma cópia descartável dos arquivos e sobe os mesmos três arquivos Compose com portas temporárias. Primeiro altera o controller e confirma o novo header, a mensagem de Hot Reload no .NET e o mesmo container. Depois altera o título enquanto o Chromium está aberto. Uma marca no próprio documento prova que a atualização chegou à mesma aba sem carregar um documento novo. Ao final, o roteiro restaura os arquivos de teste e encerra apenas o projeto descartável.
 
 ```bash
-python3 scripts/check-dev-reload.py
+bash scripts/check-dev-reload.sh
+```
+
+Na próxima sessão, `./m dev` abre o ambiente e `./m watch` repete a verificação em uma cópia. Insira no `case` de `m`, antes de `*)`.
+
+```bash
+# Encontros · comando
+  dev) docker compose -f compose.yaml -f compose.web.yaml -f compose.dev.yaml up --build --watch ;;
+  watch) bash scripts/check-dev-reload.sh ;;
 ```
 
 No [próximo capítulo](22%20-%20Teste%20as%20fronteiras%20com%20PostgreSQL%20em%20Release.md), vamos preparar os testes de arquitetura e integração do MyMeetings, verificar as dependências entre módulos e reproduzir os fluxos de escrita com PostgreSQL em Release.

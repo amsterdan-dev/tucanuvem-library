@@ -1,5 +1,7 @@
 # 8. Leve a proposta de Meetings até Administration
 
+A moderação guardou o aviso sobre a proposta de Lia. Antes de chegar a confirmação de recebimento, o programa parou. Se a equipe que enviou o aviso tentar de novo, Lia terá duas avaliações?
+
 ## Mapa do capítulo
 
 - Trocar o armazenamento em memória por PostgreSQL 18 e aplicar a migration com DbUp.
@@ -22,7 +24,8 @@ Imagine gravar a proposta e, logo depois, chamar o destinatário. Se a API parar
 Continue na pasta `mymeetings-livro` do capítulo 7. Para o ensaio inteiro, use um projeto Compose novo. O volume fica separado dos ambientes dos exercícios anteriores. A API recebe uma porta local escolhida pelo Docker. Guarde as variáveis no terminal Bash.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap08-ensaio-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap08-ensaio-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export MYMEETINGS_HTTP_PORT=0
 
 docker compose up -d --build
@@ -38,11 +41,13 @@ test "${ANTES%%|*}" = '001_create_module_schemas.sql'
 printf '%s\n' "$ANTES"
 ```
 
+Antes de abrir a solução, escreva no papel as duas operações que precisam terminar juntas. Desenhe uma chave ao redor delas. Deixe de fora o que pode acontecer mesmo que a equipe de moderação esteja indisponível. Guarde a resposta até a seção 2.
+
 Baixe o [anexo incremental do capítulo 8](arquivos/mymeetings-capitulo-08-postgresql.tar.gz) e salve ao lado de `MyMeetings.slnx`. Ele contém os arquivos completos desta etapa. Liste o conteúdo antes de extrair sobre a solução existente. Depois, repita o build para publicar o migrador com a migration `002`.
 
 ```bash
-tar -tzf mymeetings-capitulo-08-postgresql.tar.gz
-tar -xzf mymeetings-capitulo-08-postgresql.tar.gz
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 tar -tzf mymeetings-capitulo-08-postgresql.tar.gz
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 tar -xzf mymeetings-capitulo-08-postgresql.tar.gz
 
 docker compose up -d --build
 
@@ -65,6 +70,18 @@ O histórico deve mostrar a linha original de `001` e uma linha nova de `002`. O
 | `ProposalDeliveryWorker.cs` | Usa um `BackgroundService` do host para entregar e processar neste laboratório. |
 
 `Administration.Infrastructure` recebe o contrato de `Meetings.IntegrationEvents`. O código de Administration trabalha com suas próprias tabelas. A aplicação usa um único PostgreSQL, com os schemas que já criamos. As chaves estrangeiras da migration valem dentro de cada schema. O identificador que cruza os módulos via contrato liga as duas histórias.
+
+## A menor gravação que permite tentar de novo
+
+Compare seu rascunho com `PostgresProposalUnitOfWork`. Chame a proposta de P e o aviso de M. Se gravar só P e a máquina parar, ninguém sabe que ainda precisa avisar a moderação. Se gravar só M, alguém poderá tentar avaliar um pedido que nunca existiu. A transação local precisa conservar o par ou desfazer as duas escritas. A conversa com o destinatário fica para depois.
+
+Na segunda tentativa, envie **o mesmo M**. O identificador P conta a história do pedido. M distingue esta comunicação de outras que também falarão de P. Procure M na entrada e compare `received_at` antes e depois da repetição. Uma contagem de um recibo também seria compatível com apagar a linha e inserir outra. Preservar o primeiro instante ajuda a detectar esse engano.
+
+A saída pode continuar pendente enquanto a entrada já existe. Falta a confirmação no remetente. Mesmo a entrada confirmada ainda precisa ser processada para abrir a avaliação. No ensaio, confira separadamente recebimento, processamento e presença de P na pauta. Por fim, recrie a API. Desta vez P continua disponível porque a gravação sobreviveu ao processo.
+
+![A proposta e o aviso são gravados juntos. Se o aviso chegar de novo, o recibo anterior é preservado. O envio pode então ser confirmado.](imagens/percurso-08.png)
+
+*Encontros · Margem. A menor gravação que permite tentar de novo*
 
 ## 2. Confirme a proposta e a outbox juntas
 
@@ -110,10 +127,18 @@ O processamento da inbox ainda tem um passo próprio. `ProcessNextAsync` abre um
 
 ### Exercício 1 · Interrompa entre a entrega e a confirmação
 
-No mesmo terminal do ensaio, execute o roteiro do anexo com Python 3. Use o projeto Compose descartável criado na seção 1. O script introduz temporariamente uma restrição que faz o segundo INSERT falhar. Ele remove essa restrição, cria outra proposta e recria apenas a API para simular a interrupção e a retomada.
+### Quem controla o ensaio
+
+O programa que faz os pedidos HTTP também precisa recriar a API entre duas medições. Se instalássemos o cliente Docker dentro dele e lhe déssemos acesso ao serviço Docker da sua máquina, um exercício de HTTP passaria a controlar a máquina inteira. Por isso dividimos o trabalho.
+
+Abra `scripts/lab.sh`. O Bash identifica a rede pelo banco, que fica de pé enquanto a API reinicia. A imagem definida por `scripts/Dockerfile.lab` leva Python, `psql` e OpenSSL para essa rede. Lá dentro, `api:8080` continua sendo o endereço do serviço mesmo depois de trocar o contêiner. No seu terminal, a mesma API é alcançada pela porta publicada.
+
+`scripts/lab.py` pede ações curtas pelo canal de saída. O `case` do Bash aceita operações conhecidas, como consultar o log ou recriar a API. O Bash devolve o código de saída e os tamanhos em bytes do resultado e do diagnóstico. Assim um log de várias linhas continua sendo uma única resposta. Quando um pagamento for recusado, o cliente poderá conferir o motivo sem perder a comunicação. Você pode acompanhar a regra de negócio em `check-proposal-delivery.py` sem instalar ferramentas nem passar o socket do Docker ao cliente. Use somente o banco descartável do exercício.
+
+No mesmo terminal do ensaio, execute o roteiro do anexo com Python dentro do Docker. Use o projeto Compose descartável criado na seção 1. O script introduz temporariamente uma restrição que faz o segundo INSERT falhar. Ele remove essa restrição, cria outra proposta e recria apenas a API para simular a interrupção e a retomada.
 
 ```bash
-python3 scripts/check-proposal-delivery.py
+bash scripts/lab.sh scripts/check-proposal-delivery.py
 ```
 
 Veja as seis contagens que o roteiro imprime.
@@ -170,3 +195,11 @@ docker run --rm \
 O DbUp conserva as duas linhas do histórico. Os dez testes de domínio e os três de infraestrutura do capítulo 7 continuam passando. Estes últimos exercitam o lote em memória. As garantias de persistência, rollback e retomada do PostgreSQL são verificadas no primeiro exercício.
 
 Ao terminar, use `docker compose down` no terminal do ensaio. Guarde os arquivos da solução para [implementar a aprovação em Administration](09%20-%20Autorize%20e%20aplique%20a%20aprova%C3%A7%C3%A3o.md).
+
+Antes de passar ao próximo capítulo, complete o atalho que usaremos para abrir os pacotes. Para repetir a inspeção, use `./m tar -tzf arquivo.tar.gz`. Para extrair, troque `-t` por `-x`. O roteiro `bash scripts/lab.sh scripts/check-proposal-delivery.py` pode ser repetido em um novo ensaio com `./m lab scripts/check-proposal-delivery.py`. Insira no `case` de `m`, antes de `*)`.
+
+```bash
+# Encontros · comando
+  tar) "${work[@]}" --network none "$sdk" tar "$@" ;;
+  lab) bash scripts/lab.sh "$@" ;;
+```

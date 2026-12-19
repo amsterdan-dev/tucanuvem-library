@@ -1,5 +1,7 @@
 # 2. Modele a proposta com Event Storming
 
+Rui e Lia enviaram propostas chamadas “Arquitetura no Recife”. Só uma chegou à moderação. A equipe recebeu uma pergunta simples. De quem é a proposta que está na fila?
+
 ## Mapa do capítulo
 
 - Reconstruir a linha do tempo da proposta a partir dos fatos do negócio.
@@ -25,6 +27,14 @@ Event Storming é uma conversa de modelagem em torno de uma linha do tempo. Imag
 Leia os cartões laranja no passado. A proposta foi registrada em Meetings. A avaliação foi solicitada em Administration. A proposta foi aprovada ou rejeitada ali. No caminho da aprovação, Meetings aplicou a decisão quando recebeu a notícia. A criação do grupo vem a seguir no código de referência. É um passo próprio, que acrescentamos à nossa linha do tempo para poder verificar a aparição no catálogo. [Criação do grupo no projeto original](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Application/MeetingGroups/CreateNewMeetingGroup)
 
 Agora volte aos cartões azuis. Cada um contém uma ação que alguém ou alguma parte do sistema quer executar. **Propor grupo** é um comando. **Proposta registrada** é um evento. Se o comando for recusado, o fato correspondente deixa de existir nessa tentativa. No desenho, os cartões amarelos apontam para o objeto que carrega regras da proposta. Vamos estudar como ele vira um agregado quando começarmos a implementá-lo.
+
+## Dois nomes iguais no mesmo quadro
+
+Escreva três cartões em ordem. “Lia fez o pedido 31”, “Rui fez o pedido 32” e “a moderação recebeu o pedido 32”. Vire os dois primeiros, deixando apenas o nome do grupo à vista. Você ainda consegue ligar a entrega à pessoa certa?
+
+Devolva a cada cartão o número do pedido. Esse número representa o identificador da proposta. Agora você consegue reconstituir duas histórias. Rui tem um recebimento pela moderação. Para Lia, só sabemos que o pedido foi registrado. A falta do terceiro cartão de Lia ainda não permite dizer se houve atraso ou perda.
+
+No quadro original existe um caminho para rejeitar. Deixe-o desenhado como uma possibilidade de negócio. Nesta sequência vamos implementar a aprovação. Para afirmar que a rejeição também funciona, seria preciso encontrar uma entrada para a decisão e provar o efeito dela no pedido de Lia. O desenho sozinho não faz isso.
 
 ## 2. Encontre quem pede a ação e quem decide
 
@@ -79,7 +89,7 @@ Execute os comandos na pasta `mymeetings-livro`, usando os arquivos do capítulo
 export BASE_URL="http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}"
 
 docker compose up -d --build
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 

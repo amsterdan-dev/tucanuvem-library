@@ -1,5 +1,7 @@
 # 9. Autorize e aplique a aprovação
 
+Lia pediu a Rui que verificasse a proposta. Rui é membro do site. Bia e Caio trabalham na moderação e clicam em aprovar quase ao mesmo tempo. Os três tentaram a mesma ação. O que muda para cada pessoa?
+
 ## Mapa do capítulo
 
 - Distinguir autenticação, permissão para moderar e a regra de decisão única.
@@ -22,10 +24,11 @@ Kamil Grzybek verifica permissões de ação na entrada HTTP. Seguimos a mesma i
 
 ## 1. Aplique a migration sobre a solução do capítulo 8
 
-Continue na pasta `mymeetings-livro`. Em Bash, inicie outro projeto Compose para o ensaio. Isso cria um volume dedicado à autorização e às falhas que vamos provocar. Os comandos usam Docker Compose V2, `tar`, `openssl` e Python 3.
+Continue na pasta `mymeetings-livro`. Em Bash, inicie outro projeto Compose para o ensaio. Isso cria um volume dedicado à autorização e às falhas que vamos provocar. Os comandos usam Docker com Compose.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap09-ensaio-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap09-ensaio-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 
@@ -45,8 +48,8 @@ printf '%s\n' "$ANTES"
 Baixe o [anexo incremental do capítulo 9](arquivos/mymeetings-capitulo-09-postgresql.tar.gz). Salve-o ao lado de `MyMeetings.slnx` e extraia na mesma pasta.
 
 ```bash
-tar -tzf mymeetings-capitulo-09-postgresql.tar.gz
-tar -xzf mymeetings-capitulo-09-postgresql.tar.gz
+./m tar -tzf mymeetings-capitulo-09-postgresql.tar.gz
+./m tar -xzf mymeetings-capitulo-09-postgresql.tar.gz
 
 docker compose up -d --build
 
@@ -69,7 +72,15 @@ services.AddAuthorizationBuilder().AddPolicy(Policy, policy =>
 
 O atributo `[Authorize(Policy = ApprovalAuthorization.Policy)]` aplica a regra aos dois endpoints do controller. Sem uma credencial válida, a API responde `401`. Um membro autenticado sem a permissão recebe `403`. Ao passar pela política, o controller usa o ID da identidade para preencher `decided_by`. O cliente envia apenas o ID da proposta na rota `PATCH /api/administration/meetingGroupProposals/{proposalId}/accept`.
 
-O arquivo `compose.approval-test.yaml` monta somente a chave pública. O roteiro gera os tokens na máquina local, onde fica a chave privada. A pasta `.lab-auth` fica fora do Git e do build do Docker. Quando a aplicação sobe apenas com `compose.yaml`, o mesmo token de laboratório recebe `401`, pois a API não tem a chave para verificar a assinatura. O laboratório testa a autorização sem antecipar a implementação de login.
+O arquivo `compose.approval-test.yaml` monta somente a chave pública. O roteiro gera os tokens em um contêiner do laboratório com acesso à chave privada. A pasta `.lab-auth` fica fora do Git e do build do Docker. Quando a aplicação sobe apenas com `compose.yaml`, o mesmo token de laboratório recebe `401`, pois a API não tem a chave para verificar a assinatura. O laboratório testa a autorização sem antecipar a implementação de login.
+
+## Quem pode decidir e quem decidiu primeiro
+
+Desenhe três linhas com o mesmo número de proposta. Dê uma identidade válida a cada pessoa. Na de Rui, pare antes da consulta que muda o estado. Falta a permissão e a resposta é `403`.
+
+Nas outras duas linhas marque a entrada na operação de decisão. Se Bia vencer, espere `204` para ela. Caio tinha autorização, mas quando chega sua vez a proposta já foi decidida. Ele recebe `409`. Trocar Bia por Caio não muda a regra. A evidência precisa conter uma decisão e o autor vencedor.
+
+Agora retire os cliques da história e repita só a entrega do aviso vencedor. O programa deve reconhecer o recibo e continuar. Se você esperou outro `409`, volte à pergunta feita por cada operação. Uma tenta mudar uma proposta já decidida. A outra só precisa garantir que a notícia chegou.
 
 ## 3. Faça a decisão vencer uma única vez
 
@@ -104,16 +115,21 @@ Na raiz da solução, prepare o par de chaves do ensaio. A API continua usando a
 
 ```bash
 (
+  set -e
   umask 077
   mkdir -p .lab-auth
+  docker run --rm -i --network none --user "$(id -u):$(id -g)" -v "$PWD/.lab-auth:/work/.lab-auth" -w /work \
+    mcr.microsoft.com/dotnet/sdk:10.0.405 bash -se <<'KEYS'
+  umask 077
   if [ ! -f .lab-auth/private.pem ]; then
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .lab-auth/private.pem
   fi
   openssl pkey -in .lab-auth/private.pem -pubout -out .lab-auth/public.pem
   chmod 0644 .lab-auth/public.pem
-)
+KEYS
+) || exit 1
 export COMPOSE_FILE=compose.yaml:compose.approval-test.yaml
-python3 scripts/check-approval-release.py
+./m lab scripts/check-approval-release.py
 ```
 
 | Cenário | Resultado observado |

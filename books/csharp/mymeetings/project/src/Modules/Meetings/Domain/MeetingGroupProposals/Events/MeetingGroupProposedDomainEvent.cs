@@ -12,7 +12,10 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.MeetingGroupProposals.E
             MemberId proposalUserId,
             DateTime proposalDate,
             string locationCity,
-            string locationCountryCode)
+            string locationCountryCode,
+            Guid? id = null,
+            DateTime? occurredOn = null)
+            : base(id, occurredOn)
         {
             this.MeetingGroupProposalId = meetingGroupProposalId;
             this.Name = name;

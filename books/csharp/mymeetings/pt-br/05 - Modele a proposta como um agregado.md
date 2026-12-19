@@ -1,5 +1,7 @@
 # 5. Modele a proposta como um agregado
 
+Lia propõe um grupo de leitura e outro de palestras. Os dois se reúnem no Recife. A moderação aprova o primeiro. O segundo ficou aprovado também?
+
 ## Mapa do capítulo
 
 - Identificar a proposta e distinguir seu ID do ID do membro que a enviou.
@@ -257,6 +259,14 @@ O construtor privado concentra a inicialização. Quem chama `ProposeNew` inform
 
 A permissão para moderar será verificada antes da decisão em Administration. A regra em `Accept` protege a proposta em Meetings ao aplicar a decisão recebida. Quando a mensagem chegar novamente, a infraestrutura de entrega deverá reconhecer sua identidade e evitar executá-la pela segunda vez. Este capítulo testa duas chamadas ao mesmo objeto em memória. A deduplicação da inbox e a concorrência entre transações serão verificadas quando tivermos persistência e entrega de eventos.
 
+## A cidade se repete. O pedido, não
+
+Monte duas propostas com números diferentes e dê às duas a localização Recife, BR. Se você trocar uma dessas localizações por outra com os mesmos valores, que informação de negócio muda? Nenhuma. Agora troque o identificador da proposta que recebe a aprovação. Você acabou de mudar o grupo que poderá nascer.
+
+Escreva no teste três expectativas. As localizações são equivalentes. A primeira proposta está aceita. A segunda continua em análise. Tente aceitar a primeira outra vez e compare seu estado antes e depois da recusa. É assim que uma regra protegida pelo próprio objeto se torna observável.
+
+A página ainda pode devolver `[]`. Até aqui a regra vive nos objetos criados pelo teste. A entrada HTTP que devolvia a lista vazia ainda precisa ser ligada a um lugar onde as propostas fiquem guardadas.
+
 ## 5. Escreva os testes de domínio
 
 Crie `tests/MyMeetings.Meetings.Domain.Tests/MeetingGroupProposalTests.cs`.
@@ -402,11 +412,11 @@ Execute na mesma pasta. O Compose publica a API em Release e prepara o PostgreSQ
 export BASE_URL="http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}"
 
 docker compose up -d --build
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 
-PROPOSTAS="$(curl -fsS "$BASE_URL/api/meetings/meetingGroupProposals")"
+PROPOSTAS="$(./m curl -fsS "$BASE_URL/api/meetings/meetingGroupProposals")"
 test "$PROPOSTAS" = '[]'
 printf '%s\n' "$PRONTA" "$PROPOSTAS"
 ```

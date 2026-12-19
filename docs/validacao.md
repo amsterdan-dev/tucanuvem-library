@@ -30,7 +30,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Expedição, Arquivo, Tarifa, Cotador, Oficina e Reembolsos | `scripts/validar.sh` no ambiente do próprio projeto, etapas e verificações específicas. Os testes vermelhos de TDD têm resultado previsto. |
 | Avisos, Vitrine e Ingressos | Banco ou broker do ensaio, cache quando aplicável, perfil de leitura do Ingressos, reconstrução e casos de falha. |
 | Balcão | [Montagem do aluno e retomadas](metodologia/balcao.md#correção-local), cliente gerado a partir da API de cada etapa, exercício de tipos, regra do prazo e comparação com os três pacotes. |
-| MyMeetings | Montagem independente com trechos selecionados e anexos, compilação e testes de backend. Consulte a [auditoria](auditoria-estudos.md) para interpretar os limites. |
+| MyMeetings | Montagem de 26 etapas, retomadas após 7, 14 e 20, testes em Release e PostgreSQL, cliente, contrato e Chromium da edição. Consulte a [revisão do Encontros](metodologia/encontros.md#correção-local) para separar essas provas das da referência. |
 
 Nos dois estudos de caso, confira também a solução de referência. Entre em `books/csharp/eshop-on-web/project` ou `books/csharp/mymeetings/project`. O README apresenta os comandos completos de Docker e depois `./m test`, `./m web`, `./m dotnet --version` e `./m shell`. A CI preserva as provas de referência em executores hospedados, com ferramentas instaladas pelos jobs. Elas complementam a reconstrução do livro.
 
@@ -63,6 +63,17 @@ O [workflow](../.github/workflows/acervo.yml) chama o [seletor](../.github/selec
 No Balcão, use `bash .github/validar-livro.sh eshop-on-web`. O verificador copia os scripts e o registro para a pasta temporária antes de montar os containers, para que uma edição durante a execução não altere o programa em andamento. O [reconstrutor](../.github/casos/reconstruir.py) lê os blocos de arquivos e monta `m` inserindo os ramos antes do caso desconhecido. Mantenha os comentários `# Balcão · comando` e `# Balcão · exercício` que distinguem os acréscimos dos blocos posicionais. Nenhum comando livre do Markdown é avaliado como script de terminal. O exercício de tipos é temporário no 6 e o do relógio no 17.
 
 A API exporta o contrato antes de passar à próxima versão. A [prova da vitrine](../.github/casos/vitrine.sh) usa o lockfile npm do primeiro pacote de retomada, gera cada cliente e confere a compilação. A [comparação dos pacotes](../.github/casos/retomadas.py) verifica também os caminhos e o conteúdo das migrations. Se uma aula mudar, reconstrua as retomadas alcançadas por ela a partir do conteúdo do livro e dos arquivos gerados na etapa. Não empacote o projeto de referência. Faça os ensaios de retomada do sumário em pastas e volumes separados antes de aceitar novos hashes.
+
+No Encontros, rode `bash .github/validar-livro.sh mymeetings`. Os blocos com `# Encontros ·` identificam o atalho, o gerador, os novos casos do atalho e os exemplos de terminal. O reconstrutor lê os dois arquivos de exclusão separadamente. Não execute em lote o texto de um capítulo. A prova compara conteúdo, modo e inventário de cada retomada com o estado acumulado até aquele capítulo. O SDK verifica a montagem do backend. O PostgreSQL recebe os testes no 22 e novamente no 26. O [cliente do Encontros](../.github/casos/encontros.sh) passa por geração e comparação, build e tipos quando a interface ou o contrato muda. A prova da interface usa `bash scripts/test-web.sh` do anexo revisado em outra cópia. O validador compara o gerador de valores locais do capítulo 1 com o da referência, descontando a linha de identificação. Carrega a cópia da referência. Assim, o atalho `m` e o código Bash dos blocos de texto ficam fora da execução no host. Se mudar o gerador, confira os dois arquivos. A presença de um pacote não comprova o funcionamento dos exercícios de operação.
+
+Para atualizar retomadas após revisar o código de cada anexo, trabalhe em uma cópia descartável do acervo. O comando a seguir substitui **somente na cópia** os três arquivos de retomada que já estiverem na pasta montada. Confira a lista de arquivos e o diff antes de trazer os três pacotes de volta. A montagem regular usa a pasta em modo somente leitura e falha se os arquivos estiverem diferentes.
+
+```bash
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v "$PWD/.github/casos:/scripts:ro" -v "$PWD/books/csharp/mymeetings/pt-br:/livro/pt-br" \
+  --tmpfs /etapas:mode=1777 python:3.13-slim \
+  python /scripts/reconstruir.py mymeetings --montar --registrar > /dev/null
+```
 
 Os registros JSON em [casos](../.github/casos/) guardam SHA-256 dos blocos de cada capítulo e dos pacotes. Uma mudança de prosa já aciona a prova. Uma mudança em bloco ou pacote também exige revisão do registro. O [reconstrutor](../.github/casos/reconstruir.py) usa índices explícitos para os arquivos iniciais e lê os anexos como dados. Não interpreta comandos Bash extraídos do texto. Cada etapa aplica apenas o delta, preservando arquivos gerados, inclusive migrations. A [compilação](../.github/casos/compilar.sh) usa comandos revisados em contêiner separado.
 

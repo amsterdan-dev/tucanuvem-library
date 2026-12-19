@@ -6,6 +6,8 @@ local e HSTS. A API, o frontend e o PostgreSQL se comunicam por redes
 privadas. O [Mailpit](http://127.0.0.1:8060) recebe os e-mails de teste.
 As portas publicadas ficam na interface de loopback.
 
+O script gera a senha e a chave de criptografia em processos Node no Docker. Confira os dois arquivos de estado sem revelar seu conteúdo. Se a geração falhar, repita o comando. Uma chave válida já instalada fica intacta. Um arquivo vazio exige recuperar a chave original ou, em instalação nova e sem dados, afastar o arquivo vazio. O cliente de prova usa a rede do gateway e verifica a CA e o nome do servidor. Para verificar também a publicação da porta na sua máquina, abra o endereço no navegador.
+
 ## Publicar e voltar à versão anterior
 
 Em cada versão, use uma tag nova para o conjunto formado pela API, pelo
@@ -20,7 +22,7 @@ antiforgery. Para abrir o site no navegador, confie na CA
 ./scripts/staging.sh seed
 ```
 
-Rode o seed uma vez por banco de teste. As contas de demonstração estão
+Para repetir esses comandos, use `./m staging` seguido da mesma operação e argumentos. Rode o seed uma vez por banco de teste. As contas de demonstração estão
 documentadas no [script de seed](../src/Database/CompanyName.MyMeetings.Database/Scripts/SeedDatabase.sql).
 A configuração de staging usa cookies Secure e mantém as chaves de sessão
 em volume. O backend só recebe tráfego da rede privada e usa a configuração

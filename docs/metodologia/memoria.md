@@ -29,7 +29,9 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 19/12/2026 · **Encontros auditado localmente.** O [parecer](encontros.md) separa referência e edição. Na referência, simular a perda da confirmação de uma aprovação já recebida bloqueou a próxima entrega. A versão do estudante completou as duas, mas os sete testes PostgreSQL aceitaram a remoção da proteção contra repetição. O parecer guarda a [contraprova](encontros.md#uma-solução-incorreta-que-ainda-passava), a revisão dos 26 capítulos e três amostras. Nenhuma correção foi aplicada ao projeto ou ao livro nessa rodada.
 
-**Próxima ação recomendada.** Na correção de Encontros, começar pela [reentrega na referência](encontros.md#uma-aprovação-antiga-impede-a-próxima). Usar uma cópia isolada. Reservar a revisão das aulas para depois da referência. A autorização de publicação desta rodada abrangeu o Balcão. Manter Encontros local.
+19/12/2026 · **Encontros em revisão local.** A [correção e as provas](encontros.md#correção-local) partem da auditoria `51d1576`. A referência e as aulas usam bancos diferentes. Para testar uma reentrega, mantenha o ID original e o primeiro recibo, confira o resultado da próxima operação e tente também uma colisão de dados. Não confunda uma decisão repetida com a entrega repetida da decisão.
+
+**Próxima ação recomendada.** Fazer a leitura-piloto com uma pessoa que ainda não conheça o projeto. Conferir os limites da seção de correção antes de enviar ao acervo. A correção permanece local até o pedido de publicação.
 
 ## Entrega de Cofre
 

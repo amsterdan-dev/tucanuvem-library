@@ -2,17 +2,14 @@ import json
 import re
 import secrets
 import os
-import subprocess
+import sys
 import time
-from pathlib import Path
 from html import unescape
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
-root = Path(__file__).resolve().parent.parent
-compose = ["docker", "compose"]
 base = os.environ.get('MYMEETINGS_BASE_URL', 'http://localhost:5000').rstrip('/')
 session = '/api/userAccess/session'
 prefix = '/userAccess/UserRegistrations'
@@ -66,18 +63,20 @@ def poll(label, effect, seconds=55):
         time.sleep(0.5)
     raise TimeoutError(label)
 
+def request_lab(operation):
+    # A bancada responde pelo canal de entrada, sem acesso ao daemon no cliente.
+    print(operation, flush=True)
+    size = int(sys.stdin.buffer.readline())
+    return sys.stdin.buffer.read(size).decode()
+
+
 def sql(query):
-    result = subprocess.check_output([
-        *compose, 'exec', '-T', 'mymeetingsdb', 'sh', '-ec',
-        'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
-        '-At -c "$1"',
-        'psql', query,
-    ], text=True, stderr=subprocess.DEVNULL)
-    return result.strip()
+    return request_lab("query " + query.replace("\n", " ")).strip()
+
 
 def note(label, **fields):
     result = {'etapa': label, **fields}
-    print(json.dumps(result, ensure_ascii=False), flush=True)
+    print(json.dumps(result, ensure_ascii=False), file=sys.stderr, flush=True)
 
 def mail_id():
     content = sql(f"""SELECT content FROM app.emails WHERE "to" = '{member}' ORDER BY date DESC LIMIT 1;""")
@@ -95,17 +94,6 @@ def lookup(endpoint, client, condition):
     items = json.loads(client.expect('GET', endpoint))
     return next((item for item in items if condition(item)), None)
 
-def seed():
-    if sql("SELECT COUNT(*) FROM users.Users WHERE Login = 'testAdmin@mail.com';") == '1':
-        return
-    seed_path = root / 'src/Database/CompanyName.MyMeetings.Database/Scripts/SeedDatabase.sql'
-    subprocess.run([
-        *compose, 'exec', '-T', 'mymeetingsdb', 'sh', '-ec',
-        'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
-        '-f -',
-    ], input=seed_path.read_text(encoding='utf-8-sig'), text=True, check=True, stdout=subprocess.DEVNULL)
-
-os.chdir(root)
 anon = Client()
 buyer = Client()
 admin = Client()
@@ -122,7 +110,6 @@ assert {
     '0006_restore_comment_like_count_in_view.sql',
     '0007_trace_context.sql',
 }.issubset(applied_migrations)
-seed()
 anon.expect('GET', '/api/userAccess/emails', status=404)
 buyer.expect('POST', session + '/login', status=400, data={'login': member, 'password': password}, csrf=False)
 buyer.expect('POST', prefix, data={
@@ -214,13 +201,9 @@ buyer.login(member, password, status=401)
 assert sql(f"SELECT COUNT(*) FROM users.Users WHERE Id = '{registration_id}' AND LockoutEnd > CURRENT_TIMESTAMP;") == '1'
 note('logout e bloqueio após cinco falhas confirmados')
 
-db_secret = subprocess.check_output([
-    *compose, 'exec', '-T', 'mymeetingsdb', 'sh', '-ec', 'printf %s "$POSTGRES_PASSWORD"',
-], text=True)
-console = subprocess.check_output([*compose, 'logs', '--no-color', 'backend', 'migrator'], text=True)
-disk = subprocess.check_output([
-    *compose, 'exec', '-T', 'backend', 'sh', '-ec', 'find /app/logs -type f -exec cat {} +',
-], text=True)
+db_secret = os.environ['MYMEETINGS_DB_PASSWORD']
+console = request_lab('console')
+disk = request_lab('disk')
 assert db_secret and password and wrong_password
 for destination, logs in [('console', console), ('arquivo da API', disk)]:
     assert 'RegisterNewUserCommand' in logs, destination

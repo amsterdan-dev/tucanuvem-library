@@ -1,5 +1,7 @@
 # 18. Formalize o contrato HTTP com OpenAPI
 
+Ao enviar a proposta, o site mostra o número que Lia vai guardar. Quem escreve a página descobre que o campo mudou de nome. Como perceber a mudança antes de entregar uma página sem o número?
+
 ## Mapa do capítulo
 
 - Localizar no desenho do MyMeetings a fronteira entre o cliente web e a API.
@@ -72,6 +74,14 @@ Para enviar a proposta depois de entrar, o cliente conserva os cookies e busca u
 
 Quando não existe sessão, a rota autenticada devolve `401`. Uma conta comum autenticada recebe `403` na aprovação, pois a política exige permissão de moderação. Uma escrita que passa pela autenticação e falha na validação antiforgery recebe `400`. O exercício faz essas três tentativas com sessões distintas. O documento descreve as exigências. Os filtros e as políticas continuam aplicando as regras em execução.
 
+## Duas diferenças no papel, uma quebra na tela
+
+Escolha o retorno da criação da proposta. Escreva como a tela lê o número hoje, `resposta.id`. Numa cópia, altere só a descrição da operação. Exporte de novo o documento. A comparação textual pode acusar diferença mesmo que aquela expressão ainda leia o mesmo número.
+
+Volte ao original. Desta vez imagine receber `{"proposalId":"…"}` no lugar de `{"id":"…"}`. Mantenha a expressão antiga. Onde ela encontraria `id`? Confira o nome no JSON real, depois no esquema da resposta, depois no tipo gerado. Se atualizar só a documentação, o tipo poderá prometer um campo que o servidor não envia.
+
+A comparação com o arquivo guardado detecta uma mudança. Para saber quem ela afeta, precisamos da chamada que usa aquele campo. No próximo capítulo você vai encontrar essa leitura no servidor da interface.
+
 ## 3. Gere o documento a partir da API que vai rodar
 
 `Microsoft.AspNetCore.OpenApi` usa os metadados dos controllers para gerar OpenAPI 3.1. `WebContract` seleciona as ações MVC e acrescenta as informações de segurança. O servidor declarado no JSON tem URL `/`, então a porta descartável que o Docker escolhe não entra na versão do contrato. O arquivo `contracts/mymeetings.openapi.json` é a entrada para o cliente gerado. Um script exporta o documento com as chaves em ordem estável e, com `--check`, mostra qualquer diferença sem sobrescrever o arquivo. [Geração OpenAPI no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi?view=aspnetcore-10.0) · [Transformers de OpenAPI no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-10.0)
@@ -80,10 +90,11 @@ O Compose base mantém a rota do documento desativada. O arquivo `compose.openap
 
 ## Exercício 1 · Aplique o contrato ao ambiente do capítulo 17
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 17. Use Bash, Docker Compose V2, `openssl`, `curl`, `tar` e Python 3. Todos os blocos usam o mesmo terminal e um projeto Compose descartável. Suba primeiro com a configuração base e capture o histórico de migrations, que esta etapa vai preservar.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 17. Use Bash, Docker com Compose. Todos os blocos usam o mesmo terminal e um projeto Compose descartável. Suba primeiro com a configuração base e capture o histórico de migrations, que esta etapa vai preservar.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap18-ensaio-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap18-ensaio-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
@@ -92,7 +103,7 @@ export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
 docker compose up -d --build
 BASE_URL="http://$(docker compose port api 8080)"
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$BASE_URL/health/ready"
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$BASE_URL/health/ready"
 printf '\n'
 
 query_db() {
@@ -110,35 +121,35 @@ test "$(printf '%s\n' "$HISTORICO" | wc -l | tr -d '[:space:]')" = 11
 Baixe o [anexo incremental do capítulo 18](arquivos/mymeetings-capitulo-18-contrato-openapi.tar.gz) ao lado de `MyMeetings.slnx`. Ele contém os metadados, o Compose de exportação, o JSON versionado e os scripts de verificação. Aplique os arquivos e compare o documento gerado pela API com a cópia do anexo.
 
 ```bash
-tar -tzf mymeetings-capitulo-18-contrato-openapi.tar.gz
-tar -xzf mymeetings-capitulo-18-contrato-openapi.tar.gz
+./m tar -tzf mymeetings-capitulo-18-contrato-openapi.tar.gz
+./m tar -xzf mymeetings-capitulo-18-contrato-openapi.tar.gz
 
 export COMPOSE_FILE=compose.yaml:compose.openapi.yaml
 docker compose up -d --build
 test "$(docker compose ps -q postgres)" = "$BANCO"
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO"
-python3 scripts/export-openapi.py --check
+./m lab scripts/export-openapi.py --check
 ```
 
-Depois de uma alteração intencional na API, `python3 scripts/export-openapi.py` atualiza o JSON do contrato. Leia o diff e rode `--check` de novo. Nesta etapa o arquivo já vem no anexo para você comparar a saída do seu build.
+Depois de uma alteração intencional na API, `./m lab scripts/export-openapi.py` atualiza o JSON do contrato. Leia o diff e rode `--check` de novo. Nesta etapa o arquivo já vem no anexo para você comparar a saída do seu build.
 
 ## Exercício 2 · Compare o contrato ao fluxo real
 
 O roteiro confere as 24 operações, os parâmetros de rota, as referências para schemas e os requisitos de segurança. Depois usa a API em vez de consultar só o arquivo. O Mailpit entrega o código de confirmação, a conta entra com cookie, a proposta chega à moderação e só a conta com a permissão consegue aprová-la. O grupo aparece no catálogo.
 
 ```bash
-python3 scripts/check-openapi-flow.py
+./m lab scripts/check-openapi-flow.py
 
 docker compose up -d --no-deps --force-recreate api
-python3 scripts/export-openapi.py --check
+./m lab scripts/export-openapi.py --check
 
 export COMPOSE_FILE=compose.yaml
 docker compose up -d --no-deps --force-recreate api
 BASE_URL="http://$(docker compose port api 8080)"
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$BASE_URL/health/ready"
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$BASE_URL/health/ready"
 printf '\n'
-test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/openapi/v1.json")" = 404
-test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/meetingGroups")" = 401
+test "$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/openapi/v1.json")" = 404
+test "$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/meetingGroups")" = 401
 ```
 
 A primeira recriação muda o processo e pode mudar a porta. O JSON continua equivalente. A segunda volta ao Compose base. O documento deixa de ser servido, e o catálogo ainda exige sessão.

@@ -15,6 +15,14 @@ case "$cmd" in
         lab up --wait -d db
         lab run --rm -T --no-deps tests
         ;;
+    setup|contract|api)
+        (( $# == 0 )) || exit 2
+        case "$cmd" in
+            setup) exec bash scripts/setup-local.sh ;;
+            contract) exec bash scripts/contract.sh ;;
+            api) exec bash scripts/test-web.sh --api ;;
+        esac ;;
+    staging) exec bash scripts/staging.sh "$@" ;;
     web)
         (( $# == 0 )) || exit 2
         exec bash scripts/test-web.sh ;;
@@ -26,6 +34,6 @@ case "$cmd" in
         exec docker run --rm "${terminal[@]}" --user "$(id -u):$(id -g)" \
             -v "$PWD:/work" -w /work -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home \
             mcr.microsoft.com/dotnet/sdk:10.0.405 "${cli[@]}" ;;
-    help|-h|--help) echo 'Uso: ./m test | ./m web | ./m dotnet [argumentos] | ./m shell' ;;
+    help|-h|--help) echo 'Uso: ./m setup | ./m contract | ./m api | ./m staging [argumentos] | ./m test | ./m web | ./m dotnet [argumentos] | ./m shell' ;;
     *) echo 'Consulte ./m help' >&2; exit 2 ;;
 esac

@@ -1,4 +1,8 @@
-# Checkpoints do terceiro livro
+# Encontros · referências históricas e retomada das aulas
+
+Para estudar, use o [sumário do Encontros](../../pt-br/Sum%C3%A1rio.md). Os três arquivos da edição são [encontros-retomada-07.tar.gz](../../pt-br/arquivos/encontros-retomada-07.tar.gz), [após o 14](../../pt-br/arquivos/encontros-retomada-14.tar.gz) e [após o 20](../../pt-br/arquivos/encontros-retomada-20.tar.gz). Cada um reconstitui a pasta do estudante sem exigir este clone. A lista abaixo registra a origem das decisões na referência. As tabelas e o código das aulas evoluem separadamente.
+
+Estes marcos são históricos do clone de modernização. As retomadas do leitor ficam no [sumário de Encontros](../../pt-br/Sum%C3%A1rio.md) e usam a solução das aulas.
 
 Os marcos locais acompanham a evolução do MyMeetings a partir do projeto
 original, no commit `91c8ef2`. A sequência parte de um monólito modular

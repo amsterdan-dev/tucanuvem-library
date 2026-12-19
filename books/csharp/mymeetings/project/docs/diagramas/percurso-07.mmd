@@ -1,0 +1,8 @@
+flowchart TD
+    A["O registro anota a chegada"]
+    A --> B{"Os dados são válidos?"}
+    B -->|Sim| C["Preparar e confirmar a proposta"]
+    B -->|Não| D["Devolver a recusa"]
+    C --> E
+    D --> E
+    E["O registro anota o resultado"]

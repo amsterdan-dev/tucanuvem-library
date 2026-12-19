@@ -4,7 +4,11 @@ namespace CompanyName.MyMeetings.Modules.Administration.Domain.MeetingGroupPropo
 {
     public class MeetingGroupProposalAcceptedDomainEvent : DomainEventBase
     {
-        public MeetingGroupProposalAcceptedDomainEvent(MeetingGroupProposalId meetingGroupProposalId)
+        public MeetingGroupProposalAcceptedDomainEvent(
+            MeetingGroupProposalId meetingGroupProposalId,
+            Guid? id = null,
+            DateTime? occurredOn = null)
+            : base(id, occurredOn)
         {
             MeetingGroupProposalId = meetingGroupProposalId;
         }

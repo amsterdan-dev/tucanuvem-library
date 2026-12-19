@@ -1,5 +1,7 @@
 # 19. Gere o cliente TypeScript e renderize a primeira interface
 
+Rui desligou o JavaScript do navegador e ainda consegue ler a página de entrada. Quem preparou o texto que chegou até ele? E de quem será a lista quando Lia entrar em outra aba?
+
 ## Mapa do capítulo
 
 - Gerar tipos e chamadas HTTP com Orval a partir do contrato do capítulo 18.
@@ -65,10 +67,13 @@ Observe no teste a diferença entre carregar HTML e interagir com a página. Com
 
 ## Exercício 1 · Regere o cliente dentro do Docker
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 18. Baixe o [anexo incremental do capítulo 19](arquivos/mymeetings-capitulo-19-cliente-ssr.tar.gz) ao lado de `MyMeetings.slnx`. Use o mesmo Bash para os três blocos, com Docker Compose V2, `openssl`, `tar`, `curl` e `cmp`. As ferramentas JavaScript e o navegador ficam dentro dos containers.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 18. Esboce uma função chamada `loadMyProposals`. Ela deve ler a sessão do pedido que está sendo atendido, consultar apenas as propostas dessa conta e devolver os dados para a página. Onde você usaria o endereço interno da API?
+
+Baixe o [anexo incremental do capítulo 19](arquivos/mymeetings-capitulo-19-cliente-ssr.tar.gz) ao lado de `MyMeetings.slnx`. Use o mesmo Bash para os três blocos, com Docker com Compose e `cmp`. As ferramentas JavaScript e o navegador ficam dentro dos containers.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap19-ensaio-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap19-ensaio-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml:compose.web.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
@@ -76,8 +81,8 @@ export MYMEETINGS_WEB_PORT=0
 export MYMEETINGS_WORKER_MODE=all
 export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
-tar -tzf mymeetings-capitulo-19-cliente-ssr.tar.gz
-tar -xzf mymeetings-capitulo-19-cliente-ssr.tar.gz
+./m tar -tzf mymeetings-capitulo-19-cliente-ssr.tar.gz
+./m tar -xzf mymeetings-capitulo-19-cliente-ssr.tar.gz
 
 docker compose build web-tools
 GERADO="$(mktemp)"
@@ -88,12 +93,20 @@ cmp apps/web/src/api/generated.ts "$GERADO"
 
 Se `cmp` termina sem saída, o cliente que o gerador acabou de produzir tem os mesmos bytes do cliente no anexo. Ao atualizar intencionalmente o contrato, regenere e revise esse arquivo antes de adaptar os consumidores. O alvo `web` roda a mesma comparação durante a compilação.
 
+## Siga o caminho de uma leitura
+
+Antes de ligar o formulário, desenhe o retorno de uma consulta. O navegador pede a página. O servidor da interface recebe aquele pedido, obtém os dados de sessão e chama a API pelo nome do serviço na rede interna. Com os dados de volta, prepara o HTML. É por isso que o navegador consegue ler o primeiro conteúdo sem executar o código que torna os botões interativos.
+
+Encontre `loadMyProposals` em `apps/web/src/api/functions.ts`. Tente escrever o corpo em uma cópia, usando `listMyMeetingGroupProposals`, `readOptions()` e o campo `data`. Depois compare. Por que ler as opções a cada pedido? Reaproveitar as da primeira chamada poderia mostrar os pedidos de Lia na sessão de Rui.
+
+Se a operação nem existe nos tipos, compare o contrato e a geração. Se a API responde `401`, investigue o encaminhamento da sessão. Se responde com os dados certos mas o HTML vem vazio, acompanhe o retorno da função até a página. São três investigações com pontos de partida diferentes.
+
 ## Exercício 2 · Suba a interface e teste a sessão
 
 ```bash
 docker compose up -d --build web
 WEB_URL="http://$(docker compose port web 3000)"
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$WEB_URL/entrar" -o /dev/null
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$WEB_URL/entrar" -o /dev/null
 printf '%s\n' "$WEB_URL"
 docker compose run --build --rm playwright
 ```

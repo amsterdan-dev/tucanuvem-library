@@ -1,5 +1,7 @@
 # 22. Teste as fronteiras com PostgreSQL em Release
 
+O grupo de Lia apareceu. O programa parou antes de anotar que entregou a aprovação. Ao voltar, ele tenta entregar exatamente a mesma decisão. Qual dos testes que escrevemos até aqui falharia se isso quebrasse?
+
 ## Mapa do capítulo
 
 - Transformar uma decisão dos diagramas C4 em um teste de arquitetura.
@@ -75,19 +77,36 @@ O alvo `test-sdk` do `Dockerfile` restaura a solução com as suítes de teste. 
 
 O `compose.tests.yaml` reaproveita o serviço PostgreSQL 18.7 e o migrador DbUp que já usamos no aplicativo. O migrador espera o healthcheck do PostgreSQL. O container de integração só inicia depois que o migrador termina com sucesso, usando `service_completed_successfully`. A primeira verificação da suíte confere a versão principal do PostgreSQL e consulta o journal para confirmar que as migrations da proposta e das renovações foram aplicadas. [Ordem de inicialização no Docker Compose](https://docs.docker.com/compose/how-tos/startup-order/)
 
-O script gera um nome de projeto e uma senha descartáveis para cada execução. Esse nome dá ao PostgreSQL do teste seu próprio volume e sua própria rede. O banco é acessado na rede interna do Compose. Ao sair, o script remove os containers e o volume daquele ensaio. O `make dev` usa outro projeto e tem seu próprio volume.
+O script gera um nome de projeto e uma senha descartáveis para cada execução. Esse nome dá ao PostgreSQL do teste seu próprio volume e sua própria rede. O banco é acessado na rede interna do Compose. Ao sair, o script remove os containers e o volume daquele ensaio. O `./m dev` usa outro projeto e tem seu próprio volume.
+
+## O teste que faltava na volta
+
+O pedido viaja de Meetings para Administration. A decisão faz a viagem inversa. Um teste pode cobrir muito bem a primeira viagem sem passar pelo código da segunda.
+
+Na versão anterior da bancada, retiramos `ON CONFLICT DO NOTHING` de `RecordReceiptAsync`, em `PostgresApprovalInbox`. Os sete testes de PostgreSQL passaram. O defeito continuava lá. Quando entregamos de novo a mesma aprovação, o banco recusou uma segunda linha com a mesma chave. O código da falha foi `23505`. A restrição protegeu os dados, mas a exceção interrompeu a entrega.
+
+Abra `ProposalPersistenceTests.cs` depois de extrair o anexo. Cubra o corpo de `MesmaAprovacaoChegaDuasVezes`. Escreva primeiro a parte decisiva usando o **mesmo objeto** nas duas chamadas. Compare com estas linhas do teste.
+
+```csharp
+Assert.That(await receiver.ApplyAsync(decision, Cancellation), Is.True);
+Assert.That(await receiver.ApplyAsync(decision, Cancellation), Is.False);
+```
+
+O primeiro resultado diz que a decisão mudou o estado. O segundo diz que o recibo já existia. O restante da prova conta um grupo para a proposta e um recibo para o par de IDs. Se você criasse outra mensagem, a chave seria diferente e o teste responderia a outra pergunta.
+
+Em uma cópia descartável, retire só aquela cláusula e execute `bash scripts/test-release.sh`. Localize o nome do teste e a violação. Restaure a linha e repita. Agora são oito testes de PostgreSQL. Essa chamada direta ainda não prova que o remetente marcou a saída como concluída. Para isso repetimos o percurso com o programa rodando, como nos capítulos 9 e 11. Na referência também exigimos que uma segunda proposta avance.
 
 ## Exercício 1 · Extraia o anexo e rode todas as suítes
 
 Na raiz da pasta `mymeetings-livro` do capítulo 21, baixe o [anexo incremental do capítulo 22](arquivos/mymeetings-capitulo-22-testes-release.tar.gz) ao lado de `MyMeetings.slnx`.
 
 ```bash
-tar -tzf mymeetings-capitulo-22-testes-release.tar.gz
-tar -xzf mymeetings-capitulo-22-testes-release.tar.gz
-make test-release
+./m tar -tzf mymeetings-capitulo-22-testes-release.tar.gz
+./m tar -xzf mymeetings-capitulo-22-testes-release.tar.gz
+bash scripts/test-release.sh
 ```
 
-Você também pode usar `bash scripts/test-release.sh`. O script usa Docker Compose, Bash e OpenSSL para gerar os valores temporários. Confira se o teste das referências passa, se o DbUp aplica as migrations e se aparecem os sete testes de integração aprovados. Execute uma segunda vez e procure no log um volume novo e a reaplicação das migrations.
+O script usa Docker Compose, Bash e Node em contêiner para gerar os valores temporários. Confira se o teste das referências passa, se o DbUp aplica as migrations e se aparecem os oito testes de integração aprovados. Execute uma segunda vez e procure no log um volume novo e a reaplicação das migrations.
 
 ## Exercício 2 · Faça o compilador aceitar uma dependência proibida
 
@@ -113,10 +132,17 @@ A falha deve indicar `MyMeetings.Payments.Domain → MyMeetings.Meetings.Domain`
 docker compose -p mymeetings-arquitetura -f compose.yaml -f compose.tests.yaml down
 ```
 
-## Exercício 3 · Leia as duas provas de persistência
+## Exercício 3 · Leia as provas de persistência
 
 Em `tests/MyMeetings.PostgreSql.Tests/ProposalPersistenceTests.cs`, localize o cenário que força a falha na outbox. Antes de rodar, escreva o resultado esperado na ordem `(propostas, mensagens)`. Compare com o assert. Pense em que resultado apareceria se a proposta fosse confirmada antes de a outbox tentar gravar a mensagem.
 
-No teste de reentrega, localize o intervalo entre `ReceiveAsync` e `AcknowledgeAsync`. Identifique qual operação pode ser repetida, qual mensagem carrega o mesmo ID e qual chave impede que essa repetição abra duas avaliações. Rode `make test-release` e compare os dois cenários com o [capítulo 8](08%20-%20Leve%20a%20proposta%20de%20Meetings%20at%C3%A9%20Administration.md), onde a migration `002_create_proposals_and_messages.sql` cria as duas tabelas de mensagens.
+No teste de reentrega, localize o intervalo entre `ReceiveAsync` e `AcknowledgeAsync`. Identifique qual operação pode ser repetida, qual mensagem carrega o mesmo ID e qual chave impede que essa repetição abra duas avaliações. Rode `bash scripts/test-release.sh` e compare os dois cenários com o [capítulo 8](08%20-%20Leve%20a%20proposta%20de%20Meetings%20at%C3%A9%20Administration.md), onde a migration `002_create_proposals_and_messages.sql` cria as duas tabelas de mensagens.
+
+Para refazer a prova em outro banco, use `./m test`. Insira no `case` de `m`, antes de `*)`.
+
+```bash
+# Encontros · comando
+  test) bash scripts/test-release.sh ;;
+```
 
 No [próximo capítulo](23%20-%20Verifique%20o%20OpenAPI%20e%20o%20fluxo%20no%20Chromium.md), vamos juntar a verificação do contrato OpenAPI com os testes no Chromium para conferir o fluxo do navegador até os módulos.

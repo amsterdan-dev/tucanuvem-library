@@ -1,5 +1,7 @@
 # 17. Renove a assinatura e respeite o vencimento
 
+A assinatura termina no dia 20, exatamente ao meio-dia. Lia pagou a renovação no dia 15. Se os dias que ela já comprou desaparecerem, será melhor deixar para pagar no último minuto?
+
 ## Mapa do capítulo
 
 - Calcular a renovação antes e depois do vencimento da assinatura.
@@ -47,6 +49,21 @@ A migration troca a restrição de uma cobrança por grupo por um índice único
 
 Pensar em uma renovação por vez evita que o cliente abra duas cobranças pendentes com cliques repetidos. A operação de criar uma renovação trava a linha da cobrança inicial do grupo, verifica a situação e só então cria outro stream. A confirmação de qualquer cobrança daquele grupo usa o mesmo bloqueio. Uma confirmação que ficou esperando usa uma nova consulta depois de obter a linha. Ela recebe o prazo mais recente antes de calcular a prorrogação. O UUID cuida do retry de um pedido conhecido. O bloqueio protege a regra quando chegam dois pedidos com UUIDs diferentes. [Bloqueios de linha no PostgreSQL 18](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS)
 
+## O segundo que separa duas decisões
+
+Considere o mesmo fuso em todas as linhas. Antes de consultar o código, marque de onde você começaria a contar o novo período.
+
+| Confirmação do pagamento | Início do período renovado | Por quê |
+| --- | --- | --- |
+| Dia 15, ao meio-dia | Dia 20, ao meio-dia | Ainda restavam cinco dias pagos |
+| Dia 20, um segundo antes do meio-dia | Dia 20, ao meio-dia | Aquele segundo ainda pertence ao período atual |
+| Dia 20, ao meio-dia | O próprio instante do pagamento | O período anterior já terminou |
+| Dia 25, ao meio-dia | Dia 25, ao meio-dia | Os cinco dias sem cobertura ficaram para trás |
+
+No limite exato, “fim anterior” e “agora” têm o mesmo valor. Olhar apenas a nova data não revela se o período antigo ainda valia. Teste também `IsActive` um instante antes e no limite, antes de registrar a renovação.
+
+Repita o mesmo identificador de renovação enquanto a cobrança está pendente e depois tente um identificador novo. O primeiro recupera o pedido. O segundo tenta abrir outra cobrança e encontra a pendência. Ao terminar, retire `compose.subscription-clock.yaml` de `COMPOSE_FILE`, execute `unset MYMEETINGS_BUSINESS_CLOCK_OFFSET_DAYS` e recrie a API com `docker compose up -d --no-deps --force-recreate api`. O relógio volta ao normal. Os fatos já gravados mantêm as datas do ensaio.
+
 ## 3. Faça o vencimento aparecer em Meetings
 
 `GroupSubscriptionPeriod.IsActive` compara `now < validUntil`. No instante da validade, o grupo aparece como inativo para novos agendamentos. A regra usa o instante do pedido de agendamento. A passagem do tempo basta para essa regra. O registro da assinatura e a agenda continuam armazenados. Os encontros já agendados e suas inscrições continuam consultáveis. A criação de um novo encontro recebe `409` até Meetings aplicar o prazo de uma renovação confirmada.
@@ -57,10 +74,11 @@ Para testar o vencimento, o arquivo `compose.subscription-clock.yaml` permite av
 
 ## Exercício 1 · Preserve histórico e projeção na migration
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 16. Use o mesmo terminal Bash, Docker Compose V2, `openssl`, `tar` e Python 3. O projeto Compose é descartável. O primeiro bloco sobe o ambiente antigo e roda o fluxo do capítulo 15 sobre a projeção do capítulo 16. Ele deixa uma cobrança paga e outra pendente para conferir depois da migration.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 16. Use o mesmo terminal Bash, Docker com Compose. O projeto Compose é descartável. O primeiro bloco sobe o ambiente antigo e roda o fluxo do capítulo 15 sobre a projeção do capítulo 16. Ele deixa uma cobrança paga e outra pendente para conferir depois da migration.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-cap16-cap17-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-cap16-cap17-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
@@ -68,7 +86,7 @@ export MYMEETINGS_WORKER_MODE=all
 export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-subscription-payments.py
+./m lab scripts/check-subscription-payments.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -89,8 +107,8 @@ test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 10
 Baixe o [anexo incremental do capítulo 17](arquivos/mymeetings-capitulo-17-renovacoes.tar.gz) ao lado de `MyMeetings.slnx`. Ele introduz o comando de renovação, a migration `011_allow_subscription_renewals.sql`, a nova rota e o relógio do laboratório. Aplique os arquivos e confirme que os mesmos eventos e as mesmas cobranças continuam no banco.
 
 ```bash
-tar -tzf mymeetings-capitulo-17-renovacoes.tar.gz
-tar -xzf mymeetings-capitulo-17-renovacoes.tar.gz
+./m tar -tzf mymeetings-capitulo-17-renovacoes.tar.gz
+./m tar -xzf mymeetings-capitulo-17-renovacoes.tar.gz
 
 export COMPOSE_FILE=compose.yaml:compose.subscription-clock.yaml
 export MYMEETINGS_BUSINESS_CLOCK_OFFSET_DAYS=0
@@ -111,7 +129,7 @@ printf '%s\n' "$HISTORICO_DEPOIS"
 O roteiro confirma a cobrança inicial, agenda um encontro e cria uma renovação antecipada. Ele verifica que outro UUID é recusado enquanto essa cobrança está pendente. A confirmação preserva os dias restantes e acrescenta 30 dias ao prazo vigente. Em seguida o teste recria a API com o relógio adiantado. A agenda anterior ainda abre, mas um novo agendamento recebe `409`, inclusive enquanto a renovação tardia está pendente. O roteiro dispara duas requisições concorrentes com UUIDs diferentes e confere que apenas uma abriu a cobrança. A confirmação inaugura um novo período de 30 dias e, após a entrega, o novo agendamento recebe `201`.
 
 ```bash
-python3 scripts/check-subscription-renewals.py
+./m lab scripts/check-subscription-renewals.py
 query_db -c 'SELECT group_id, is_renewal, status, valid_until FROM payments.subscription_charge_projection ORDER BY group_id, charged_at;'
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"

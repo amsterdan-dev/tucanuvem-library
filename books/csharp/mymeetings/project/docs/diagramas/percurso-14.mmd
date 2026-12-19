@@ -1,0 +1,8 @@
+flowchart TD
+    A["Lia cancela a inscrição"]
+    A --> B{"Lia ocupa uma vaga?"}
+    B -->|Sim| C["Rui entra e Bia vira a primeira"]
+    B -->|Não| D["A fila fica como está"]
+    C --> E
+    D --> E
+    E["Devolver 204"]

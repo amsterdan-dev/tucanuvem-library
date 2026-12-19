@@ -1,5 +1,7 @@
 # 23. Verifique o OpenAPI e o fluxo no Chromium
 
+O nome de uma operação mudou ontem. Os testes da regra de aprovação continuam passando. Hoje o site nem consegue preparar a chamada. Em qual etapa deveríamos ter percebido?
+
 ## Mapa do capítulo
 
 - Comparar o contrato servido pela API em Release com o JSON versionado.
@@ -38,13 +40,13 @@ O script compara os dois arquivos de referência em etapas.
 | `/openapi/v1.json` da API em Release com `contracts/mymeetings.openapi.json` | O contrato que a API expõe difere do snapshot versionado. O comparador organiza as chaves do JSON e mostra o diff. |
 | Saída atual do Orval com `apps/web/src/api/generated.ts` | O cliente versionado difere do que o contrato e a configuração atuais geram. O comando `check:client` mostra o diff e volta a colocar o arquivo inicial no lugar. |
 
-As duas verificações exigem igualdade. Uma mudança compatível, como acrescentar uma operação, também aparece no diff e precisa ser revisada. Se a mudança for intencional, exporte novamente o contrato com o procedimento do capítulo 18, regenere o cliente como no capítulo 19 e ajuste os consumidores que precisarem mudar. O roteiro também constrói a imagem web após as comparações, incluindo quando você usa `make test-contract`. O Vite gera a árvore de rotas do TanStack Start durante o build. Em seguida, `npm run check` verifica os tipos do frontend com essa árvore já presente. A checagem de tipos vem depois das duas comparações para que o diff do contrato ou do código gerado apareça antes de qualquer erro nas chamadas TypeScript.
+As duas verificações exigem igualdade. Uma mudança compatível, como acrescentar uma operação, também aparece no diff e precisa ser revisada. Se a mudança for intencional, exporte novamente o contrato com o procedimento do capítulo 18, regenere o cliente como no capítulo 19 e ajuste os consumidores que precisarem mudar. O roteiro também constrói a imagem web após as comparações, incluindo quando você usa `bash scripts/test-web.sh --contract-only`. O Vite gera a árvore de rotas do TanStack Start durante o build. Em seguida, `npm run check` verifica os tipos do frontend com essa árvore já presente. A checagem de tipos vem depois das duas comparações para que o diff do contrato ou do código gerado apareça antes de qualquer erro nas chamadas TypeScript.
 
 Repare que o OpenAPI descreve a resposta `403` ao aprovar propostas, mas a presença desse status no documento só registra o contrato. Para saber se um membro comum consegue acessar a moderação e se um moderador autorizado consegue aprovar, precisamos exercitar as duas sessões.
 
 ## 2. Monte o ambiente em que o Chromium fará as chamadas
 
-O `make test-web` chama `scripts/test-web.sh`. O script cria um projeto Compose descartável, com banco e chaves de sessão próprios. O migrador DbUp prepara o PostgreSQL 18 antes de iniciar a API. O arquivo `compose.openapi.yaml` habilita o endpoint de documentação no laboratório, e o `compose.web-tests.yaml` acrescenta um healthcheck que espera a rota `/entrar` responder pelo servidor web.
+Ao executar `bash scripts/test-web.sh`, você cria um projeto Compose descartável, com banco e chaves de sessão próprios. O migrador DbUp prepara o PostgreSQL 18 antes de iniciar a API. O arquivo `compose.openapi.yaml` habilita o endpoint de documentação no laboratório, e o `compose.web-tests.yaml` acrescenta um healthcheck que espera a rota `/entrar` responder pelo servidor web.
 
 O Playwright roda na imagem de testes que contém o Chromium e as suas dependências de sistema. A versão dessa imagem acompanha a versão fixada de `@playwright/test` no frontend. O serviço de testes compartilha a rede do serviço web. Dentro dos testes, `http://127.0.0.1:3000` é o servidor TanStack Start, `http://api:8080` é a API e `http://mail:8025` é o Mailpit. O script publica portas temporárias no loopback e usa a porta temporária da API para ler o OpenAPI a partir do host. Ao terminar, remove os containers e os volumes daquele ensaio. [Playwright no Docker](https://playwright.dev/docs/docker)
 
@@ -66,17 +68,29 @@ A fila e o catálogo podem mudar em instantes diferentes, pois cada módulo proc
 
 A segunda suíte, `apps/web/tests/ssr.spec.ts`, complementa o fluxo com o acesso a uma rota que exige sessão, a submissão pelo servidor web, a presença da proposta no HTML sem JavaScript e o logout. Assim os casos verificam tanto o fluxo entre módulos quanto detalhes do caminho entre navegador, SSR e API.
 
+## Três paradas antes de abrir o navegador
+
+Use o exemplo de confirmação de e-mail desta seção em uma cópia. Preveja o primeiro erro em cada tentativa e guarde as diferenças separadas.
+
+| Mudança acumulada | Onde parar | O que a falha ensina |
+| --- | --- | --- |
+| Mudar o nome público da operação na API | Comparação do OpenAPI | A aplicação descreve uma operação diferente da versão guardada |
+| Atualizar o JSON e manter o TypeScript antigo | Comparação do cliente | A geração produz outro nome para a função |
+| Atualizar também o cliente e manter a chamada antiga | Compilação da interface | O consumidor ainda pede a função anterior |
+
+Só então corrija a chamada e execute a jornada no Chromium. Se a primeira comparação falhar, não use a ausência de falhas do navegador como prova de sucesso. Ele pode nem ter sido iniciado. Se o nome da operação mudou sem alterar a URL, uma chamada HTTP manual ainda pode funcionar nas três tentativas.
+
 ## Exercício 1 · Rode o contrato e a jornada completa
 
-Continue na pasta `mymeetings-livro` do capítulo 22. Baixe o [anexo incremental do capítulo 23](arquivos/mymeetings-capitulo-23-openapi-chromium.tar.gz) ao lado de `MyMeetings.slnx`. Os comandos usam Docker com Compose, Bash, Python 3 e OpenSSL. O .NET, o Node e o Chromium rodam nos containers.
+Continue na pasta `mymeetings-livro` do capítulo 22. Baixe o [anexo incremental do capítulo 23](arquivos/mymeetings-capitulo-23-openapi-chromium.tar.gz) ao lado de `MyMeetings.slnx`. Os comandos usam Bash e Docker com Compose. O .NET, o Node e o Chromium rodam nos containers.
 
 ```bash
-tar -tzf mymeetings-capitulo-23-openapi-chromium.tar.gz
-tar -xzf mymeetings-capitulo-23-openapi-chromium.tar.gz
-make test-web
+./m tar -tzf mymeetings-capitulo-23-openapi-chromium.tar.gz
+./m tar -xzf mymeetings-capitulo-23-openapi-chromium.tar.gz
+bash scripts/test-web.sh
 ```
 
-Espere a confirmação das duas comparações, da checagem do TypeScript e de três testes aprovados no Chromium. Para repetir as verificações sem rodar o navegador, use `make test-contract`. Os alvos também podem ser executados como `bash scripts/test-web.sh` e `bash scripts/test-web.sh --contract-only`.
+Espere a confirmação das duas comparações, da checagem do TypeScript e de três testes aprovados no Chromium. Para repetir as verificações sem rodar o navegador, use `bash scripts/test-web.sh --contract-only`.
 
 ## Exercício 2 · Localize a divergência da API
 
@@ -87,21 +101,29 @@ Em `src/MyMeetings.Api/Modules/Registrations/RegistrationsController.cs`, substi
 ```
 
 ```bash
-make test-contract
+bash scripts/test-web.sh --contract-only
 ```
 
 O caminho HTTP continua igual. A mudança aparece no diff do `operationId` porque o contrato publicado pela API passou a anunciar outro nome de operação. O roteiro deve encerrar nessa primeira comparação. Se a alteração fosse intencional, uma regeneração também mudaria o nome da função TypeScript, o que exigiria atualizar quem a importa. Restaure `confirmRegistration` no atributo antes de continuar.
 
 ## Exercício 3 · Localize a divergência do cliente e confirme o fluxo
 
-Acrescente temporariamente a linha `// Alteração manual do laboratório.` ao final de `apps/web/src/api/generated.ts` e rode `make test-contract`. A comparação com o OpenAPI deve passar. A segunda etapa deve apontar o comentário que sumiu ao regenerar o cliente. O comando de comparação preserva a edição original para que você possa revisar a diferença.
+Acrescente temporariamente a linha `// Alteração manual do laboratório.` ao final de `apps/web/src/api/generated.ts` e rode `bash scripts/test-web.sh --contract-only`. A comparação com o OpenAPI deve passar. A segunda etapa deve apontar o comentário que sumiu ao regenerar o cliente. O comando de comparação preserva a edição original para que você possa revisar a diferença.
 
 Retire o comentário e repita a jornada completa.
 
 ```bash
-make test-web
+bash scripts/test-web.sh
 ```
 
 Leia o cenário de cadastro no teste do Chromium e localize três verificações. A primeira procura a proposta apenas em **Minhas propostas**. A segunda confirma o registro da decisão na moderação e observa a recusa na aba desatualizada. A terceira confirma a publicação do grupo no catálogo. Para cada uma, identifique a sessão que faz a leitura e o módulo que é dono dos dados exibidos.
+
+Depois de conhecer as duas execuções, use `./m contract` para parar antes do navegador ou `./m web` para ir até o fim. Insira no `case` de `m`, antes de `*)`.
+
+```bash
+# Encontros · comando
+  contract) bash scripts/test-web.sh --contract-only ;;
+  web) bash scripts/test-web.sh ;;
+```
 
 No [próximo capítulo](24%20-%20Leve%20as%20verifica%C3%A7%C3%B5es%20para%20a%20CI.md), vamos organizar essas verificações em um pipeline de CI para detectar regressões antes da publicação.

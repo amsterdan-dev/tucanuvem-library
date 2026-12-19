@@ -59,7 +59,7 @@ for chapter in /etapas/[0-9][0-9]; do
         if [[ -d tests ]]; then
             dotnet test MyMeetings.slnx -c Release --no-build --filter 'TestCategory!=PostgreSql'
         fi
-        if [[ $n == 22 ]]; then
+        if [[ $n == 22 || $n == 26 ]]; then
             export MYMEETINGS_TEST_POSTGRES="Host=db;Database=provas;Username=lab;Password=$LAB_DB_KEY"
             ConnectionStrings__MyMeetings="$MYMEETINGS_TEST_POSTGRES" \
                 dotnet run --project src/MyMeetings.DatabaseMigrator --no-launch-profile -c Release --no-build

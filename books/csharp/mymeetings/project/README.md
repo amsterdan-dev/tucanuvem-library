@@ -2,6 +2,8 @@
 
 Full Modular Monolith .NET application with Domain-Driven Design approach.
 
+**Margem · Encontros.** Esta é a referência modernizada de MyMeetings. Para reconstruir a solução das aulas, comece pelo [livro](../pt-br/Sum%C3%A1rio.md). Para experimentar esta versão, vá ao [laboratório](#laboratório-da-margem-com-docker-compose). O histórico e os diagramas de Kamil Grzybek continuam abaixo.
+
 ## Announcement
 
 ![](docs/Images/glory_to_ukraine.jpg)
@@ -1835,6 +1837,39 @@ List of technologies, frameworks and libraries used for implementation:
 
 ### Laboratório da Margem com Docker Compose
 
+Use o terminal Bash e o Docker com Compose. Os testes a seguir criam ambientes separados, sem a configuração da sua aplicação. Para acompanhar uma proposta na aplicação de referência, abra este terminal na pasta que contém `docker-compose.yml`.
+
+```bash
+bash scripts/setup-local.sh
+docker compose up -d --build
+docker compose ps -a
+```
+
+O primeiro comando cria `.env` apenas se ele não existir. Um processo Node sem rede dentro do Docker gera 24 bytes aleatórios. O Bash confere o formato, escreve um temporário privado e só então instala o arquivo sem substituir um destino existente. O Compose confere a configuração em seguida. Use `./m setup` para repetir a primeira operação. Execute `bash scripts/test-setup.sh` para simular uma interrupção e conferir a preservação numa cópia.
+
+Se encontrar um arquivo vazio ou o valor fixo de uma instalação antiga, pare e verifique se existe um banco que você quer conservar. Para esse banco, recupere a configuração original. Gerar outra senha no arquivo não troca a senha de um volume existente. Na primeira instalação, sem dados, pode mover o arquivo inválido para uma pasta privada fora do projeto e repetir a preparação. A mesma precaução vale para `.local/staging`.
+
+Em `ps -a`, procure o migrador encerrado com código zero e a API e o servidor web ativos. Abra [a página inicial](http://127.0.0.1:5111/) e [o correio de teste](http://127.0.0.1:8027/). Rode `bash scripts/seed-web-demo.sh` apenas nesse banco de demonstração. Para parar, use `docker compose down`. Volte com `docker compose up -d`. O volume PostgreSQL e as chaves de sessão ficam no mesmo projeto Compose. Se já houver outra instalação, escolha um nome e portas antes da subida e mantenha as variáveis para todos os comandos, inclusive o encerramento.
+
+```bash
+export COMPOSE_PROJECT_NAME=encontros-estudo
+export MYMEETINGS_WEB_PORT=15111 MYMEETINGS_MAIL_PORT=18027 MYMEETINGS_PORT=15000
+```
+
+```bash
+bash scripts/test-web.sh --api
+```
+
+Esse diagnóstico cria sua própria rede, usa dados fictícios e apaga só os volumes temporários. O Bash controla os serviços e consulta o PostgreSQL. O cliente Python em Docker acompanha o cadastro, o acesso, a sessão e a proposta até a publicação. Não é necessário compartilhar o socket do Docker com o cliente. O atalho é `./m api`. A prova da API requer Bash 4 ou posterior para o canal de comunicação com o cliente.
+
+#### Se a aprovação voltar
+
+A decisão pode já ter chegado a Meetings e Payments quando o processo para antes de marcar a saída como concluída. A próxima entrega precisa apresentar o ID original. [InboxWriter](src/BuildingBlocks/Infrastructure/EventBus/InboxWriter.cs) tenta gravar a entrada sem substituir o recibo existente. Se a chave já existir, lê o tipo e o corpo na mesma tabela em uma nova instrução. Só reconhece a repetição quando ambos conferem. O corpo inclui o instante do evento. Ao reler a saída, os construtores dos eventos preservam o ID e o instante serializados. Gerar um horário novo a cada leitura faria uma cópia legítima parecer uma alteração. Em uma base anterior à correção, um recibo gravado com horário regenerado pode divergir da saída original. Compare os dois registros antes de qualquer intervenção. O contexto de rastreamento e a data de processamento da primeira entrega permanecem intactos. Falhas do banco e divergências continuam visíveis ao remetente. Uma divergência requer investigação antes de liberar a mensagem. Não marque uma entrega manualmente para esvaziar a fila.
+
+O [teste entre módulos](src/Tests/IntegrationTests/CreateMeetingGroup/CreateMeetingGroupTests.cs) reabre as saídas depois que o primeiro grupo aparece e exige que o segundo seja publicado. A preparação do teste cadastra a criadora do grupo para que o comando de aviso encontre a destinatária. A prova também confere os dois assuntos e a conta destinatária em `app.emails`. A prova web repete o envio da aprovação com os demais módulos ativos. Uma segunda tentativa de **aprovar** uma proposta ainda recebe 409. Uma nova tentativa de **entregar** a mesma decisão tem de concluir o envio anterior.
+
+#### Testar com dados descartáveis
+
 Na pasta deste README, abra um terminal Bash. Isole a prova de backend com um nome único e uma chave temporária. O banco fica em memória, sem portas publicadas. O SDK recebe a origem para leitura e compila uma cópia descartável.
 
 ```bash
@@ -1868,6 +1903,8 @@ See the [book checkpoints](docs/checkpoints-do-livro.md) for the local refs and
 the verification steps for each stage.
 
 ### Install the .NET 10 SDK
+
+Optional host instructions for contributors. The Docker laboratory above is self-contained.
 
 For a host build, install the SDK in [global.json](global.json). The Docker Compose checkpoint
 includes the SDK and runtime in its images.
@@ -1927,6 +1964,8 @@ source edits into the containers while the watch process is running. The TanStac
 Start development server renders pages with Vite and updates the browser on save.
 The first page can take longer to load while Vite prepares the SSR modules.
 The production frontend build uses Nitro.
+A change in a method body can take effect immediately. A route registered during startup may still point to the old address after a successful sync. Restart the backend with `docker compose -f docker-compose.yml -f compose.dev.yaml restart backend` and check the new URL.
+
 The API runs in Debug so `dotnet watch` can apply supported C# edits to the running
 process. Changes that the runtime cannot apply live trigger an API process restart.
 Dependency and project file edits rebuild the affected service. Node and the .NET
@@ -1952,12 +1991,10 @@ docker compose -f docker-compose.yml -f compose.dev.yaml down
 This checkpoint includes a TanStack Start and SolidJS web app, the ASP.NET Core API,
 PostgreSQL and Mailpit. Docker provides Node and the .NET runtime.
 
-From the repository root, create a local password once and start the stack:
+Start the local Release stack from this folder.
 
 ```bash
-if [ ! -e .env ]; then
-  (umask 077; printf 'MYMEETINGS_DB_PASSWORD=Lab_A7_%s\n' "$(openssl rand -hex 20)" > .env)
-fi
+bash scripts/setup-local.sh
 docker compose up -d --build
 ```
 
@@ -1993,7 +2030,7 @@ image rollback, and a PostgreSQL restore into an empty volume.
 
 ### Observe proposals with OpenTelemetry and Grafana
 
-Run `make observe` from the repository root with the same local `.env` setup.
+With the same local `.env`, run `docker compose -f docker-compose.yml -f compose.observability.yaml up -d --build`. If you use Make, `make observe` runs that command.
 The observability stack has its own PostgreSQL database and Identity volume.
 Open the [web app](http://127.0.0.1:5141), [Mailpit](http://127.0.0.1:8057),
 or the [MyMeetings dashboard](http://127.0.0.1:3045/d/mymeetings-overview/mymeetings).
@@ -2038,21 +2075,17 @@ docker compose -f docker-compose.yml -f compose.observability.yaml down
 ### OpenAPI and browser regression
 
 The [OpenAPI contract](contracts/mymeetings.openapi.json) contains the operations used
-by the web app. After changing the API contract, rebuild and start the backend and
-regenerate the contract and the TypeScript client with Node and npm:
+by the web app. Start the updated Release backend and wait for readiness before regenerating the two files.
 
 ```bash
-npm ci
-MYMEETINGS_OPENAPI_URL=http://127.0.0.1:5000/swagger/v1/swagger.json npm run export:contract
-npm run generate:client
-npm run build
-npm run check
+docker compose up -d --build backend
+bash scripts/contract.sh
 ```
 
-For the automated browser and contract checks, run:
+The second command shares the backend network namespace with a Node container. It checks the generated client, builds the app and checks types in a temporary directory. Only the OpenAPI document and TypeScript client come back to the checkout. Use `./m contract` to repeat it. Inspect these two changes before keeping them.
 
 ```bash
-make test-web
+bash scripts/test-web.sh
 ```
 
 The command builds the Release API and web images, creates a private PostgreSQL
@@ -2067,8 +2100,7 @@ Playwright covers registration, confirmation through Mailpit, login, proposal,
 approval, appearance in the group catalog, the member's access to the
 administration API, and the mobile layout.
 
-For the API-only regression, run `python3 scripts/test-checkpoint.py` against the
-local Docker stack. With a custom API port, set `MYMEETINGS_BASE_URL`.
+For the API-only regression, run `bash scripts/test-web.sh --api` or `./m api`. Use `./m web` for the browser, including a redelivery followed by a second proposal.
 
 The landing-page [photo](apps/web/public/encontro.webp) was created with the built-in
 ImageGen tool. The prompt was:

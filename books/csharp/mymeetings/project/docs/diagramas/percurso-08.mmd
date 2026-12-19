@@ -1,0 +1,9 @@
+flowchart TD
+    A["Guardar proposta P e aviso M"]
+    A --> B["Enviar o aviso M"]
+    B --> C{"A entrada já contém M?"}
+    C -->|Sim| D["Preservar o recibo"]
+    C -->|Não| E["Guardar M uma vez"]
+    D --> F
+    E --> F
+    F["Confirmar o envio de M"]

@@ -1,5 +1,7 @@
 # 20. Cadastre, confirme e aprove pelo navegador
 
+Bia acabou de aprovar o grupo em uma aba. A página de Lia, aberta há alguns minutos, ainda diz “Em avaliação”. Bia precisa aprovar outra vez?
+
 ## Mapa do capítulo
 
 - Usar os formulários de cadastro e confirmação com o cliente gerado pelo Orval.
@@ -39,6 +41,14 @@ return { status: response.status, data, headers: response.headers } as T
 
 No laboratório, o Mailpit recebe o e-mail dentro do Docker. Ele mostra o identificador da conta e o código que o formulário espera. O código vai no corpo da requisição, e a sessão só aparece depois de entrar. O formulário de reenvio tem um estado separado, então sua mensagem de sucesso não substitui uma eventual recusa do código digitado. [Mailpit e a API da caixa de teste](https://mailpit.axllent.org/docs/api-v1/)
 
+## A página antiga e a entrega em trânsito
+
+Use duas sessões independentes. Duas abas comuns podem compartilhar cookies. Anote o ID do pedido na sessão de Lia e confirme esse mesmo ID na pauta de Bia. Depois da aprovação, deixe a página de Lia aberta e faça uma consulta nova em vez de apertar o botão de aprovar de novo.
+
+Se a resposta nova já traz o grupo, o texto antigo ficou para trás. Se a decisão está gravada e o retorno à área de encontros ainda está pendente, atualizar a página várias vezes não entrega o aviso. Procure o ID da aprovação na saída e na entrada do capítulo 11.
+
+A entrega costuma ser rápida. Você pode perder esse intervalo mesmo com as duas janelas à vista. Para estudá-lo de propósito, volte ao ambiente descartável do capítulo 9 e use a pausa antes da confirmação. Uma parada depois do recebimento ainda permite encontrar o efeito aplicado. Leia a etapa em que o ensaio parou antes de interpretar a tela.
+
 ## 2. Use a sessão para navegar e a política para autorizar
 
 A navegação mostra o link **Moderação** quando `canApprove` é verdadeiro. Isso ajuda a pessoa a encontrar as opções da conta. A rota `/administracao` também pode ser digitada diretamente. Nela, o loader chama a operação `listProposalsForModeration` com o cookie da sessão. A política do ASP.NET Core decide se a conta pode receber a fila. Uma pessoa autenticada comum vê uma mensagem de acesso recusado, sem receber a lista. [Funções de servidor no TanStack Start para Solid](https://tanstack.com/start/latest/docs/framework/solid/guide/server-functions)
@@ -54,10 +64,11 @@ Esse `204` registra a decisão em Administration. A publicação no catálogo de
 
 ## Exercício 1 · Suba a etapa e prepare a moderação
 
-Continue em `mymeetings-livro` com os arquivos do capítulo 19. Baixe o [anexo incremental do capítulo 20](arquivos/mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz) ao lado de `MyMeetings.slnx`. Use Docker Compose V2, Bash, `openssl`, `curl` e `tar`. As portas serão escolhidas pelo Docker para este ensaio. O pacote altera o frontend e os testes. O Dockerfile do capítulo 19 continua regenerando o cliente e conferindo o TypeScript durante o build.
+Continue em `mymeetings-livro` com os arquivos do capítulo 19. Baixe o [anexo incremental do capítulo 20](arquivos/mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz) ao lado de `MyMeetings.slnx`. Use Docker Compose V2, Bash. As portas serão escolhidas pelo Docker para este ensaio. O pacote altera o frontend e os testes. O Dockerfile do capítulo 19 continua regenerando o cliente e conferindo o TypeScript durante o build.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap20-ensaio-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap20-ensaio-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml:compose.web.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
@@ -65,17 +76,17 @@ export MYMEETINGS_WEB_PORT=0
 export MYMEETINGS_WORKER_MODE=all
 export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
-tar -tzf mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz
-tar -xzf mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz
+./m tar -tzf mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz
+./m tar -xzf mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz
 docker compose up -d --build web
 
 WEB_URL="http://$(docker compose port web 3000)"
 MAIL_URL="http://$(docker compose port mail 8025)"
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$WEB_URL/entrar" -o /dev/null
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$WEB_URL/entrar" -o /dev/null
 printf 'Interface %s\nMailpit %s\n' "$WEB_URL" "$MAIL_URL"
 
-MODERATOR_EMAIL="moderacao-$(openssl rand -hex 6)@example.test"
-MODERATOR_PASSWORD="Lab!Aa7_$(openssl rand -hex 14)"
+MODERATOR_EMAIL="moderacao-$(./m hex 6)@example.test"
+MODERATOR_PASSWORD="Lab!Aa7_$(./m hex 14)"
 printf '%s\n' "$MODERATOR_PASSWORD" |
   docker compose exec -T api dotnet MyMeetings.Api.dll provision-admin "$MODERATOR_EMAIL"
 ```

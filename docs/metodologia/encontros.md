@@ -2,7 +2,9 @@
 
 19/12/2026 · Acervo `7ad1532` · [Referência](../../books/csharp/mymeetings/project/README.md) · [Edição em português](../../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) · [Padrão de estudo](../didatica.md) · [Critérios de escrita](escrita.md#como-revisar).
 
-**Parecer local.** O Encontros atende em parte ao padrão atual. Recomendo corrigir primeiro a reentrega de aprovações na referência. Uma mensagem já recebida impediu a publicação de um segundo grupo. A versão das aulas concluiu essa mesma sequência, mas a suíte PostgreSQL deixou passar uma alteração que quebrava a proteção. Para o leitor, as prioridades são conseguir iniciar e retomar o estudo com Docker e entender a proposta de Lia antes de conhecer os módulos.
+A auditoria abaixo registra o estado anterior à [correção local](#correção-local).
+
+**Parecer local da auditoria.** O Encontros atende em parte ao padrão atual. Recomendo corrigir primeiro a reentrega de aprovações na referência. Uma mensagem já recebida impediu a publicação de um segundo grupo. A versão das aulas concluiu essa mesma sequência, mas a suíte PostgreSQL deixou passar uma alteração que quebrava a proteção. Para o leitor, as prioridades são conseguir iniciar e retomar o estudo com Docker e entender a proposta de Lia antes de conhecer os módulos.
 
 [Projeto de referência](#1-projeto-de-referência) · [Livro](#2-livro-e-projeto-do-estudante) · [Capítulos](#revisão-por-capítulo) · [Amostras](#três-amostras-para-a-revisão) · [Prioridades](#ordem-de-trabalho).
 
@@ -225,3 +227,47 @@ Um leitor que nunca abriu Circula ou Balcão já pode explicar a diferença entr
 4. **Leitura-piloto.** Sem consultar `project/`, pedir que alguém explique quando Rui encontra o grupo, descubra se um aviso foi apenas recebido ou também processado, e prove quem ficou com a vaga. Registrar em que trecho precisou de ajuda e rever esse trecho. O resultado ainda está em aberto.
 
 A auditoria termina aqui. Os ensaios que alteraram arquivos, registros de teste ou configurações foram feitos em cópias descartáveis. A correção do projeto e do texto fica para uma nova etapa.
+
+## Correção local
+
+19/12/2026 · Auditoria registrada em `51d1576`. A edição mantém os créditos, a licença, as URLs, a capa e a separação entre os dois programas. Nenhuma destas mudanças aciona a publicação enquanto estiver local.
+
+### Primeiro, o MyMeetings de referência
+
+Na [prova entre módulos](../../books/csharp/mymeetings/project/src/Tests/IntegrationTests/CreateMeetingGroup/CreateMeetingGroupTests.cs), a versão inicial interrompeu a próxima proposta após reabrir as saídas. A restrição de unicidade produziu `23505`. A primeira correção distinguiu duas mensagens de mesmo ID pelo tipo e pelo corpo, mas o instante do evento mudava na desserialização. A tentativa com `init` passou na prova de continuidade e falhou na regra de imutabilidade. Mantivemos essa regra intacta. Agora os construtores recuperam o instante e o ID do fato registrado. Uma ocorrência nova ainda recebe os valores na criação.
+
+O [recebedor comum](../../books/csharp/mymeetings/project/src/BuildingBlocks/Infrastructure/EventBus/InboxWriter.cs) só ignora conflito da chave da entrada e confere a igualdade do tipo e do JSON em seguida. Um ID reutilizado para outra decisão produz erro. O recibo original conserva seu processamento e rastreamento. O teste reabre ida e volta, exige a publicação seguinte e tenta uma colisão. O Chromium também verifica o efeito da reentrega com os consumidores de Meetings e Payments ativos. Isso não implementa uma fila de quarentena, migração de recibos legados ou tolerância a falhas permanentes. Um recibo antigo com timestamp regenerado exige investigação.
+
+O teste entre módulos chegava ao catálogo sem preparar o cadastro da pessoa que fez a proposta. O comando de e-mail falhava depois desse ponto e a prova não detectava o problema. Ao duplicar por engano uma condição SQL na cópia de diagnóstico, vi a nova prova acusar a falta dos avisos. A consulta original já filtrava pelo ID e foi preservada. Agora o teste cria a pessoa e aguarda os assuntos dos avisos no endereço daquela execução. Conferimos as linhas de `app.emails`, sem fazer envio a um provedor externo.
+
+No [laboratório da referência](../../books/csharp/mymeetings/project/README.md), `./m setup` prepara a configuração, `./m api` exercita a API em uma cópia, `./m contract` regenera os dois artefatos de cliente e `./m staging` executa as operações locais. A preparação e o cliente HTTPS passaram para contêineres. Para reproduzir, leia as formas completas no README e use um projeto Compose e volumes próprios.
+
+### Depois, o Encontros da edição
+
+O [sumário](../../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) parte do pedido de Lia. Os capítulos colocam a pergunta antes do mapa. A sequência acompanha quem decide, como seguir um pedido, quem ocupa a vaga e quais dados sobrevivem à troca da aplicação. Os seis diagramas dos capítulos 3, 7, 8, 14, 15 e 25 têm [fontes Mermaid](../../books/csharp/mymeetings/project/docs/diagramas/) e figuras em português junto das explicações. Os quadros históricos conservam os créditos.
+
+O capítulo 1 introduz o atalho aberto a comandos livres. Os clientes HTTP, Python, OpenSSL, Node, tar e PostgreSQL rodam em contêineres. A partir do 8 o Bash mantém o controle de Compose. O laboratório aceita pedidos específicos pelo canal de entrada e saída. Não monte o socket do Docker no cliente. A [receita de validação](../validacao.md#alterar-um-dos-dois-estudos-de-caso) cobre o código cumulativo e as três retomadas. As retomadas contêm o código da edição e deixam de fora os resultados de compilação, a configuração pessoal e o banco. O estudante pode usá-las sem a referência. O comando de validação não executa Bash extraído do Markdown.
+
+O teste `MesmaAprovacaoChegaDuasVezes` foi incorporado ao pacote 22. A contraprova acima documenta por que os sete anteriores passavam com a volta quebrada. As aulas conservam a implementação própria de recebimento e o ID do grupo separado da proposta. O teste da edição não pretende cobrir a colisão de conteúdos do MyMeetings.
+
+### Evidências da revisão local em Docker
+
+| Percurso | Resultado | O que foi conferido |
+| --- | --- | --- |
+| Referência | 291 aprovações, 132 de unidade, 118 de arquitetura e 41 de integração | `./m test` em Release com PostgreSQL 18.7. As contagens são somas por assembly, não execuções de todo o repositório original |
+| Referência com navegador | Dois cenários e repetição do cadastro até a publicação de outro grupo | `./m web` compara o contrato, o cliente gerado e os tipos. Reabre a saída entre as jornadas e comprova duas entradas em cada destino e dois grupos |
+| Ferramentas da referência | Preparação, API, contrato e homologação local | O ensaio de preparação cobriu falha e repetição. `./m api` funcionou com a rede privada. `./m contract` reproduziu o JSON e o TypeScript byte a byte. Testei HTTPS com a CA da bancada, seed e backup |
+| Edição do aluno | 26 etapas, 50 testes sem banco e 8 de PostgreSQL no fim | `bash .github/validar-livro.sh mymeetings`. A suíte de banco também passou no 22. A compilação cumulativa usa os trechos escolhidos e os anexos. Aulas de análise e pacotes sem alterações de backend não recebem uma compilação fictícia |
+| Primeiros exercícios | 1, 6 e 7 em execução | O banco parado separou vida de prontidão. Em um ensaio com porta dinâmica, o reinício mudou o endereço. A revisão consulta `docker compose port` após reiniciar. Repeti o recibo, a perda da lista em memória, a recusa HTTP 400 e a ordem dos registros |
+| Roteiros do laboratório | Roteiros principais dos capítulos 8 a 18 em execução | Testei a primeira entrega e a volta de uma aprovação, contas, catálogo, agenda, concorrência, fila e pagamentos. No 15 o retorno de conflito encerrava o canal do Bash. Passei a preservar o código de saída, a resposta e o diagnóstico. A contraprova da reconstrução do 16 também precisa dessa distinção |
+| Interface da edição | Clientes 19, 20, 21, 23 e 26. Três cenários no Chromium | O verificador compara o gerador de valores locais com a versão revisada e usa o roteiro web do pacote. Repeti os três cenários nessa configuração. Um acréscimo proposital no TypeScript da cópia do 19 foi recusado pelo `cmp` após o Orval. O `actionlint` aceitou o workflow da aula 24 e recusou um `needs` inexistente |
+| Operação da edição | Recarga, telemetria e homologação com HTTPS, troca de versões, rollback e restauração em banco vazio | O primeiro ensaio de recarga podia alterar o controller durante a partida. Depois de aguardar prontidão e HTML iniciais, confirmei o novo cabeçalho, o log de Hot Reload, os IDs dos contêineres e a atualização do título na mesma aba. O roteiro de observabilidade consultou o Grafana. |
+| Retomada e leitura | Três pacotes, seis figuras e 29 testes do leitor | Extração, preparação repetida e SDK 10.0.405 após 7, 14 e 20. Os inventários, permissões e bytes foram conferidos com o percurso reconstruído. Conferi as figuras com os estilos do leitor em Chromium nos dois temas a 320, 390 e 1280 px. A inspeção de largura não substitui a leitura humana |
+
+O leitor corresponde a `818e5e6`. O primeiro contêiner mínimo estava sem Git para as provas de publicação incremental. A repetição usa Git dentro da imagem. Os registros dos estudos de caso foram comparados com a reconstrução. Os ensaios incluíram nomes próprios de projetos e redes privadas com sub-redes explícitas em cópias temporárias quando o Docker não dispunha de redes automáticas suficientes. Uma rodada sob carga concorrente excedeu a espera por uma proposta e a confirmação de cadastro. Repeti a suíte, o navegador e a homologação em sequência, preservando as esperas originais. No 18, ao chamar a prova HTTP isolada, encontrei uma leitura prematura do log de partida. O roteiro agora aguarda a prontidão. Conferi as 24 operações e a igualdade do documento exportado.
+
+A execução do verificador cumulativo foi complementada por provas dirigidas depois dos ajustes no atalho, no Watch e no canal entre Python e Bash. Os testes de interface usam a aplicação da edição, sem depender do clone de Kamil. Os ensaios cobrem os caminhos indicados. Não equivalem a executar toda variação opcional do texto. Não houve execução hospedada no GitHub, leitura do bucket ou publicação.
+
+### Leitura-piloto pendente
+
+Entregue a uma pessoa que nunca usou o projeto o sumário e a retomada do capítulo 7. Peça que explique por que Rui ainda não vê o grupo, que localize uma entrada recebida mas ainda não processada e que prove quem ficou com a última vaga. Registre o primeiro trecho em que precisou de ajuda. As previsões, respostas comentadas, testes automáticos e comparações dos anexos não substituem essa observação.

@@ -1,5 +1,7 @@
 # 4. Abra a primeira entrada HTTP de Meetings
 
+Rui abre a lista de propostas. Não aparece nenhuma. Como ele distingue uma lista vazia de uma página que nem conseguiu perguntar pelos pedidos?
+
 ## Mapa do capítulo
 
 - Traduzir a seta da API para Meetings em uma requisição HTTP.
@@ -206,6 +208,14 @@ RUN dotnet restore MyMeetings.slnx -p:NuGetAuditMode=all
 
 A solução e seus projetos já estarão dentro da imagem quando o SDK resolver as dependências. Isso preserva a estratégia do capítulo 1. Editar um `.cs` depois do restore permite reaproveitar essa camada, e editar uma referência de projeto faz o Docker refazê-la. O Compose continua publicando o backend em Release com o mesmo serviço PostgreSQL.
 
+## Três telas que parecem vazias
+
+Uma pessoa anotou `200 []`, outra `404` e outra `500`. Cubra o próximo parágrafo. Em qual caso sabemos que o programa conseguiu devolver uma coleção? Em qual deles você procuraria primeiro o caminho digitado?
+
+O primeiro resultado já contém uma coleção. Ela tem zero elementos. No segundo ensaio alteramos o endereço e nenhuma rota casou com ele. No terceiro, mantivemos o endereço correto e retiramos o registro da fachada. O servidor encontrou a ação, mas não conseguiu montar o objeto que a executa. Procure no log o nome de `IMeetingsModule` e restaure o registro. O corpo da ação pode nem ter começado.
+
+Um `500` isolado não identifica uma dependência ausente. Foi a combinação entre o caminho mantido, a única mudança feita e a mensagem no log que localizou a falha.
+
 ## Exercícios
 
 ### Exercício 1 · Cruze a fronteira da API até Meetings
@@ -218,12 +228,12 @@ export PROPOSTAS="$BASE_URL/api/meetings/meetingGroupProposals"
 
 docker compose up -d --build
 
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 
-CORPO="$(curl -fsS "$PROPOSTAS")"
-RESULTADO="$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$PROPOSTAS")"
+CORPO="$(./m curl -fsS "$PROPOSTAS")"
+RESULTADO="$(./m curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$PROPOSTAS")"
 test "$CORPO" = '[]'
 [[ "$RESULTADO" == "200 application/json"* ]]
 printf '%s\n%s\n' "$RESULTADO" "$CORPO"
@@ -234,8 +244,8 @@ O resultado esperado é HTTP 200, conteúdo JSON e `[]`. Qual trecho responde pe
 ### Exercício 2 · Reconheça o limite do roteamento
 
 ```bash
-ROTA_AUSENTE="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/rota-ausente")"
-METODO_AUSENTE="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$PROPOSTAS")"
+ROTA_AUSENTE="$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/rota-ausente")"
+METODO_AUSENTE="$(./m curl -sS -o /dev/null -w '%{http_code}' -X POST "$PROPOSTAS")"
 
 test "$ROTA_AUSENTE" = 404
 test "$METODO_AUSENTE" = 405
@@ -279,11 +289,11 @@ Na raiz da solução, faça o teste em uma cópia temporária, com outro projeto
 
   docker compose up -d --build
   TESTE_URL="http://$(docker compose port api 8080)"
-  VIVA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+  VIVA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
     --max-time 5 "$TESTE_URL/health/live")"
   test "$VIVA" = Healthy
 
-  STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
+  STATUS="$(./m curl -sS -o /dev/null -w '%{http_code}' \
     "$TESTE_URL/api/meetings/meetingGroupProposals")"
   test "$STATUS" = 500
 
@@ -292,7 +302,7 @@ Na raiz da solução, faça o teste em uma cópia temporária, com outro projeto
   printf 'Falha de ativação confirmada com HTTP %s\n' "$STATUS"
 )
 
-test "$(curl -fsS "$PROPOSTAS")" = '[]'
+test "$(./m curl -fsS "$PROPOSTAS")" = '[]'
 ```
 
 O processo da cópia continua respondendo ao teste de vida. A rota de Meetings retorna `500` porque o ASP.NET Core a encontrou e falhou ao criar o controller. O log identifica o contrato `IMeetingsModule` como a dependência que não pôde ser resolvida. O último teste volta à API do exercício 1 e confirma que a configuração válida ainda responde com a lista vazia.

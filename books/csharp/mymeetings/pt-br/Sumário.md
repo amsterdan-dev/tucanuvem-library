@@ -2,16 +2,31 @@
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
 - **Idioma** · Português do Brasil
+- **Autora:** Margem
 - **Projeto da coleção** · Encontros
 - **Projeto de referência** · MyMeetings, de Kamil Grzybek
 
-No Circula, duas pessoas podiam pedir o mesmo exemplar. Na loja, dois compradores podiam querer a última unidade de um produto. No MyMeetings, uma pessoa pode propor um grupo, e outra precisa decidir se ele entra no catálogo. A pergunta continua a mesma. Quem pode mudar o estado e qual parte do sistema garante que a regra seja cumprida?
+Lia quer reunir, no Recife, pessoas que gostam de conversar sobre arquitetura de software. Ela ainda não conhece ninguém na cidade com esse interesse. Como as pessoas vão descobrir o grupo?
 
-## O projeto que vamos construir
+Neste livro, vamos construir o **Encontros**, um site onde qualquer pessoa com uma conta pode sugerir um grupo. Antes que ele apareça na lista, alguém da equipe precisa ler a proposta e aprová-la.
 
-Vamos reconstruir o MyMeetings atualizado a partir de uma pasta vazia. O primeiro fluxo completo começa com o cadastro e a confirmação da conta. Depois de entrar, um membro propõe um grupo. Administration recebe a proposta para moderação. Uma pessoa com a permissão necessária aprova, e Meetings aplica a decisão e publica o grupo no catálogo. O ambiente usa .NET 10 LTS, PostgreSQL 18 e Docker Compose desde o primeiro exercício.
+Lia acabou de receber a confirmação de que a proposta chegou. Rui abre a lista e procura pelo grupo dela. Ele já deveria encontrá-lo?
 
-O backend é um monólito modular. Registrations cuida do cadastro e da confirmação. UserAccess cuida da conta, da sessão e das permissões. Meetings é dono da proposta e do grupo. Administration é dono da decisão de moderação. O PostgreSQL separa os dados de Meetings, Administration e Payments em schemas próprios. Registrations e UserAccess usam o armazenamento de contas do Identity. A API encaminha comandos e consultas às fachadas, e os módulos trocam eventos para comunicar fatos. Vamos acompanhar a outbox e a inbox pelo ID da proposta e testar o que acontece quando uma entrega é repetida. [Domínio e arquitetura no README original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#2-domain)
+Você vai programar o caminho que começa com o pedido de Lia e termina quando Rui consegue encontrar o grupo. Depois vai cuidar da agenda e das inscrições. Quando duas pessoas quiserem a última vaga, será o seu programa que terá de decidir quem entra e quem espera.
+
+## O que você precisa para acompanhar
+
+Você já consegue ler uma classe em C#, fazer um pedido HTTP e consultar uma tabela com `SELECT`? É o suficiente para começar. Se alguma dessas ideias ainda for nova, experimente primeiro o Circula, o Pauta ou o Almoxarifado. As aulas retomam cada escolha pelo problema que ela resolve.
+
+Use um editor, um navegador, Bash 4 ou mais recente com os utilitários usuais do Linux e Docker com Compose V2 ou posterior. No Windows use Bash no WSL com integração Docker. Os clientes dos primeiros exercícios usam a rede do host para alcançar portas locais. No Docker Desktop habilite essa opção antes de começar. O SDK, o banco, os clientes de terminal, o Node e o navegador automatizado ficam em contêineres. Reserve acesso à internet para obter imagens e pacotes.
+
+## Quem pode colocar o grupo na lista?
+
+Quem recebe o pedido pode guardá-lo. Quem faz a moderação pode aprová-lo. Quem cuida da lista só publica depois de receber a decisão. Vamos separar no código cada uma dessas responsabilidades. Uma parte com uma entrada própria e regras que as demais respeitam é um **módulo**. Quando esses módulos entram em operação juntos, temos o **monólito modular** do título.
+
+Nosso ponto de partida é o [MyMeetings de Kamil Grzybek](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#2-domain). O **Encontros** é a reconstrução das aulas. Você a monta do zero e encontra `MyMeetings` nos nomes dos arquivos. A referência modernizada segue a estrutura do repositório do autor. As duas aplicações permitem estudar a mesma decisão, mas têm tabelas, rotas e testes próprios. Use os anexos desta edição para acompanhar os capítulos.
+
+Quando Lia quiser entrar no site, vamos distinguir confirmar o cadastro de iniciar a sessão. Quando quiser marcar um encontro, vamos descobrir como um pagamento já confirmado pode ainda não ter liberado a agenda. Cada etapa deixa uma pista que permite localizar a espera.
 
 ## Roteiro da reconstrução
 
@@ -58,7 +73,29 @@ Os diagramas de Event Storming e C4 e os registros de decisão de Kamil Grzybek 
 
 Comece em uma pasta vazia. O capítulo 1 cria `mymeetings-livro` e os capítulos 4 a 7 constroem o código pela primeira vez com os arquivos mostrados no texto. Os capítulos 2 e 3 usam o ambiente inicial para praticar as decisões. A partir do capítulo 8, baixe e extraia cada anexo na mesma pasta, na ordem do sumário. As migrations e os exercícios de cada etapa dependem dos arquivos anteriores.
 
-Cada capítulo reúne mapa, decisões de arquitetura e exercícios com um resultado esperado. Quando o exercício pedir outro projeto Compose, mantenha a pasta de código e use o novo nome de projeto para isolar o banco e os containers. A partir do capítulo 21, o Make oferece atalhos para o desenvolvimento, testes e staging.
+Cada capítulo reúne mapa, decisões de arquitetura e exercícios com um resultado esperado. Quando o exercício pedir outro projeto Compose, mantenha a pasta de código e use o novo nome de projeto para isolar o banco e os containers. Use `./m` para repetir os comandos depois de conhecer a forma completa. O script cresce junto com a solução.
+
+## Volte ao estudo sem refazer os capítulos anteriores
+
+Se já tem o projeto, guarde as suas alterações. Para estudar uma etapa isolada, escolha **um** destes pontos de partida em outra pasta vazia. Cada arquivo reúne o código até o fim do capítulo indicado. Os anexos numerados das aulas seguintes são incrementais e podem substituir arquivos.
+
+| Quero começar | Código pronto | Primeira conferência |
+| --- | --- | --- |
+| Pela entrega de propostas | [Após o 7](arquivos/encontros-retomada-07.tar.gz) | A lista volta a ficar vazia ao recriar a API |
+| Pela cobrança | [Após o 14](arquivos/encontros-retomada-14.tar.gz) | No início do 15, rode o ensaio da fila antes da mudança |
+| Pela interface em desenvolvimento | [Após o 20](arquivos/encontros-retomada-20.tar.gz) | O 21 acrescenta a atualização ao salvar |
+
+Salve o pacote escolhido na pasta vazia. Ajuste o nome na primeira linha. O primeiro comando Docker mostra os arquivos. O segundo os extrai com o seu usuário. O último cria a configuração local. Contas, decisões, chaves e volumes de outra pessoa não acompanham o código.
+
+```bash
+pacote=encontros-retomada-07.tar.gz
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 tar -tzf "$pacote"
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 tar -xzf "$pacote"
+./m setup
+./m dotnet --version
+```
+
+Confira `10.0.405`. Use um terminal novo e escolha um nome de projeto Compose livre se já usou o nome padrão. As aulas que criam um nome temporário fazem isso por você. A retomada guarda os arquivos, não o histórico do banco. Para voltar ao seu próprio banco, conserve a pasta, o nome do projeto, o volume e a configuração originais.
 
 ## Créditos e licença
 

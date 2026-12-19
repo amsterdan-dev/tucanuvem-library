@@ -11,7 +11,10 @@ namespace CompanyName.MyMeetings.Modules.Payments.Domain.Subscriptions.Events
             string subscriptionPeriodCode,
             string countryCode,
             DateTime expirationDate,
-            string status)
+            string status,
+            Guid? id = null,
+            DateTime? occurredOn = null)
+            : base(id, occurredOn)
         {
             SubscriptionPaymentId = subscriptionPaymentId;
             SubscriptionId = subscriptionId;

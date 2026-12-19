@@ -1,5 +1,7 @@
 # 26. Faça staging com HTTPS e restaure o PostgreSQL
 
+O grupo de Lia já existia quando a equipe guardou uma cópia do banco. O pedido de Rui chegou depois. A nova versão do site parou de abrir. Se voltarmos à versão anterior, o que acontece ao pedido de Rui?
+
 ## Mapa do capítulo
 
 - Subir um staging local com Caddy, HTTPS e imagens Release versionadas.
@@ -31,7 +33,7 @@ Navegador ── HTTPS ──> Caddy ──> servidor web ──> API ──> Po
 
 A conexão entre os containers usa HTTP em redes internas. A configuração `Network:HttpsTerminatedAtGateway` faz a API reconhecer o esquema HTTPS neste ambiente controlado. Ela se aplica quando a API só recebe conexões das redes internas do staging, atrás do gateway. Com `Identity:AllowLocalHttp=false`, a API emite os cookies com `Secure`. O servidor web repassa os cookies ao navegador, de modo que o login e o antiforgery continuam usando o mesmo domínio público. [ASP.NET Core atrás de proxies](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0) · [Política Secure dos cookies](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.http.cookiesecurepolicy?view=aspnetcore-10.0)
 
-O smoke test copia para a pasta de estado apenas o certificado público da CA. O `curl --cacert` valida essa cadeia, e `--resolve` aponta o nome para o loopback preservando o hostname do HTTPS. A verificação exige readiness da API, HTML renderizado da página de login e o header HSTS. O ensaio com Chromium importa essa mesma CA em um perfil temporário e confere `Secure` no cookie antiforgery e `Secure` e `HttpOnly` no cookie de sessão.
+O smoke test copia para a pasta de estado apenas o certificado público da CA. O `./m curl --cacert` valida essa cadeia, e `--resolve` aponta o nome para o loopback preservando o hostname do HTTPS. A verificação exige readiness da API, HTML renderizado da página de login e o header HSTS. O ensaio com Chromium importa essa mesma CA em um perfil temporário e confere `Secure` no cookie antiforgery e `Secure` e `HttpOnly` no cookie de sessão.
 
 ## 2. Publique imagens versionadas e preserve os dados no rollback
 
@@ -61,12 +63,12 @@ A CA e as chaves de sessão são volumes separados. Escolhemos gerar volumes nov
 Na pasta `mymeetings-livro` do capítulo 25, baixe o [anexo incremental do capítulo 26](arquivos/mymeetings-capitulo-26-staging-https.tar.gz) ao lado de `MyMeetings.slnx`.
 
 ```bash
-tar -tzf mymeetings-capitulo-26-staging-https.tar.gz
-tar -xzf mymeetings-capitulo-26-staging-https.tar.gz
-make test-staging
+./m tar -tzf mymeetings-capitulo-26-staging-https.tar.gz
+./m tar -xzf mymeetings-capitulo-26-staging-https.tar.gz
+bash scripts/test-staging.sh
 ```
 
-O ensaio usa Bash, Curl, OpenSSL e Docker Compose. Ele cria dois projetos descartáveis, constrói `v1` e `v2` e valida o login, a proposta e a aprovação no Chromium pelo domínio HTTPS. Depois de gerar o dump, grava uma segunda proposta no banco de origem. Confere os IDs das imagens durante o deploy e o rollback e verifica que a sessão original continua válida. No banco de destino, confere o novo login e o catálogo restaurado. O ensaio recusa um segundo restore em um banco já preenchido e remove seus próprios containers e volumes ao terminar.
+O ensaio usa Bash e Docker com Compose. Ele cria dois projetos descartáveis, constrói `v1` e `v2` e valida o login, a proposta e a aprovação no Chromium pelo domínio HTTPS. Depois de gerar o dump, grava uma segunda proposta no banco de origem. Confere os IDs das imagens durante o deploy e o rollback e verifica que a sessão original continua válida. No banco de destino, confere o novo login e o catálogo restaurado. O ensaio recusa um segundo restore em um banco já preenchido e remove seus próprios containers e volumes ao terminar.
 
 ## Exercício 2 · Faça manualmente a troca de versão
 
@@ -76,7 +78,7 @@ Abra um terminal novo na raiz de `mymeetings-livro`. A pasta `.local/staging` gu
 bash scripts/staging.sh build v1
 bash scripts/staging.sh deploy v1
 
-curl --noproxy '*' --cacert .local/staging/root.crt \
+./m curl --noproxy '*' --cacert .local/staging/root.crt \
   --resolve mymeetings.localhost:5444:127.0.0.1 \
   --fail --silent --show-error https://mymeetings.localhost:5444/health/ready
 
@@ -107,8 +109,24 @@ bash scripts/staging.sh backup .local/staging/mymeetings.dump
 
 Abra [o staging restaurado](https://mymeetings.localhost:5445/entrar) com a CA pública de `.local/staging/restore/root.crt` em um perfil separado do navegador. Entre com a conta criada antes do dump e compare **Minhas propostas** com o ambiente original. A proposta que existia na hora da exportação deve aparecer nos dois. A que veio depois deve aparecer somente na origem. Ao terminar, `bash scripts/staging.sh down` encerra os containers do projeto selecionado e conserva os volumes. Para encerrar a restauração, use o mesmo nome de projeto e as mesmas variáveis do bloco acima.
 
+## Qual volta preserva as duas propostas?
+
+Chame o pedido de Lia de P e o de Rui de Q. Faça uma linha do tempo na ordem P, cópia do banco, Q, versão com defeito. O banco continua íntegro. Há duas ações possíveis. Trocar as imagens em execução ou criar outro banco a partir da cópia. Antes de escolher, diga quais IDs você espera encontrar depois de cada ação.
+
+**Resposta comentada.** Se a versão anterior entende o esquema e os dados atuais, troque as imagens e conserve o banco. Consulte P e Q. A página voltar a abrir sem Q ainda seria uma recuperação incompleta. Se a versão anterior exige uma coluna removida, trocar apenas as imagens pode prolongar a falha. Confira a compatibilidade antes de decidir.
+
+A restauração em um volume vazio deve trazer P e deixar Q de fora. Essa ausência verifica o instante da cópia. Para aceitar esse caminho em um incidente real, a equipe precisa saber se pode perder o intervalo desde a cópia e como recuperar ou reconciliar as gravações posteriores. No exercício, preserve o banco de origem para comparar. Não use a restauração como teste sobre o único exemplar dos dados.
+
 ## Revisão final · Leve estas decisões para outro projeto
 
 No MyMeetings, Meetings registra a proposta e Administration decide sua aprovação. O [capítulo 8, sobre outbox e inbox](08%20-%20Leve%20a%20proposta%20de%20Meetings%20at%C3%A9%20Administration.md), mostrou como cada módulo confirma a própria gravação. No [capítulo 9](09%20-%20Autorize%20e%20aplique%20a%20aprova%C3%A7%C3%A3o.md), a autorização e a transação impediram duas decisões para a mesma proposta. Os [testes do capítulo 22](22%20-%20Teste%20as%20fronteiras%20com%20PostgreSQL%20em%20Release.md) verificam referências entre módulos e efeitos reais no banco. Quando uma proposta atrasa, o [capítulo 25](25%20-%20Acompanhe%20a%20proposta%20com%20OpenTelemetry.md) permite distinguir espera por moderação de espera por entrega.
 
 Escolha um fluxo de outro aplicativo, como confirmar um pedido ou devolver um livro. Identifique quem decide, quais dados precisam mudar juntos, qual mensagem pode ser repetida e como você observaria o resultado. Para a operação, acrescente duas perguntas. Qual versão da aplicação ainda funciona com o schema atual? Quais ações você espera recuperar com o backup mais recente?
+
+`./m rehearsal` ensaia os dois ambientes descartáveis. Para a sua instalação local, `./m staging smoke` verifica a versão implantada. Insira no `case` de `m`, antes de `*)`.
+
+```bash
+# Encontros · comando
+  rehearsal) bash scripts/test-staging.sh ;;
+  staging) bash scripts/staging.sh "$@" ;;
+```

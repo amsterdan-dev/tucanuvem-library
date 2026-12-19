@@ -1,5 +1,7 @@
 # 15. Da cobrança à assinatura ativa
 
+Lia pagou a assinatura do grupo. O comprovante está na tela, mas o site ainda não a deixa agendar o primeiro encontro. Ela deve pagar de novo?
+
 ## Mapa do capítulo
 
 - Ler o quadro de Event Storming de Payments e separar cobrança, pagamento e habilitação.
@@ -17,6 +19,20 @@ No [capítulo 14](14%20-%20Cancele%20inscri%C3%A7%C3%B5es%20e%20promova%20a%20li
 *Figura 1. Quadro de Event Storming de Payments. Kamil Grzybek, licença MIT.*
 
 Procure no quadro o pedido de compra de uma assinatura, a confirmação do pagamento e o efeito da assinatura sobre Meetings. O autor trata a cobrança da assinatura, as taxas de encontros e a renovação em fluxos próprios. Nesta etapa vamos implementar uma primeira cobrança de assinatura por grupo, com um preço fixo de R$ 49,90 e validade de 30 dias a partir da confirmação. O operador do laboratório representa o provedor de pagamento. [Event Storming do projeto original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#23-event-storming) · [Implementação original de Payments](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Payments)
+
+## Três perguntas para abrir o anexo
+
+Comece com duas colunas na sua ficha. À esquerda anote o que Lia já pagou. À direita, até quando o grupo pode agendar. Se você usar uma coluna só, não vai conseguir representar a situação que abriu o capítulo.
+
+1. **Existe uma cobrança?** Faça o primeiro pedido e anote o identificador da cobrança. Repita para o mesmo grupo. Compare o `201` inicial ao `200` da repetição e confira o ID. Ainda falta a confirmação do pagamento.
+2. **O dinheiro foi reconhecido?** Use o simulador. Localize o fato de confirmação em `payments.subscription_events` e a data de validade decidida. Mantenha a entrega interrompida no ponto indicado pelo ensaio. A confirmação pode existir antes de o grupo ter permissão para agendar.
+3. **O grupo pode marcar a conversa?** Volte a entregar o aviso. Consulte a assinatura em Meetings e repita o agendamento com um horário permitido, na conta de Lia. A agenda responde à segunda coluna. Uma nova cobrança acrescentaria outro problema e não entregaria a mensagem pendente.
+
+Leia o código nessa ordem. Comece pelo pedido da cobrança. Em seguida veja como Payments toma uma decisão a partir do histórico. Deixe a recepção em Meetings para quando já souber qual validade deve chegar. O anexo fornece a montagem e as migrations. Escreva a sua previsão antes de ler as verificações em `scripts/check-subscription-payments.py`.
+
+![A cobrança começa pendente. Após o pagamento, a agenda ainda depende de receber a ativação e conferir o prazo.](imagens/percurso-15.png)
+
+*Encontros · Margem. Três perguntas para abrir o anexo*
 
 ## 1. Separe a cobrança da confirmação
 
@@ -60,10 +76,11 @@ Um resultado `paid` em Payments pode coexistir por alguns instantes com `active:
 
 ## Exercício 1 · Preserve a agenda e as inscrições anteriores
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 14. Use os quatro blocos no mesmo terminal Bash, com Docker Compose V2, `openssl`, `tar` e Python 3. O nome inclui o prefixo que os roteiros verificam. O primeiro bloco sobe um projeto Compose descartável na etapa anterior e cria uma inscrição confirmada para comparar depois da migration.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 14. Use os quatro blocos no mesmo terminal Bash, com Docker com Compose. O nome inclui o prefixo que os roteiros verificam. O primeiro bloco sobe um projeto Compose descartável na etapa anterior e cria uma inscrição confirmada para comparar depois da migration.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
@@ -71,7 +88,7 @@ export MYMEETINGS_WORKER_MODE=all
 export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-meeting-registrations.py
+./m lab scripts/check-meeting-registrations.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -87,11 +104,13 @@ test -n "$INSCRICOES_ANTES"
 test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 8
 ```
 
+Antes de extrair, anote o que deveria mudar na agenda de um grupo ao pedir a primeira cobrança, sem pagá-la. Separe a existência da dívida da permissão de agendar.
+
 Baixe o [anexo incremental do capítulo 15](arquivos/mymeetings-capitulo-15-assinaturas.tar.gz) ao lado de `MyMeetings.slnx`. O anexo cria os projetos de Payments para domínio, aplicação, infraestrutura e eventos de integração, estende Meetings e aplica a migration `009_create_subscription_payments.sql`. Os novos ensaios de agendamento, inscrições e fila passam a ativar a assinatura do grupo antes de agendar.
 
 ```bash
-tar -tzf mymeetings-capitulo-15-assinaturas.tar.gz
-tar -xzf mymeetings-capitulo-15-assinaturas.tar.gz
+./m tar -tzf mymeetings-capitulo-15-assinaturas.tar.gz
+./m tar -xzf mymeetings-capitulo-15-assinaturas.tar.gz
 
 docker compose stop api
 docker compose up -d --build
@@ -109,7 +128,7 @@ printf '%s\n' "$HISTORICO_DEPOIS"
 O roteiro usa contas confirmadas pelo Mailpit. Ele aprova dois grupos, cria cobranças, verifica as permissões e tenta agendar sem assinatura. O simulador confirma uma cobrança duas vezes com a mesma referência. O teste também tenta uma referência diferente para a mesma cobrança e tenta reaproveitar a referência para o segundo grupo. Os dois casos retornam conflito. Observe as versões do stream em PostgreSQL e o grupo ainda bloqueado enquanto a entrega está pausada.
 
 ```bash
-python3 scripts/check-subscription-payments.py
+./m lab scripts/check-subscription-payments.py
 query_db -c 'SELECT charge_id, version, kind FROM payments.subscription_events ORDER BY charge_id, version;'
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"

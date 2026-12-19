@@ -1,5 +1,7 @@
 # 16. Projete e reconstrua a consulta de cobranças
 
+O extrato voltou a mostrar duas cobranças depois de uma manutenção. Antes da manutenção também havia duas. Isso basta para dizer a Lia que está tudo certo?
+
 ## Mapa do capítulo
 
 - Identificar o histórico que governa uma cobrança e os dados que a consulta precisa mostrar.
@@ -49,6 +51,14 @@ await projection.RefreshAsync(connection, transaction, chargeId, cancellationTok
 
 As duas operações recebem a mesma transação. Se a projeção rejeitar a linha, a confirmação, o recibo e a outbox também ficam sem commit. É o custo de fazer uma projeção síncrona. O comando passa a depender do sucesso do write model e do read model local. O autor escolheu um projetor assíncrono, em que a consulta pode atrasar e o projetor tem um ciclo de recuperação próprio. Aqui mantemos o caso pequeno para observar as garantias do mesmo PostgreSQL antes de precisar de um processamento separado.
 
+## Um erro que preserva o tamanho do extrato
+
+Imagine que a cobrança 41 seja de Lia e esteja confirmada. A 52 é de Rui e continua pendente. Se a reconstrução associar 41 a Rui e 52 a Lia, a quantidade de linhas, de pagamentos e de pendências continuará exatamente igual.
+
+Antes de reconstruir, guarde para cada linha o identificador, a conta, o grupo e o estado. Ordene pelo identificador. Em outra consulta conte os fatos que deram origem à lista. Compare as mesmas duas coisas depois da reconstrução. Se só a ordem de retorno mudou, a ordenação elimina esse ruído. Se alguém pagou outra vez, o histórico mudou.
+
+Abra `scripts/check-subscription-projection.py` e procure `snapshot`. A comparação das linhas serve para detectar a troca. A contagem separada protege contra a criação de novos fatos durante uma leitura do passado. Num serviço recebendo pagamentos ao mesmo tempo, teríamos ainda de fixar até qual evento comparar. Aqui a bancada é isolada.
+
 ## 3. Reconstrua sem repetir o pagamento
 
 O comando de operador `rebuild-subscription-charges` abre uma transação, trava a tabela de eventos em `SHARE ROW EXCLUSIVE`, apaga as linhas antigas da projeção e as reinsere pela view. O bloqueio espera uma escrita de eventos em andamento e impede novos `INSERT` de eventos até o fim do rebuild. Ele também impede que duas reconstruções mantenham esse bloqueio ao mesmo tempo. A ordem de acesso é a mesma das escritas do módulo. Primeiro vêm os eventos, depois a projeção. [LOCK TABLE no PostgreSQL 18](https://www.postgresql.org/docs/18/sql-lock.html) · [Bloqueios de tabela e leituras no PostgreSQL 18](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-TABLES)
@@ -68,10 +78,11 @@ Esse desenho segura novas gravações durante o rebuild inteiro. Ele cabe no vol
 
 ## Exercício 1 · Preencha a projeção a partir do capítulo 15
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 15. Execute os quatro blocos no mesmo Bash com Docker Compose V2, `openssl`, `tar` e Python 3. O primeiro bloco cria um ambiente descartável e roda o roteiro anterior. Ele deixa uma cobrança paga e outra pendente no banco.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 15. Execute os quatro blocos no mesmo Bash com Docker com Compose. O primeiro bloco cria um ambiente descartável e roda o roteiro anterior. Ele deixa uma cobrança paga e outra pendente no banco.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-cap16-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-cap16-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
@@ -79,7 +90,7 @@ export MYMEETINGS_WORKER_MODE=all
 export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-subscription-payments.py
+./m lab scripts/check-subscription-payments.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -98,8 +109,8 @@ test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 9
 Baixe o [anexo incremental do capítulo 16](arquivos/mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz) ao lado de `MyMeetings.slnx`. O anexo introduz a projeção e passa a servir as consultas pela nova tabela. A migration lê o histórico já existente para preenchê-la antes de subir a nova versão da API.
 
 ```bash
-tar -tzf mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz
-tar -xzf mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz
+./m tar -tzf mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz
+./m tar -xzf mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz
 
 docker compose stop api
 docker compose up -d --build
@@ -118,7 +129,7 @@ printf '%s\n' "$HISTORICO_DEPOIS"
 O roteiro cria duas cobranças de um titular e outra de uma conta diferente. Primeiro confere a listagem e o detalhe pela API. Depois acrescenta uma restrição temporária à tabela da projeção no banco descartável. Ela recusa a reinserção durante o rebuild. O teste confirma que a lista anterior continua disponível e remove a restrição. Por fim, ele apaga somente as linhas da projeção de propósito e exige que a lista fique vazia. Uma repetição do `PUT` da cobrança paga e uma consulta à ativação ainda funcionam, pois dependem do stream e de Meetings.
 
 ```bash
-python3 scripts/check-subscription-projection.py
+./m lab scripts/check-subscription-projection.py
 query_db -c 'SELECT status, last_version, count(*) FROM payments.subscription_charge_projection GROUP BY status, last_version ORDER BY status;'
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"

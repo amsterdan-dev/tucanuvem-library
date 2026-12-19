@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 state_dir="${MYMEETINGS_STAGING_STATE_DIR:-.local/staging}"
 host="${MYMEETINGS_STAGING_HOST:-mymeetings.localhost}"
 port="${MYMEETINGS_STAGING_HTTPS_PORT:-5444}"
-origin="https://$host:$port"
+source scripts/local-key.sh
 image_prefix="${MYMEETINGS_STAGING_IMAGE_PREFIX:-mymeetings-staging}"
 compose=(docker compose -f compose.staging.yaml)
 
@@ -17,39 +17,17 @@ usage() {
 secrets() {
   umask 077
   mkdir -p -- "$state_dir"
-  for secret in db-password encryption-key; do
-    if [[ ! -s "$state_dir/$secret" ]]; then
-      if [[ "$secret" == db-password ]]; then
-        (set -o noclobber; openssl rand -hex 24 > "$state_dir/$secret")
-      else
-        (set -o noclobber; openssl rand -hex 16 > "$state_dir/$secret")
-      fi
-    fi
-  done
+  install_key "$state_dir/db-password" 24
+  install_key "$state_dir/encryption-key" 16
   MYMEETINGS_STAGING_DB_PASSWORD="$(< "$state_dir/db-password")"
   MYMEETINGS_STAGING_ENCRYPTION_KEY="$(< "$state_dir/encryption-key")"
   export MYMEETINGS_STAGING_DB_PASSWORD MYMEETINGS_STAGING_ENCRYPTION_KEY
 }
 
 smoke() {
-  local headers
-  local request=(curl --cacert "$state_dir/root.crt" --resolve "$host:$port:127.0.0.1" --max-time 8 -fsS)
-  for _ in $(seq 1 40); do
-    if "${compose[@]}" cp gateway:/data/caddy/pki/authorities/local/root.crt "$state_dir/root.crt" >/dev/null 2>&1 &&
-       "${request[@]}" "$origin/health/ready" >/dev/null 2>&1; then
-      "${request[@]}" "$origin/" -o "$state_dir/smoke.html"
-      grep -q 'MyMeetings' "$state_dir/smoke.html"
-      headers=$("${request[@]}" -D - -o /dev/null "$origin/backend/api/userAccess/session/csrf")
-      headers=${headers//$'\r'/}
-      grep -Eqi '^strict-transport-security:' <<< "$headers"
-      grep -Ei '^set-cookie: mymeetings\.csrf=' <<< "$headers" | grep -Eqi '; secure(;|$)'
-      printf 'HTTPS, readiness, HTML do frontend e cookie CSRF seguro verificados em %s\n' "$origin"
-      return
-    fi
-    sleep 2
-  done
-  "${compose[@]}" ps
-  return 1
+  local gateway
+  gateway=$("${compose[@]}" ps -q gateway)
+  bash scripts/smoke.sh "$gateway" "$(cd "$state_dir" && pwd)/root.crt" "$host" "$port"
 }
 
 psql_in_staging() {

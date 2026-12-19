@@ -1,5 +1,7 @@
 # 25. Acompanhe a proposta com OpenTelemetry
 
+Lia anotou o número do pedido e ligou para a equipe. “Estou esperando há vinte minutos. Alguém já viu a minha proposta?” Um painel informa que hoje houve dez aprovações. Como responder sobre a dela?
+
 ## Mapa do capítulo
 
 - Diferenciar o trace de uma operação, a correlação pelo ID da proposta e os contadores agregados.
@@ -10,7 +12,7 @@
 
 ## Onde a proposta ficou esperando?
 
-No [capítulo 24](24%20-%20Leve%20as%20verifica%C3%A7%C3%B5es%20para%20a%20CI.md), a CI verificou que uma proposta aprovada aparece no catálogo. Agora imagine que Lia vê **Em avaliação** por mais tempo que o esperado. A requisição de envio já respondeu. A proposta pode estar na outbox de Meetings, na inbox de Administration ou aguardando a decisão de uma pessoa. Esses pontos pedem investigações diferentes.
+No [capítulo 24](24%20-%20Leve%20as%20verifica%C3%A7%C3%B5es%20para%20a%20CI.md), você preparou uma verificação para saber se a proposta aprovada aparece no catálogo. O teste local percorre esse caminho. Só o histórico de uma execução no GitHub confirma que a CI hospedada terminou. Agora imagine que Lia vê **Em avaliação** por mais tempo que o esperado. A requisição de envio já respondeu. A proposta pode estar na outbox de Meetings, na inbox de Administration ou aguardando a decisão de uma pessoa. Esses pontos pedem investigações diferentes.
 
 Um **span** registra uma operação com início, fim e atributos. Um **trace** reúne spans que compartilham um `traceId` e mostra como se relacionam. O nome do span diz o que aconteceu. O ID da proposta nos permite localizar aquele caso de negócio em traces diferentes. Uma **métrica** agrega muitas operações. Ela mostra, por exemplo, quantas aprovações foram registradas e quantos grupos chegaram ao catálogo. [Instrumentação OpenTelemetry em .NET](https://opentelemetry.io/docs/languages/dotnet/instrumentation/)
 
@@ -79,12 +81,24 @@ O Grafana deste laboratório fica no loopback, em `127.0.0.1`. Collector, Tempo 
 Continue na raiz do laboratório do capítulo 24. Baixe o [anexo incremental do capítulo 25](arquivos/mymeetings-capitulo-25-opentelemetry-grafana.tar.gz) ao lado de `MyMeetings.slnx`.
 
 ```bash
-tar -tzf mymeetings-capitulo-25-opentelemetry-grafana.tar.gz
-tar -xzf mymeetings-capitulo-25-opentelemetry-grafana.tar.gz
-make test-observability
+./m tar -tzf mymeetings-capitulo-25-opentelemetry-grafana.tar.gz
+./m tar -xzf mymeetings-capitulo-25-opentelemetry-grafana.tar.gz
+bash scripts/test-observability.sh
 ```
 
-O script usa Bash, Python 3, OpenSSL e Docker Compose. Ele prepara um banco novo, cadastra e confirma um membro, cria uma proposta, aprova com outra conta e espera o grupo aparecer no catálogo. Pelo Grafana, consulta Tempo e Prometheus e confere as relações entre spans e o avanço dos três contadores. Procure no log o ID da proposta e os dois IDs de trace. Ao terminar, o alvo remove os containers e volumes que usou no ensaio.
+O script usa Bash e Docker com Compose. Ele prepara um banco novo, cadastra e confirma um membro, cria uma proposta, aprova com outra conta e espera o grupo aparecer no catálogo. Pelo Grafana, consulta Tempo e Prometheus e confere as relações entre spans e o avanço dos três contadores. Procure no log o ID da proposta e os dois IDs de trace. Ao terminar, o alvo remove os containers e volumes que usou no ensaio.
+
+## A busca vazia não encerra a investigação
+
+Comece pelo ID de Lia. Procure a proposta no banco do ensaio e confirme o intervalo de tempo selecionado no painel. Se ela chegou à pauta e ainda não há decisão, a demora pode ser humana. Se há decisão, anote o ID do aviso de aprovação e procure esse mesmo ID nas duas pontas da entrega.
+
+Uma entrada recebida com saída pendente é possível. Relembre a parada antes da confirmação. Se a entrada já foi aplicada, procure o grupo por `proposal_id` e faça uma consulta nova na interface. Se ele existe e o painel ainda não mostra o rastro, verifique o envio ao coletor, a janela da consulta e o tempo até a indexação. Criar outra proposta só acrescentaria um novo ID à investigação.
+
+Anote a primeira etapa que você consegue provar e a próxima que ainda precisa conferir. Uma resposta útil para Lia seria “a moderação aprovou o pedido e já encontramos o grupo no catálogo. Vamos conferir por que sua página ainda mostra o estado anterior”. Só use essa resposta se tiver verificado as duas partes.
+
+![Depois de buscar o pedido pelo ID, procure uma decisão. Se ela existe, siga o aviso até Meetings. Se falta, confira a pauta e a chegada do pedido.](imagens/percurso-25.png)
+
+*Encontros · Margem. A busca vazia não encerra a investigação*
 
 ## Exercício 2 · Deixe o painel aberto e siga a proposta
 
@@ -93,7 +107,7 @@ Abra um terminal novo na raiz de `mymeetings-livro`. Com o `.env` do capítulo 1
 ```bash
 export COMPOSE_FILE=compose.yaml:compose.observability.yaml
 docker compose up -d --build api collector tempo prometheus grafana
-python3 scripts/check-observability.py
+./m lab scripts/check-observability.py
 ```
 
 Abra [Grafana em localhost](http://127.0.0.1:3045/d/mymeetings-overview/mymeetings) e confira **Propostas enviadas**, **Propostas aprovadas** e **Grupos publicados**. Em **Explore**, escolha **Tempo**. Abra cada trace pelo ID impresso ou, no modo **TraceQL**, substitua o valor de exemplo pelo ID da proposta.
@@ -112,13 +126,20 @@ Em `ProposalDeliveryWorker.cs`, localize a condição que soma `published`. Em *
 sum by (transition) (mymeetings_proposal_transitions_total)
 ```
 
-Rode `python3 scripts/check-observability.py` novamente no mesmo ambiente. Compare as contagens antes e depois. Se o número de aprovações subisse e o de publicações ficasse no valor anterior, procure o trace de uma aprovação e confira se existe o span `meetings.apply-approval`. Isso ajuda a decidir se você deve verificar primeiro a decisão ou sua entrega a Meetings.
+Rode `./m lab scripts/check-observability.py` novamente no mesmo ambiente. Compare as contagens antes e depois. Se o número de aprovações subisse e o de publicações ficasse no valor anterior, procure o trace de uma aprovação e confira se existe o span `meetings.apply-approval`. Isso ajuda a decidir se você deve verificar primeiro a decisão ou sua entrega a Meetings.
 
 Feche o ambiente quando terminar.
 
 ```bash
 docker compose down
 unset COMPOSE_FILE
+```
+
+Repita o ensaio completo com `./m observe`. Insira no `case` de `m`, antes de `*)`.
+
+```bash
+# Encontros · comando
+  observe) bash scripts/test-observability.sh ;;
 ```
 
 No [próximo capítulo](26%20-%20Fa%C3%A7a%20staging%20com%20HTTPS%20e%20restaure%20o%20PostgreSQL.md), vamos preparar o staging com HTTPS no Docker e testar o deploy, o rollback e a restauração do PostgreSQL.

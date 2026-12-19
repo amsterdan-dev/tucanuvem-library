@@ -4,7 +4,12 @@ namespace CompanyName.MyMeetings.Modules.Payments.Domain.MeetingFees.Events
 {
     public class MeetingFeePaidDomainEvent : DomainEventBase
     {
-        public MeetingFeePaidDomainEvent(Guid meetingFeeId, string status)
+        public MeetingFeePaidDomainEvent(
+            Guid meetingFeeId,
+            string status,
+            Guid? id = null,
+            DateTime? occurredOn = null)
+            : base(id, occurredOn)
         {
             MeetingFeeId = meetingFeeId;
             Status = status;

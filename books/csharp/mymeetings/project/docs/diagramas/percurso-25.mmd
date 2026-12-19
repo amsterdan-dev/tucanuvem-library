@@ -1,0 +1,5 @@
+flowchart TD
+    A["Buscar a proposta pelo ID"]
+    A --> B{"Existe uma decisão?"}
+    B -->|Sim| C["Seguir o aviso até Meetings"]
+    B -->|Não| D["Consultar a pauta e a entrada"]

@@ -1,5 +1,7 @@
 # 11. Publique o grupo no catálogo
 
+A aprovação chegou. Rui encontrou dois grupos com o mesmo nome. Como provar qual deles nasceu do pedido de Lia?
+
 ## Mapa do capítulo
 
 - Acompanhar a proposta aprovada até o grupo que os membros podem encontrar.
@@ -23,6 +25,14 @@ Siga a seta de volta para Meetings. Administration tomou uma decisão e publicou
 A proposta guarda o pedido, seu autor e o andamento da aprovação. O grupo terá encontros e participantes, portanto precisa de uma identidade que possa referenciar ao longo desse ciclo. `MeetingGroup.FromApprovedProposal` exige uma proposta em `Accepted` e copia nome, descrição, localização e autor. A data de aprovação vem do evento. O ID de Lia fica registrado como `created_by`. O ID de quem aprovou continua na decisão auditada de Administration.
 
 No projeto original, a construção do grupo usa o mesmo valor de UUID da proposta em um tipo próprio de `MeetingGroupId`. Nesta edição, usamos um UUID novo para o grupo e conservamos a origem explicitamente em `proposal_id`. O PostgreSQL aplica duas regras. A chave primária identifica o grupo. A restrição `UNIQUE` em `proposal_id` garante que uma mesma proposta só dê origem a um grupo, inclusive se outro caminho de escrita for introduzido. A chave estrangeira assegura que a proposta esteja no mesmo schema de Meetings. [Escrita e leitura de grupos no projeto original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#34-module-requests-processing-via-cqrs) · [Restrições no PostgreSQL 18](https://www.postgresql.org/docs/18/ddl-constraints.html)
+
+## A ficha que liga o pedido ao grupo
+
+Dobre uma folha em quatro. Anote o ID da proposta P, o ID do aviso de aprovação M, o ID do grupo G e o ID da conta de Lia. Na decisão, anote à parte quem aprovou. A pessoa que moderou não se tornou dona do grupo.
+
+Siga M até `meetings.approval_inbox_messages`. Confira o valor de `proposal_id`. Use P para encontrar G em `meetings.meetinggroups` e procure o ID de Lia em `created_by`. Repita a entrega e refaça o caminho. G precisa ser o mesmo. Se apagar G e publicar outro grupo com o mesmo nome, a quantidade continuará igual e a ficha revelará a troca.
+
+Guarde essa ficha para o capítulo 22. O teste de banco vai entregar duas vezes o mesmo objeto de aprovação e conferir a ligação entre a proposta e o recibo.
 
 ## 2. Faça a mudança inteira em um commit
 
@@ -50,17 +60,18 @@ Repare no alcance da transação. Inbox, estado da proposta e grupo são dados d
 
 ## Exercício 1 · Preserve a aprovação que já existia
 
-Continue com os arquivos do capítulo 10, na pasta `mymeetings-livro`. Use Bash, Docker Compose V2, `openssl`, `tar` e Python 3. Os comandos criam um banco descartável para este capítulo com portas locais escolhidas pelo Docker. A primeira execução reaproveita o roteiro do capítulo 10. O prefixo `mymeetings-cap10-ensaio-` é exigido por esse roteiro. Execute os blocos no mesmo terminal.
+Continue com os arquivos do capítulo 10, na pasta `mymeetings-livro`. Use Bash, Docker com Compose. Os comandos criam um banco descartável para este capítulo com portas locais escolhidas pelo Docker. A primeira execução reaproveita o roteiro do capítulo 10. O prefixo `mymeetings-cap10-ensaio-` é exigido por esse roteiro. Execute os blocos no mesmo terminal.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
 export MYMEETINGS_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-identity-release.py
+./m lab scripts/check-identity-release.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -69,7 +80,7 @@ query_db() {
 }
 
 PROPOSTA_ANTIGA="$(query_db -c "SELECT id FROM meetings.meetinggroupproposals WHERE status_code = 'Accepted';")"
-python3 -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$PROPOSTA_ANTIGA"
+docker run --rm -i --network none python:3.13-slim python -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$PROPOSTA_ANTIGA"
 BANCO="$(docker compose ps -q postgres)"
 HISTORICO_ANTERIOR="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
 test "$(printf '%s\n' "$HISTORICO_ANTERIOR" | wc -l | tr -d '[:space:]')" = 4
@@ -78,8 +89,8 @@ test "$(printf '%s\n' "$HISTORICO_ANTERIOR" | wc -l | tr -d '[:space:]')" = 4
 Baixe o [anexo incremental do capítulo 11](arquivos/mymeetings-capitulo-11-catalogo.tar.gz) para a pasta de `MyMeetings.slnx`. A migration `005_create_meeting_groups.sql` cria a tabela e preenche o catálogo com as propostas que já estavam em `Accepted`. Ela usa a data do recibo em Meetings e conserva a autoria. Assim, quem seguiu os capítulos em ordem vê o mesmo resultado de quem aplica as cinco migrations em um banco novo e aprova uma proposta em seguida. Pare a API da etapa anterior antes da migration para pausar o worker durante o preenchimento do catálogo.
 
 ```bash
-tar -tzf mymeetings-capitulo-11-catalogo.tar.gz
-tar -xzf mymeetings-capitulo-11-catalogo.tar.gz
+./m tar -tzf mymeetings-capitulo-11-catalogo.tar.gz
+./m tar -xzf mymeetings-capitulo-11-catalogo.tar.gz
 
 docker compose stop api
 docker compose up -d --build
@@ -94,7 +105,7 @@ GRUPO_ANTIGO="$(query_db -c "
   JOIN meetings.approval_inbox_messages AS i ON i.proposal_id = p.id
   WHERE p.id = '$PROPOSTA_ANTIGA'::uuid AND p.status_code = 'Accepted'
     AND g.created_by = p.proposed_by AND g.approved_at = i.decided_at;")"
-python3 -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$GRUPO_ANTIGO"
+docker run --rm -i --network none python:3.13-slim python -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$GRUPO_ANTIGO"
 printf 'Proposta anterior %s → grupo %s\n' "$PROPOSTA_ANTIGA" "$GRUPO_ANTIGO"
 ```
 
@@ -105,7 +116,7 @@ O roteiro usa três contas descartáveis. Uma pessoa propõe, outra modera, e a 
 O roteiro recria apenas a API com o worker em modo `all`. Como `published_at` ainda está vazio, o worker lê de novo a mesma linha da outbox. O teste acompanha o mesmo `message_id` nos logs em Release, com `True` na primeira aplicação e `False` na segunda. Depois confere `published_at`, um único recibo e o ID do grupo original, tanto no banco quanto na resposta do catálogo.
 
 ```bash
-python3 scripts/check-meeting-group-catalog.py
+./m lab scripts/check-meeting-group-catalog.py
 
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_ATUAL"

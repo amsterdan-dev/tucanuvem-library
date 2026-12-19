@@ -50,11 +50,11 @@ def archive(ch, text, package=None):
         raise ValueError('Anexo vazio')
 
 
-def shop_commands(blocks):
+def commands(blocks, title):
     # Blocos adicionais do roteiro. Não interprete comandos de terminal.
     originals = []
     for block in blocks:
-        label = re.search(r'^# Balcão · (.*)$', block, re.M)
+        label = re.search(rf'^# {title} · (.*)$', block, re.M)
         if not label:
             originals.append(block)
         elif label[1] == 'comando':
@@ -131,11 +131,15 @@ def meetings(ch, blocks):
         write(f'{path}/{name}.csproj', content + '</ItemGroup>' + extra + '</Project>\n')
 
     if ch == 1:
-        for index, name in enumerate(['global.json', '.dockerignore', db + 'Migrations/001_create_module_schemas.sql',
+        for index, name in enumerate(['global.json', None, db + 'Migrations/001_create_module_schemas.sql',
                                       None, db + 'Program.cs', program, api + 'DatabaseReadinessCheck.cs',
                                       'Dockerfile', 'compose.yaml'], 1):
             if name:
                 write(name, blocks[index])
+        for name in ('.gitignore', '.dockerignore'):
+            end = name[1:].upper()
+            fragment, = re.findall(rf"^cat > {re.escape(name)} <<'{end}'\n(.*?)^{end}$", blocks[2], re.M | re.S)
+            write(name, fragment)
         csproj(db[:-1], 'Npgsql@10.0.4 dbup-postgresql@7.0.1', extra=blocks[4], kind='Exe')
         csproj(api[:-1], 'Npgsql@10.0.4', sdk='.Web', kind='Exe')
     if ch == 4:
@@ -185,9 +189,11 @@ for ch in range(1, last + 1):
     manifest[chapter.name] = hashlib.sha256(json.dumps(blocks).encode()).hexdigest()
     previous = project.copy()
     if book == 'eshop-on-web':
-        blocks = shop_commands(blocks)
+        blocks = commands(blocks, 'Balcão')
         if ch == 7:
             archive(ch, text, source / 'arquivos/balcao-catalogo.tar.gz')
+    else:
+        blocks = commands(blocks, 'Encontros')
     if ch < first:
         prepare(ch, blocks)
     else:
@@ -203,6 +209,35 @@ for ch in range(1, last + 1):
             target = folder / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+            if name == 'm':
+                target.chmod(0o755)
+    if book == 'mymeetings' and ch in (7, 14, 20):
+        name = f'encontros-retomada-{ch:02}.tar.gz'
+        if f'arquivos/{name})' not in (source / 'Sumário.md').read_text():
+            raise ValueError('Retomada ausente no sumário')
+        package = source / 'arquivos' / name
+        if '--montar' in sys.argv:
+            import gzip
+            import io
+            with package.open('wb') as file, gzip.GzipFile(fileobj=file, filename='', mode='wb', mtime=0) as gz:
+                with tarfile.open(fileobj=gz, mode='w') as tar:
+                    for path, data in sorted(project.items()):
+                        info = tarfile.TarInfo(path)
+                        info.size = len(data)
+                        info.mode = 0o755 if path == 'm' else 0o644
+                        tar.addfile(info, io.BytesIO(data))
+        with tarfile.open(package) as tar:
+            members = tar.getmembers()
+            if sorted(m.name for m in members) != sorted(project):
+                raise ValueError(f'Inventário divergente em {name}')
+            for m in members:
+                parts = PurePosixPath(m.name).parts
+                if (not m.isfile() or m.linkname or m.size != len(project[m.name])
+                        or {'.env', '.local', '.lab-auth', 'node_modules', 'bin', 'obj'} & set(parts)
+                        or m.name.endswith(('.pem', '.key', '.dump')) or m.mode != (0o755 if m.name == 'm' else 0o644)
+                        or tar.extractfile(m).read() != project[m.name]):
+                    raise ValueError(f'Arquivo divergente ou privado em {name}: {m.name}')
+        manifest[name] = hashlib.sha256(package.read_bytes()).hexdigest()
 
 if book == 'eshop-on-web':
     index = (source / 'Sumário.md').read_text()

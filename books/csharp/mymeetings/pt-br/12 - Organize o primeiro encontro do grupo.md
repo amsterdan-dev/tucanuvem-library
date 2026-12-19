@@ -1,5 +1,7 @@
 # 12. Organize o primeiro encontro do grupo
 
+Lia quer marcar uma conversa hoje às oito da noite. Rui está em outro fuso. Se ele ler “20 horas” na página, chegará no mesmo instante que Lia?
+
 ## Mapa do capítulo
 
 - Ler o quadro de Event Storming e localizar o comando que organiza um encontro.
@@ -34,6 +36,12 @@ if (actor != CreatedBy)
 ```
 
 O alcance da permissão é o recurso. Uma mesma conta pode organizar o grupo que criou e apenas consultar a agenda de outro. Essa regra cabe no módulo porque depende de seus dados. O host HTTP só adapta a identidade do pedido e converte a recusa em `403`.
+
+## Congele o relógio antes de culpar a permissão
+
+Imagine que o relógio da aplicação marque 18h em Recife. Faça os três pedidos como Lia, dona do grupo. No primeiro, escolha das 18h às 19h. O início já chegou. No segundo, escolha das 20h às 20h. O início ainda é futuro, mas a conversa não tem duração. Os dois devem ser recusados com `422` por razões diferentes.
+
+No terceiro pedido, use das 20h às 21h com o deslocamento `-03:00`, em uma data escolhida para o teste. O início equivale a 23h em UTC. A resposta `201` mostra que esse intervalo passou. Agora troque apenas a conta pela de Rui e mantenha a proteção da sessão dele. A recusa `403` isola a permissão para agendar. Se você também mudasse a hora, qual regra estaria testando?
 
 ## 2. Modele o intervalo e passe o relógio ao domínio
 
@@ -73,17 +81,18 @@ O `GET /api/meetings/meetingGroups/{groupId}/meetings` usa `LEFT JOIN`. O grupo 
 
 ## Exercício 1 · Mantenha o catálogo ao adicionar a agenda
 
-Continue com os arquivos do capítulo 11 na pasta `mymeetings-livro`. Use o mesmo terminal Bash para os blocos, com Docker Compose V2, `openssl`, `tar` e Python 3. O roteiro começa com um projeto Compose descartável e usa portas locais automáticas. O nome inclui o prefixo exigido pelo roteiro de reentrega do capítulo 11. Abra a etapa anterior e deixe o roteiro criar um grupo antes de acrescentar a migration da agenda.
+Continue com os arquivos do capítulo 11 na pasta `mymeetings-livro`. Use o mesmo terminal Bash para os blocos, com Docker com Compose. O roteiro começa com um projeto Compose descartável e usa portas locais automáticas. O nome inclui o prefixo exigido pelo roteiro de reentrega do capítulo 11. Abra a etapa anterior e deixe o roteiro criar um grupo antes de acrescentar a migration da agenda.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
 export MYMEETINGS_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-meeting-group-catalog.py
+./m lab scripts/check-meeting-group-catalog.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -102,8 +111,8 @@ test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 5
 Baixe o [anexo incremental do capítulo 12](arquivos/mymeetings-capitulo-12-encontros.tar.gz) ao lado de `MyMeetings.slnx`. O anexo acrescenta `Meeting`, `MeetingTerm`, o caso de uso de agendamento, o adaptador PostgreSQL, as entradas HTTP e os testes. Aplique os arquivos e acompanhe a passagem de cinco para seis migrations no mesmo banco.
 
 ```bash
-tar -tzf mymeetings-capitulo-12-encontros.tar.gz
-tar -xzf mymeetings-capitulo-12-encontros.tar.gz
+./m tar -tzf mymeetings-capitulo-12-encontros.tar.gz
+./m tar -xzf mymeetings-capitulo-12-encontros.tar.gz
 
 docker compose stop api
 docker compose up -d --build
@@ -121,7 +130,7 @@ printf '%s\n' "$HISTORICO_DEPOIS"
 O roteiro cria dois grupos aprovados e usa contas confirmadas pelo Mailpit. A outra participante consegue ler a agenda de Lia, mas recebe `403` quando tenta agendar ali. O teste tenta enviar o ID de Lia no corpo do pedido e confirma que o servidor usa a conta que realmente enviou o comando. A moderadora também recebe `403`. Depois das recusas, o roteiro confirma no PostgreSQL que a agenda ainda está vazia. Por fim agenda um encontro com horários em `-03:00`, confere a resposta UTC, o vínculo com o grupo e a persistência após recriar a API.
 
 ```bash
-python3 scripts/check-meeting-schedule.py
+./m lab scripts/check-meeting-schedule.py
 query_db -c 'SELECT title, starts_at, ends_at FROM meetings.meetings ORDER BY starts_at, id;'
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"

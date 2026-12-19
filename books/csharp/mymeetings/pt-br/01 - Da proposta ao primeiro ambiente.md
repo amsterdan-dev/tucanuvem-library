@@ -1,5 +1,7 @@
 # 1. Da proposta ao primeiro ambiente
 
+Lia enviou uma proposta para criar um grupo no Recife. A tela confirmou o recebimento. Rui procurou o grupo pelo nome e não encontrou nada. Ele deve tentar de novo mais tarde ou avisar que o site quebrou?
+
 ## Mapa do capítulo
 
 - Ler o quadro de Event Storming do autor e distinguir uma intenção de um fato.
@@ -10,7 +12,7 @@
 
 ## Propor um grupo e publicar um grupo
 
-Lia quer reunir pessoas interessadas em arquitetura de software no Recife. Ela envia o nome e a descrição do grupo. Uma pessoa com permissão de moderação precisa avaliar a proposta. Se a aprovação acontecer, Meetings aplica a decisão e o grupo pode aparecer no catálogo. Se o site publicar o grupo assim que receber a proposta, terá pulado a moderação.
+Quando Lia envia o pedido, ela ainda precisa esperar pela moderação. Vamos reservar uma parte do programa para cuidar das propostas e dos grupos, chamada Meetings. Outra parte, Administration, vai cuidar da decisão. Cada uma é um módulo.
 
 Kamil Grzybek apresenta o fluxo num quadro de *Event Storming*. Comece pelo canto esquerdo da faixa de Meetings. O cartão azul pede uma ação, o amarelo indica qual objeto participa e o laranja registra o que aconteceu. Na faixa de Administration, há caminhos para aprovar e rejeitar. A seta pontilhada mostra a decisão de aprovação voltando a Meetings. [Event Storming no projeto original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#23-event-storming)
 
@@ -34,7 +36,7 @@ Nesta etapa, vamos criar os schemas de Meetings e Administration em um único Po
 
 ## 1. Crie a solução numa pasta vazia
 
-Use Docker com Compose V2, Bash, `curl` e `openssl`. Você pode editar os arquivos no Zed. O SDK roda no container, e o comando usa seu UID e GID para criar os arquivos com as permissões do seu usuário.
+Use Docker com Compose V2 e Bash. Você pode editar os arquivos no Zed. O SDK roda no container, e o comando usa seu UID e GID para criar os arquivos com as permissões do seu usuário.
 
 ```bash
 mkdir mymeetings-livro
@@ -87,13 +89,57 @@ cat > .dockerignore <<'DOCKERIGNORE'
 **/bin
 **/obj
 DOCKERIGNORE
+```
 
-(
-  umask 077
-  if [ ! -f .env ]; then
-    printf 'MYMEETINGS_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
-  fi
+## A senha pertence ao seu ambiente
+
+O banco vai receber uma senha na primeira partida. Se o gerador falhar e ainda assim criarmos `.env`, a próxima execução poderá aceitar um arquivo vazio. Vamos separar a geração da gravação. Para experimentar sem mostrar o valor, conte os caracteres. Cada um dos 24 bytes ocupa duas posições em hexadecimal.
+
+```bash
+# Encontros · exercício
+docker run --rm --network none node:24-bookworm-slim node -e \
+  "console.log(require('node:crypto').randomBytes(24).toString('hex').length)"
+mkdir -p scripts
+```
+
+Espere `48`. Crie `scripts/local-key.sh`. A função só instala o arquivo depois de verificar o resultado. `umask 077` limita o acesso. O comando `ln` falha se alguém já tiver criado o destino nesse intervalo.
+
+```bash
+# Encontros · scripts/local-key.sh
+# Carregue com source. Não imprima valores de configuração.
+random_hex() {
+    local bytes=$1 value
+    value=$(docker run --rm --network none node:24-bookworm-slim node -p \
+        "require('node:crypto').randomBytes(Number(process.argv[1])).toString('hex')" "$bytes") || return 1
+    [[ $value =~ ^[0-9a-f]+$ && ${#value} == $((2 * bytes)) ]] || return 1
+    printf '%s' "$value"
+}
+
+# Gere antes de gravar. Um link só instala o temporário se o destino continuar livre.
+install_key() (
+    set -eu
+    umask 077
+    local file=$1 bytes=$2 prefix=${3:-} value temp
+    if [[ -e $file || -L $file ]]; then
+        if [[ ! -f $file || ! -s $file || -L $file ]]; then
+            echo "Confira $file. Recupere o original ou mova o arquivo vazio antes de repetir." >&2
+            exit 1
+        fi
+        exit 0
+    fi
+    value=$(random_hex "$bytes") || exit 1
+    temp=$(mktemp "$file.XXXXXXXX") || exit 1
+    trap 'rm -f -- "$temp"' EXIT
+    printf '%s%s\n' "$prefix" "$value" > "$temp" || exit 1
+    ln -- "$temp" "$file"
 )
+```
+
+Execute na raiz. O Compose vai ler o valor quando subir os serviços. A repetição preserva o arquivo. Se uma tentativa anterior gravou a variável vazia, recupere a configuração original antes de abrir um volume existente. Em uma pasta nova, mova o arquivo inválido para fora da pasta e repita. Uma senha gerada agora não altera a do banco já inicializado.
+
+```bash
+# Encontros · exercício
+bash -ec 'source scripts/local-key.sh; install_key .env 24 MYMEETINGS_DB_PASSWORD='
 ```
 
 ## 2. Dê ao banco uma primeira versão
@@ -306,6 +352,54 @@ A visão C2 do autor mostra a API ao lado do banco. Em C4, essa caixa representa
 
 A ordem de partida reflete três condições. Primeiro, `pg_isready` indica que o PostgreSQL aceita conexões. Depois, o migrador verifica a conexão e aplica o SQL. Por fim, o Compose inicia a API quando o migrador termina com código zero. A prontidão HTTP reavalia se a dependência da API está disponível após a subida. [Ordem de inicialização no Docker Compose](https://docs.docker.com/compose/how-tos/startup-order/)
 
+## Um atalho que você consegue abrir e ler
+
+Quando digitamos `docker compose up -d --build`, pedimos a construção das imagens e deixamos os serviços rodando em segundo plano. `docker compose down` encerra essa sessão e preserva os volumes nomeados. O cliente HTTP precisa alcançar a porta publicada em `127.0.0.1`. Por isso só ele compartilha a rede do host. Experimente cada ferramenta. Para sair do terminal interno, use `exit`.
+
+```bash
+# Encontros · exercício
+docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet --version
+docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 bash
+docker run --rm --network host mcr.microsoft.com/dotnet/sdk:10.0.405 curl --version
+docker compose up -d --build
+docker compose down
+```
+
+Agora crie o arquivo `m` na raiz. `shift` remove a palavra que escolhe a ferramenta. `"$@"` encaminha os demais argumentos, inclusive quando um deles contém espaços. Isso permite usar `./m dotnet new`, `./m dotnet test` ou um comando que você acabou de descobrir. O terminal `./m shell` abre a mesma pasta. Uma edição em `/work` altera os seus arquivos. `./m hex` produz apenas um sufixo aleatório para separar ensaios.
+
+```bash
+#!/usr/bin/env bash
+# Encontros · m
+set -euo pipefail
+cd "$(dirname "$0")"
+source scripts/local-key.sh
+sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
+work=(docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work)
+command=${1:-help}
+if (( $# )); then shift; fi
+case "$command" in
+  setup)
+    install_key .env 24 MYMEETINGS_DB_PASSWORD=
+    (unset MYMEETINGS_DB_PASSWORD; docker compose --env-file .env -f compose.yaml config --quiet) ;;
+  hex) random_hex "${1:-5}" ;;
+  dotnet) "${work[@]}" "$sdk" dotnet "$@" ;;
+  shell) "${work[@]}" -t "$sdk" bash ;;
+  up) docker compose up -d --build "$@" ;;
+  down) docker compose down "$@" ;;
+  curl) "${work[@]}" --network host "$sdk" curl "$@" ;;
+  *) echo "Uso: ./m setup | hex | dotnet | shell | up | down | curl (veja os outros comandos no arquivo m)" >&2; exit 2 ;;
+esac
+```
+
+```bash
+# Encontros · exercício
+chmod +x m
+./m setup
+./m dotnet sln MyMeetings.slnx list
+```
+
+Procure os dois projetos na lista. Se faltou um, volte ao `dotnet sln ... add`. O migrador pode funcionar sozinho mesmo que não faça parte da solução.
+
 ## Exercícios
 
 ### Exercício 1 · Do banco vazio à API em Release
@@ -319,9 +413,9 @@ docker compose up -d --build
 docker compose ps -a
 docker compose logs migrator
 
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/live"
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/live"
 printf '\n'
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/ready"
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/ready"
 printf '\n'
 docker compose exec -T api dotnet --list-runtimes
 ```
@@ -354,6 +448,14 @@ printf '%s\n' "$DEPOIS"
 
 Espere PostgreSQL `18.7`, três schemas e uma linha para `001_create_module_schemas.sql`, com a data original de aplicação. Pense em outro desenvolvedor que já tem a migration `001` registrada no ambiente dele. Qual arquivo você criaria para acrescentar a tabela de propostas? A próxima migration, `002`, descreve o avanço que o DbUp ainda precisa aplicar.
 
+## Um site pode responder e ainda não conseguir trabalhar
+
+Antes de desligar o banco, rascunhe três linhas. Na primeira, anote o que espera de `/health/live` e `/health/ready` com tudo funcionando. Na segunda, deixe só o programa no ar. Na terceira, imagine que o banco voltou e já aceita consultas.
+
+Se você escreveu duas falhas na segunda linha, releia o que cada rota executa. A primeira pergunta se o processo responde. A outra precisa de uma conversa com o PostgreSQL. Espere `200 e 200`, depois `200 e 503` e, após a recuperação, `200 e 200`. O serviço que distribui os pedidos pode tirar uma instância do atendimento sem reiniciá-la a cada falha do banco. Um reinício da API por si só não faria o banco voltar.
+
+Mesmo duas respostas positivas deixariam a pergunta de Rui em aberto. Por enquanto só existe a base do programa. Para confirmar que uma proposta foi publicada, teremos de localizar a proposta certa.
+
 ### Exercício 3 · Distinga prontidão de vida
 
 Este teste interrompe o PostgreSQL local e o reinicia no fim. Rode-o no ambiente de exercício.
@@ -361,11 +463,11 @@ Este teste interrompe o PostgreSQL local e o reinicia no fim. Rode-o no ambiente
 ```bash
 docker compose stop postgres
 
-test "$(curl -fsS "$BASE_URL/health/live")" = Healthy
-test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 8 "$BASE_URL/health/ready")" = 503
+test "$(./m curl -fsS "$BASE_URL/health/live")" = Healthy
+test "$(./m curl -sS -o /dev/null -w '%{http_code}' --max-time 8 "$BASE_URL/health/ready")" = 503
 
 docker compose start postgres
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/ready"
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/ready"
 printf '\n'
 test "$(query_db -Atc 'SELECT scriptname, applied FROM app.migrationsjournal;')" = "$DEPOIS"
 ```

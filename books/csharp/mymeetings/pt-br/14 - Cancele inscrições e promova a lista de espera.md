@@ -1,5 +1,7 @@
 # 14. Cancele inscrições e promova a lista de espera
 
+O encontro tem uma vaga. Lia está inscrita. Rui é o primeiro da fila e Bia é a segunda. Lia cancela. A ligação cai antes que a página mostre a resposta. Ela abre o site e repete o cancelamento. A fila andou duas vezes?
+
 ## Mapa do capítulo
 
 - Separar a inscrição confirmada da entrada na lista de espera.
@@ -31,6 +33,24 @@ A migration adiciona uma chave primária `(meeting_id, member_id)` para controla
 | `DELETE .../registrations/me` | `204` quando cancela a própria inscrição ou quando a conta já está sem inscrição. Uma inscrição existente em um encontro que já começou recebe `409`. |
 
 Nas rotas da tabela, `...` corresponde ao prefixo `/api/meetings/meetingGroups/{groupId}/meetings/{meetingId}`. A API verifica se o encontro pertence ao grupo indicado. O servidor lê a identidade da sessão para escolher a conta. As escritas continuam exigindo antiforgery. A consulta de participação mostra apenas o estado da própria conta. A lista de espera continua separada da inscrição confirmada. Chamar `DELETE .../registrations/me` enquanto aguarda mantém a pessoa na fila.
+
+## Anote as pessoas antes de contar as vagas
+
+Quem passa a ocupar a vaga depois de cada pedido? Cubra as três últimas colunas e complete de memória. Considere que ainda falta uma hora para o encontro.
+
+| Pedido de cancelamento | Inscrição | Primeiro lugar | Segundo lugar |
+| --- | --- | --- | --- |
+| Uma pessoa sem inscrição tenta cancelar | Lia | Rui | Bia |
+| Lia cancela | Rui | Bia | Vazio |
+| Lia repete | Rui | Bia | Vazio |
+
+Os três pedidos podem devolver `204`. A resposta só diz que a conta que fez o pedido ficou sem aquela inscrição. Para confirmar a promoção, consulte a participação de Rui e a posição de Bia. Trocar os dois preservaria as contagens e quebraria a ordem da fila.
+
+Agora mande os dois pedidos de Lia quase juntos. A primeira transação que encontra a inscrição libera uma vaga e promove Rui. A segunda, ao conseguir consultar a mesma linha do encontro, já encontra Lia fora. Nenhuma outra vaga foi liberada. No capítulo 22 você vai aprender a segurar essa linha até as duas tentativas estarem esperando.
+
+![Se Lia ainda ocupa a vaga, Rui entra e Bia passa à primeira posição. Se Lia já saiu, o cancelamento mantém a fila. Os dois caminhos terminam com 204.](imagens/percurso-14.png)
+
+*Encontros · Margem. Anote as pessoas antes de contar as vagas*
 
 ## 2. Cancele e promova no mesmo commit
 
@@ -67,17 +87,18 @@ A consistência vale para as três escritas, incluindo a remoção da inscriçã
 
 ## Exercício 1 · Preserve inscrições confirmadas
 
-Continue na pasta `mymeetings-livro` com o estado dos arquivos do capítulo 13. Use Bash, Docker Compose V2, `openssl`, `tar` e Python 3 no mesmo terminal. O nome do projeto contém os prefixos esperados pelos roteiros da trilha. Ele cria um banco descartável e deixa o Docker escolher as portas locais. O roteiro anterior deixa uma inscrição confirmada para a migration preservar.
+Continue na pasta `mymeetings-livro` com o estado dos arquivos do capítulo 13. Use Bash, Docker com Compose no mesmo terminal. O nome do projeto contém os prefixos esperados pelos roteiros da trilha. Ele cria um banco descartável e deixa o Docker escolher as portas locais. O roteiro anterior deixa uma inscrição confirmada para a migration preservar.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
 export MYMEETINGS_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-meeting-registrations.py
+./m lab scripts/check-meeting-registrations.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -96,8 +117,8 @@ test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 7
 Baixe o [anexo incremental do capítulo 14](arquivos/mymeetings-capitulo-14-lista-de-espera.tar.gz) ao lado de `MyMeetings.slnx`. O anexo acrescenta a migration `008_create_meeting_waitlist.sql`, as regras de entrada e cancelamento, a consulta e a promoção no adaptador PostgreSQL. Aplique a etapa no mesmo banco. A lista de espera começa vazia.
 
 ```bash
-tar -tzf mymeetings-capitulo-14-lista-de-espera.tar.gz
-tar -xzf mymeetings-capitulo-14-lista-de-espera.tar.gz
+./m tar -tzf mymeetings-capitulo-14-lista-de-espera.tar.gz
+./m tar -xzf mymeetings-capitulo-14-lista-de-espera.tar.gz
 
 docker compose stop api
 docker compose up -d --build
@@ -117,7 +138,7 @@ O roteiro organiza um encontro de uma vaga e inscreve a organizadora. Duas pesso
 Na disputa final, o ensaio segura a linha do encontro até o PostgreSQL mostrar três transações esperando. São dois cancelamentos enviados em sessões da mesma conta e uma tentativa de inscrição direta por alguém de fora da fila.
 
 ```bash
-python3 scripts/check-meeting-waitlist.py
+./m lab scripts/check-meeting-waitlist.py
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
 ```

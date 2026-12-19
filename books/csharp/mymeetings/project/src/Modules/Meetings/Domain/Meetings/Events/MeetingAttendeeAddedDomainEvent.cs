@@ -12,7 +12,10 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings.Events
             string role,
             int guestsNumber,
             decimal? feeValue,
-            string feeCurrency)
+            string feeCurrency,
+            Guid? id = null,
+            DateTime? occurredOn = null)
+            : base(id, occurredOn)
         {
             MeetingId = meetingId;
             AttendeeId = attendeeId;

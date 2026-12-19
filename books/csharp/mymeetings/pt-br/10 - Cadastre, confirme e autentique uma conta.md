@@ -1,5 +1,7 @@
 # 10. Cadastre, confirme e autentique uma conta
 
+Rui cadastrou o endereço de e-mail de Lia por engano. Ela recebeu uma mensagem. Isso significa que Rui pode entrar como Lia? E que Lia pode moderar um grupo?
+
 ## Mapa do capítulo
 
 - Atribuir ao cadastro, à confirmação e à sessão suas responsabilidades.
@@ -19,24 +21,25 @@ Leia o quadro procurando dois fatos. O primeiro é **cadastro solicitado**. O se
 
 ## 1. Aplique a etapa ao banco do capítulo 9
 
-Continue na pasta `mymeetings-livro`. Use Bash, Docker Compose V2, `curl`, `openssl`, `tar` e Python 3. Os comandos criam um projeto Compose próprio para os exercícios e deixam o Docker escolher as portas locais. Na versão do capítulo 9, faça uma proposta de referência usando o comportamento que já existia.
+Continue na pasta `mymeetings-livro`. Use Bash, Docker com Compose. Os comandos criam um projeto Compose próprio para os exercícios e deixam o Docker escolher as portas locais. Na versão do capítulo 9, faça uma proposta de referência usando o comportamento que já existia.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
 
 docker compose up -d --build
 BASE_URL="http://$(docker compose port api 8080)"
-curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 \
+./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 \
   "$BASE_URL/health/ready"
 printf '\n'
 
-ANTIGA="$(curl -fsS -H 'Content-Type: application/json' \
+ANTIGA="$(./m curl -fsS -H 'Content-Type: application/json' \
   --data '{"name":"Proposta do capítulo 9","city":"Recife","countryCode":"BR"}' \
   "$BASE_URL/api/meetings/meetingGroupProposals" |
-  python3 -c 'import json, sys; from uuid import UUID; print(UUID(json.load(sys.stdin)["id"]))')"
+  docker run --rm -i --network none python:3.13-slim python -c 'import json, sys; from uuid import UUID; print(UUID(json.load(sys.stdin)["id"]))')"
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -53,8 +56,8 @@ printf '%s\n' "$ANTIGA"
 Baixe o [anexo incremental do capítulo 10](arquivos/mymeetings-capitulo-10-identidade.tar.gz), salve-o ao lado de `MyMeetings.slnx` e aplique os arquivos.
 
 ```bash
-tar -tzf mymeetings-capitulo-10-identidade.tar.gz
-tar -xzf mymeetings-capitulo-10-identidade.tar.gz
+./m tar -tzf mymeetings-capitulo-10-identidade.tar.gz
+./m tar -xzf mymeetings-capitulo-10-identidade.tar.gz
 
 docker compose up -d --build
 test "$(docker compose ps -q postgres)" = "$BANCO"
@@ -88,6 +91,19 @@ No controller de Registrations, o Identity gera um código de confirmação com 
 
 O envio por SMTP ocorre depois da criação da conta. Se a entrega falhar, o estado pendente continua no banco e o reenvio pode ser solicitado. O Mailpit é uma caixa de teste na rede do Compose. O roteiro consulta sua API para verificar a mensagem sem enviar e-mails a pessoas reais. [Confirmação de conta no ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/authentication/accconfirm?view=aspnetcore-10.0) · [API do Mailpit](https://mailpit.axllent.org/docs/api-v1/)
 
+## Quatro recusas que pedem ações diferentes
+
+Separe quatro tentativas. Mude uma condição por vez e guarde apenas a operação e o código de resposta. Nunca copie uma senha, um cookie ou o link de confirmação para a ficha.
+
+| Tentativa | O que conferir | Próxima ação |
+| --- | --- | --- |
+| Entrar antes de confirmar o endereço | `401` no login | Concluir a confirmação no e-mail do laboratório |
+| Abrir a pauta sem uma sessão | `401` na rota protegida | Entrar com a conta confirmada |
+| Aprovar com sessão válida de membro | `403` | Conferir o papel exigido para a decisão |
+| Aprovar como administradora sem a prova da escrita | `400` | Obter o token antifalsificação para aquela sessão |
+
+As duas primeiras linhas devolvem o mesmo número, mas falharam em operações diferentes. Uma página que trate todo `401` como “senha errada” manda a pessoa repetir algo que pode estar correto. Use a operação e as condições conhecidas do ensaio para diagnosticar o caso.
+
 ## 3. Entenda a sessão e o token antiforgery
 
 Abra `SessionsController.cs`. O login pede ao `SignInManager` que valide a senha levando em conta o estado da conta e o lockout. Se for permitido, o Identity envia um cookie de sessão na resposta.
@@ -116,7 +132,7 @@ O cadastro público cria contas de membro. Para o laboratório, um operador cria
 No mesmo terminal do ensaio, execute o roteiro. Se quiser observar a mensagem visualmente, o segundo comando indica a porta local da caixa do Mailpit.
 
 ```bash
-python3 scripts/check-identity-release.py
+./m lab scripts/check-identity-release.py
 docker compose port mail 8025
 ```
 

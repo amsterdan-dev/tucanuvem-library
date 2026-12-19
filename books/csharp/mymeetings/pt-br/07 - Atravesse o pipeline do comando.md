@@ -1,5 +1,7 @@
 # 7. Atravesse o pipeline do comando
 
+Lia deixou o nome em branco. Segundos depois corrigiu o formulário e tentou outra vez. Ela só quer criar um grupo. Como registrar as duas tentativas sem guardar dois pedidos?
+
 ## Mapa do capítulo
 
 - Despachar o comando de criar proposta pelo MediatR e conservar o caminho de leitura.
@@ -16,6 +18,18 @@ No [capítulo 6](06%20-%20Separe%20escrita%20e%20leitura%20com%20CQRS.md), a fac
 *Figura 1. Decorators em torno do handler. Kamil Grzybek, licença MIT.*
 
 O autor aplica o padrão **Decorator** aos comandos para compartilhar responsabilidades que se repetem. Cada decorator oferece a mesma interface do handler e recebe o próximo objeto da cadeia. Pode agir antes, depois ou decidir encerrar o percurso. Nesta edição, o MediatR localiza o handler pelo tipo do comando, e o Autofac monta os decorators em volta dele. Os dois trabalham dentro do processo da API. O barramento de eventos entre os módulos entra quando estudarmos outbox e inbox. [Responsabilidades transversais no MyMeetings original](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#36-cross-cutting-concerns) · [Decorators no Autofac](https://autofac.readthedocs.io/en/latest/advanced/adapters-decorators.html)
+
+## Duas entradas e dois caminhos de volta
+
+Imagine um caderno ao lado de quem recebe os pedidos. Na primeira linha alguém anota a chegada. Quem confere os dados encontra o campo vazio e devolve a ficha. A primeira linha termina com uma recusa. Na segunda tentativa a ficha segue, é preparada, passa a ficar disponível para consulta e só então recebe a anotação de sucesso.
+
+Vamos envolver uma operação com outra. A camada externa registra a chegada, chama a próxima e espera para anotar o resultado. Chamamos essa forma de organizar o código de **decorator**. Na ida, siga o registro, a validação, o preparo da unidade de trabalho e a execução do pedido. Na volta, procure quem confirma a gravação antes de o registro anunciar sucesso.
+
+Mova mentalmente o registro para depois da validação. O envio válido continua visível. O nome vazio interrompe a chamada antes da primeira anotação. A ausência da recusa no caderno passou a ter duas explicações. A pessoa pode não ter tentado ou o caderno pode estar no lugar errado.
+
+![A chegada é registrada antes da validação. Dados válidos seguem para gravação, os inválidos são recusados. O resultado volta a quem registrou a chegada.](imagens/percurso-07.png)
+
+*Encontros · Margem. Duas entradas e dois caminhos de volta*
 
 ## 1. Faça o comando passar pelo MediatR
 
@@ -105,6 +119,10 @@ internal sealed class MeetingsModule(
         list.HandleAsync(query, cancellationToken);
 }
 ```
+
+### Pare na primeira chamada
+
+Siga só a proposta válida. A fachada entrega um comando ao mediador. A pergunta agora é quem o recebe. Localize o `Handle` que aceita esse tipo e a linha que devolve o identificador. Se a execução parasse naquela linha, outra pessoa já conseguiria ler o pedido? Reserve uma coluna para “preparado” e outra para “visível”. Vamos precisar das duas no teste de descarte.
 
 ## 2. Separe preparar de confirmar
 
@@ -414,6 +432,10 @@ builder.Services.AddMediatR(options =>
     options.RegisterServicesFromAssemblyContaining<ProposeMeetingGroupHandler>());
 ```
 
+### Faça a volta de fora para dentro
+
+Leia os três `RegisterDecorator` de baixo para cima. O último envolve os anteriores. Cubra o registro do validador com a mão e pergunte onde uma entrada inválida seria recusada. Destape a linha e procure o ponto em que a chamada deixa de avançar. A resposta explica por que podemos saber da recusa sem abrir um lote de escrita.
+
 ## 5. Traduza a recusa do comando para HTTP
 
 Substitua `src/MyMeetings.Api/Modules/Meetings/ProposeMeetingGroupRequest.cs`. Os campos são anuláveis na entrada HTTP. Se estiverem ausentes, o controller passa um valor vazio ao comando e o validator devolve o erro com o nome do campo. O ASP.NET Core continua tratando JSON malformado e erros de conversão antes de ativar a action.
@@ -484,22 +506,20 @@ A tradução para `400` acontece na borda HTTP. Os handlers continuam lidando co
 
 ### Exercício 1 · Siga um sucesso e uma recusa pela API
 
-Na raiz da solução, use Bash e Python 3. O roteiro recria a API para começar com o armazenamento vazio. Ele envia duas requisições de escrita e consulta o resultado de cada uma.
+Na raiz da solução, use Bash e Docker. O roteiro recria a API para começar com o armazenamento vazio. O cliente em Python recebe apenas o endereço publicado e imprime o ID confirmado. O Bash guarda esse ID e encaminha o log do Compose a um segundo cliente sem rede. Assim nenhum desses processos precisa controlar o Docker. Ele envia duas requisições de escrita e consulta o resultado de cada uma.
 
 ```bash
-export BASE_URL="http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}"
-
 docker compose up -d --build
 docker compose up -d --no-deps --force-recreate api
+export BASE_URL="http://$(docker compose port api 8080)"
 
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 
-python3 - <<'PY'
+ID=$(docker run --rm -i --network host -e BASE_URL python:3.13-slim python - <<'PY'
 import json
 import os
-import subprocess
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import UUID
@@ -544,16 +564,22 @@ except HTTPError as error:
 
 assert list_proposals() == expected
 
-logs = subprocess.check_output(["docker", "compose", "logs", "--no-color", "api"], text=True)
+print(proposal_id)
+PY
+) || exit 1
+docker compose logs --no-color api | docker run --rm -i --network none python:3.13-slim python -c '
+import sys
+proposal_id = sys.argv[1]
+logs = sys.stdin.read()
 received = "Comando recebido ProposeMeetingGroupCommand"
 confirmed = f"Comando confirmado ProposeMeetingGroupCommand {proposal_id}"
 refused = "Comando recusado ProposeMeetingGroupCommand"
 assert logs.count(received) == 2
 assert logs.count("Comando confirmado ProposeMeetingGroupCommand") == 1
 assert logs.index(received) < logs.index(confirmed) < logs.rindex(received) < logs.index(refused)
-assert proposal["name"] not in logs and proposal["description"] not in logs
+assert "Arquitetura no Recife" not in logs and "texto-do-formulario-fora-dos-logs" not in logs
 print("Sucesso confirmado, recusa HTTP 400, leitura estável e sequência dos logs verificados.")
-PY
+' "$ID"
 ```
 
 O log contém duas entradas de comando recebido, uma confirmação e uma recusa. A consulta mostra só a proposta confirmada. Pense no que aconteceria com a recusa se o decorator de logs ficasse dentro do de validação. A exceção poderia interromper o percurso antes de alcançar o logger.

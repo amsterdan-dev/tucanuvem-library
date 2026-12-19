@@ -1,5 +1,7 @@
 # 13. Abra as inscrições e proteja a última vaga
 
+Rui e Bia acabaram de ver “uma vaga disponível”. Cada um aperta o botão de inscrição. É possível que os dois tenham lido a verdade e ainda assim apenas um possa entrar?
+
 ## Mapa do capítulo
 
 - Ler no quadro de Event Storming a passagem de encontro organizado para participante inscrito.
@@ -33,6 +35,17 @@ A pessoa envia `PUT /api/meetings/meetingGroups/{groupId}/meetings/{meetingId}/r
 | A sessão ou o token antiforgery não é válido | `401` sem sessão ou `400` quando falta a proteção da escrita |
 
 A ordem das regras em `MeetingRegistrationRules` explica por que o retry funciona. A inscrição existente é reconhecida antes do horário e da capacidade. Se a primeira resposta se perder na rede e a pessoa tentar outra vez, ela recebe a mesma data registrada. Ela continua tendo uma vaga. Uma conta nova, por sua vez, não entra após o horário de início nem ultrapassa o limite.
+
+## E se os dois lerem antes de qualquer gravação?
+
+| Rui | Bia |
+| --- | --- |
+| Lê zero inscrições para uma vaga | Também lê zero |
+| Grava seu próprio ID | Grava outro ID para o mesmo encontro |
+
+A chave que impede Rui de se inscrever duas vezes aceita as duas linhas. Cada par de pessoa e encontro é diferente. O erro aparece quando comparamos a soma com a capacidade. Para decidir, os dois pedidos precisam esperar sua vez no mesmo ponto, mesmo que ainda não haja nenhuma inscrição para bloquear.
+
+Agora use a tabela da seção seguinte com Bia vencendo. Compare a conta que recebeu `201` com a gravada. Repita o pedido dela quando o encontro já estiver cheio. A inscrição que ela tem deve voltar com `200` e a data original. Verificar lotação antes de procurar a própria inscrição faria a vencedora acreditar que perdeu a vaga.
 
 ## 2. Proteja a decisão no PostgreSQL
 
@@ -68,17 +81,18 @@ O `INSERT` e o `COMMIT` acontecem antes da resposta de sucesso. Ao sair sem inse
 
 ## Exercício 1 · Evolua o encontro que já existe
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 12. Use o mesmo Bash nos blocos, com Docker Compose V2, `openssl`, `tar` e Python 3. O roteiro abre um ambiente descartável e roda o exercício do capítulo 12 para deixar um encontro gravado. O nome do projeto inclui o prefixo que os dois roteiros verificam. O banco e a caixa de e-mail ficam isolados nesse projeto.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 12. Use o mesmo Bash nos blocos, com Docker com Compose. O roteiro abre um ambiente descartável e roda o exercício do capítulo 12 para deixar um encontro gravado. O nome do projeto inclui o prefixo que os dois roteiros verificam. O banco e a caixa de e-mail ficam isolados nesse projeto.
 
 ```bash
-export COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-$(openssl rand -hex 5)"
+COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-$(./m hex 5)" || exit 1
+export COMPOSE_PROJECT_NAME
 export COMPOSE_FILE=compose.yaml
 export MYMEETINGS_HTTP_PORT=0
 export MYMEETINGS_MAIL_PORT=0
 export MYMEETINGS_WORKER_MODE=all
 
 docker compose up -d --build
-python3 scripts/check-meeting-schedule.py
+./m lab scripts/check-meeting-schedule.py
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -97,8 +111,8 @@ test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 6
 Baixe o [anexo incremental do capítulo 13](arquivos/mymeetings-capitulo-13-inscricoes.tar.gz) ao lado de `MyMeetings.slnx`. Ele contém a migration `007_create_meeting_registrations.sql`, a política de inscrição, a entrada HTTP, a transação e os testes. O utilitário `scripts/meeting_registration_support.py` mantém o bloqueio de laboratório até que as duas requisições estejam esperando no PostgreSQL. O mesmo utilitário será usado para disputar a vaga com um cancelamento no capítulo 14. Aplique a etapa e observe que o encontro anterior ganha capacidade sem mudar seu ID ou seus horários.
 
 ```bash
-tar -tzf mymeetings-capitulo-13-inscricoes.tar.gz
-tar -xzf mymeetings-capitulo-13-inscricoes.tar.gz
+./m tar -tzf mymeetings-capitulo-13-inscricoes.tar.gz
+./m tar -xzf mymeetings-capitulo-13-inscricoes.tar.gz
 
 docker compose stop api
 docker compose up -d --build
@@ -117,7 +131,7 @@ printf '%s\n' "$HISTORICO_DEPOIS"
 O roteiro confirma duas contas pelo Mailpit, publica um grupo e organiza um encontro de uma vaga. A primeira vez que ler o código, procure a função `last_seat`. Uma sessão de teste trava a linha do encontro. Duas requisições HTTP, com sessões próprias, começam juntas. O roteiro consulta `pg_stat_activity` e só libera a linha ao encontrar as duas transações esperando pelo bloqueio. A aplicação usa seus componentes normais durante todo o ensaio.
 
 ```bash
-python3 scripts/check-meeting-registrations.py
+./m lab scripts/check-meeting-registrations.py
 query_db -c 'SELECT m.title, m.capacity, count(r.member_id) AS inscricoes FROM meetings.meetings AS m LEFT JOIN meetings.meeting_registrations AS r ON r.meeting_id = m.id GROUP BY m.id ORDER BY m.title;'
 docker compose run --rm --no-deps migrator
 test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"

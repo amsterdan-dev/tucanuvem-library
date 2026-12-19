@@ -28,7 +28,10 @@ namespace CompanyName.MyMeetings.Modules.Registrations.Domain.UserRegistrations.
             string lastName,
             string name,
             DateTime registerDate,
-            string confirmLink)
+            string confirmLink,
+            Guid? id = null,
+            DateTime? occurredOn = null)
+            : base(id, occurredOn)
         {
             UserRegistrationId = userRegistrationId;
             Login = login;

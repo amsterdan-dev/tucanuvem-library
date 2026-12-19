@@ -37,4 +37,18 @@ if [[ $book == eshop-on-web ]]; then
     docker run --rm --network none --user "$(id -u):$(id -g)" \
         -v "$steps/provas:/provas:ro" -v "$scripts:/scripts:ro" \
         -v "$project/pt-br/arquivos:/arquivos:ro" python:3.13-slim python /scripts/retomadas.py
+else
+    lab down --volumes
+    trap 'rm -rf -- "$steps"' EXIT
+    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+        -v "$steps:/etapas:ro" -v "$scripts:/scripts:ro" \
+        node:24-bookworm-slim bash /scripts/encontros.sh
+    # Compile a edição cumulativa. As provas do diretório project/ usam outra aplicação.
+    mkdir "$steps/edicao"
+    for etapa in "$steps"/[0-9][0-9]; do cp -R "$etapa/." "$steps/edicao/"; done
+    # O gerador do capítulo deve coincidir com o revisado, exceto pela etiqueta inicial.
+    # Não execute m nem carregue scripts copiados do Markdown no host.
+    tail -n +2 "$steps/edicao/scripts/local-key.sh" | cmp - "$project/project/scripts/local-key.sh"
+    cp "$project/project/scripts/local-key.sh" "$steps/edicao/scripts/local-key.sh"
+    (cd "$steps/edicao" && bash scripts/test-web.sh)
 fi

@@ -1,0 +1,6 @@
+flowchart TD
+    A["A cobrança está pendente"]
+    A --> B["O pagamento foi confirmado"]
+    B --> C{"Meetings recebeu a ativação?"}
+    C -->|Sim| D["Conferir a validade"]
+    C -->|Não| E["Ainda sem permissão"]

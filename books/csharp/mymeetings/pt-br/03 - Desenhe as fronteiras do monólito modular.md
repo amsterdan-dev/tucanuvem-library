@@ -1,5 +1,7 @@
 # 3. Desenhe as fronteiras do monólito modular
 
+A pessoa que modera quer saber onde aprovar o grupo. Quem mantém o site quer saber o que precisa voltar a funcionar quando a página sai do ar. Você mostraria o mesmo desenho às duas?
+
 ## Mapa do capítulo
 
 - Usar os quatro níveis do modelo C4 para localizar pessoas, aplicações, módulos e código.
@@ -63,6 +65,18 @@ No recorte, **Application** coordena os casos de uso e depende do **Domain**, qu
 
 As faixas amarelas em algumas figuras registram mensagens do renderizador PlantUML do material de origem.
 
+## Uma seta que o compilador não vê
+
+Imagine que Meetings consulte `administration.c4_propostas` diretamente. O projeto C# ainda compila sem referenciar o projeto de Administration. Mesmo assim, renomear uma coluna da moderação agora pode interromper a consulta de Meetings.
+
+Siga o exercício de permissões em duas passagens. Primeiro sublinhe `USAGE` no espaço de nomes e `SELECT` na tabela de Meetings. Esses dois privilégios explicam a leitura. Depois procure uma concessão para Administration e outra para `UPDATE`. Ambas faltam. Por isso a leitura da outra área e a alteração da própria linha são recusadas por motivos diferentes.
+
+O papel restrito existe só durante o exercício. O acesso compartilhado do aplicativo não ganhou automaticamente essa proteção. Se o seu desenho promete isolamento no banco, guarde também a prova com o papel que realmente fará a consulta.
+
+![Lia envia a proposta. Meetings a guarda, Administration decide e Meetings publica o grupo se houver aprovação.](imagens/percurso-03.png)
+
+*Encontros · Margem. Uma seta que o compilador não vê*
+
 ## 4. C4 · Onde vive uma regra?
 
 ![Diagrama de código original do agregado MeetingGroup. O grupo tem identidade e localização, contém membros do grupo e oferece operações para criar encontros e gerenciar participantes.](imagens/c4-codigo-grupo.png)
@@ -92,7 +106,7 @@ MIGRADOR="$(docker compose ps -aq migrator)"
 test -n "$MIGRADOR"
 test "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$MIGRADOR")" = exited:0
 
-PRONTA="$(curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
+PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
 test "$PRONTA" = Healthy
 printf '%s\n' "$SERVICOS" "$PRONTA"

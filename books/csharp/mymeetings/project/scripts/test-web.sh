@@ -20,6 +20,11 @@ trap cleanup EXIT
   psql -Xq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -
 ' < src/Database/CompanyName.MyMeetings.Database/Scripts/SeedDatabase.sql
 
+if [[ ${1:-} == --api ]]; then
+  bash scripts/check-api.sh "$project"
+  exit
+fi
+
 if "${compose[@]}" run --build -T --name "$runner" playwright sh -ec '
   npm run export:contract -- --check
   cp apps/web/src/api/generated.ts /tmp/generated.committed.ts
@@ -32,6 +37,18 @@ if "${compose[@]}" run --build -T --name "$runner" playwright sh -ec '
   npm run check
   npm run test:e2e
 '; then
+  # A notícia foi recebida, mas o remetente perdeu a confirmação.
+  sql() {
+    "${compose[@]}" exec -T mymeetingsdb psql -XqAt -U mymeetings -d mymeetings -v ON_ERROR_STOP=1 -c "$1"
+  }
+  [[ $(sql "UPDATE administration.outboxmessages SET processeddate=NULL
+    WHERE type='MeetingGroupProposalAcceptedNotification' AND processeddate IS NOT NULL RETURNING 1") == 1 ]]
+  "${compose[@]}" run --rm --no-deps -T playwright npx --no-install playwright test -g 'cadastro por'
+  [[ $(sql "SELECT count(*) FROM meetings.meetinggroups") == 2 ]]
+  [[ $(sql "SELECT count(*) FROM administration.outboxmessages o
+    JOIN meetings.inboxmessages m ON m.id=o.id JOIN payments.inboxmessages p ON p.id=o.id
+    WHERE o.type='MeetingGroupProposalAcceptedNotification' AND o.processeddate IS NOT NULL") == 2 ]]
+  echo "Reentrega confirmada nos dois destinos. Dois grupos no catálogo."
   exit 0
 fi
 
