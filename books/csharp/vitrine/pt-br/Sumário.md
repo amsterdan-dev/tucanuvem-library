@@ -1,11 +1,12 @@
 # Desempenho, observabilidade e operação de APIs
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Uma loja reclama de lentidão. A média parece ótima. Depois da correção, o site fica rápido e começa a mostrar um preço antigo. O que você apresentaria para convencer a equipe de que pode abrir a vitrine de novo?
+Uma das duas lojas de Bia recebe reclamações. Os produtos demoram a aparecer. A equipe acelera a busca e o telefone volta a tocar. Agora o preço da vitrine é diferente do preço no caixa. Como saber se já dá para reabrir a loja?
 
-**Vitrine** é uma API em C# e ASP.NET Core para duas lojas. Você vai conduzir o plantão com Bia, medir a experiência do cliente, reproduzir uma regressão e recuperar o serviço depois de uma alteração de dados. A prova final combina conteúdo, latência e uma restauração em outro banco.
+Em **Vitrine**, você acompanha uma busca desde o pedido do cliente até a lista de produtos. Vamos medir a espera em cada loja e conferir o preço de cada item. Só então poderemos julgar uma mudança no programa que atende as duas lojas, uma API escrita em C# com ASP.NET Core.
 
 ## Como estudar
 

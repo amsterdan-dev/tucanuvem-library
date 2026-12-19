@@ -1,12 +1,16 @@
 # 7. Uma vaga no pool
 
-O gráfico da busca piorou outra vez. O banco continua entregando cinco linhas em poucos milissegundos, mas `banco.abrir` demora. Alguém pede mais réplicas. Se cada uma abrir seu próprio pool de oito conexões, o que acontecerá ao limite do banco?
+O cliente espera. O banco leva poucos milissegundos para separar cinco produtos. Onde ficou o resto do tempo? Bia encontra uma pista. A demora aparece em `banco.abrir`, antes da consulta.
+
+O programa guarda conexões para usá-las de novo. Chamamos esse conjunto de **pool**. Quando todas estão emprestadas e atingimos o limite, a próxima busca pode passar a maior parte do tempo esperando uma vaga. Multiplicar as cópias do programa também multiplica os conjuntos. Guarde essa conta para o fim do capítulo.
 
 ## Reproduza a espera sem adivinhar um intervalo
 
 Vamos reduzir um pool exclusivo do teste a uma conexão. Abra essa conexão e mantenha-a reservada. Inicie a busca sem aguardar a conclusão. Enquanto a vaga estiver ocupada, a tarefa deve ficar incompleta. Saia do escopo da primeira conexão e só então aguarde a resposta.
 
-O segundo teste cancela a busca ainda na fila. Depois libera o recurso e comprova que outra leitura funciona. Assim separamos três situações que no painel poderiam aparecer como “consulta lenta”. A aquisição da conexão, a execução do comando e a desistência de quem aguardava.
+Agora imagine duas lojas esperando. A primeira desiste. A segunda continua lá. Se você soltasse a conexão antes de confirmar a desistência, a primeira poderia terminar normalmente. Vamos manter nossa única vaga ocupada até observar o cancelamento.
+
+![Enquanto a conexão está ocupada, a primeira loja cancela e a segunda espera. Ao liberar a vaga, a segunda recebe seus produtos. Uma nova busca da primeira também funciona.](imagens/vaga.png)
 
 ## Faça uma conta de alocações que tenha sentido
 
@@ -32,7 +36,7 @@ public class RecursosTests
             espera = catalogo.Ler(1, ct);
             Assert.False(espera.IsCompleted);
         }
-        Assert.Equal(5, (await espera).Length);
+        Assert.Equal(await new Amostra().Ler(1, ct), await espera);
     }
 
     [Fact]
@@ -41,15 +45,20 @@ public class RecursosTests
         var ct = TestContext.Current.CancellationToken;
         await using var fonte = Catalogo.Abrir("provas", 1);
         var catalogo = new Catalogo(fonte);
+        Task<Item[]> vizinha;
         await using (var ocupada = await fonte.OpenConnectionAsync(ct))
         {
             using var fim = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var espera = catalogo.Ler(1, fim.Token);
             Assert.False(espera.IsCompleted);
+            vizinha = catalogo.Ler(2, ct);
+            Assert.False(vizinha.IsCompleted);
             fim.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => espera);
+            Assert.False(vizinha.IsCompleted);
         }
-        Assert.Equal(5, (await catalogo.Ler(1, ct)).Length);
+        Assert.Equal(await new Amostra().Ler(2, ct), await vizinha);
+        Assert.Equal(await new Amostra().Ler(1, ct), await catalogo.Ler(1, ct));
     }
 
     private static (Item[] Itens, long Bytes) Medir(Item[] dados, bool copiar)
@@ -96,5 +105,11 @@ Uma espera assíncrona por conexão pode ocorrer com threads livres. Para distin
 **Desafio.** Troque `ct` por `CancellationToken.None` em `OpenConnectionAsync`. Execute `./m only RecursosTests` e restaure a linha. Por que o caso de desistência agora demora?
 
 **Resposta comentada.** O cancelamento não chega à fila de conexões. A chamada fica sujeita ao timeout do pool. `DesisteNaFila` exige uma exceção de cancelamento. Antes de aumentar o pool, procure escopos que poderiam devolver a conexão mais cedo. Com seis réplicas e oito vagas por pool, planeje até 48 conexões só para esse serviço, além de migrações e outras aplicações.
+
+## A resposta errada também tem cinco linhas
+
+Substitua só a chamada que atribui `vizinha` por `catalogo.Ler(1, ct)`. Qual observação continua válida? Qual falha? Restaure a chamada para a loja 2.
+
+**Resposta comentada.** A busca ainda espera e termina quando a vaga volta. As duas lojas têm cinco produtos. A primeira linha deveria custar 2001 centavos e agora custa 1001. A comparação com `Amostra` identifica o engano. O teste confirma que o cancelamento não impediu outra busca. Para afirmar que uma fila atende por ordem de chegada seria necessária outra experiência.
 
 **A seguir** · [8. Rápida e com o preço de ontem](08%20-%20R%C3%A1pida%20e%20com%20o%20pre%C3%A7o%20de%20ontem.md)

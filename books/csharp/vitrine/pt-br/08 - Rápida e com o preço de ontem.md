@@ -157,9 +157,21 @@ public class CacheTests
     {
         using var app = Criar();
         var ct = TestContext.Current.CancellationToken;
-        var busca = new Guardada(new Origem(), app.GetRequiredService<HybridCache>(), "x", TimeSpan.FromMinutes(1));
+        var origem = new Origem();
+        var cache = app.GetRequiredService<HybridCache>();
+        var busca = new Guardada(origem, cache, "x", TimeSpan.FromMinutes(1));
         Assert.Equal(1001, (await busca.Ler(1, ct))[0].Centavos);
         Assert.Equal(1002, (await busca.Ler(2, ct))[0].Centavos);
+
+        origem.Preco = 4001;
+        await busca.Invalidar(1, ct);
+        Assert.Equal(4001, (await busca.Ler(1, ct))[0].Centavos);
+        Assert.Equal(1002, (await busca.Ler(2, ct))[0].Centavos);
+        Assert.Equal(3, origem.Leituras);
+
+        var outra = new Guardada(origem, cache, "y", TimeSpan.FromMinutes(1));
+        Assert.Equal(4002, (await outra.Ler(2, ct))[0].Centavos);
+        Assert.Equal(4, origem.Leituras);
     }
 
     [Fact]
@@ -228,5 +240,11 @@ Espere três resultados iguais. Procure o intervalo de estoque na primeira e na 
 **Desafio.** Remova `:{loja}` do fim da chave, execute a classe e restaure. Um índice de acerto maior seria uma boa notícia?
 
 **Resposta comentada.** `LojasSeparadas` recebe 1.001 quando esperava 1.002 na origem simulada. Uma chave incompleta favorece acertos indevidos. Para um preço vinculante, confirme o valor atual no fechamento da venda, mesmo que a vitrine admita alguns segundos de atraso.
+
+## Uma loja, dois catálogos
+
+No caso `LojasSeparadas`, o preço de origem muda para 4001. Invalidamos apenas a loja 1. Tente prever as três leituras seguintes, incluindo a consulta com o prefixo `y`. Quantas vezes a origem foi consultada desde o início?
+
+**Resposta comentada.** Em `x`, a loja 1 lê 4001 da origem e a loja 2 ainda vê 1002 da cópia. Em `y`, falta a cópia da loja 2. Ela lê 4002 da origem. Foram quatro idas à origem, duas no começo e mais duas agora. O preço antigo aqui é intencional. Esse teste delimita o efeito de invalidar uma chave. Se a alteração comercial valer para as duas lojas, precisamos invalidar ambas ou aceitar e comunicar o atraso.
 
 **A seguir** · [9. Um Redis e duas memórias](09%20-%20Um%20Redis%20e%20duas%20mem%C3%B3rias.md)

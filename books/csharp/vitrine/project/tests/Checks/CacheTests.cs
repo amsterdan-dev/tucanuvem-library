@@ -46,9 +46,21 @@ public class CacheTests
     {
         using var app = Criar();
         var ct = TestContext.Current.CancellationToken;
-        var busca = new Guardada(new Origem(), app.GetRequiredService<HybridCache>(), "x", TimeSpan.FromMinutes(1));
+        var origem = new Origem();
+        var cache = app.GetRequiredService<HybridCache>();
+        var busca = new Guardada(origem, cache, "x", TimeSpan.FromMinutes(1));
         Assert.Equal(1001, (await busca.Ler(1, ct))[0].Centavos);
         Assert.Equal(1002, (await busca.Ler(2, ct))[0].Centavos);
+
+        origem.Preco = 4001;
+        await busca.Invalidar(1, ct);
+        Assert.Equal(4001, (await busca.Ler(1, ct))[0].Centavos);
+        Assert.Equal(1002, (await busca.Ler(2, ct))[0].Centavos);
+        Assert.Equal(3, origem.Leituras);
+
+        var outra = new Guardada(origem, cache, "y", TimeSpan.FromMinutes(1));
+        Assert.Equal(4002, (await outra.Ler(2, ct))[0].Centavos);
+        Assert.Equal(4, origem.Leituras);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ public class RecursosTests
             espera = catalogo.Ler(1, ct);
             Assert.False(espera.IsCompleted);
         }
-        Assert.Equal(5, (await espera).Length);
+        Assert.Equal(await new Amostra().Ler(1, ct), await espera);
     }
 
     [Fact]
@@ -24,15 +24,20 @@ public class RecursosTests
         var ct = TestContext.Current.CancellationToken;
         await using var fonte = Catalogo.Abrir("provas", 1);
         var catalogo = new Catalogo(fonte);
+        Task<Item[]> vizinha;
         await using (var ocupada = await fonte.OpenConnectionAsync(ct))
         {
             using var fim = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var espera = catalogo.Ler(1, fim.Token);
             Assert.False(espera.IsCompleted);
+            vizinha = catalogo.Ler(2, ct);
+            Assert.False(vizinha.IsCompleted);
             fim.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => espera);
+            Assert.False(vizinha.IsCompleted);
         }
-        Assert.Equal(5, (await catalogo.Ler(1, ct)).Length);
+        Assert.Equal(await new Amostra().Ler(2, ct), await vizinha);
+        Assert.Equal(await new Amostra().Ler(1, ct), await catalogo.Ler(1, ct));
     }
 
     private static (Item[] Itens, long Bytes) Medir(Item[] dados, bool copiar)

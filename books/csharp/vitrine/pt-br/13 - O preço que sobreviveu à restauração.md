@@ -221,4 +221,10 @@ Os números descrevem uma rodada com espera simulada e sem iterações perdidas.
 
 **Resposta comentada.** Eu manteria a base recuperada isolada. O hash comprova o conteúdo das nove, anterior às 300 alterações. Precisaria medir a perda tolerável de dados e o tempo de recuperação acordado, recuperar ou reconciliar as alterações e repetir a conferência. Só então autorizaria a troca. O plantão termina quando a equipe sabe que informação está servindo e tem evidência para sustentar a decisão.
 
+## Uma restauração que parece ter dado certo
+
+A consulta já estava guardada antes da troca de banco. Depois da troca, a API devolveu exatamente o preço esperado. Você tem evidência de que ela leu a base recuperada?
+
+**Resposta comentada.** A mesma resposta caberia em dois cenários. A consulta chegou ao banco correto ou a cópia antiga respondeu sozinha. Localize no roteiro a comparação direta das linhas e a chamada com cache desligado. Confira ainda o alvo do processo. Acertar um preço, por si só, não identifica a fonte.
+
 [Voltar ao sumário](Sum%C3%A1rio.md)

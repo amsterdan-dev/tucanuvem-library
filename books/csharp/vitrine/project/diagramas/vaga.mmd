@@ -1,0 +1,7 @@
+flowchart TD
+ A["Única conexão ocupada"] --> B["Duas lojas na fila"]
+ B --> C["Loja 1 cancela"]
+ C --> D["Loja 2 continua esperando"]
+ D --> E["O teste devolve a conexão"]
+ E --> F["Loja 2 recebe a lista dela"]
+ F --> G["Nova busca da loja 1 funciona"]

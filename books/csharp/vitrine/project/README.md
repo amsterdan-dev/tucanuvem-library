@@ -157,3 +157,7 @@ Linux amd64, Intel Core i5-1235U, 12 CPUs lógicas e 7,5 GiB disponíveis ao Doc
 - Os traces mostraram dez chamadas ao estoque no modo individual e uma em lote. Com cache local, três buscas, incluindo uma após a expiração, provocaram duas chamadas. A conferência das duas instâncias com Redis passou em cinco repetições após tornar explícita a espera pela entrada compartilhada.
 - Em Release, a rodada lenta registrou p95 de 1.207,55 ms, o recuo 124,55 ms, a versão corrigida 122,55 ms e a base restaurada 124,55 ms. As quatro rodadas tiveram 50 resultados corretos cada e nenhuma perda de iteração. A alteração proposital foi detectada antes da recuperação. O hash das 20 mil linhas restauradas coincidiu com o original e as verificações HTTP passaram. A aplicação recebeu o sinal de parada e terminou com código zero.
 - O leitor passou nos 14 testes com R2 desativado. Em Chromium a 360 px, verificamos busca, navegação, 26 links internos, 176 blocos renderizados e a cópia do primeiro bloco de cada capítulo.
+
+## A vaga e o conteúdo
+
+No [ensaio de espera](diagramas/vaga.mmd), a busca vizinha já está na fila quando a primeira desiste. Confira os preços após devolver a única vaga. Na etapa 8 o validador usa apenas o comprimento do prefixo da chave em cópia descartável. A leitura da loja 2 no novo catálogo deve exigir 4002 e encontrar 1002 com a chave defeituosa.

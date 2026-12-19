@@ -62,6 +62,10 @@ for key in {01..13}; do
             sed -i 's/await fonte.OpenConnectionAsync(ct)/await fonte.OpenConnectionAsync(CancellationToken.None)/' src/Api/Catalogo.cs
             negative RecursosTests.DesisteNaFila 'Assert.ThrowsAny() Failure' ;;
         08)
+            cp src/Api/Guardada.cs "$work/chave.cs"
+            sed -i 's/{prefixo}:busca/{prefixo.Length}:busca/' src/Api/Guardada.cs
+            negative CacheTests.LojasSeparadas 'Expected: 4002'
+            cp "$work/chave.cs" src/Api/Guardada.cs
             sed -i 's/:busca:v1:{loja}/:busca:v1/' src/Api/Guardada.cs
             negative CacheTests.LojasSeparadas 'Expected: 1002' ;;
         09)
@@ -81,4 +85,4 @@ for key in {01..13}; do
             negative ConferenciaTests.DetectaDano 'Assert.False() Failure' ;;
     esac
 done
-echo 'Treze etapas reconstruídas e treze defeitos detectados.'
+echo 'Treze etapas reconstruídas com defeitos detectados em todas elas.'
