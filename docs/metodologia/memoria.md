@@ -31,7 +31,9 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 19/12/2026 · **Encontros em revisão local.** A [correção e as provas](encontros.md#correção-local) partem da auditoria `51d1576`. A referência e as aulas usam bancos diferentes. Para testar uma reentrega, mantenha o ID original e o primeiro recibo, confira o resultado da próxima operação e tente também uma colisão de dados. Não confunda uma decisão repetida com a entrega repetida da decisão.
 
-**Próxima ação recomendada.** Fazer a leitura-piloto com uma pessoa que ainda não conheça o projeto. Conferir os limites da seção de correção antes de enviar ao acervo. A correção permanece local até o pedido de publicação.
+19/12/2026 · **Encontros publicado.** [Entrega e conferência da revisão `74d0ed4`](../colecao-dotnet.md#estudos-de-caso). A reconstrução da edição em Docker e os testes da referência em Release e Chromium passaram no Actions.
+
+**Próxima ação recomendada.** Fazer a [leitura-piloto do Encontros](encontros.md#leitura-piloto-pendente) com uma pessoa que ainda não conheça o projeto. A leitura-piloto do Balcão também permanece em aberto.
 
 ## Entrega de Cofre
 
