@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: viagens
+    volumes:
+      - banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d viagens -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  broker:
+    image: rabbitmq:4.4.2-alpine
+    hostname: broker
+    environment:
+      RABBITMQ_DEFAULT_USER: aluno
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    volumes:
+      - segredo:/chave
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        test -s /chave/local || cat /proc/sys/kernel/random/uuid > /chave/local
+        export RABBITMQ_DEFAULT_PASS="$(cat /chave/local)"
+        exec docker-entrypoint.sh rabbitmq-server
+    healthcheck:
+      test: ["CMD","rabbitmq-diagnostics","-q","check_port_connectivity"]
+      interval: 90s
+      start_period: 120s
+      start_interval: 4s
+      timeout: 8s
+      retries: 30
+  painel:
+    image: mcr.microsoft.com/aspire/dashboard@sha256:1a5bf5f466464c4e69e4a9c9de1051fd2e21f37376a66abde2625dc3d1170a6b
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+      DOTNET_PROCESSOR_COUNT: 2
+  dev:
+    build: .
+    user: app
+    working_dir: /livro
+    init: true
+    volumes:
+      - .:/livro:ro
+      - dados:/home/app/dados
+      - segredo:/chave:ro
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2
+    environment:
+      DOTNET_PROCESSOR_COUNT: 2
+      DOTNET_USE_POLLING_FILE_WATCHER: 1
+      PG: Host=db;Database=viagens;Username=postgres;Maximum Pool Size=6;Include Error Detail=false
+    depends_on:
+      broker:
+        condition: service_healthy
+      painel:
+        condition: service_started
+      db:
+        condition: service_healthy
+networks:
+  default:
+    internal: true
+volumes:
+  banco:
+  dados:
+  segredo:

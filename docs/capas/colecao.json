@@ -346,5 +346,17 @@
       151
     ],
     "fundo": "#FD6D0E"
+  },
+  "viagem": {
+    "titulo": "Sistemas distribuídos e microsserviços com .NET",
+    "projeto": "Viagem",
+    "situacao": "Uma reserva vale quando a resposta se perde?",
+    "animal": "Andorinha",
+    "paleta": "Lavanda de altitude",
+    "amostra": [
+      180,
+      182
+    ],
+    "fundo": "#CAB3FD"
   }
 }

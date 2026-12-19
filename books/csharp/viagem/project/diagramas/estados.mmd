@@ -1,0 +1,9 @@
+flowchart TB
+    A["Hospedar"] -->|Quarto reservado| B["Cobrar"]
+    B -->|Pago| C["Embarcar"]
+    C -->|Tempo esgotado| C
+    C -->|Emitida| D["Confirmada"]
+    C -->|Recusada| E["Estornar"]
+    E -->|Falha| E
+    E -->|Estorno feito| F["Liberar quarto"]
+    F -->|Livre| G["Cancelada"]

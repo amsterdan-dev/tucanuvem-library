@@ -80,6 +80,8 @@ Um SaaS de gestão de pequenas empresas precisa recuperar os dados de uma única
 
 ### 17. Viagem — Sistemas distribuídos e microsserviços com .NET
 
+[Sumário](../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) · [Projeto e ensaios](../books/csharp/viagem/project/README.md) · [Progresso](metodologia/volumes-14-24.md)
+
 Uma viagem depende de hospedagem, transporte e pagamento simulado. Comece com um monólito modular e justifique a extração de fronteiras. Ensine propriedade de dados, HTTP, gRPC, mensageria, descoberta de serviços, gateway, resiliência, consistência eventual, sagas orquestradas e coreografadas, compensações, rastreamento e testes distribuídos. Explore .NET Aspire com um percurso reproduzível no Docker.
 
 **Prova.** Indisponibilize um serviço após confirmação parcial. Recupere o processo após reinício, trate a falha de uma compensação e demonstre o estado de cada reserva e do pagamento.

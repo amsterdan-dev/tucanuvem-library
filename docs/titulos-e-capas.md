@@ -48,6 +48,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Programação assíncrona, concorrência e internals do .NET](../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | [Esteira](../books/csharp/esteira/project/README.md) | A última oferta sobrevive à interrupção? | [Salmão-vermelho](../books/csharp/esteira/pt-br/imagens/capa.webp) | Creme de baunilha `#FDF0B5` |
 | [Design avançado de APIs e integrações públicas](../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | [Conector](../books/csharp/conector/project/README.md) | O caixa e o painel concordam durante a troca? | [Camaleão](../books/csharp/conector/pt-br/imagens/capa.webp) | Verde-petróleo profundo `#004A45` |
 | [Aplicações SaaS e Multi-tenancy com ASP.NET Core](../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | [Condomínio](../books/csharp/condominio/project/README.md) | A vizinha pode trabalhar durante a restauração? | [Castor](../books/csharp/condominio/pt-br/imagens/capa.webp) | Laranja poente `#FD6D0E` |
+| [Sistemas distribuídos e microsserviços com .NET](../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | [Viagem](../books/csharp/viagem/project/README.md) | Uma reserva vale quando a resposta se perde? | [Andorinha](../books/csharp/viagem/pt-br/imagens/capa.webp) | Lavanda de altitude `#CAB3FD` |
 
 <!-- capas:fim -->
 

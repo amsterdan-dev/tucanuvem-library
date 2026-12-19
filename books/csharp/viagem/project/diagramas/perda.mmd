@@ -1,0 +1,8 @@
+sequenceDiagram
+    participant A as Agência
+    participant H as Hotel
+    A->>H: Reservar V7
+    H->>H: Confirma 1 quarto
+    H--xA: Conexão encerrada
+    A->>H: Reservar V7 outra vez
+    H-->>A: Estado da reserva anterior

@@ -1045,6 +1045,48 @@
       }
     }
   },
+  "books/csharp/viagem/pt-br": {
+    "projeto": "Viagem",
+    "paginas": 17,
+    "referencias": [
+      "127.0.0.1",
+      "aspire.dev",
+      "creativecommons.org",
+      "docs.docker.com",
+      "learn.microsoft.com",
+      "microservices.io",
+      "opentelemetry.io",
+      "tucanuvem.vercel.app",
+      "www.postgresql.org",
+      "www.rabbitmq.com"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Andorinha",
+        "sha256": "cbee05ac6df84011bb310b4339bf51ccbc2ecbacf4cd6f3bab47415893379136"
+      },
+      "imagens/estados.png": {
+        "origem": "project/diagramas/estados.mmd",
+        "sha256": "cb80ad776b02cc946c976e71ce899bdeb1aae9a4f81214976892b445de8d48a1"
+      },
+      "imagens/eventos.png": {
+        "origem": "project/diagramas/eventos.mmd",
+        "sha256": "fd165b3894ef2e524824a8f53eb3727df17e3ee025bd1659e2f2f7113a93b0fb"
+      },
+      "imagens/fronteiras.png": {
+        "origem": "project/diagramas/fronteiras.mmd",
+        "sha256": "c4ecb893546251e67cccacf8a76478ea573236bbfc072308589413d16fba8bb5"
+      },
+      "imagens/perda.png": {
+        "origem": "project/diagramas/perda.mmd",
+        "sha256": "b90a3d9752e8e41ab77079f5a0cac870372f16455ce29b0fba49e0a1ff7cbd00"
+      },
+      "arquivos/viagem.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "634a134589dbc5d9a048bc3f30c94822c606cea1e1f53a9dd19dbd1233d1ca5a"
+      }
+    }
+  },
   "books/csharp/virada/pt-br": {
     "projeto": "Virada",
     "paginas": 16,

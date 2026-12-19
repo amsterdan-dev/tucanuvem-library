@@ -1,0 +1,9 @@
+sequenceDiagram
+    participant H as Hotel
+    participant F as Filas
+    participant V as Viação
+    H->>F: Quarto reservado
+    F->>V: Quarto reservado
+    V->>F: Lugar recusado
+    F->>H: Lugar recusado
+    H->>H: Libera quarto

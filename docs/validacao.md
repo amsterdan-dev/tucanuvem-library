@@ -21,6 +21,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
 | [Cofre](../books/csharp/cofre/project/README.md) | Dez montagens do anexo com contraprovas, nove oficinas em C#, PostgreSQL isolado, HTTPS e simulação de S3. |
 | [Esteira](../books/csharp/esteira/project/README.md) | Vinte montagens pelo pacote, falha e recuperação por etapa, leitura progressiva, fila, PostgreSQL e ASP.NET Core. Prova de dez milhões e diagnósticos em bancada separada. |
+| [Viagem](../books/csharp/viagem/project/README.md) | Agência com Kestrel, HTTP e gRPC, PostgreSQL, RabbitMQ, sinal OTLP no Aspire, interrupção durante a saga e estorno retomado em outro processo. |
 | [Condomínio](../books/csharp/condominio/project/README.md) | 16 passos em Docker, duas oficinas, RLS, conta sem privilégios, troca interrompida e entrega paralela confirmada por Kestrel e PostgreSQL. |
 | [Conector](../books/csharp/conector/project/README.md) | 16 etapas, SDKs Go e TypeScript gerados de dois contratos, PostgreSQL, assinatura, entrega repetida e conferência pelo portal. |
 | [Sonda](../books/csharp/sonda/project/README.md) | Serviço `livro` de `compose.editorial.yaml` e origem `feira` em outro contêiner. Reconstrói os 15 capítulos e testa DNS, TCP, UDP, TLS, HTTP/1.1 e HTTP/2, proxy, cache, CORS, medições e três incidentes no Chromium. O guia traz ensaios complementares de falha e recuperação e de HTTP/3 com Caddy. |
