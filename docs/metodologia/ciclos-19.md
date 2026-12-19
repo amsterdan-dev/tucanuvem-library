@@ -14,8 +14,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | 6 | [Arquivo](../../books/csharp/arquivo/project/README.md) | END | [`a2c8f45`](https://github.com/caranguejo-mg/margem-library/actions/runs/50509591277) · [No leitor](https://margem-livros.vercel.app/livros/identidade-e-autorizacao-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
 | 7 | [Tarifa](../../books/csharp/tarifa/project/README.md) | END | [`bd8b759`](https://github.com/caranguejo-mg/margem-library/actions/runs/50510379188) · [No leitor](https://margem-livros.vercel.app/livros/tdd-e-refatoracao-em-c-1-edicao-2026-12-17/pt-br/sumario) |
 | 8 | [Cotador](../../books/csharp/cotador/project/README.md) | END | [`e4dca77`](https://github.com/caranguejo-mg/margem-library/actions/runs/50511221856) · [No leitor](https://margem-livros.vercel.app/livros/padroes-de-projeto-para-backends-em-c-1-edicao-2026-12-17/pt-br/sumario) |
-| 9 | [Oficina](../../books/csharp/oficina/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 10 | [Avisos](../../books/csharp/avisos/project/README.md) | START | Na fila |
+| 9 | [Oficina](../../books/csharp/oficina/project/README.md) | END | [`cdb43f2`](https://github.com/caranguejo-mg/margem-library/actions/runs/50511875485) · [No leitor](https://margem-livros.vercel.app/livros/ddd-aplicado-com-c-1-edicao-2026-12-17/pt-br/sumario) |
+| 10 | [Avisos](../../books/csharp/avisos/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 | 11 | [Vitrine](../../books/csharp/vitrine/project/README.md) | START | Na fila |
 | 12 | [Ingressos](../../books/csharp/ingressos/project/README.md) | START | Na fila |
 | 13 | [Sonda](../../books/csharp/sonda/project/README.md) | START | Na fila |
@@ -37,3 +37,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 - **Tarifa.** A duração de 744 horas pode atravessar 32 datas com tempo pago. Os novos testes com e sem vale distinguem esse caso da entrada à meia-noite. O ensaio de rede agora associa cada valor possível à linha impressa inteira.
 - **Cotador.** A experiência isolada com duas gravações não exercitava a falha no serviço do balcão. O teste agora interrompe o envio em Booking, verifica a cotação pendente e tenta outra vez. A imagem distingue propostas de preço idêntico que receberam decisões opostas.
 - **Oficina.** O número de liberações ao fim do dia escondia em qual ligação a ordem foi liberada. Conferimos as duas respostas separadas por uma retomada, o controle do arquivo em dois turnos e os recibos antes e depois de refazer o painel.
+- **Avisos.** Duas publicações iguais podem chegar sem sinal de reentrega. O teste agora confere as duas marcas, troca o consumidor, reabre a entrada e recusa também uma troca de contrato após a conclusão.

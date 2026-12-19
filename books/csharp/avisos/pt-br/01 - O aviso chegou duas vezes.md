@@ -1,6 +1,8 @@
 # 1. O aviso chegou duas vezes
 
-Nina acompanha a fila de avisos de uma clínica. Às 9h, o provedor aceita o envio. No instante seguinte, a central para. Às 9h01, o aviso reaparece na tela como pendente. Você apertaria “enviar” de novo?
+Nina pede que uma empresa envie o aviso. A empresa aceita o pedido às nove. Um instante depois, o programa da clínica para. Às nove e um, o aviso ainda aparece como pendente. O que a empresa anotou nesse minuto?
+
+Vamos chamar a empresa de **provedor**. A clínica fará o papel de cliente. O provedor deste laboratório é outro programa nosso. Ele registra o envio para que possamos contá-lo sem mandar mensagens a pessoas reais.
 
 Guarde sua resposta. Hoje vamos observar o mesmo pedido do outro lado da conexão. No fim do capítulo, você conseguirá produzir **duas respostas de sucesso e contar quantos efeitos elas representam**.
 

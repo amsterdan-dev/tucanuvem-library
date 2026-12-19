@@ -1,0 +1,6 @@
+flowchart TD
+ A["Publicador envia o pedido"] --> B["RabbitMQ recebe a publicação"]
+ B --> C["Confirmação ao publicador"]
+ B --> D["Consumidor recebe a entrega"]
+ D --> E["Consumidor trata o pedido"]
+ E --> F["Consumidor confirma à fila"]

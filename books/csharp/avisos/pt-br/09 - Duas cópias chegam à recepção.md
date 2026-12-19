@@ -1,6 +1,8 @@
 # 9. Duas cópias chegam à recepção
 
-A primeira mensagem pede “Consulta às nove”. A segunda tem o mesmo ID e o mesmo texto. Ambas podem chegar com `Reentregue` falso. Antes de fazer HTTP, consulte a memória durável do consumidor, a **inbox**, que aqui chamaremos de `entrada`.
+Dois papéis pedem “Consulta às nove”. Pode ser o mesmo pedido em duas vias ou dois pedidos de pessoas diferentes. Conferir a frase resolve? Nina procura o número do pedido e consulta a lista de envios que a equipe já iniciou.
+
+O número é o ID. A lista precisa sobreviver ao encerramento do programa. Vamos guardá-la em uma tabela chamada `entrada`. Esse registro mantido por quem recebe as mensagens é conhecido como **inbox**. O capítulo anterior mostrou por que vamos consultá-lo inclusive quando `Reentregue` for falso.
 
 ## Quem assume o risco de repetir
 
@@ -245,8 +247,15 @@ public class EntradaTests
     {
         using var lab = new Laboratorio();
         var a = lab.Novo();
-        lab.Banco.Reservar(a);
+        Assert.Equal("enviar", lab.Banco.Reservar(a));
         Assert.Throws<IdentidadeDivergente>(() => lab.Banco.Reservar(a with { Texto = "Troca" }));
+        lab.Banco.Concluir(a.Id);
+
+        var volta = new Banco(lab.Caminho);
+        Assert.Equal("concluido", volta.Reservar(a));
+        Assert.Throws<IdentidadeDivergente>(() => volta.Reservar(a with { Texto = "Troca" }));
+        Assert.Throws<IdentidadeDivergente>(() => volta.Reservar(a with { ComChave = false }));
+        Assert.Equal(new Registro(a, "concluido"), volta.Consultar(a.Id));
     }
 }
 ```
@@ -332,5 +341,11 @@ HELP
 **Desafio.** Se outro corpo reutilizar o ID concluído, basta responder `concluido`?
 
 **Resposta comentada.** Não. Isso esconderia uma intenção diferente. `MesmoIdComOutroTextoFalha` exige a identificação do conflito. Por enquanto ele interrompe o comando. No capítulo 11 daremos um destino separado a esse corpo.
+
+## Um pedido com a mesma frase
+
+O pedido 42 terminou com a proteção de uma chave de repetição. Uma nova cópia mantém 42 e o texto, mas pede que a central trabalhe sem essa proteção. O que se perde se a comparação considerar só o texto? E se chegar o pedido 43 com a mesma frase?
+
+**Resposta comentada.** Com 42, devolver `concluido` esconderia a mudança de contrato. Compare o aviso inteiro antes de aproveitar a resposta. No teste, a tentativa é recusada e a leitura seguinte ainda mostra o aviso original concluído. Com 43, a reserva tem identidade própria. Agrupar as duas mensagens pela frase apagaria um pedido legítimo.
 
 **A seguir** · [10. O recibo que chegou tarde](10%20-%20O%20recibo%20que%20chegou%20tarde.md)

@@ -65,6 +65,10 @@ for key in {01..13}; do
             sed -i 's/if (proximo is null) return false/if (proximo is null) return true/' src/Fluxo/Publicador.cs
             negative PublicadorTests.VazioNaoPublica 'Assert.False() Failure' ;;
         09)
+            cp src/Fluxo/Entrada.cs "$work/entrada.cs"
+            sed -i 's/anterior.Aviso != aviso/anterior.Aviso.Texto != aviso.Texto/' src/Fluxo/Entrada.cs
+            negative EntradaTests.MesmoIdComOutroTextoFalha 'Assert.Throws() Failure'
+            cp "$work/entrada.cs" src/Fluxo/Entrada.cs
             sed -i 's/if (anterior.Aviso != aviso)/if (anterior.Aviso.Id != aviso.Id)/' src/Fluxo/Entrada.cs
             negative EntradaTests.MesmoIdComOutroTextoFalha 'Assert.Throws() Failure' ;;
         10)
@@ -81,4 +85,4 @@ for key in {01..13}; do
             negative RoteiroTests.DuasPublicacoesUmEnvio 'Assert.Equal() Failure' ;;
     esac
 done
-echo 'Treze etapas reconstruídas e treze defeitos detectados.'
+echo 'Treze etapas reconstruídas com defeitos detectados em todas elas.'

@@ -1,11 +1,12 @@
 # Integrações, filas e processamento assíncrono
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-A clínica prometeu avisar quando o exame estivesse pronto. O provedor aceitou o envio, a central caiu e a mensagem voltou para a fila. Se você tentar de novo, a pessoa receberá o aviso duas vezes?
+Nina prometeu avisar um paciente assim que o exame ficasse pronto. Ela pediu o envio da mensagem. A tela apagou. Quando o computador voltou, o pedido continuava na lista de pendências. Nina deve pedir o envio outra vez?
 
-Em **Avisos**, você vai construir uma central em C# e um provedor HTTP em ASP.NET Core. Começaremos com duas chamadas, perderemos um aviso de propósito e só então acrescentaremos persistência e RabbitMQ. No último turno você vai derrubar processos reais e conferir o histórico do fornecedor.
+Vamos olhar a lista da clínica e o caderno de quem entrega os avisos. Eles podem contar histórias diferentes sobre o mesmo pedido. Em **Avisos**, construiremos os dois lados em C#. Primeiro vamos contar quantos envios aconteceram. Depois vamos interromper o trabalho em cinco momentos e decidir, a cada volta, se é seguro continuar.
 
 ## Como estudar
 

@@ -102,6 +102,7 @@ public class PublicadorTests
         {
             var item = await mq.Esperar(ct);
             Assert.Equal(pendente.Corpo, item.Corpo);
+            Assert.False(item.Reentregue);
             await mq.Fila.Confirmar(item, ct);
         }
         Assert.Null(await mq.Fila.Obter(mq.Fila.Nome, ct));
@@ -141,6 +142,12 @@ Use a bancada do capítulo 6 sem consumidor ativo. Se começou com uma etapa ext
 Espere 30 testes. O ID deve aparecer três vezes, uma antes das quedas e uma depois de cada código 92. A publicação final retorna `publicado` e a saída fica `vazio`. No primeiro corte nenhuma cópia saiu. O segundo deixou uma. A publicação final deixou outra. Guarde ambas na fila.
 
 Se um corte retorna `vazio`, o publicador não encontrou o que interromper. Confira o ID e a bancada. Para refazer a demonstração, prefira um nome novo de Compose e cadastre o pedido uma vez. Repetir `novo` no arquivo original preserva a marca que já existe.
+
+## Duas estreias para o mesmo pedido
+
+Volte ao teste `RetomaNaJanelaCerta`. Na linha `depois`, a central parou quando a primeira cópia já estava na fila. Ninguém tinha retirado essa cópia. O programa voltou, leu a pendência e publicou a segunda. Por isso o teste encontra dois corpos iguais e lê `false` nas duas entregas.
+
+Compare com o capítulo 7. Lá retiramos **uma** mensagem, fechamos a conexão sem confirmar e voltamos para buscar a **mesma** mensagem. Agora são **duas** publicações. A clínica continua querendo um único envio. Qual dos dados que você acaba de comparar atravessa os dois caminhos?
 
 **Desafio.** Faça `Passo` devolver `true` quando não encontra trabalho. Execute a classe e restaure. Que dano existe se a fila não recebeu nenhum corpo adicional?
 

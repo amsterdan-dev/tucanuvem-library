@@ -37,7 +37,14 @@ public class EntradaTests
     {
         using var lab = new Laboratorio();
         var a = lab.Novo();
-        lab.Banco.Reservar(a);
+        Assert.Equal("enviar", lab.Banco.Reservar(a));
         Assert.Throws<IdentidadeDivergente>(() => lab.Banco.Reservar(a with { Texto = "Troca" }));
+        lab.Banco.Concluir(a.Id);
+
+        var volta = new Banco(lab.Caminho);
+        Assert.Equal("concluido", volta.Reservar(a));
+        Assert.Throws<IdentidadeDivergente>(() => volta.Reservar(a with { Texto = "Troca" }));
+        Assert.Throws<IdentidadeDivergente>(() => volta.Reservar(a with { ComChave = false }));
+        Assert.Equal(new Registro(a, "concluido"), volta.Consultar(a.Id));
     }
 }

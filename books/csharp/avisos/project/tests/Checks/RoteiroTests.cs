@@ -23,8 +23,11 @@ public class RoteiroTests
         Assert.Null(lab.Banco.Proximo());
         var entrada = new Consumidor(lab.Banco, mq.Fila, parceiro.Transporte);
         Assert.Equal("enviado", await entrada.Passo(ct));
-        Assert.Equal("concluido", await entrada.Passo(ct));
-        Assert.Equal("vazio", await entrada.Passo(ct));
+        var reinicio = new Banco(lab.Caminho);
+        Assert.Equal(new Registro(a, "concluido"), reinicio.Consultar(a.Id));
+        var volta = new Consumidor(reinicio, mq.Fila, parceiro.Transporte);
+        Assert.Equal("concluido", await volta.Passo(ct));
+        Assert.Equal("vazio", await volta.Passo(ct));
         var h = await parceiro.Conferir(a.Id, ct);
         Assert.Equal(1, h.Tentativas);
         Assert.Equal(1, h.Efeitos);

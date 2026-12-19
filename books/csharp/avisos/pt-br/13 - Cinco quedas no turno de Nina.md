@@ -34,8 +34,11 @@ public class RoteiroTests
         Assert.Null(lab.Banco.Proximo());
         var entrada = new Consumidor(lab.Banco, mq.Fila, parceiro.Transporte);
         Assert.Equal("enviado", await entrada.Passo(ct));
-        Assert.Equal("concluido", await entrada.Passo(ct));
-        Assert.Equal("vazio", await entrada.Passo(ct));
+        var reinicio = new Banco(lab.Caminho);
+        Assert.Equal(new Registro(a, "concluido"), reinicio.Consultar(a.Id));
+        var volta = new Consumidor(reinicio, mq.Fila, parceiro.Transporte);
+        Assert.Equal("concluido", await volta.Passo(ct));
+        Assert.Equal("vazio", await volta.Passo(ct));
         var h = await parceiro.Conferir(a.Id, ct);
         Assert.Equal(1, h.Tentativas);
         Assert.Equal(1, h.Efeitos);
@@ -303,6 +306,8 @@ HELP
 ```
 
 Espere “Cinco quedas, seis históricos conferidos.” e código zero no ensaio. As quatro primeiras linhas da tabela cobrem cinco interrupções. A primeira contém duas.
+
+No teste `DuasPublicacoesUmEnvio`, confira em que momento trocamos de consumidor. O primeiro já gravou `concluido`. O próximo abre o mesmo arquivo e reconhece o pedido. A contagem de tentativas do parceiro continua em um. Se a primeira queda tivesse ocorrido antes dessa gravação, qual seria o risco? Volte às duas linhas `aceito` do capítulo 9 antes de responder.
 
 **Decisão final.** O fornecedor guarda chaves por 24 horas. Um aviso com estado `enviando` reaparece depois de 26 horas. Escreva quatro linhas com o risco, sua decisão, a evidência que procuraria e o que o faria mudar de ideia.
 

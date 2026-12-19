@@ -28,6 +28,7 @@ public class PublicadorTests
         {
             var item = await mq.Esperar(ct);
             Assert.Equal(pendente.Corpo, item.Corpo);
+            Assert.False(item.Reentregue);
             await mq.Fila.Confirmar(item, ct);
         }
         Assert.Null(await mq.Fila.Obter(mq.Fila.Nome, ct));

@@ -165,3 +165,7 @@ A validação usou Linux amd64, Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.405
 - Conferimos usuário sem privilégios, símbolos de depuração, porta ocupada com remapeamento, argumentos com espaços, filtro ausente com saída 8 e processo interrompido com saída 91. O SDK informou dificuldade na verificação de workloads. A aplicação não exigiu cargas adicionais. Apesar do aviso de manifesto de recursos estáticos, a recarga do C# mudou a resposta de “avisos” para “teste” e de volta para “avisos”.
 - O provedor indisponível levou o aviso com chave à fila de erros. Após a reposição, a consulta ao provedor mostrou uma tentativa e um efeito. O comando completo do ensaio Release e `./m wire` confirmaram cinco quedas e seis históricos. Houve duas tentativas e um efeito na retomada com chave, uma tentativa e um efeito na conciliação e dois efeitos no controle sem proteção.
 - O leitor local passou nos 14 testes com acesso ao R2 desativado. Em Chromium a 360 px, conferimos a busca, o sumário, os 13 capítulos e 26 links internos. Os 140 blocos renderizados coincidiram com os originais. A cópia do primeiro bloco de cada capítulo preservou o texto.
+
+## Dois exemplares, uma intenção
+
+Compare a [confirmação do capítulo 7](diagramas/confirmacoes.mmd) com as primeiras entregas do capítulo 8. No 9, a rotina de validação também simula uma comparação restrita ao texto. O teste precisa acusar que o contrato mudou. No 13, instâncias diferentes compartilham o arquivo da entrada. Conte tentativas e efeitos no parceiro, inclusive no caso sem chave.

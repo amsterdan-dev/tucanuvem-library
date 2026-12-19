@@ -1,8 +1,12 @@
 # 7. Duas confirmações para uma mensagem
 
-A clínica pergunta se o aviso saiu. O publicador recebeu uma confirmação do RabbitMQ. O consumidor ainda nem abriu a conexão. Que resposta você daria?
+Nina põe o pedido na bandeja de saída. Uma colega assina que recebeu o papel e deixa o turno seguinte cuidar do envio. Qual das duas pode dizer que o papel chegou à bandeja? E quem pode garantir que a empresa já aceitou o envio?
+
+A central vai entregar o pedido ao programa que mantém a fila, o RabbitMQ. Chamamos quem coloca o pedido na fila de **publicador** e quem o retira para trabalhar de **consumidor**. Um pode terminar seu turno antes que o outro comece.
 
 O broker recebeu a publicação. Para provar processamento, precisamos de outra evidência. Vamos separar as duas [confirmações do RabbitMQ](https://www.rabbitmq.com/docs/confirms) usando um broker real no Docker.
+
+![O publicador recebe uma confirmação da fila. O consumidor faz o trabalho e envia à fila uma confirmação separada.](imagens/confirmacoes.png)
 
 ## Um endereço que só existe na bancada
 
