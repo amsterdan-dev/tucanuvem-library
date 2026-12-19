@@ -10,6 +10,8 @@ Para conteúdos com até 1.024 bytes, eu começaria guardando texto e metadados 
 
 No `compose.yaml` o serviço `s3` executa o [Moto em modo servidor](https://docs.getmoto.org/en/latest/docs/server_mode.html). O cliente de C# usa a API do SDK do S3 por HTTP dentro da rede isolada. `ForcePathStyle` faz o nome do recipiente ir no caminho, evitando depender de um nome DNS novo a cada execução. As duas cadeias na configuração do cliente são marcadores aceitos pelo simulador. Não correspondem a contas. Não conecte o laboratório a um serviço externo. O ensaio não testa permissões IAM, retenção real, TLS até o depósito, versionamento ou durabilidade.
 
+Ao chegar ao método `Identificadores`, acompanhe o caminho de volta. Se a aplicação gravou um nome que representa o número do documento, conseguimos transformar aquele nome no mesmo número? Guardaremos os números em um conjunto. A ordem em que as caixas aparecem pode mudar sem que tenhamos perdido uma delas. No plantão do capítulo 10 vamos comparar esse conjunto com a lista do banco.
+
 ## Feche o envelope no lugar certo
 
 Em `Objetos.cs`, siga o recorte que cria a proteção específica.

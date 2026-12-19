@@ -3,9 +3,9 @@
 - **Autora:** Margem
 - Projeto **Cofre** · 1ª edição · .NET 10 e PostgreSQL 18
 
-Na sexta-feira, Ana enviou um recibo. Na segunda, o suporte recebeu a pergunta que deveria ter feito antes de lançar o sistema. Se Bia receber o endereço por engano, vai poder abrir o documento?
+Na sexta-feira, Ana entregou um recibo à cooperativa. Na segunda, percebeu que tinha enviado o endereço do documento à colega da mesa ao lado. Bia vai conseguir ler o recibo de Ana?
 
-Você vai montar uma API e a bancada que a interroga. Primeiro identifique quem chegou. Depois descubra a quem pertence cada decisão. No último plantão, compare o que a API prometeu com o que sobrou em três lugares depois de uma interrupção.
+No projeto **Cofre**, vamos sentar nas duas mesas. Primeiro abriremos o mesmo endereço em nome de pessoas diferentes. Depois vamos interromper uma entrega e descobrir como saber se o recibo ficou guardado, quem pode lê-lo e o que a cooperativa pode afirmar sobre o ocorrido.
 
 ## Para acompanhar
 

@@ -21,6 +21,8 @@ Percorra a história devagar. A inclusão do documento e a inserção em `trilha
 
 Chamamos essa segunda operação de compensação. Ela usa o identificador recém-gerado para aquela tentativa, jamais um nome de arquivo fornecido pela pessoa. Se outra tentativa pudesse reutilizar a mesma chave, precisaríamos distinguir versões antes de remover. Esta compensação cabe num caso estreito. A aplicação ainda está viva, sabe que não confirmou a transação e consegue conversar com o depósito.
 
+![Após a gravação do objeto, a falha simulada desfaz a transação e remove o objeto criado. Conferimos se ficaram os dois documentos anteriores. Quando o resultado da confirmação é desconhecido, é preciso conciliá-lo.](imagens/recibos.png)
+
 ## Quando remover seria o segundo erro
 
 Troque um detalhe. O banco recebeu o pedido de confirmação e a conexão caiu antes da resposta. É possível que a transação tenha sido confirmada. Apagar o objeto ao capturar qualquer exceção pode deixar uma linha legítima sem conteúdo. Devolver sucesso sem verificar também pode prometer um documento que não foi guardado.
@@ -53,6 +55,16 @@ Pelo atalho, `./m aula 10` executa a mesma prova. Procure `OK 10 · 503, recuper
 O programa usa `textoBia` nas duas tentativas. Compare o conteúdo antes de interpretar a segunda como repetição. A contagem de 3, 3 e 2 é feita logo após o 201 e novamente depois da recusa a Ana. O retorno 503 representa uma falha conhecida antes do commit. O sucesso posterior não prova idempotência se a resposta de um commit já confirmado se perder.
 
 O teste compara ainda o título e o texto do novo identificador e relaciona cada aceite à dona na tabela de documentos. Bia recebe literalmente `<tabela> e recibo`. Ana recebe 404. O corpo de texto não virou uma prévia HTML. Agora podemos responder à pergunta da primeira página nos dois sentidos.
+
+## E se tiverem devolvido a caixa errada?
+
+Feche a coluna dos totais. Digamos que os recibos guardados sejam 12 e 19. Bia envia o 26. Alguém remove o 12 por engano e deixa o 26. Quantas caixas restam? A qual mesa você deve uma explicação?
+
+**Resposta comentada.** Continuam duas. A dona do 12 perdeu o próprio texto. A comparação que interessa agora é entre os números `{12, 19}` e `{19, 26}`. O 12 falta. O 26 sobrou. Contar as caixas responderia “duas” antes e depois.
+
+No programa da aula 10, procure `originais`. Antes da falha, lemos os identificadores no banco e no depósito. Em `trocados` simulamos a substituição de um número só numa cópia em memória. `SetEquals` recusa a troca mesmo com a mesma quantidade. Depois do 503 exigimos os dois números originais em ambos os serviços. Depois do 201 acrescentamos exatamente o número que Bia recebeu.
+
+Essa prova ainda aceitaria um texto alterado sob o mesmo número. Por isso também abrimos a via de Bia e comparamos o texto. E há um limite de escala. O depósito do ensaio cabe numa resposta de listagem. Num inventário maior precisaríamos percorrer todas as páginas e definir como lidar com mudanças durante a contagem.
 
 ## Oficina de conciliação
 

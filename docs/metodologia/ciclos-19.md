@@ -23,8 +23,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | 15 | [Escala](../../books/csharp/escala/project/README.md) | END | [`a9f3c1a`](https://github.com/caranguejo-mg/margem-library/actions/runs/50516158917) · [No leitor](https://margem-livros.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) |
 | 16 | [Virada](../../books/csharp/virada/project/README.md) | END | [`f7b18f6`](https://github.com/caranguejo-mg/margem-library/actions/runs/50516895785) · [No leitor](https://margem-livros.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario) |
 | 17 | [Pátio](../../books/csharp/patio/project/README.md) | END | [`900cec7`](https://github.com/caranguejo-mg/margem-library/actions/runs/50517475449) · [No leitor](https://margem-livros.vercel.app/livros/minha-primeira-vps-em-producao-1-edicao-2026-12-18/pt-br/sumario) |
-| 18 | [Travessa](../../books/csharp/travessa/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 19 | [Cofre](../../books/csharp/cofre/project/README.md) | START | Na fila |
+| 18 | [Travessa](../../books/csharp/travessa/project/README.md) | END | [`ecf69eb`](https://github.com/caranguejo-mg/margem-library/actions/runs/50517934512) · [No leitor](https://margem-livros.vercel.app/livros/infraestrutura-distribuida-no-meu-linux-1-edicao-2026-12-18/pt-br/sumario) |
+| 19 | [Cofre](../../books/csharp/cofre/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 
 ## Diagnóstico, intervenção e prova
 
@@ -46,3 +46,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 - **Virada.** A agenda podia bater mesmo com uma recusa perdida. O auditor confere o total emitido, devolve 27 para registros inválidos e distingue auditoria íntegra de decisão de promover. O plantão retira uma única recusa e repete a prova com os arquivos completos.
 - **Pátio.** Uma cópia legível podia esconder a perda de uma coluna ou a impossibilidade de cadastrar. A bancada confere a origem, grava e relê nos dois destinos, preserva o anexo e compara o inventário completo do pacote. Os onze diagramas agora abrem como imagens.
 - **Travessa.** Duas linhas repetidas podiam simular uma bancada vazia. O roteiro exige uma por serviço, estado de drenagem e zero observado. Uma execução parou após o 503 porque a reposição da versão anterior ainda exigia a candidata saudável. O recuo passou a verificar manutenção explícita e zero sessões. Um anexo de 65.536 bytes atravessa a troca e é conferido nas duas APIs antes, durante e depois. A preparação do incidente confere o erro direto, a sonda e o 503 na entrada para separar a pane de uma recusa durante a partida. Os doze desenhos estão renderizados.
+- **Cofre.** Duas caixas erradas podem passar pela contagem. A prova guarda os números originais, simula uma troca em memória e compara os conjuntos do banco e do depósito depois da falha e da retomada.

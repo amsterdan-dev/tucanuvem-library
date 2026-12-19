@@ -1,6 +1,6 @@
 # 7. Duas pessoas e um endereço
 
-A mensagem chegou a Bia por engano. Ela conhece o endereço inteiro de um recibo que realmente existe. Ana abre o mesmo endereço em outra mesa. Escolha os status das duas respostas e o ponto exato em que a segunda leitura deveria parar.
+A mensagem chegou a Bia por engano. Ela conhece o endereço inteiro de um recibo que realmente existe. Ana abre o mesmo endereço em outra mesa. Escolha o resultado para cada pessoa. Em que ponto o pedido de Bia deveria parar?
 
 ## Faça o caminho na ordem certa
 

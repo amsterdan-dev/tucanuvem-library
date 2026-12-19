@@ -26,6 +26,9 @@ public sealed class Objetos(IDataProtectionProvider provedor) : IAsyncDisposable
     async Task<List<S3Object>> Listar() =>
         (await s3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = balde })).S3Objects ?? [];
     public async Task<int> Contar() => (await Listar()).Count;
+
+    public async Task<HashSet<Guid>> Identificadores() =>
+        (await Listar()).Select(item => Guid.ParseExact(item.Key, "N")).ToHashSet();
     public async ValueTask DisposeAsync()
     {
         foreach (var item in await Listar()) await s3.DeleteObjectAsync(balde, item.Key);

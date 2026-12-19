@@ -4,7 +4,7 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Travessa · C concluída.** A entrega fica em aberto até a conferência pública do commit. Veja o [registro dos 19 livros e projetos](ciclos-19.md). O pedido cobre a revisão e a publicação individual dessas obras, começando pelo Reembolsos. Balcão e Encontros já tinham sido entregues e ficaram fora deste lote.
+**Cofre · C concluída.** A entrega fica em aberto até a conferência pública do commit. Veja o [registro dos 19 livros e projetos](ciclos-19.md). O pedido cobre a revisão e a publicação individual dessas obras, começando pelo Reembolsos. Balcão e Encontros já tinham sido entregues e ficaram fora deste lote.
 
 ## Como acompanhar cada ciclo
 

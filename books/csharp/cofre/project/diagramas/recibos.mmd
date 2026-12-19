@@ -1,0 +1,5 @@
+flowchart TD
+ A["Objeto novo guardado"] --> B{"Sabemos o que houve no banco?"}
+ B -->|Reversão confirmada| C["Remover só o objeto novo"]
+ C --> D["Comparar os dois números originais"]
+ B -->|Resultado incerto| E["Conciliar antes de apagar"]

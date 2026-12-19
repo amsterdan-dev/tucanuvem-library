@@ -162,13 +162,36 @@ try
     Exigir(await Http(ana, "GET", rota, 200, "sessao anterior") == "lote 31 recebido", "rotacao e sessao");
     Exigir(negacoes == 2, "negacoes");
     var textoBia = """{"titulo":"nota","texto":"<tabela> e recibo"}""";
+    async Task<HashSet<Guid>> Documentos()
+    {
+        await using var consulta = banco.Fonte.CreateCommand("SELECT id FROM documentos");
+        await using var leitor = await consulta.ExecuteReaderAsync();
+        var ids = new HashSet<Guid>();
+        while (await leitor.ReadAsync()) ids.Add(leitor.GetGuid(0));
+        return ids;
+    }
+    var originais = await Documentos();
+    Exigir(originais.Count == 2 && originais.Contains(id) &&
+        originais.SetEquals(await objetos.Identificadores()), "inventario inicial");
+    var trocados = new HashSet<Guid>(originais);
+    trocados.Remove(id);
+    trocados.Add(Guid.Empty);
+    Exigir(trocados.Count == originais.Count && !originais.SetEquals(trocados), "mesmo total");
+
     deposito.SimularInterrupcao = true;
     await Http(bia, "POST", "/documentos", 503, "falha conhecida", textoBia, tb);
     deposito.SimularInterrupcao = false;
     Exigir(await banco.Contar() == (2L, 1L) && await objetos.Contar() == 2, "compensacao");
+
+    Exigir(originais.SetEquals(await Documentos()) &&
+        originais.SetEquals(await objetos.Identificadores()), "mesmos dois documentos");
     var resposta = await Http(bia, "POST", "/documentos", 201, "retomada", textoBia, tb);
     Exigir(await banco.Contar() == (3L, 2L) && await objetos.Contar() == 3, "aceite de bia");
     var novo = System.Text.Json.JsonSerializer.Deserialize<Guid>(resposta);
+
+    var finais = new HashSet<Guid>(originais) { novo };
+    Exigir(finais.Count == 3 && finais.SetEquals(await Documentos()) &&
+        finais.SetEquals(await objetos.Identificadores()), "tres documentos esperados");
     var caminho = $"/documentos/{novo}";
     Exigir(await Http(bia, "GET", caminho, 200, "propria via") == "<tabela> e recibo", "texto fiel");
     await Http(ana, "GET", caminho, 404, "inverso");
