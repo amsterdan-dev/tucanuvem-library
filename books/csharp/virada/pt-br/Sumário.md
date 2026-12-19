@@ -1,16 +1,20 @@
 # Publicação, CI/CD e infraestrutura de APIs .NET
 
-**Projeto Virada · 1ª edição · 18 de dezembro de 2026**
+- **Autora:** Margem
+- **Edição:** 1ª edição, 18 de dezembro de 2026
+- **Idioma:** Português do Brasil
 
-Uma oficina de bicicletas troca a versão da API na hora em que Bia e Caio disputam o último horário de sábado. Você assume o plantão. Que evidências permitem promover uma versão e quando é mais seguro interromper a entrega?
+A oficina de bicicletas vai trocar o programa de agendamento às seis da tarde. Às cinco e cinquenta e nove, Bia pede a última vaga de sábado. Caio pede a mesma vaga pelo celular. Como trocar o programa sem prometer o horário aos dois nem perder a reserva de quem recebeu a confirmação?
 
-Vamos construir a aplicação numa pasta vazia, identificar sua imagem, montar duas versões atrás de um proxy HTTPS e decidir o que fazer quando só uma parte dos pedidos começa a falhar. A integração contínua (CI) verifica a candidata. Na entrega contínua (CD), a equipe precisa poder promovê-la com segurança e preservar os pedidos durante a troca.
+Em **Virada**, você vai cuidar dessa troca. Primeiro descubra qual versão atendeu cada pessoa. Depois coloque a versão nova para atender uma parte dos pedidos. Vamos comparar o que os clientes viram com a agenda da oficina e ensaiar o caminho de volta antes de decidir se a troca pode continuar.
 
 ## Antes de abrir a oficina
 
 Use um editor de texto, Bash e Docker com Compose v2 e contêineres Linux. Reserve acesso à internet para baixar imagens e pacotes. O SDK .NET, o runtime ASP.NET Core, o cliente SQL e o PostgreSQL rodam em contêineres. Você pode acompanhar criando os arquivos apresentados nas aulas. Use uma pasta de trabalho própria, sem credenciais ou dados de clientes.
 
 É útil já saber escrever uma pequena API em C#, ler consultas SQL e reconhecer códigos HTTP. Retomaremos a concorrência pelo efeito observado no banco. Comece no primeiro capítulo mesmo se já usou Docker. Altere primeiro os arquivos, execute os comandos completos e só então inclua os atalhos. Os exemplos de falha fazem parte do percurso.
+
+No capítulo 6, vamos repetir os testes a cada integração de código. É uma parte do trabalho de integração contínua, ou CI. Nos capítulos seguintes, vamos manter uma versão pronta para ser instalada e verificar se conseguimos voltar atrás. É o que buscamos com a entrega contínua, ou CD. A decisão de abrir a nova versão para todos continua nas mãos da equipe.
 
 ## Da pasta vazia à decisão de entrega
 

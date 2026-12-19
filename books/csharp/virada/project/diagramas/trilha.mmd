@@ -1,0 +1,7 @@
+flowchart TD
+ A["Total da carga"] --> C["Quantas tentativas esperamos?"]
+ B["Dez pares da amostra"] --> C
+ C --> D{"Uma linha por tentativa?"}
+ D -->|Não| E["Interromper a promoção"]
+ D -->|Sim| F["Separar aceitações e recusas"]
+ F --> G["Conferir os aceitos com a agenda"]

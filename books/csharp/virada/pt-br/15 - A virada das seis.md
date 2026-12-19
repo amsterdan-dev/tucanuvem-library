@@ -93,6 +93,16 @@ A decisão fica disponível em uma função sem rede nem banco. Zero significa q
 
 ## A história contada pelo cliente e pelo banco
 
+O banco conhece as reservas que conseguiu gravar. O cliente também viu os pedidos recusados. Antes de cruzar os dois registros, vamos descobrir se recebemos a lista inteira.
+
+### A recusa que sumiu
+
+Imagine uma rodada com dez reservas aceitas e três recusas. A agenda tem dez linhas. Se alguém perder a anotação de uma recusa, as dez reservas ainda batem. O que poderia denunciar o buraco?
+
+A carga envia dois pedidos por volta. Quando termina, anota `CARGA` e o total calculado pelo número de voltas concluídas. A amostra envia mais dez pares. Esse segundo caminho para obter o total permite procurar perdas inclusive entre os pedidos que **não** chegaram à agenda. Se mudar a quantidade de pares em `comparar`, mude também a expectativa do auditor.
+
+![O total de tentativas da carga mais vinte pedidos da amostra deve coincidir com os registros únicos. Só os aceitos são comparados com a agenda.](imagens/trilha.png)
+
 **Arquivo `Virada/Plantao.cs`**
 
 ```csharp
@@ -123,7 +133,11 @@ static class Plantao
             {
                 var alvo = File.ReadAllText("/sinais/fim").Trim();
                 if (par.Any(x => x != (alvo, 201))) return 26;
-                if (++finais == 3) return 0;
+                if (++finais == 3)
+                {
+                    Console.WriteLine($"CARGA {2 * (i + 1)}");
+                    return 0;
+                }
             }
             await Task.Delay(200);
         }
@@ -134,18 +148,32 @@ static class Plantao
     {
         var aceitos = new Dictionary<Guid, (string Nome, DateTime Hora, string Canal)>();
         var todos = new HashSet<Guid>();
+        const int tentativasDaAmostra = 2 * 10;
+        int carga = 0;
         int recusas = 0;
         while (await Console.In.ReadLineAsync() is string linha)
         {
+            if (linha.StartsWith("CARGA "))
+            {
+                if (carga != 0 || !int.TryParse(linha[6..], out carga)
+                    || carga is < 6 or > 1200 || carga % 2 != 0) return 27;
+                continue;
+            }
             if (!linha.StartsWith("PEDIDO ")) continue;
             var c = linha.Split(' ');
             if (c.Length != 6 || c[4] is not ("azul" or "verde")) return 27;
-            Guid id = Guid.Parse(c[1]);
-            if (!todos.Add(id)) return 27;
+            if (!Guid.TryParseExact(c[1], "D", out var id) || id == Guid.Empty || !todos.Add(id))
+                return 27;
+            if (!DateTimeOffset.TryParseExact(c[3], "O", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var hora)) return 27;
             if (c[5] == "503" && c[4] == "verde") { recusas++; continue; }
             if (c[5] != "201") return 27;
-            var hora = DateTimeOffset.ParseExact(c[3], "O", CultureInfo.InvariantCulture);
             aceitos.Add(id, (c[2], hora.UtcDateTime, c[4] == "azul" ? "balcao" : "web"));
+        }
+        if (carga == 0 || todos.Count != carga + tentativasDaAmostra)
+        {
+            Console.WriteLine("Total de pedidos divergente");
+            return 27;
         }
         if (aceitos.Count == 0 || (final == "verde" && recusas > 0) || (final == "azul" && recusas == 0)) return 27;
         var config = new NpgsqlConnectionStringBuilder("GSS Encryption Mode=Disable")
@@ -439,6 +467,25 @@ cat "$pasta/carga" "$pasta/amostra" |
 ```
 
 A primeira prova esconde recibos da carga. A segunda repete a amostra inteira. Ambas devem devolver 27. Na terceira, com a trilha completa, exija zero e `faltam=0`. A prova detecta inconsistências entre cliente e banco. Não fornece uma trilha inviolável contra alguém que controle as duas fontes.
+
+## Tire só uma recusa
+
+Use os dados da rodada que **recuou para azul**. Leia a pasta e o identificador dessa rodada, como no ensaio anterior. O `awk` abaixo pula apenas a primeira linha de pedido com 503. A alteração ocorre na cópia enviada ao auditor.
+
+```bash
+# Máquina A
+read -r pasta
+read -r id
+cat "$pasta/carga" "$pasta/amostra" |
+  awk '/^PEDIDO .* 503$/ && !tirou {tirou=1; next} {print}' |
+  ./m palco run --rm --no-deps -T auditor auditar "$id" azul
+echo "$?"
+cat "$pasta/carga" "$pasta/amostra" |
+  ./m palco run --rm --no-deps -T auditor auditar "$id" azul
+echo "$?"
+```
+
+**Resposta comentada.** Espere `Total de pedidos divergente` e retorno 27. A trilha completa deve passar com zero. Esse zero atesta que a auditoria da rodada confere. A decisão da rodada continua sendo recuar. Se a própria fonte mentir sobre quantos pedidos fez e omitir as mesmas linhas, o teste pode ser enganado. Guarde evidências independentes quando essa garantia for necessária.
 
 Ao terminar, se desejar voltar ao início, execute `./m trocar azul`. Para suspender os serviços use `./m palco down`. Isso preserva os volumes, mas uma nova partida da porta assume azul e a porta publicada do registro pode mudar. Guarde a referência aprovada e os relatórios. Remova apenas os arquivos temporários da sua execução quando terminar a análise.
 

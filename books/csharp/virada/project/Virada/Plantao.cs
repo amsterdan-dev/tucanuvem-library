@@ -25,7 +25,11 @@ static class Plantao
             {
                 var alvo = File.ReadAllText("/sinais/fim").Trim();
                 if (par.Any(x => x != (alvo, 201))) return 26;
-                if (++finais == 3) return 0;
+                if (++finais == 3)
+                {
+                    Console.WriteLine($"CARGA {2 * (i + 1)}");
+                    return 0;
+                }
             }
             await Task.Delay(200);
         }
@@ -36,18 +40,32 @@ static class Plantao
     {
         var aceitos = new Dictionary<Guid, (string Nome, DateTime Hora, string Canal)>();
         var todos = new HashSet<Guid>();
+        const int tentativasDaAmostra = 2 * 10;
+        int carga = 0;
         int recusas = 0;
         while (await Console.In.ReadLineAsync() is string linha)
         {
+            if (linha.StartsWith("CARGA "))
+            {
+                if (carga != 0 || !int.TryParse(linha[6..], out carga)
+                    || carga is < 6 or > 1200 || carga % 2 != 0) return 27;
+                continue;
+            }
             if (!linha.StartsWith("PEDIDO ")) continue;
             var c = linha.Split(' ');
             if (c.Length != 6 || c[4] is not ("azul" or "verde")) return 27;
-            Guid id = Guid.Parse(c[1]);
-            if (!todos.Add(id)) return 27;
+            if (!Guid.TryParseExact(c[1], "D", out var id) || id == Guid.Empty || !todos.Add(id))
+                return 27;
+            if (!DateTimeOffset.TryParseExact(c[3], "O", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var hora)) return 27;
             if (c[5] == "503" && c[4] == "verde") { recusas++; continue; }
             if (c[5] != "201") return 27;
-            var hora = DateTimeOffset.ParseExact(c[3], "O", CultureInfo.InvariantCulture);
             aceitos.Add(id, (c[2], hora.UtcDateTime, c[4] == "azul" ? "balcao" : "web"));
+        }
+        if (carga == 0 || todos.Count != carga + tentativasDaAmostra)
+        {
+            Console.WriteLine("Total de pedidos divergente");
+            return 27;
         }
         if (aceitos.Count == 0 || (final == "verde" && recusas > 0) || (final == "azul" && recusas == 0)) return 27;
         var config = new NpgsqlConnectionStringBuilder("GSS Encryption Mode=Disable")

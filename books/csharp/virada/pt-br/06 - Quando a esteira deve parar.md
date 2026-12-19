@@ -201,4 +201,10 @@ Eu interromperia a promoção de hoje. Manter a versão corrente e promover uma 
 
 Bia já tem uma prova de que a candidata responde dentro da rede de teste. Seu celular ainda entra por outro caminho. Quando colocarmos um intermediário na frente da API, como ela saberá de onde veio o pedido e em quais informações pode confiar?
 
+## Quem atendeu Bia?
+
+A compilação terminou e todos os testes da candidata passaram. Bia continua recebendo a resposta antiga. O que o resultado dessa integração contínua permite afirmar?
+
+**Resposta comentada.** A evidência acompanha a candidata testada. Anote sua identidade e consulte a versão pelo caminho de Bia. Se uma imagem diferente ainda está servindo os pedidos, repetir a compilação não explica o desvio. A etapa seguinte precisa ligar o que foi aprovado ao que recebe as chamadas.
+
 [Voltar ao sumário](Sum%C3%A1rio.md)

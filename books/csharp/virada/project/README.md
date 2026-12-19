@@ -137,3 +137,7 @@ Para testar também o empacotamento real, em `project/` execute `bash scripts/en
 O agendamento é pontual. Não modelamos a duração da manutenção. O teste concorrente não força uma ordem de execução. O cliente e a API usam o mesmo código de contrato e o banco da CI nasce vazio. Os pedidos são sintéticos. A regra de grupo enviada pelo cliente, o simulador de falhas, o registro sem autenticação e a autoridade efêmera destinam-se exclusivamente à bancada. O laboratório não mede capacidade nem tolerância à perda da máquina.
 
 **Autoria.** Texto e projeto originais da Margem. A cena da capa foi gerada para o volume e está registrada na [direção das ilustrações](../../../../docs/capas/ilustracoes.md). As referências técnicas aparecem junto das decisões nos capítulos. Ainda não houve leitura-piloto humana.
+
+## O que o banco não conta
+
+Confira [as duas medidas](diagramas/trilha.mmd) da etapa 15. Em `scripts/plantao.sh`, o recuo passa por três controles adicionais. Omitir só uma recusa, repetir a amostra ou corromper o identificador deve devolver 27. A trilha inteira volta a passar. O total pressupõe dez pares de amostra e dois pedidos por volta completa da carga.

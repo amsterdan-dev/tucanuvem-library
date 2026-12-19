@@ -61,6 +61,19 @@ esperar 20 ./m trocar verde
 ./m palco up -d --wait --wait-timeout 75 verde
 esperar 23 ./m virar defeito | tee "$dir/recuo"
 grep -x 'decisão=azul' "$dir/recuo"
+
+perto=$(sed -n 's/^evidências=//p' "$dir/recuo")
+oficinaRecuo=$(sed -n 's/^oficina=//p' "$dir/recuo")
+auditar() { ./m palco run --rm --no-deps -T auditor auditar "$oficinaRecuo" azul; }
+cat "$perto/carga" "$perto/amostra" > "$dir/completa"
+awk '/^PEDIDO .* 503$/ && !tirou {tirou=1; next} {print} END {if (!tirou) exit 1}' \
+    "$dir/completa" > "$dir/uma-recusa-a-menos"
+esperar 27 auditar < "$dir/uma-recusa-a-menos" | grep 'Total de pedidos divergente'
+sed -E 's/^(PEDIDO )[^ ]+ /\1invalido /' "$dir/completa" > "$dir/id-invalido"
+esperar 27 auditar < "$dir/id-invalido"
+cat "$dir/completa" "$perto/amostra" > "$dir/repetida"
+esperar 27 auditar < "$dir/repetida"
+auditar < "$dir/completa"
 ./m virar canario | tee "$dir/promocao"
 grep -x 'decisão=verde' "$dir/promocao"
 pasta=$(sed -n 's/^evidências=//p' "$dir/promocao")
