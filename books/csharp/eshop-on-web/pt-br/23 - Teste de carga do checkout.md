@@ -19,8 +19,8 @@ Aplique o [anexo do capítulo 23](arquivos/eshop-capitulo-23.tar.gz) na raiz da 
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-23.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 O `setup` escolhe um produto com pelo menos cinco unidades e cria contas confirmadas pelo Mailpit. O k6 passa os e-mails e o ID do produto aos usuários virtuais. Cada um faz login no primeiro ciclo e guarda seus cookies para os ciclos seguintes. As operações de escrita buscam um token antiforgery, enviam `X-CSRF` e informam a mesma origem usada na requisição. O k6 chama o storefront pela rede Docker e o storefront repassa a mutação ao backend. Assim o teste passa pela fronteira de sessão e pelo mesmo relay que a página usa.
@@ -45,9 +45,9 @@ O cenário precisa realizar vinte checkouts, passar em todos os checks, ficar ab
 Use a loja de desenvolvimento do exercício anterior, com produtos de demonstração e Mailpit. Se ela estiver parada, execute `bash scripts/setup-local.sh --observability`. Aguarde o catálogo e o Mailpit responderem antes de iniciar.
 
 ```bash
-curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
+./m curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
   "http://127.0.0.1:${ESHOP_WEB_PORT:-5115}/api/catalog" -o /dev/null
-curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
+./m curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
   "http://127.0.0.1:${ESHOP_MAIL_PORT:-8026}/livez" -o /dev/null
 
 docker compose -f compose.yaml -f compose.observability.yaml -f compose.load.yaml \
@@ -61,6 +61,8 @@ Confira vinte checkouts, o resultado dos thresholds e a linha de comparação do
 Na mesma janela da carga, leia a taxa por `outcome` e examine o p95. Se a janela passou rápido, use o seletor de intervalo para abranger a execução. Consulte um trace recente para ver a proporção aproximada entre checkout e reserva. Compare o p95 do k6, medido no cliente e sobre esse conjunto de requisições, com o do Prometheus, estimado pelas faixas do histograma e pelo intervalo de consulta. Registre também quantos checkouts ocorreram, para preservar o contexto do número.
 
 ### 3. Explique o próximo experimento
+
+Imagine que a linha de checkout indique p95 de 990 ms e o limite seja 1.000 ms. A execução passou. Com vinte compras, poucas observações têm muito peso nessa ponta da distribuição. Anote o saldo antes e depois, quantas compras foram aceitas e quantas reservas foram devolvidas. Repita com os mesmos recursos e sem outra compilação concorrendo pela máquina. Se a próxima rodada cruzar o limite, investigue a variação antes de anunciar quantos clientes a loja suporta.
 
 Se as requisições ficaram mais lentas sem erro de saldo, escreva uma hipótese que possa medir. Compare, por exemplo, cinco usuários disputando o mesmo item com cinco distribuídos entre itens, mantendo o resto igual. Pense separadamente no que mede desempenho, no que mede correção e no que precisa de mais observações para investigar o gargalo. Anote também quais recursos a máquina disponibilizou e qual cenário executou.
 

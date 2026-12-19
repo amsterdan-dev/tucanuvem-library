@@ -1,22 +1,33 @@
 # Carrinho, estoque e pedidos com ASP.NET Core
 
 - **Edição** · 1ª edição, 15 de dezembro de 2026
+- **Autora:** Margem
 - **Idioma** · Português do Brasil
 - **Projeto da coleção** · Balcão (estudo de eShopOnWeb)
 
-Vamos construir uma loja do zero e usar cada etapa para aprender a tomar decisões em outros backends. A história parte do [Circula](../../circula/pt-br/Sum%C3%A1rio.md). Lá, duas pessoas tentavam retirar o mesmo exemplar. Aqui, dois compradores querem a última unidade de um produto. Nos dois casos, precisamos declarar a regra, identificar quem a garante e descobrir como verificar o resultado quando as operações concorrem.
+Neste livro, vamos construir o **Balcão**, uma loja pela internet. Nela, os clientes vão poder escolher produtos, fazer pedidos e acompanhar as compras.
 
-A loja começa com uma resposta HTTP. Ganha catálogo, banco de dados, uma interface no navegador, contas e carrinho. Mais adiante, vai pedir que o comprador reconfirme um resumo alterado, reservar estoque, recuperar uma compra quando uma resposta se perde e enviar recibos mesmo quando o servidor de e-mail fica indisponível. O projeto de referência usa C#, ASP.NET Core, PostgreSQL e TanStack Start com SolidJS. Ele deriva do [eShopOnWeb da Microsoft](https://github.com/MicrosoftLearning/eShopOnWeb), distribuído sob licença MIT.
+Ana encontrou uma caneca de que gostou e a colocou no carrinho. Enquanto ela escolhia uma camiseta, Bruno colocou a mesma caneca no carrinho dele. Só restava uma na loja.
 
-Cada capítulo começa com um mapa. Você escreve os arquivos, observa o que o programa faz e testa as mudanças. As explicações acompanham as decisões para que você consiga reaplicar os conceitos quando mudar o domínio, o banco ou a forma de apresentar a aplicação.
+A loja poderia guardar a caneca para Ana assim que ela a colocasse no carrinho. Mas e se Ana fechasse a página sem fazer o pedido? Por quanto tempo Bruno teria de esperar?
+
+No Balcão, vamos deixar os dois montar seus carrinhos. Quando aceitar o primeiro pedido, a loja vai reservar a caneca para quem fez esse pedido e avisar a outra pessoa que o produto acabou. Você vai aprender a fazer a loja cumprir essa promessa mesmo que Ana e Bruno cliquem no botão de confirmar ao mesmo tempo.
+
+## Antes de abrir o editor
+
+Se você já escreveu um método em C#, usou uma lista e leu uma consulta SQL simples, pode começar. No [Circula](../../circula/pt-br/Sum%C3%A1rio.md), o que passava de mão em mão era um exemplar identificado. Aqui vamos vender canecas iguais por quantidade. Para acompanhar esta história, basta saber que uma unidade reservada sai do saldo disponível.
+
+No primeiro capítulo você vai fazer o programa responder a uma pergunta bem pequena. Ele está no ar? Só depois vamos buscar produtos, criar um carrinho e aceitar pedidos. O pagamento é uma simulação. Nenhuma etapa movimenta dinheiro ou pede um cartão.
+
+O Balcão é um estudo do [eShopOnWeb da Microsoft](https://github.com/MicrosoftLearning/eShopOnWeb), sob licença MIT. Os arquivos para estudar estão nestas páginas e nos anexos. Você pode começar numa pasta vazia.
 
 ## Como acompanhar o projeto
 
-Comece pelo capítulo 1 em uma pasta vazia e continue nela. Os capítulos 1 a 8 indicam quais arquivos criar ou substituir. A partir do capítulo 9, cada anexo contém as mudanças daquela etapa. Extraia um anexo por vez na raiz da sua loja, execute as migrations que o capítulo pedir e teste antes de avançar. A opção `-m` faz os arquivos extraídos usarem a data da extração. Isso permite que builds incrementais percebam quais fontes o anexo substituiu. Os checkpoints citados são referências da sequência original. A revisão do checkout e dos testes entra pelos anexos do livro.
+Use seu editor, um navegador, Bash com as ferramentas básicas do sistema, Docker com Compose e acesso à internet. O capítulo 1 explica a rede usada nos exemplos. O SDK do .NET, o banco, o Node e os comandos para consultar a loja e abrir anexos rodam em containers. Primeiro você vê o comando completo. Em seguida guarda a parte repetitiva num arquivo chamado `m`. Abrir outro terminal passa a ser uma questão de voltar à pasta da loja.
 
-Use o Zed ou seu editor, um terminal Bash, Docker com Compose e acesso à internet para baixar as dependências e as imagens. O .NET e o Node rodam dentro dos containers. Os comandos no host também usam `curl`, `tar` e `openssl`. Ao abrir um terminal novo, defina novamente as funções de que a etapa precisa. `shop_sdk` aparece no capítulo 3, `shop_node` no capítulo 6 e `shop_refresh` no capítulo 9. Copie as definições das funções. Os comandos que vêm depois delas fazem parte da etapa em que aparecem.
+Até o capítulo 8 você monta os arquivos aos poucos. Do 9 em diante, o anexo de cada aula contém **só as mudanças** sobre a anterior. Liste o conteúdo antes de aplicar e guarde sua versão se quiser compará-la. Ao parar com `docker compose down`, mantenha o `.env`, os arquivos de mudança do banco e o volume de dados juntos. O capítulo 24 usa outro banco, próprio para ensaiar uma implantação.
 
-Os exercícios compartilham o banco de desenvolvimento durante a leitura. Preserve o `.env`, o volume e os arquivos de migrations já gerados ao passar de capítulo. Use `docker compose down` para pausar. Quando um exercício pedir uma alteração temporária no código ou nos dados, restaure o estado indicado antes de seguir. O capítulo 24 cria um staging local com banco e credenciais próprios.
+Se já estudou parte do livro e precisa começar em outra pasta, há três pontos de retomada depois da lista de capítulos.
 
 ## Sumário
 
@@ -62,6 +73,31 @@ Os exercícios compartilham o banco de desenvolvimento durante a leitura. Preser
 23. [Meça o checkout sob concorrência](23%20-%20Teste%20de%20carga%20do%20checkout.md)
 24. [Faça um deploy de staging com Docker e HTTPS](24%20-%20Staging%20com%20Docker%20e%20HTTPS.md)
 25. [Verifique o staging depois do deploy](25%20-%20Smoke%20test%20e%20operacao%20do%20staging.md)
+
+## Como retomar em outra pasta
+
+Escolha o último capítulo que concluiu. Os três pacotes abaixo trazem o código acumulado, as imagens com licença, os arquivos de versões das dependências, as mudanças de esquema já geradas, o contrato da API e o cliente TypeScript. Você vai recriar as dependências, as imagens Docker e os dados de demonstração. Contas, senhas e pedidos pessoais ficam de fora.
+
+- [Depois do 8](arquivos/balcao-retomada-08.tar.gz) · confira o catálogo antes de construir o carrinho no 9.
+- [Depois do 14](arquivos/balcao-retomada-14.tar.gz) · confira a reserva antes de recuperar uma tentativa no 15.
+- [Depois do 20](arquivos/balcao-retomada-20.tar.gz) · confira os testes antes de comparar contratos no 21.
+
+Pare a outra loja para liberar as portas. Abra um terminal em uma **pasta nova e vazia**. No exemplo, troque `08` por `14` ou `20` se necessário. Use um nome de projeto Compose que nunca tenha usado para essa pasta. O nome separa os volumes mesmo que o arquivo Compose declare um nome padrão. Anote o nome completo e volte a exportá-lo quando trocar de terminal, por exemplo `export COMPOSE_PROJECT_NAME=balcao-retomada-08`. Retome aqui depois de conhecer os comandos dos capítulos 1 a 7.
+
+```bash
+etapa=08
+export COMPOSE_PROJECT_NAME="balcao-retomada-$etapa"
+pacote="$HOME/Downloads/balcao-retomada-$etapa.tar.gz"
+docker run --rm --network none -v "$pacote:/livro:ro" node:24-bookworm-slim tar -tzf /livro
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v "$pacote:/livro:ro" -v "$PWD:/loja" -w /loja node:24-bookworm-slim tar -xmzf /livro
+chmod +x m
+./m npm ci
+./m up
+./m curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+```
+
+Abra `http://127.0.0.1:5115/`. Verifique os 12 produtos e procure por `Roslyn`. No 14, execute `bash scripts/test-checkout.sh`. No 20, execute `bash scripts/test-integration.sh`. Avance para a aula seguinte sem repetir as mudanças de esquema anteriores. Se ainda tem a sua pasta e o seu banco, continue com eles. Cada banco guarda os identificadores dos arquivos que já aplicou. Misturar duas sequências geradas em horários diferentes pode fazer o banco tentar criar a mesma tabela duas vezes.
 
 ## Licença do projeto de referência
 

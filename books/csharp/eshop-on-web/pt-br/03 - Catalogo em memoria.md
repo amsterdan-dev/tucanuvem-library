@@ -16,7 +16,7 @@ Um produto ativo pode aparecer no catálogo mesmo quando está esgotado. Mostrar
 
 O primeiro catálogo terá dois produtos e uma rota de consulta. O array em memória permite observar juntos o modelo, o teste e a resposta HTTP sem configurar persistência. Uma API que atende só com dados de exemplo já deixa a equipe discutir o que a vitrine precisa receber e testar as regras isoladamente. O limite aparece quando o estado precisa sobreviver a um restart ou ser compartilhado entre instâncias. Quando chegarmos ao PostgreSQL, saberemos quais responsabilidades precisam de armazenamento e o que continua sendo regra do domínio.
 
-Parta da pasta dos capítulos 1 e 2, com os exercícios temporários desfeitos. O estado ao final deste capítulo corresponde ao checkpoint `codex/eshop-cp02`, commit `a66893a`. Os arquivos e comandos abaixo bastam para evoluir a cópia que você já construiu. Os lockfiles serão gerados pelo NuGet, e usaremos as mesmas versões de teste do checkpoint.
+Parta da pasta dos capítulos 1 e 2, com os exercícios temporários desfeitos. O NuGet vai gerar os arquivos de versões das dependências durante a montagem.
 
 ## Escreva a regra no projeto de domínio
 
@@ -58,7 +58,7 @@ public sealed class Product
 
 `Product` agrupa a identidade, os dados que descrevem o produto, o preço e o estado usado pela regra. `sealed` impede a criação de subclasses. Assim, a regra fica fácil de localizar enquanto só há uma forma de representar um produto. Veja o que cada escolha resolve.
 
-| Propriedade | Decisão neste checkpoint |
+| Propriedade | Decisão nesta etapa |
 | --- | --- |
 | `Id` | O produto tem uma identidade inteira. `init` permite defini-la na criação e impede uma atribuição comum depois. Trocar o nome ou o preço mantém a identidade. |
 | `Name`, `Description`, `Category`, `Brand`, `Image` | `required` faz o compilador exigir a atribuição na inicialização do objeto. Uma string vazia ainda pode ser informada. Validação de texto e gerenciamento das imagens exigiriam suas próprias decisões. |
@@ -145,30 +145,37 @@ O projeto de testes referencia o domínio diretamente. `xunit.v3` fornece os atr
 </Project>
 ```
 
-O `.csproj` declara quais pacotes o projeto usa. `Directory.Packages.props` declara suas versões para a solução. Se você começou clonando o primeiro checkpoint, encontrará outros pinos já preparados. O manifesto deste capítulo contém somente os três que usamos agora e produz o mesmo grafo de dependências. No capítulo anterior, vimos como o modo bloqueado acusa uma referência sem atualização do lockfile. Aqui vamos gerar o lockfile porque estamos acrescentando dependências de propósito. [Gerenciamento central de pacotes NuGet](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
+O `.csproj` declara quais pacotes o projeto usa. `Directory.Packages.props` declara suas versões para a solução. O manifesto deste capítulo contém somente os três que usamos agora e produz o mesmo grafo de dependências. No capítulo anterior, vimos como o modo bloqueado acusa uma referência sem atualização do lockfile. Aqui vamos gerar o lockfile porque estamos acrescentando dependências de propósito. [Gerenciamento central de pacotes NuGet](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
 
-Rode o SDK em um container temporário a partir da raiz da loja. Mantenha este terminal para usar a função nos exercícios.
+Comece com o comando inteiro. O primeiro argumento depois do nome da imagem é o programa, `dotnet`. Tudo o que vem depois é uma instrução para ele.
 
 ```bash
-shop_sdk() {
-  mkdir -p .local/nuget || return
-  docker run --rm --user "$(id -u):$(id -g)" \
-    --mount "type=bind,source=$PWD,target=/workspace" \
-    --workdir /workspace \
-    --env DOTNET_CLI_HOME=/tmp \
-    --env NUGET_PACKAGES=/workspace/.local/nuget \
-    mcr.microsoft.com/dotnet/sdk:10.0.405 "$@"
-}
-
-shop_sdk dotnet restore tests/Shop.Tests --force-evaluate
-shop_sdk dotnet test tests/Shop.Tests --no-restore
+mkdir -p .local/nuget
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
+  -e DOTNET_CLI_HOME=/tmp -e NUGET_PACKAGES=/workspace/.local/nuget \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet restore tests/Shop.Tests --force-evaluate
 ```
+
+Insira este ramo **imediatamente antes de `*)`** em `m`. Vamos repetir essa convenção a cada novo ramo. O comando `shell` abre Bash no mesmo ambiente, inclusive para experimentar ferramentas que ainda não têm atalho.
+
+```bash
+# Balcão · comando
+  dotnet|shell)
+    mkdir -p .local/nuget
+    tty=(-i)
+    if [[ -t 0 && -t 1 ]]; then tty+=(-t); fi
+    if [[ $cmd == shell ]]; then cmd=bash; fi
+    exec docker run "${work[@]}" "${tty[@]}" -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp \
+      -e NUGET_PACKAGES=/workspace/.local/nuget "$sdk" "$cmd" "$@" ;;
+```
+
+Experimente `./m dotnet --version` e `./m shell`. Dentro do shell, execute `dotnet --version` e saia com `exit`. Agora rode `./m dotnet test tests/Shop.Tests --no-restore`. O atalho aceita também a forma livre `./m dotnet restore tests/Shop.Tests --force-evaluate`.
 
 Desta vez queremos que os lockfiles escritos no container sobrevivam ao comando. O **bind mount** disponibiliza a pasta da loja em `/workspace`, com acesso de escrita para os resultados do build. `--user` usa seu UID e GID para que, num Docker local em Linux, os arquivos fiquem editáveis pela mesma conta. `DOTNET_CLI_HOME` aponta para uma pasta gravável do container. O cache `.local/nuget` fica na pasta local e é ignorado pelo contexto de build devido ao `.dockerignore` do capítulo 1. O primeiro restore precisa acessar o feed NuGet para baixar os pacotes. Ao versionar um projeto, guarde os `packages.lock.json` junto com o código e mantenha `.local`, `bin` e `obj` fora do Git. [Bind mounts no Docker](https://docs.docker.com/engine/storage/bind-mounts/)
 
 O resultado esperado é um teste aprovado. O `restore` também gera lockfiles para a biblioteca e para os testes. A API do capítulo anterior permanece disponível para ser compilada separadamente. Assim já conseguimos provar a regra e inspecionar seus casos de fronteira antes de definir o contrato HTTP do catálogo.
 
-## Conecte o domínio à primeira fatia HTTP
+## Como o cliente vai consultar o catálogo?
 
 Atualize o projeto da API para referenciar a nova biblioteca.
 
@@ -214,20 +221,22 @@ app.Run();
 
 `Product[]` é um array de tamanho fixo. O inicializador fica no código executado durante o startup. `new()` deduz `Product` pelo tipo dos elementos. A função registrada em `MapGet` captura a variável `products`, de modo que chamadas sucessivas ao handler leem o mesmo array no processo. A aplicação serializa as propriedades públicas dos itens em cada resposta. Um novo processo executa o inicializador outra vez e cria novos GUIDs de revisão.
 
-Neste checkpoint a rota retorna os objetos `Product` diretamente. Isso reduz o código necessário para ver a primeira fatia funcionar, mas acopla a resposta pública à forma do domínio. Uma propriedade nova pode acabar no JSON sem que a vitrine precise dela. Um **DTO**, objeto que define os dados transferidos pela API, permite fazer essa seleção explicitamente. Mais adiante teremos consumidores que precisam de um contrato estável. No exercício, você vai experimentar essa mudança com uma projeção simples. [Serialização JSON e nomes de propriedades](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/customize-properties)
+Nesta etapa a rota retorna os objetos `Product` diretamente. Isso reduz o código necessário para ver a primeira fatia funcionar, mas acopla a resposta pública à forma do domínio. Uma propriedade nova pode acabar no JSON sem que a vitrine precise dela. Um **DTO**, objeto que define os dados transferidos pela API, permite fazer essa seleção explicitamente. Mais adiante teremos consumidores que precisam de um contrato estável. No exercício, você vai experimentar essa mudança com uma projeção simples. [Serialização JSON e nomes de propriedades](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/customize-properties)
 
 O projeto da API agora referencia a biblioteca, então regenere o lockfile da solução antes de construir a imagem. O Dockerfile continua usando `--locked-mode` e ignora os arquivos `obj` produzidos na sua pasta. O restore dele usa os lockfiles, os projetos copiados e os caminhos de dentro da imagem.
 
 ```bash
-shop_sdk dotnet restore Shop.slnx --force-evaluate
-shop_sdk dotnet restore Shop.slnx --locked-mode
-shop_sdk dotnet test Shop.slnx --no-restore
+./m dotnet restore Shop.slnx --force-evaluate
+./m dotnet restore Shop.slnx --locked-mode
+./m dotnet test Shop.slnx --no-restore
 docker compose up --build -d
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
-curl -fsS http://127.0.0.1:5214/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
+./m curl -fsS http://127.0.0.1:5214/health/live
 ```
 
 A primeira requisição recebe um array JSON com os itens `1` e `2`, ambos ativos e com `available` igual a `20`. A caneca tem `price` igual a `8.50`, como número JSON. `revision` será um GUID diferente a cada inicialização. `image` contém um caminho guardado como dado e a publicação de arquivos de imagem ficará para outra etapa. A segunda requisição mantém `{"status":"ok"}`. A consulta funciona em paralelo à rota usada no capítulo anterior.
+
+O que você já pode entregar a quem está construindo a página da loja? A pessoa pode pedir o catálogo pelo endereço, receber os produtos e começar a desenhar a tela. A consulta atravessa a rota, o código que escolhe os produtos e a escrita do JSON. Uma entrega pequena que atravessa as partes necessárias para resolver uma tarefa costuma ser chamada de **fatia vertical**. Quando o PostgreSQL entrar, na próxima aula, repetiremos a consulta para ver se a troca alterou o que a página recebe.
 
 ## Exercícios
 
@@ -236,7 +245,7 @@ A primeira requisição recebe um array JSON com os itens `1` e `2`, ambos ativo
 Mude temporariamente `quantity <= Available` para `quantity < Available` em `Product.cs` e rode o comando.
 
 ```bash
-shop_sdk dotnet test tests/Shop.Tests --no-restore
+./m dotnet test tests/Shop.Tests --no-restore
 ```
 
 O runner deve terminar com uma falha em `Assert.True(product.CanReserve(1))`. A caneca tem uma unidade e a regra alterada exige que a quantidade seja menor que o saldo. Volte para `<=`, rode o mesmo comando e veja o teste passar. A falha demonstra que o teste protege uma decisão do negócio. Quando começar uma regra nova, fazer o teste falhar pelo motivo esperado ajuda a conferir que a evidência que ele produz é a que você queria.
@@ -263,14 +272,16 @@ Inclua o método abaixo dentro de `ProductTests`, mantendo o teste inicial. Cada
 
         Assert.Equal(expected, product.CanReserve(quantity));
         Assert.Equal(available, product.Available);
+        Assert.Equal(expected, product.CanReserve(quantity));
+        Assert.Equal(available, product.Available);
     }
 ```
 
 ```bash
-shop_sdk dotnet test tests/Shop.Tests --no-restore
+./m dotnet test tests/Shop.Tests --no-restore
 ```
 
-São sete casos aprovados, contando o `[Fact]` anterior. A segunda afirmação guarda uma propriedade da consulta que a primeira não verifica. O valor de `Available` fica igual depois de perguntar se a quantidade cabe no saldo. Você pode manter essa cobertura. O checkpoint de referência tem só o teste inicial.
+Guarde esses seis exemplos além do primeiro teste. A partir daqui sua suíte começa com sete casos. Siga a linha em que há uma caneca e pedimos uma. As duas consultas precisam responder `true` e deixar o saldo em um. Se a primeira consulta separasse a caneca, a segunda negaria o pedido da própria pessoa que acabou de perguntar por ela. O teste também detecta um método que responda corretamente uma vez e altere o saldo em silêncio.
 
 ### 3. Expresse no HTTP a regra de visibilidade
 
@@ -291,8 +302,8 @@ app.MapGet("/api/catalog", () => TypedResults.Ok(
 
 ```bash
 docker compose up --build -d
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
-curl -fsS http://127.0.0.1:5214/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
+./m curl -fsS http://127.0.0.1:5214/health/live
 ```
 
 Deve aparecer somente o produto `1`, com as propriedades `id`, `name`, `price` e `available`, sendo `available` igual a `0`. A caneca inativa deixa de aparecer e a saúde continua respondendo. Antes de seguir, volte ao `Program.cs` do capítulo com a listagem de dois produtos. A projeção foi um experimento para tornar visível a diferença entre política de listagem e regra de reserva.
@@ -305,11 +316,11 @@ Uma resposta possível é aceitar a reserva apenas quando o armazenamento regist
 
 ## Confira e guarde
 
-Suba a versão de referência de novo, confira os dois produtos e encerre o laboratório.
+Suba novamente sua versão com os exercícios temporários desfeitos, confira os dois produtos e encerre o laboratório.
 
 ```bash
 docker compose up --build -d
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
 docker compose down
 ```
 

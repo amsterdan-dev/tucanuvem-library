@@ -13,7 +13,7 @@ No capítulo 5 você já conseguia chamar a lista e o detalhe pelo `curl`. Quand
 
 **OpenAPI** descreve a API em um documento que ferramentas conseguem ler. Uma operação associa um método a um caminho e descreve parâmetros e respostas. O `operationId` dá à operação um nome dentro do documento. Nossos `WithName("getCatalog")` e `WithName("getProduct")` fornecem nomes que o gerador pode reaproveitar. O schema de `CatalogPage` descreve os campos da resposta. O contrato é a informação que vamos versionar e comparar. A operação que o PostgreSQL usa internamente pode mudar, desde que o backend continue fazendo o que prometeu pelo HTTP. [Geração de OpenAPI no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi?view=aspnetcore-10.0)
 
-Parta da pasta do capítulo 5 e mantenha o volume do PostgreSQL. Este é o primeiro dos três capítulos que usam o quarto checkpoint, `codex/eshop-cp04` (`e0b97b3`). Usaremos o mesmo contrato de leitura e a mesma divisão entre backend, cliente gerado e storefront. Neste capítulo vamos até o cliente gerado. O navegador entrará no próximo.
+Parta da pasta do capítulo 5 e mantenha o volume do PostgreSQL. Usaremos o mesmo contrato de leitura e a mesma divisão entre backend, cliente gerado e storefront. Neste capítulo vamos até o cliente gerado. O navegador entrará no próximo.
 
 ## Publique o contrato que as rotas descrevem
 
@@ -100,7 +100,7 @@ api.MapCatalog();
 app.Run();
 ```
 
-`AddOpenApi` registra a geração do documento. `MapOpenApi` expõe o documento em `/openapi/v1.json`, com `v1` como nome padrão. Escolhemos explicitamente OpenAPI 3.0 para trabalhar com a mesma versão do checkpoint. O tratamento estrito de números mantém propriedades JSON como `price` com o contrato de número. Incluímos as operações que o storefront consome. O relatório de liveness continua disponível para operação e fica fora do documento. A condição `Development` mantém a exportação no laboratório. Em uma equipe, a geração pode acontecer na CI e produzir um artefato versionado.
+`AddOpenApi` registra a geração do documento. `MapOpenApi` expõe o documento em `/openapi/v1.json`, com `v1` como nome padrão. Escolhemos explicitamente OpenAPI 3.0 para fornecer ao gerador de cliente um formato conhecido. O tratamento estrito de números mantém propriedades JSON como `price` com o contrato de número. Incluímos as operações que o storefront consome. O relatório de liveness continua disponível para operação e fica fora do documento. A condição `Development` mantém a exportação no laboratório. Em uma equipe, a geração pode acontecer na CI e produzir um artefato versionado.
 
 ## Prepare o workspace do frontend
 
@@ -243,27 +243,35 @@ export async function shopFetch<T>(path: string, options: ShopRequestOptions = {
 
 O Orval recebe o documento e escreve `generated.ts`. Ali ficam os tipos e as funções com os caminhos das operações. `shopFetch` é o **mutator**, a função usada para transportar a requisição. Por enquanto ela atende às leituras do catálogo. O gerador compõe a URL e o mutator concentra a origem do servidor, os cabeçalhos e a forma de tratar os erros. O `as T` adapta o resultado ao formato gerado. TypeScript verifica os usos em tempo de compilação. Ele não valida em runtime se cada campo recebido no JSON corresponde ao schema. Essa é uma razão para testar a API real e o cliente juntos. [Configuração do Orval](https://orval.dev/docs/reference/configuration/output/) · [Cliente Fetch](https://orval.dev/docs/guides/fetch/)
 
-Rode os comandos na raiz. A função `shop_sdk` vem do capítulo 3. `shop_node` usa o mesmo padrão para que seja possível instalar dependências e rodar ferramentas sem instalar Node na máquina. Ela escreve no workspace montado e usa `.local/npm` para o cache. Guarde a definição para o próximo capítulo.
+O navegador vai usar um cliente em TypeScript. O Node permite rodar as ferramentas que geram e verificam esse código. Teste primeiro o ambiente. O `-i` mantém a entrada aberta para podermos entregar um pequeno programa pelo terminal.
 
 ```bash
-shop_node() {
-  mkdir -p .local/npm || return
-  docker run --rm --interactive --user "$(id -u):$(id -g)" \
-    --mount "type=bind,source=$PWD,target=/workspace" \
-    --workdir /workspace \
-    --env HOME=/tmp --env npm_config_cache=/workspace/.local/npm \
-    node:24-bookworm-slim "$@"
-}
+# Balcão · exercício
+mkdir -p .local/npm
+docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
+  -e HOME=/tmp -e npm_config_cache=/workspace/.local/npm node:24-bookworm-slim node --version
+```
 
-shop_sdk dotnet restore Shop.slnx --force-evaluate
-shop_sdk dotnet restore Shop.slnx --locked-mode
+Acrescente estes dois comandos antes de `*)` em `m`. Só a palavra que escolhe o programa muda. Assim você pode rodar `./m npm --version` ou passar um programa para `./m node` sem editar o atalho.
+
+```bash
+# Balcão · comando
+  node|npm)
+    mkdir -p .local/npm
+    exec docker run "${work[@]}" -i -e HOME=/tmp -e npm_config_cache=/workspace/.local/npm \
+      node:24-bookworm-slim "$cmd" "$@" ;;
+```
+
+```bash
+./m dotnet restore Shop.slnx --force-evaluate
+./m dotnet restore Shop.slnx --locked-mode
 bash scripts/setup-local.sh
-curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
+./m curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
   http://127.0.0.1:5214/openapi/v1.json -o contracts/openapi.next.json && \
   mv contracts/openapi.next.json contracts/openapi.json
-shop_node npm install --no-fund
-shop_node npm run generate:client
-shop_node npm run check
+./m npm install --no-fund
+./m npm run generate:client
+./m npm run check
 ```
 
 O restore atualiza o lockfile da API porque acrescentamos o pacote OpenAPI. A migration existente basta. Exportamos primeiro para um arquivo intermediário e trocamos o documento da geração depois de uma resposta HTTP bem-sucedida. A partir daí o Orval consegue gerar o cliente a partir do arquivo, mesmo com os containers da loja desligados.
@@ -273,7 +281,7 @@ O restore atualiza o lockfile da API porque acrescentamos o pacote OpenAPI. A mi
 ### 1. Compare a API com o contrato
 
 ```bash
-shop_node node --input-type=module <<'JS'
+./m node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const spec = JSON.parse(readFileSync('contracts/openapi.json', 'utf8'))
@@ -283,12 +291,14 @@ assert.equal(spec.paths['/api/catalog/{id}'].get.operationId, 'getProduct')
 assert.equal(spec.components.schemas.CatalogItem.properties.price.type, 'number')
 console.log('Operações e preço conferidos.')
 JS
-curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Cup<T>'
+./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Cup<T>'
 ```
 
 O script verifica nomes de operações e tipo do preço no documento. A chamada seguinte usa uma marca com caracteres que precisam ser codificados e recebe dois itens. Confira no `generated.ts` onde a função `getCatalog` cria a URL e onde `GetCatalogParams` declara `brand` e `page`.
 
 ### 2. Faça o TypeScript apontar uma chamada errada
+
+O texto digitado no campo do navegador pode ser `"1"`. O cliente gerado aceita esse valor diretamente? Faça uma previsão, procure `page` no tipo gerado e use a experiência abaixo para localizar a fronteira em que converter o valor.
 
 Crie temporariamente o arquivo abaixo.
 
@@ -304,7 +314,7 @@ export async function readFirstPage() {
 }
 ```
 
-Rode `shop_node npm run check`. Troque `page: 1` por `page: '1'` e repita. O TypeScript indica que a string não cabe onde o contrato espera um número. Restaure o número e confira que o comando volta a passar. Remova o arquivo temporário ao terminar. A query string da requisição sempre é texto na rede. O tipo do cliente documenta o valor que o chamador deve fornecer para construir aquela URL.
+Rode `./m npm run check`. Troque `page: 1` por `page: '1'` e repita. O TypeScript indica que a string não cabe onde o contrato espera um número. Restaure o número e confira que o comando volta a passar. Remova o arquivo temporário ao terminar. A query string da requisição sempre é texto na rede. O tipo do cliente documenta o valor que o chamador deve fornecer para construir aquela URL.
 
 ### 3. Separe uma mudança de contrato de uma mudança de implementação
 

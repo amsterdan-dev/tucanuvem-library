@@ -14,7 +14,7 @@ No catálogo anterior, cada processo criava uma caneca e um moletom de exemplo a
 
 Vamos usar o PostgreSQL como armazenamento do catálogo. O EF Core faz o mapeamento entre os tipos C# e as tabelas, traduz as consultas e organiza as escritas. O provedor `Npgsql.EntityFrameworkCore.PostgreSQL` conhece os tipos e o dialeto SQL do PostgreSQL. A regra `Product.CanReserve` ainda pertence ao domínio. O `ShopDb` decidirá como representar `Product` no banco, e o PostgreSQL garantirá que uma escrita respeite as restrições da tabela. Cada camada consegue responder a uma pergunta diferente sobre o mesmo produto. [Provedor PostgreSQL para EF Core](https://www.npgsql.org/efcore/)
 
-Parta do projeto que ficou no final do capítulo 3, com a projeção temporária do exercício desfeita. Este capítulo usa o terceiro checkpoint, `codex/eshop-cp03` (`7d00ca0`), como referência para o schema do catálogo, a tarefa de inicialização e os 12 itens de demonstração. O checkpoint também contém a busca e a paginação do próximo capítulo. Aqui a listagem continua devolvendo um array, como no capítulo 3. As rotas e o banco crescem no momento em que você os estuda.
+Parta do projeto que ficou no final do capítulo 3, com a projeção temporária do exercício desfeita. Vamos guardar doze produtos e recuperá-los mesmo depois de trocar o processo da API.
 
 ## Mapeie o produto e explique as restrições
 
@@ -219,12 +219,12 @@ app.Run();
 }
 ```
 
-O manifesto fixa a ferramenta usada para gerar o código de migration. Ela roda no SDK, junto com o projeto que configura o `ShopDb`. Use a função `shop_sdk` do capítulo 3. Se abriu outro terminal, copie novamente a definição da função para ele. O restore atualiza os lockfiles com as dependências que adicionamos. O comando `migrations add` precisa ser executado uma vez a partir da sua versão do capítulo 3, antes de aplicar a migration. Se abriu diretamente o terceiro checkpoint, ele já traz a migration `Catalog`.
+O manifesto fixa a ferramenta usada para gerar o código de migration. Ela roda no SDK, junto com o projeto que configura o `ShopDb`. Use `./m shell` para executar as duas etapas no mesmo ambiente. O restore atualiza os lockfiles com as dependências que adicionamos. O comando `migrations add` precisa ser executado uma vez a partir da sua versão do capítulo 3, antes de aplicar a migration.
 
 ```bash
-shop_sdk dotnet restore Shop.slnx --force-evaluate
-shop_sdk dotnet restore Shop.slnx --locked-mode
-shop_sdk sh -ec '
+./m dotnet restore Shop.slnx --force-evaluate
+./m dotnet restore Shop.slnx --locked-mode
+./m shell -ec '
   dotnet tool restore
   dotnet ef migrations add Catalog --project src/Shop.Api --output-dir Persistence/Migrations
   dotnet ef migrations script 0 Catalog --project src/Shop.Api --output .local/catalog.sql
@@ -240,7 +240,7 @@ shop_sdk sh -ec '
 | `ShopDbModelSnapshot.cs` | Registra o modelo atual e serve de base para gerar a próxima migration. |
 | `.local/catalog.sql` | Mostra `CREATE TABLE`, `numeric(12,2)`, `CHECK` e o registro correspondente em `__EFMigrationsHistory`. |
 
-O prefixo do arquivo é gerado no momento da criação. O checkpoint usa `20261215035648_Catalog`. Use os três arquivos da migration que você gerou, mantenha-os juntos com o modelo e continue com o mesmo histórico nos capítulos seguintes. Se comparar com o código do checkpoint usando um clone, use outro banco para que os dois históricos de migration tenham cada um sua própria tabela `__EFMigrationsHistory`.
+O prefixo dos arquivos é a data em que você gerou a mudança. Mantenha os dois arquivos de `Catalog` junto do retrato do modelo, o `ModelSnapshot`. Se fechar o terminal, o histórico continua na pasta.
 
 ## Suba os três serviços em ordem
 
@@ -265,7 +265,7 @@ x-api: &api
     dockerfile: Dockerfile.api
   environment:
     ASPNETCORE_ENVIRONMENT: Development
-    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh}
+    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh};GSS Encryption Mode=Disable
 services:
   database:
     image: postgres:18.7-alpine
@@ -302,7 +302,35 @@ O Compose usa `database` como nome acessível dentro da rede do projeto. `Connec
 
 `x-api` guarda a configuração compartilhada pelos dois serviços .NET. `init` espera que `pg_isready` confirme que o PostgreSQL aceita conexões por TCP e então usa a imagem da aplicação para rodar migration e seed até concluir. `&&` faz o seed depender do sucesso da migration. A API espera o `init` sair com sucesso. O health check do banco verifica se o servidor está aceitando conexões. A aplicação é quem verifica as migrations pendentes. [Ordem de inicialização no Docker Compose](https://docs.docker.com/compose/how-tos/startup-order/)
 
-O manifesto do livro deixa o Compose nomear a imagem de cada serviço. Assim, o `compose.dev.yaml` dos capítulos anteriores pode escolher o estágio `development` só para `api`, enquanto `init` continua usando a imagem publicada. A variante preserva o schema e os dados do checkpoint. Também deixa para o capítulo de contas a configuração do volume de chaves de identidade.
+O manifesto do livro deixa o Compose nomear a imagem de cada serviço. Assim, o `compose.dev.yaml` dos capítulos anteriores pode escolher o estágio `development` só para `api`, enquanto `init` continua usando a imagem publicada. As chaves de proteção ganharão seu próprio volume quando a loja precisar reconhecer um visitante no capítulo 9.
+
+## E se o Docker falhar na primeira partida?
+
+Uma senha vazia num arquivo recém-criado pode prender você num ciclo. O banco recusa a senha e a próxima execução vê um arquivo existente. Queremos poder corrigir a causa e tentar de novo. Antes de escrever qualquer arquivo, gere 24 bytes aleatórios num container sem rede. Teste o formato sem imprimir a senha.
+
+```bash
+# Balcão · exercício
+(
+  set -e
+  valor=$(docker run --rm --network none node:24-bookworm-slim \
+    node -p "require('node:crypto').randomBytes(24).toString('hex')")
+  [[ $valor =~ ^[0-9a-f]{48}$ ]] && echo "48 dígitos hexadecimais"
+)
+```
+
+Cada byte produz dois dígitos. Guarde a operação em `scripts/local-key.sh`. Quem chama `new_key` recebe o valor pela saída padrão. O `|| return 1` interrompe a função se o container falhar.
+
+```bash
+# Balcão · scripts/local-key.sh
+# Inclua este arquivo em Bash com "source". Nunca mostre o valor gerado.
+new_key() {
+    local value
+    value=$(docker run --rm --network none node:24-bookworm-slim \
+        node -p "require('node:crypto').randomBytes(24).toString('hex')") || return 1
+    [[ $value =~ ^[0-9a-f]{48}$ ]] || return 1
+    printf '%s\n' "$value"
+}
+```
 
 **Arquivo `scripts/setup-local.sh`**
 
@@ -310,39 +338,64 @@ O manifesto do livro deixa o Compose nomear a imagem de cada serviço. Assim, o 
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/local-key.sh
 
 files=(-f compose.yaml)
 mode=(-d)
+prepare=false
 for option in "$@"; do
     case "$option" in
         --watch) files+=(-f compose.dev.yaml); mode=(--watch) ;;
-        *) printf 'Uso: %s [--watch]\n' "$0" >&2; exit 2 ;;
+        --prepare) prepare=true ;;
+        *) printf 'Uso: %s [--prepare] [--watch]\n' "$0" >&2; exit 2 ;;
     esac
 done
 
-if [[ ! -f .env ]]; then
-    umask 077
-    password=$(openssl rand -hex 24)
-    (set -o noclobber; printf 'POSTGRES_PASSWORD=%s\n' "$password" > .env)
+if [[ ! -e .env && ! -L .env ]]; then
+    password=$(new_key)
+    (umask 077; set -o noclobber; printf 'POSTGRES_PASSWORD=%s\n' "$password" > .env)
+    unset password
 fi
+# Confira o arquivo mesmo se o terminal já tiver outra senha exportada.
+if [[ ! -f .env ]] || ! (unset POSTGRES_PASSWORD; docker compose --env-file .env "${files[@]}" config -q) 2>/dev/null; then
+    echo 'Configuração inválida. Confira POSTGRES_PASSWORD em .env. Preserve o arquivo e recupere a senha original se o banco já existir.' >&2
+    exit 1
+fi
+if $prepare; then exit 0; fi
 exec docker compose "${files[@]}" up --build "${mode[@]}"
 ```
 
-Use Bash e `openssl` para rodar o script. O `umask` limita a leitura do novo `.env` à sua conta, e o script reaproveita o mesmo arquivo nas próximas execuções. As variáveis `POSTGRES_*` da imagem inicializam o usuário e o banco no primeiro uso do volume. Trocar o texto da senha no `.env` depois disso não muda a senha que já foi gravada pelo PostgreSQL. Mantenha o `.env` junto ao ambiente local enquanto estiver usando aquele volume.
+`password=$(new_key)` termina antes de abrirmos o arquivo. `umask 077` restringe a leitura à sua conta e `noclobber` impede sobrescrever um arquivo criado em paralelo. `config -q` verifica a configuração sem mostrar a senha. Esse teste não tenta entrar no banco.
+
+Na primeira vez, com a pasta ainda sem `.env`, simule uma conexão impossível apenas no primeiro comando. O endereço vale só para essa execução. Se já tiver dados, pule a simulação.
+
+```bash
+# Balcão · exercício
+DOCKER_HOST=unix:///sem-docker-balcao.sock ./m up --prepare
+test ! -e .env && echo "Nenhum arquivo parcial"
+./m up --prepare
+./m up --prepare
+```
+
+A primeira execução deve falhar. As duas últimas devem aceitar o mesmo arquivo. Se o arquivo estiver incompleto, pare e procure a configuração original antes de mexer em um banco existente. As variáveis `POSTGRES_*` da imagem inicializam o usuário e o banco no primeiro uso do volume. Trocar o texto da senha no `.env` depois disso não muda a senha que já foi gravada pelo PostgreSQL. Mantenha o `.env` junto ao ambiente local enquanto estiver usando aquele volume.
 
 ```bash
 bash scripts/setup-local.sh
 docker compose ps -a
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
-curl -fsS http://127.0.0.1:5214/api/catalog
-shop_sdk dotnet test Shop.slnx --no-restore
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+./m curl -fsS http://127.0.0.1:5214/api/catalog
+./m dotnet test Shop.slnx --no-restore
 ```
 
 O `init` deve aparecer como encerrado com código `0`, e `ready` deve responder `Healthy`. O catálogo deve conter 12 objetos. Procure a caneca e os dois produtos com Roslyn no nome. O teste do domínio continua verde porque `CanReserve` tem o mesmo contrato. Os exercícios seguintes verificam comportamentos que aquele teste unitário, sozinho, não observa.
 
+## Qual regra continua valendo quando alguém ignora a API?
+
+Um produto com saldo negativo deixaria a loja prometer o que não pode entregar. Mesmo uma alteração direta no banco deve respeitar o limite. Chamamos de **invariante** uma condição que precisa permanecer verdadeira após cada mudança concluída. Vamos tentar quebrar duas delas.
+
 ## Exercícios
 
-### 1. Faça o PostgreSQL proteger dois invariantes
+### 1. Faça o PostgreSQL proteger duas regras
 
 Veja a migration aplicada e confirme a quantidade de produtos que o seed gravou. Passe o SQL ao `psql` dentro do serviço `database`. `-T` dispensa o terminal interativo e `ON_ERROR_STOP=1` propaga um erro SQL para o comando do Compose.
 
@@ -373,7 +426,7 @@ docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 \
   -c 'UPDATE products SET "Available" = 7 WHERE "Id" = 2;'
 docker compose down
 bash scripts/setup-local.sh
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/api/catalog
 docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 <<'SQL'
 SELECT count(*) AS produtos FROM products;
 SELECT "Available", "Revision" FROM products WHERE "Id" = 2;
@@ -384,17 +437,21 @@ O catálogo tem os mesmos 12 itens, e a caneca volta com saldo `7` e a revisão 
 
 ### 3. Pare o banco e observe o contrato de saúde
 
+Faça uma tabela com as colunas “banco ativo”, “banco parado” e “banco recuperado”. Em cada etapa consulte `./m curl -i http://127.0.0.1:5214/health/live` e a mesma URL terminada em `ready` no lugar de `live`. Dê ao banco tempo de voltar a aceitar conexões. Qual das respostas justificaria tirar esta cópia da loja do atendimento? Qual mostra que ela ainda consegue responder a uma pergunta simples?
+
 Com os dois serviços rodando, pare só o PostgreSQL e consulte as duas rotas de saúde. `-i` mostra também o status HTTP. Depois suba o banco e espere a prontidão voltar.
 
 ```bash
 docker compose stop database
-curl -i http://127.0.0.1:5214/health/live
-curl -i --max-time 25 http://127.0.0.1:5214/health/ready
+./m curl -i http://127.0.0.1:5214/health/live
+./m curl -i --max-time 25 http://127.0.0.1:5214/health/ready
 docker compose up -d database
-curl -fsS --max-time 25 --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+./m curl -fsS --max-time 25 --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
 ```
 
 `live` deve responder `200` com `{"status":"ok"}`, e `ready` deve responder `503` enquanto o banco estiver parado. Depois que o PostgreSQL volta a aceitar conexões, `ready` volta a `200` sem recriar o processo da API. Em outro backend, use essa distinção para sinalizar a indisponibilidade de uma dependência sem confundi-la com a queda do processo que recebe tráfego.
+
+Acompanhe o código HTTP antes, durante e depois. A consulta ao processo deve continuar em `200`. A que depende do banco passa de `200` a `503` e volta a `200`. São as duas perguntas que separamos no capítulo 1. A primeira mede se o processo está vivo, ou **liveness**. A segunda mede se ele está pronto para atender, ou **readiness**. [Verificações de saúde no ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0)
 
 ### 4. Decida o que entra no schema e o que entra no seed
 

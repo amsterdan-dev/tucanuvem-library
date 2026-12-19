@@ -25,10 +25,10 @@ Baixe o anexo e aplique depois do capítulo 19. O projeto de testes adiciona o s
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-20.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
-shop_sdk dotnet restore Shop.slnx --force-evaluate
-shop_sdk dotnet restore Shop.slnx --locked-mode
+./m listar "$archive"
+./m aplicar "$archive"
+./m dotnet restore Shop.slnx --force-evaluate
+./m dotnet restore Shop.slnx --locked-mode
 ```
 
 ## Entenda o isolamento do banco de teste
@@ -51,6 +51,8 @@ Em `OrderNoticeTests`, um `RecordingMailer` simula o SMTP e conta tentativas com
 ## Exercícios
 
 ### 1. Observe a diferença entre unitário e integração
+
+Volte ao carrinho com dois produtos do capítulo 14. Um teste com um substituto do banco consegue observar que `Commit` não foi chamado quando a segunda reserva falhou. Agora imagine que alguém execute a primeira baixa em outra conexão, fora da transação. O substituto continuaria vendo a mesma sequência de chamadas. O primeiro produto, porém, teria perdido uma unidade. Para detectar o defeito, consulte o saldo por outra conexão depois que a tentativa terminar. No ensaio de duas linhas, o primeiro produto precisa continuar disponível e o carrinho deve manter ambas as linhas.
 
 ```bash
 export COMPOSE_PROJECT_NAME="loja-provas-$$-$RANDOM" COMPOSE_DISABLE_ENV_FILE=1
@@ -81,7 +83,7 @@ Compare os totais do modo unitário e da suíte completa. No arquivo de testes d
 Abra `tests/Shop.Tests/ArchitectureTests.cs`. `Assembly.GetReferencedAssemblies()` mostra as referências que a compilação usou. `Shop.Domain` fica só com o runtime, e `Shop.Application` pode referenciar `Shop.Domain` além do runtime. O teste separa assemblies de rede, como `System.Net.Http`, para detectar um `HttpClient` usado no núcleo. Ele também confere que `PlaceOrder` e `OrderLifecycle` pertencem ao mesmo assembly de aplicação. Se algum dia um caso de uso precisar consultar outro serviço, defina a operação na aplicação e implemente a chamada HTTP na parte externa.
 
 ```bash
-shop_sdk dotnet test Shop.slnx --no-restore --configuration Release --filter FullyQualifiedName~ArchitectureTests
+./m dotnet test Shop.slnx --no-restore --configuration Release --filter FullyQualifiedName~ArchitectureTests
 ```
 
 Os dois testes devem passar. Abra `CheckoutStore.cs` e `OrderStore.cs` em `Shop.Api/Persistence` e identifique onde a dependência do EF Core entra.
@@ -89,7 +91,7 @@ Os dois testes devem passar. Abra `CheckoutStore.cs` e `OrderStore.cs` em `Shop.
 ### 3. Confirme a compra pelo navegador e encontre o recibo
 
 ```bash
-shop_refresh
+./m refresh
 docker compose -f compose.yaml -f compose.browser.yaml run --rm --no-deps browser \
   node node_modules/@playwright/test/cli.js test chapter20.spec.ts
 ```

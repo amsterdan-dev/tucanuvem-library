@@ -16,8 +16,8 @@ Baixe e aplique o anexo sobre o capítulo 13. Este passo adiciona o caso de uso,
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-14.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 | Peça | O que ela decide |
@@ -29,6 +29,10 @@ tar -xmzf "$archive"
 | `Shop.Api/Ordering/CheckoutEndpoints.cs` | Lê o comprador da sessão, chama o caso de uso e converte o resultado para HTTP. |
 
 `Shop.Application` referencia `Shop.Domain`. Ele conhece uma interface de persistência que fala a linguagem do checkout, com operações como `Reserve` e `Commit`. A API injeta a implementação que conhece o EF Core. Isso permite testar a ordem das decisões sem subir o banco, enquanto o teste integrado verifica as garantias que dependem do PostgreSQL. A separação funciona também num backend de agenda. Um caso de uso descreve as condições para confirmar a reserva, e o adaptador concretiza o bloqueio ou a constraint no armazenamento escolhido.
+
+Por que manter essas responsabilidades juntas na mesma aplicação? Para aceitar um pedido, a loja precisa gravar as linhas, descontar o saldo e retirar o carrinho. As três mudanças podem participar da mesma transação. O código do catálogo decide como alterar o produto e o código de pedidos decide quando a compra está completa. Essa combinação de responsabilidades separadas em uma aplicação implantada como uma unidade é a ideia de um **monólito modular**.
+
+Se o estoque pertencesse a outro serviço com banco próprio, desfazer a transação de pedidos já não bastaria para devolver a caneca. Teríamos de combinar como pedir a reserva, como reconhecê-la numa repetição e como liberá-la quando a gravação do pedido falhasse. Aqui as duas áreas ainda podem mudar juntas. Vamos aproveitar essa possibilidade e testar o que ela garante.
 
 ## Confira o resumo e reserve na mesma transação
 
@@ -47,7 +51,11 @@ Após preparar a lista com os valores do servidor, `PlaceOrder` compara cada ite
 
 ## Faça o saldo decidir dentro da escrita
 
-Um `SELECT` seguido de uma baixa incondicional deixaria uma janela de concorrência entre as duas operações. No adaptador, usamos um `UPDATE` que inclui o ID, o estado ativo e o saldo mínimo como condições. A intenção do comando enviado ao PostgreSQL é esta. Os nomes dos parâmetros dependem do provedor.
+Imagine primeiro uma versão que apenas consultasse o saldo, sem bloquear a linha. Ana e Bruno poderiam ler “uma disponível” e decidir, separadamente, que há produto para os dois. Baixar o saldo sem voltar a conferi-lo daria à loja duas promessas para uma caneca.
+
+**Tente antes de ler o SQL.** Em `src/Shop.Api/Catalog/CatalogStock.cs`, esconda o corpo de `Reserve`. Escreva o filtro para uma única alteração. O produto deve ser o escolhido, estar à venda e ter saldo para a quantidade inteira. Qual resultado do banco você usaria para responder `true`? Imagine um comando válido que não encontrou a linha.
+
+O Balcão usa duas proteções. A leitura anterior já reservou a vez de conferir o produto. A escrita ainda precisa decidir se pode descontar a quantidade. Compare seu filtro com a intenção do comando enviado pelo EF Core.
 
 ```sql
 UPDATE products
@@ -55,7 +63,24 @@ SET "Available" = "Available" - @quantity, "Revision" = @revision
 WHERE "Id" = @productId AND "Active" AND "Available" >= @quantity;
 ```
 
-Se duas escritas disputam a mesma linha, a segunda pode esperar a primeira. No isolamento padrão `Read Committed`, o PostgreSQL reavalia a condição sobre a versão atualizada. Se já não houver saldo, o comando afeta zero linhas. Zero também cobre produto ausente ou inativo. Como os três casos significam que a reserva falhou, a API devolve `409` com uma mensagem de indisponibilidade. Se uma tentativa concorrente fizer rollback, o saldo continua disponível para a próxima. [Isolamento no PostgreSQL](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED)
+### Em que momento Bruno espera?
+
+![A compra de Bruno espera na leitura da caneca. Quando Ana confirma, o saldo é zero e a tentativa de Bruno recebe 409.](imagens/reserva.png)
+
+Cada pessoa tem um carrinho. O que elas disputam é a linha da caneca em `products`. Siga uma ordem possível com preço e quantidade do resumo inalterados.
+
+1. `LockProducts` chega primeiro para Ana. Se Bruno chegar agora, o `FOR UPDATE` da leitura de Bruno já precisa esperar. O saldo ainda pode ser um.
+2. Ana confere o resumo. Seu `UPDATE` altera uma linha e deixa o saldo em zero. Quando a transação confirma o pedido, libera a linha.
+3. A leitura de Bruno prossegue e encontra zero. O preço ainda confere. Ao tentar tirar uma unidade, `Available >= 1` falha. O banco altera zero linhas e a loja devolve `409`, preservando o carrinho de Bruno.
+
+**Mude uma decisão.** E se Ana precisasse também de uma camiseta e a reserva dela falhasse? Preveja o saldo que Bruno encontraria antes de seguir.
+
+| Fim da compra de Ana | Saldo que Bruno lê | Linhas que Bruno altera | Saldo final |
+| --- | --- | --- | --- |
+| Pedido confirmado | 0 | 0 | 0 |
+| Baixa desfeita | 1 | 1 | 0 |
+
+O saldo final é o mesmo. Para saber quem levou a caneca, precisamos olhar os pedidos. Para descobrir onde uma sessão esperou, teríamos de observar os bloqueios durante a execução. O teste ao fim da aula verifica o resultado da disputa. A ordem acima vem da leitura do código no isolamento padrão do PostgreSQL, `Read Committed`. [Isolamento no PostgreSQL](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED)
 
 `ExecuteUpdateAsync` executa o comando assim que é chamado e informa quantas linhas mudou. Ele não espera o `SaveChangesAsync` e não atualiza entidades já rastreadas. A leitura bloqueante usa `AsNoTracking` para obter os preços e nomes que entrarão no pedido. `Reserve` devolve se o comando alterou uma linha. O saldo e a revisão mudam juntos, e uma tela administrativa que tinha a revisão anterior consegue detectar a mudança. [ExecuteUpdate no EF Core](https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete) · [Transações no EF Core](https://learn.microsoft.com/en-us/ef/core/saving/transactions)
 
@@ -72,10 +97,10 @@ Quando todos os produtos passam, `Commit` adiciona o pedido, remove o carrinho e
 ## Compile e teste o fluxo completo
 
 ```bash
-shop_sdk dotnet restore Shop.slnx --force-evaluate
-shop_sdk dotnet restore Shop.slnx --locked-mode
-shop_sdk dotnet test Shop.slnx --no-restore
-shop_refresh
+./m dotnet restore Shop.slnx --force-evaluate
+./m dotnet restore Shop.slnx --locked-mode
+./m dotnet test Shop.slnx --no-restore
+./m refresh
 bash scripts/test-checkout.sh
 ```
 
@@ -94,6 +119,10 @@ No mesmo cenário, uma conta monta um carrinho com dois produtos. A outra reserv
 ### 3. Transporte a regra para outro recurso
 
 Desenhe a reserva de duas salas para um evento. Qual consulta da interface seria apenas indicativa? Onde o servidor confirmaria que as duas salas continuam livres? Como você verificaria que a primeira sala ficou disponível se a segunda foi tomada? O resultado esperado inclui o estado final do banco e o registro da reserva, da mesma forma que os testes deste capítulo verificam estoque e pedidos.
+
+## O teste percebe uma resposta otimista demais?
+
+Em `CatalogStock.Reserve`, troque temporariamente `return affected == 1;` por `return true;`. O banco continua impedindo uma baixa impossível. A aplicação, porém, passa a acreditar que toda tentativa funcionou. Rode os testes de `PlaceOrder` e, em seguida, reconstrua a API com `./m refresh` e execute `bash scripts/test-checkout.sh`. Procure a diferença entre a dupla de respostas esperada e a observada. Restaure a comparação, reconstrua e repita o ensaio até conferir também o saldo e as duas linhas que ficaram no carrinho.
 
 ## Confira e guarde
 

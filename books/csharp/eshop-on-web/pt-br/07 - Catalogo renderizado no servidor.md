@@ -15,6 +15,10 @@ Há três passos. O **loader** da rota pede os dados. Uma **server function** ex
 
 A decisão de manter dois processos permite testar e evoluir a API como um backend independente e usar o servidor web como consumidor. O Compose ainda tem uma única definição de ambiente local. Continue na pasta do capítulo 6, com `generated.ts` e `package-lock.json` já gerados.
 
+![O navegador pede a página à vitrine, que busca os produtos na API e devolve o HTML ao navegador.](imagens/caminho.png)
+
+Leia o desenho de cima para baixo. São duas conversas. Quem pediu a página só precisa conhecer o endereço da vitrine. O nome `api` pertence à rede que o Compose criou para os serviços. É a vitrine que consegue usá-lo para buscar produtos. Quando você desligar a API, marque qual seta deixa de receber uma resposta útil. Se o navegador ainda receber uma página de erro, qual conversa continuou funcionando?
+
 ## Monte a aplicação e a árvore de rotas
 
 ```bash
@@ -63,7 +67,7 @@ const csrf = createCsrfMiddleware({ filter: (context) => context.handlerType ===
 export const startInstance = createStart(() => ({ requestMiddleware: [csrf] }))
 ```
 
-Mantemos o middleware de CSRF do checkpoint para as server functions. A função de catálogo é uma leitura. Quando o storefront ganhar operações que alteram estado, o middleware fará parte da proteção da fronteira web, junto das verificações que o backend exige. [Middleware de server functions](https://tanstack.com/start/latest/docs/framework/solid/guide/server-functions)
+Mantemos o middleware de proteção contra CSRF para as server functions. A função de catálogo é uma leitura. Quando o storefront ganhar operações que alteram estado, o middleware fará parte da proteção da fronteira web, junto das verificações que o backend exige. [Middleware de server functions](https://tanstack.com/start/latest/docs/framework/solid/guide/server-functions)
 
 **Arquivo `apps/storefront/src/routes/__root.tsx`**
 
@@ -213,19 +217,28 @@ img { display: block; max-width: 100%; }
 .price { font-weight: 750; }
 ```
 
-Obtenha as imagens da edição original do eShopOnWeb, usadas no checkpoint. A URL fixa o commit para manter os mesmos nomes e arquivos. O `LICENSE.txt` preserva a licença da fonte junto dos recursos.
+Baixe as [12 imagens do catálogo e a licença MIT](arquivos/balcao-catalogo.tar.gz). O primeiro comando lista os caminhos e permite conferir o destino. O segundo extrai. `:ro` impede que o container altere o anexo. `-m` dá aos arquivos a data da extração para que o compilador perceba a substituição.
 
 ```bash
-(
-  set -e
-  eshop_source=https://raw.githubusercontent.com/MicrosoftLearning/eShopOnWeb/4306a451e8e376ab4c11bb68ceb894f55b3947f8
-  for id in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    curl -fsSL --retry 3 "$eshop_source/src/Web/wwwroot/images/products/$id.png" \
-      -o "apps/storefront/public/catalog/$id.png"
-  done
-  curl -fsSL --retry 3 "$eshop_source/LICENSE" -o apps/storefront/public/catalog/LICENSE.txt
-)
+archive="$HOME/Downloads/balcao-catalogo.tar.gz"
+docker run --rm --network none -v "$archive:/anexo:ro" node:24-bookworm-slim tar -tzf /anexo
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
+  -v "$archive:/anexo:ro" node:24-bookworm-slim tar -xmzf /anexo
 ```
+
+Do capítulo 9 em diante você vai receber mudanças de código desse jeito. Guarde as duas operações antes de `*)` em `m`. Use somente os anexos desta edição e caminhos absolutos. A opção `aplicar` pode sobrescrever o que você escreveu. Guarde uma cópia da sua solução antes de comparar.
+
+```bash
+# Balcão · comando
+  listar|aplicar)
+    [[ $# == 1 && $1 == /* && -f $1 ]] || { echo "Informe o caminho absoluto do anexo" >&2; exit 2; }
+    flags=-tzf
+    if [[ $cmd == aplicar ]]; then flags=-xmzf; fi
+    exec docker run "${work[@]}" --network none -v "$1:/anexo:ro" \
+      node:24-bookworm-slim tar "$flags" /anexo ;;
+```
+
+Confira `./m listar "$archive"`. Os doze PNGs e `LICENSE.txt` ficam em `apps/storefront/public/catalog`. Se você já os extraiu com o comando completo, não precisa repetir `./m aplicar "$archive"`.
 
 Os arquivos dentro de `public/catalog` serão servidos pelo frontend no endereço `/catalog`. A API guarda esse caminho como dado do produto. O navegador baixa a imagem da mesma origem da página. [Projeto e licença de referência](https://github.com/MicrosoftLearning/eShopOnWeb/tree/4306a451e8e376ab4c11bb68ceb894f55b3947f8)
 
@@ -271,7 +284,7 @@ x-api: &api
     dockerfile: Dockerfile.api
   environment:
     ASPNETCORE_ENVIRONMENT: Development
-    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh}
+    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh};GSS Encryption Mode=Disable
 services:
   database:
     image: postgres:18.7-alpine
@@ -360,11 +373,11 @@ Suba as imagens de execução e espere a API. `service_started` ordena a partida
 
 ```bash
 bash scripts/setup-local.sh
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5115/ -o .local/catalogo.html
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5115/ -o .local/catalogo.html
 grep -Fq '<h1 id="catalog-title">Catálogo</h1>' .local/catalogo.html
 grep -Fq '<h2>Roslyn Red T-Shirt</h2>' .local/catalogo.html
-curl -fsSI http://127.0.0.1:5115/catalog/7.png
+./m curl -fsSI http://127.0.0.1:5115/catalog/7.png
 ```
 
 Os dois `grep` terminam com sucesso, e a imagem retorna `200` com `content-type: image/png`. A busca pelo elemento `h2` mostra que o nome chegou no HTML da página. O `curl` não executa o JavaScript. Você também pode desabilitar JavaScript nas ferramentas do navegador, recarregar e conferir a grade. No capítulo 8 vamos transformar essa verificação em um teste de navegador.
@@ -373,11 +386,11 @@ Os dois `grep` terminam com sucesso, e a imagem retorna `200` com `content-type:
 
 ```bash
 docker compose stop api
-curl -sS -o .local/catalogo-indisponivel.html -w '%{http_code}\n' http://127.0.0.1:5115/
+./m curl -sS -o .local/catalogo-indisponivel.html -w '%{http_code}\n' http://127.0.0.1:5115/
 grep -Fq 'O catálogo está temporariamente indisponível' .local/catalogo-indisponivel.html
 docker compose up -d api
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
-curl -fsS http://127.0.0.1:5115/ -o .local/catalogo.html
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+./m curl -fsS http://127.0.0.1:5115/ -o .local/catalogo.html
 grep -Fq '<h2>Roslyn Red T-Shirt</h2>' .local/catalogo.html
 ```
 
@@ -395,9 +408,9 @@ bash scripts/setup-local.sh --watch
 Mantenha esse terminal aberto. Na primeira inicialização, o Vite pode anunciar que está pronto enquanto o `dotnet watch` ainda compila a API. Em outro terminal, aguarde a prontidão e confirme que o catálogo original já aparece.
 
 ```bash
-curl -fsS --retry 40 --retry-all-errors --retry-delay 2 \
+./m curl -fsS --retry 40 --retry-all-errors --retry-delay 2 \
   http://127.0.0.1:5214/health/ready
-curl -fsS --retry 20 --retry-all-errors --retry-delay 2 \
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 2 \
   http://127.0.0.1:5115/ -o .local/catalogo-watch.html
 grep -Fq '<h1 id="catalog-title">Catálogo</h1>' .local/catalogo-watch.html
 ```
@@ -405,7 +418,7 @@ grep -Fq '<h1 id="catalog-title">Catálogo</h1>' .local/catalogo-watch.html
 Em `apps/storefront/src/routes/index.tsx`, troque apenas `Catálogo` no `h1` por `Catálogo da comunidade` e salve. Observe a sincronização no terminal e recarregue a página no navegador, ou use o comando abaixo em outro terminal. O texto no HTML precisa acompanhar o arquivo salvo. Restaure o título original ao terminar.
 
 ```bash
-curl -fsS http://127.0.0.1:5115/ -o .local/catalogo-watch.html
+./m curl -fsS http://127.0.0.1:5115/ -o .local/catalogo-watch.html
 grep -Fq '<h1 id="catalog-title">Catálogo da comunidade</h1>' .local/catalogo-watch.html
 ```
 

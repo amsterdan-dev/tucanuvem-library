@@ -28,8 +28,9 @@ def change(name, before, after):
     write(name, content.replace(before, after))
 
 
-def archive(ch, text):
-    package, = (source / 'arquivos').glob(f'*-capitulo-{ch:02}*.tar.gz')
+def archive(ch, text, package=None):
+    if package is None:
+        package, = (source / 'arquivos').glob(f'*-capitulo-{ch:02}*.tar.gz')
     if f'arquivos/{package.name})' not in text:
         raise ValueError(f'Falta o link do anexo em {ch}')
     manifest[package.name] = hashlib.sha256(package.read_bytes()).hexdigest()
@@ -49,6 +50,22 @@ def archive(ch, text):
         raise ValueError('Anexo vazio')
 
 
+def shop_commands(blocks):
+    # Blocos adicionais do roteiro. Não interprete comandos de terminal.
+    originals = []
+    for block in blocks:
+        label = re.search(r'^# Balcão · (.*)$', block, re.M)
+        if not label:
+            originals.append(block)
+        elif label[1] == 'comando':
+            change('m', '  *) echo', block + '  *) echo')
+        elif label[1] in ('m', 'scripts/local-key.sh'):
+            write(label[1], block)
+        elif label[1] != 'exercício':
+            raise ValueError('Bloco de comando desconhecido')
+    return originals
+
+
 def shop(ch, blocks):
     api = 'src/Shop.Api/'
     cs = api + 'Shop.Api.csproj'
@@ -66,7 +83,7 @@ def shop(ch, blocks):
                 None, '.gitignore', 'compose.yaml', 'scripts/setup-local.sh']),
         5: (1, [api + 'Catalog/CatalogEndpoints.cs', api + 'HttpErrors.cs', main]),
         6: (0, [props, cs, main, None, 'package.json', web + 'package.json', web + 'tsconfig.json',
-                None, 'orval.config.ts', web + 'src/api/http.ts']),
+                None, web + 'orval.config.ts', web + 'src/api/http.ts']),
         7: (1, [web + name for name in ('vite.config.ts', 'src/router.tsx', 'src/start.ts',
                 'src/routes/__root.tsx', 'src/api/backend.server.ts', 'src/api/queries.ts',
                 'src/components/CatalogGrid.tsx', 'src/routes/index.tsx', 'src/styles.css')]
@@ -84,6 +101,10 @@ def shop(ch, blocks):
         test = 'tests/Shop.Tests/ProductTests.cs'
         write(test, project[test].decode().rstrip().removesuffix('}') + blocks[12] + '}\n')
     if ch == 6:
+        if web + 'orval.config.ts' not in project or 'orval.config.ts' in project:
+            raise ValueError('A configuração do Orval deve ficar em apps/storefront')
+        probe, = [b for b in blocks if 'function readFirstPage()' in b]
+        write('.prova/catalog-probe.ts', probe)
         write('.gitignore', project['.gitignore'] + blocks[7].encode())
 
 
@@ -163,10 +184,17 @@ for ch in range(1, last + 1):
     blocks = re.findall(r'^```[^\n]*\n(.*?)^```', text, re.S | re.M)
     manifest[chapter.name] = hashlib.sha256(json.dumps(blocks).encode()).hexdigest()
     previous = project.copy()
+    if book == 'eshop-on-web':
+        blocks = shop_commands(blocks)
+        if ch == 7:
+            archive(ch, text, source / 'arquivos/balcao-catalogo.tar.gz')
     if ch < first:
         prepare(ch, blocks)
     else:
         archive(ch, text)
+        if book == 'eshop-on-web' and ch == 17:
+            test, = [b for b in blocks if 'class HoldBoundaryTests' in b]
+            write('.prova/HoldBoundaryTests.cs', test)
     # Só as alterações. Preserve arquivos gerados em capítulos anteriores.
     folder = out / f'{ch:02}'
     folder.mkdir()
@@ -176,7 +204,22 @@ for ch in range(1, last + 1):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
 
-if len(list((source / 'arquivos').glob('*.tar.gz'))) != last - first + 1:
+if book == 'eshop-on-web':
+    index = (source / 'Sumário.md').read_text()
+    for n in ('08', '14', '20'):
+        name = f'balcao-retomada-{n}.tar.gz'
+        if f'arquivos/{name})' not in index:
+            raise ValueError('Retomada ausente no sumário')
+        package = source / 'arquivos' / name
+        manifest[name] = hashlib.sha256(package.read_bytes()).hexdigest()
+        if n == '08':
+            # Fixe também as dependências transitivas usadas na geração do cliente.
+            with tarfile.open(package) as tar:
+                lock = tar.getmember('package-lock.json')
+                if not lock.isfile() or lock.size > 2_000_000:
+                    raise ValueError('Lockfile npm ausente ou inválido')
+                (out / '06/package-lock.json').write_bytes(tar.extractfile(lock).read())
+if {f.name for f in (source / 'arquivos').glob('*.tar.gz')} != {f for f in manifest if f.endswith('.tar.gz')}:
     raise ValueError('Confira a sequência dos anexos')
 expected = Path(__file__).with_name(book + '.json')
 if '--registrar' in sys.argv:

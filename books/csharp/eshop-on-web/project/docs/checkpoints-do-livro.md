@@ -1,9 +1,6 @@
-# Checkpoints do segundo livro
+# Balcão · marcos do percurso
 
-O projeto publicado neste repositório é a referência funcional. A sequência local
-`codex/eshop-checkpoints` tem sete marcos executáveis, identificados por
-`codex/eshop-cp01` a `codex/eshop-cp07`. Cada marco contém o código construído até aquela fase. São pontos de comparação para a escrita, enquanto
-os capítulos incluem os arquivos, comandos e resultados intermediários.
+As referências Git desta tabela são históricas e pertencem a outro clone de autoria. O acervo não contém essas branches. Para estudar ou retomar, use os materiais da edição pública. A pasta project/ é a referência de comparação.
 
 | Marco | Capítulos do índice | Resultado observável |
 | --- | --- | --- |
@@ -17,24 +14,7 @@ os capítulos incluem os arquivos, comandos e resultados intermediários.
 
 ## Trabalhar em uma cópia
 
-Da raiz do eShopOnWeb, clone os marcos em uma pasta separada.
-
-```bash
-git clone --no-hardlinks . ../eshop-livro
-cd ../eshop-livro
-git switch --detach origin/codex/eshop-cp01
-```
-
-Leia o README em cada marco. Os primeiros capítulos expõem a API na porta 5214.
-A partir do catálogo SSR, a loja usa a porta 5115. Para mudar de marco, encerre o
-Compose com `docker compose down`, troque a referência Git e suba o ambiente
-seguinte. O banco pode avançar de uma fase para outra porque as migrations do
-livro foram encadeadas em Catálogo, Contas e Carrinho, Pedidos e Outbox. Para
-voltar a um marco anterior, use outro nome de projeto Compose e um banco novo.
-
-As migrations da sequência do livro são próprias dos checkpoints. Elas chegam
-ao mesmo modelo da aplicação final e usam outro volume. O banco da loja
-modernizada conserva seu histórico original de migrations.
+A referência usa a porta 5110 e duas migrations. A trilha pública usa a API na 5214, a vitrine na 5115 e cinco migrations. Não monte o volume de uma na outra. Para retomar, siga o [sumário](../../pt-br/Sum%C3%A1rio.md) em outra pasta e use um nome de projeto Compose novo. Preserve a primeira pasta, o arquivo de configuração e os volumes associados. Arquivos de uma única aula a partir da nona representam diferenças, não a loja inteira.
 
 ## Roteiro para escrever os capítulos
 

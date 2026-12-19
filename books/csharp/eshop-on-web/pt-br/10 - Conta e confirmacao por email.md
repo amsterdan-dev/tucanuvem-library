@@ -19,8 +19,8 @@ Baixe o anexo para a mesma pasta dos anteriores e extraia na raiz da loja constr
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-10.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 | Arquivo | O que você deve localizar |
@@ -59,27 +59,29 @@ Se `8026` já estiver ocupada no seu computador, defina outra porta local antes 
 Atualize os lockfiles do NuGet porque a aplicação ganhou o pacote de integração do Identity com EF Core. A nova migration estende a base existente com as tabelas de identidade. Gere-a uma vez, depois da migration `Carts`.
 
 ```bash
-shop_sdk dotnet restore Shop.slnx --force-evaluate
-shop_sdk dotnet restore Shop.slnx --locked-mode
-shop_sdk sh -ec 'dotnet tool restore
+./m dotnet restore Shop.slnx --force-evaluate
+./m dotnet restore Shop.slnx --locked-mode
+./m shell -ec 'dotnet tool restore
   dotnet ef migrations add Accounts --project src/Shop.Api --output-dir Persistence/Migrations'
-shop_refresh
+./m refresh
 ```
 
-`base.OnModelCreating(models)` registra o modelo do Identity. Sem essa etapa, o EF Core deixaria de ter a configuração que descreve as tabelas de usuários, papéis e seus relacionamentos. Leia `Up` e procure `AspNetUsers` e `AspNetRoles`. As linhas em `products` e `cart_lines` ficam onde já estavam. O quinto checkpoint tinha uma única migration para contas e carrinhos. A divisão do livro deixa cada mudança de schema no capítulo em que ela é construída.
+`base.OnModelCreating(models)` registra o modelo do Identity. Sem essa etapa, o EF Core deixaria de ter a configuração que descreve as tabelas de usuários, papéis e seus relacionamentos. Leia `Up` e procure `AspNetUsers` e `AspNetRoles`. As linhas em `products` e `cart_lines` ficam onde já estavam. Como o banco já contém carrinhos, esta mudança precisa preservar as linhas da visita anônima. Abra o mesmo navegador e confirme que o carrinho continua lá.
 
 ## Exercícios
 
 ### 1. Confirme uma conta por e-mail
 
-Abra a página **Conta** em `http://127.0.0.1:5115/conta`. Cadastre um endereço novo em `@example.test` e uma senha de laboratório com ao menos 12 caracteres. Abra o Mailpit em `http://127.0.0.1:8026`, encontre a mensagem e siga o link. Confira a tela de confirmação, clique em **Confirmar e-mail** e observe a mensagem de sucesso e a saída do token da URL. Use `127.0.0.1` ao abrir tanto a loja quanto o link. O navegador guarda os cookies de `localhost` e de `127.0.0.1` em escopos diferentes.
+Abra **Conta** em `http://127.0.0.1:5115/conta`. Cadastre um endereço novo em `@example.test` e uma senha de laboratório com ao menos 12 caracteres. Abra o Mailpit em `http://127.0.0.1:8026` e encontre a mensagem. Pare antes de abrir o link.
 
-Antes e depois do clique, compare o valor da coluna `EmailConfirmed` sem exibir hashes ou tokens. Use o endereço que você cadastrou ou observe a lista de endereços fictícios.
+A caixa recebeu o e-mail. A loja já tem como saber se quem fez o cadastro consegue lê-lo? Faça uma previsão e procure o endereço na consulta abaixo. Anote o valor de `EmailConfirmed`.
 
 ```bash
 docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 \
   -c 'SELECT "Email", "EmailConfirmed" FROM "AspNetUsers" ORDER BY "Email";'
 ```
+
+Agora abra o link e clique em **Confirmar e-mail**. Confira a mensagem de sucesso e observe o token sair da URL. Repita a consulta. Para o mesmo endereço, o valor que era `f` deve passar a `t`. Se você abriu a loja em `127.0.0.1`, mantenha esse endereço no link. O navegador guarda os cookies de `localhost` e `127.0.0.1` separadamente.
 
 ### 2. Teste a fronteira com o token inválido
 

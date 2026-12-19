@@ -1,0 +1,10 @@
+flowchart TB
+    N["Navegador<br/>pede a página /"]
+    V["Vitrine<br/>recebe o pedido"]
+    A["API<br/>consulta os produtos"]
+    H["Vitrine<br/>monta o HTML"]
+    B["Navegador<br/>mostra o catálogo"]
+    N -->|"1 · GET /"| V
+    V -->|"2 · GET /api/catalog"| A
+    A -->|"3 · Produtos em JSON"| H
+    H -->|"4 · Página em HTML"| B

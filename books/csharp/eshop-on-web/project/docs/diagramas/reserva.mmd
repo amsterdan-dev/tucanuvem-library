@@ -1,0 +1,6 @@
+flowchart TB
+    A["Ana bloqueia a caneca<br/>Saldo 1"] --> B["Bruno pede a mesma linha<br/>FOR UPDATE aguarda"]
+    B --> C["Ana reserva uma unidade<br/>e confirma o pedido"]
+    C --> D["Bruno lê o saldo 0<br/>O bloqueio terminou"]
+    D --> E["UPDATE exige saldo ≥ 1<br/>Zero linhas alteradas"]
+    E --> F["Bruno recebe 409<br/>Carrinho preservado"]

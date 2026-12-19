@@ -9,15 +9,17 @@
 
 ## Dê a cada tentativa um dono temporário
 
-Ana já enxerga o pedido pago quando o servidor de e-mail fica indisponível. O worker vai tentar entregar a mensagem que o capítulo 18 guardou. Se houver duas instâncias da API, os dois processos podem encontrar trabalho. Precisamos que cada tentativa pertença a um worker, e que a posse possa ser recuperada quando ele desaparecer.
+Na aula anterior, a compra de Ana já aparecia como paga. No banco, uma linha ainda esperava o envio do recibo. Quem vai cuidar dessa linha enquanto a loja atende Bruno?
+
+Vamos colocar uma tarefa em segundo plano no mesmo programa. Esse **worker** procura recibos pendentes. Se duas cópias da loja encontrarem a mesma linha, uma precisa ter a vez de enviar. Se ela parar no meio do trabalho, outra precisa poder continuar. Por isso a vez de enviar tem prazo. Vamos chamar essa autorização temporária de `lease`.
 
 Baixe o anexo e aplique sobre o capítulo 18. O novo `ShopMailer` é o adaptador SMTP. Recebe destinatário, assunto, caminho e uma identidade opcional de mensagem. O endereço público da loja vem da configuração. O Mailpit continua recebendo os e-mails de conta e passa a receber também o recibo. A migration já existe. [Arquivos do capítulo 19](arquivos/eshop-capitulo-19.tar.gz)
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-19.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
-shop_refresh
+./m listar "$archive"
+./m aplicar "$archive"
+./m refresh
 ```
 
 | Peça | Responsabilidade |
@@ -39,23 +41,31 @@ LIMIT 1 FOR UPDATE SKIP LOCKED;
 
 `FOR UPDATE` bloqueia a linha durante a atribuição e `SKIP LOCKED` faz outro worker pular a linha que já está sendo adquirida. Depois do commit, o lease no banco continua dizendo quem possui a tentativa, mesmo que o bloqueio já tenha sido liberado. O lease dura dois minutos. Se o processo cair antes de concluir, outro poderá adquirir a linha depois de `LeaseUntil`. Essa estratégia serve a filas em tabelas, nas quais pular temporariamente um trabalho ocupado permite processar outros. [SELECT e SKIP LOCKED no PostgreSQL](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE)
 
-## Reagende no banco e trate o intervalo incerto
+## Escreva a saída de uma falha
 
-O envio ocorre fora da transação que adquiriu a linha. Um SMTP lento não mantém o bloqueio aberto. Em caso de falha tratada, o código soma uma tentativa, limpa o lease e atrasa `AvailableAt` em 5, 10, 20 segundos e assim por diante, até o teto de 640 segundos. O `UPDATE` inclui o UUID do lease para que um worker que perdeu a posse não sobrescreva o estado de uma tentativa mais recente. O mesmo filtro protege a gravação de `SentAt`.
+Em `OrderNoticeDispatcher.DispatchOne`, pare no `catch`. Para a caixa de entrada de Ana, “o servidor recusou a conexão” e “o servidor recebeu a mensagem” são situações diferentes. Que informação você guardaria na primeira delas? Esboce a atualização antes de ler a solução.
 
-Há um intervalo que nosso banco não controla. O SMTP pode aceitar a mensagem e o processo cair antes de marcar `SentAt`. Depois de vencer o lease, a loja pode enviar de novo. A outbox preserva a intenção e permite reentrega. Ela não garante que um servidor SMTP aceite exatamente uma cópia. O `Message-ID` estável, derivado do pedido, ajuda a correlacionar tentativas e permite deduplicação quando o receptor oferece essa garantia. Para o usuário, `SentAt` registra que o aplicativo concluiu o envio ao SMTP, sem afirmar que o e-mail foi lido ou entregue na caixa final.
+**Pista opcional.** Uma consulta a cada dois segundos não precisa gerar uma tentativa a cada dois segundos. Também pode ter se passado tanto tempo que a vez de enviar já pertence a outro processo.
+
+**Compare.** A consulta `leased` seleciona o pedido e a autorização desta tentativa. Sobre ela, escreva uma atualização que some um a `Failures`, agende `AvailableAt` e limpe `Lease` e `LeaseUntil`. Mantenha `SentAt` vazio. A primeira espera é de cinco segundos. Depois de uma nova falha, dez. O expoente para de crescer em sete. Se a autorização mudou, a atualização do processo antigo não deve alterar a linha do novo dono.
 
 ## Exercícios
 
-### 1. Derrube o SMTP após preparar o pedido
+### 1. A loja perdeu o pagamento ou o recibo?
+
+Antes de executar, desenhe quatro colunas. Anote o estado do pedido, a contagem de falhas, se há envio registrado e se a autorização está livre. Preencha uma linha para o servidor de e-mail parado e outra para depois da recuperação. Qual coluna permite afirmar que Ana ainda tem um pedido pago?
 
 ```bash
 bash scripts/test-smtp-retry.sh
 ```
 
-O script usa o ambiente do livro, com conta fictícia e uma compra identificada só para o teste. Ele confirma a conta antes de parar o Mailpit, paga enquanto o SMTP está indisponível e espera o banco registrar a primeira falha. Depois inicia o Mailpit novamente e procura o recibo pela API da caixa de testes. Ele compara o ID e o horário de início do container da API antes e depois para provar que o mesmo processo de serviço retomou o trabalho. [API do Mailpit](https://mailpit.axllent.org/docs/api-v1/)
+O roteiro cria a conta enquanto o Mailpit responde, identifica a compra, para o correio e paga o pedido. Em seguida religa o correio e procura o recibo da mesma compra. Compara também a identidade e o instante de início da API. Reiniciar o programa poderia esconder um problema na retomada automática.
 
-Leia as quatro colunas impressas. Elas representam estado do pedido, falhas, presença de `SentAt` e ausência de lease. Durante a indisponibilidade, o esperado é `Paid|1|f|t` ou um contador maior. Depois da recuperação, o resultado passa a `Paid|1|t|t`. O `Paid` aparece antes de existir recibo, e o e-mail final aponta para o mesmo pedido. O teste usa SMTP real do Mailpit. O capítulo 20 também vai testar uma falha controlada e a retomada de um lease vencido sem depender do relógio da varredura.
+**Como conferir.** Em `Paid|1|f|t`, o pedido está pago, houve uma falha, o envio continua pendente e a autorização foi liberada. Na segunda linha, procure `t` na terceira posição e o recibo correspondente no Mailpit. A contagem de falhas pode ultrapassar um. Quando a terceira posição muda, a primeira continua `Paid`.
+
+**Provoque uma falha diferente.** Em uma cópia de estudo, acrescente `.SetProperty(x => x.SentAt, clock.GetUtcNow())` à atualização do `catch`. Reconstrua com `./m refresh` e repita o roteiro. Ele deve parar na espera por uma notificação pendente. Compare a terceira coluna com a sua previsão. Retire a linha, reconstrua e repita com um novo pedido. Corrigir o programa não entrega automaticamente a mensagem antiga que ele marcou por engano.
+
+**Onde termina a prova?** O correio pode aceitar a mensagem e o processo parar antes de registrar o envio. Quando a autorização vencer, outra tentativa pode entregar um segundo recibo. O `Message-ID` deriva do mesmo pedido nas duas tentativas. Essa identidade ajuda a reconhecer a repetição. A eliminação de duplicatas ainda depende do destinatário.
 
 ### 2. Escolha o ponto de retomada em outro domínio
 

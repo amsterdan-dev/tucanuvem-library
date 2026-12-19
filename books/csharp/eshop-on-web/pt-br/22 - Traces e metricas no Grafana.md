@@ -15,12 +15,12 @@ Para saber quantas compras foram aceitas por segundo ou se a demora afeta muita 
 
 ## Instrumente as fronteiras
 
-Parta da loja do capítulo 21 no sétimo checkpoint. Baixe o [anexo do capítulo 22](arquivos/eshop-capitulo-22.tar.gz) e extraia na raiz da loja. Ele traz as dependências com os arquivos de lock, a instrumentação, a configuração dos serviços e o teste de observabilidade.
+Parta da loja do capítulo 21. Baixe o [anexo do capítulo 22](arquivos/eshop-capitulo-22.tar.gz) e extraia na raiz da loja. Ele traz as dependências com os arquivos de lock, a instrumentação, a configuração dos serviços e o teste de observabilidade.
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-22.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 A instrumentação fica no projeto `Shop.Api`. O registro do OpenTelemetry em `Program.cs` escuta o ASP.NET Core, as métricas do runtime e os instrumentos próprios da loja. O repositório de checkout é a adaptação para EF Core, por isso ele consegue cronometrar o trabalho de estoque sem colocar um SDK no caso de uso ou na entidade. `ActivitySource` cria spans que acompanham o contexto atual, inclusive através de `await`. O `using` fecha o span quando a operação termina, inclusive se ela lançar uma exceção. A atividade pode ser nula quando ninguém está inscrito naquela fonte.
@@ -54,14 +54,16 @@ O overlay `compose.observability.yaml` define `OTEL_EXPORTER_OTLP_ENDPOINT` para
 
 ### 1. Encontre uma compra de ponta a ponta
 
-Na raiz da loja, rode o setup com o overlay e instale as dependências de teste com o `shop_node` do capítulo 6.
+Faça uma busca antes de comprar e guarde a janela de tempo. Depois da compra, registre o horário e o identificador. Se a busca continuar vazia, separe três possibilidades. O Prometheus pode ainda não ter feito outra coleta. O Tempo pode ainda estar recebendo os dados. Ou o filtro pode apontar para outro serviço ou intervalo. Amplie a janela e procure o identificador exato antes de repetir a compra. Encontrar o pedido no banco e não encontrar o rastreio aponta para uma investigação diferente de não encontrar o pedido.
+
+Na raiz da loja, rode o setup com o overlay e instale as dependências de teste com o `./m node` do capítulo 6.
 
 ```bash
 bash scripts/setup-local.sh --observability
-shop_node npm ci
-curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
+./m npm ci
+./m curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
   "http://127.0.0.1:${ESHOP_WEB_PORT:-5115}/" -o .local/home-observabilidade.html
-curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
+./m curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
   "http://127.0.0.1:${ESHOP_GRAFANA_PORT:-3035}/api/dashboards/uid/eshop-checkout" -o /dev/null
 
 docker compose -f compose.yaml -f compose.observability.yaml -f compose.browser.yaml \
@@ -97,7 +99,7 @@ O primeiro exercício cancela o pedido. Para produzir um recibo, repita o teste 
 
 ```bash
 docker compose -f compose.yaml -f compose.observability.yaml -f compose.browser.yaml \
-  run --rm --no-deps -e "LAB_OUTBOX_TAG=observacao-$(openssl rand -hex 4)" browser \
+  run --rm --no-deps -e "LAB_OUTBOX_TAG=observacao-$(./m node -p "require('node:crypto').randomBytes(4).toString('hex')")" browser \
   node node_modules/@playwright/test/cli.js test chapter18.spec.ts
 ```
 

@@ -1,0 +1,6 @@
+flowchart TB
+    R["Reserva aceita<br/>Uma unidade sai do saldo"]
+    R --> P["Aguardando pagamento"]
+    P -->|"Pagar"| A["Pago<br/>Saldo igual"]
+    P -->|"Cancelar"| C["Cancelado<br/>Uma unidade volta"]
+    C -->|"Cancelar de novo"| D["Continua cancelado<br/>Saldo igual"]

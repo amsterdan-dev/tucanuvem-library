@@ -51,6 +51,42 @@ public sealed class OrderNoticeTests(StoreFixture store) : IClassFixture<StoreFi
         Assert.False(await store.DispatchOne(mailer, ct));
     }
 
+    [Fact]
+    public async Task IfTheOutboxInsertFailsThePaymentDoesNotCommit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = store.Client();
+        await StoreFixture.Login(client, await store.UserAsync());
+        var product = await store.ProductAsync();
+        using var quantity = await StoreFixture.Mutate(client, HttpMethod.Put, $"/api/cart/items/{product}", new SetQuantity(1));
+        quantity.EnsureSuccessStatusCode();
+        using var checkout = await StoreFixture.Mutate(client, HttpMethod.Post, "/api/orders",
+            await StoreFixture.ConfirmCheckout(client, ct));
+        var order = (await checkout.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<OrderView>(ct))!;
+        Assert.Equal("AwaitingPayment", order.Status);
+
+        await store.SetOutboxConstraint(true, ct);
+        try
+        {
+            using var failed = await StoreFixture.Mutate(client, HttpMethod.Post, $"/api/orders/{order.Id}/sandbox-payment");
+            Assert.Equal(System.Net.HttpStatusCode.InternalServerError, failed.StatusCode);
+            var current = await client.GetFromJsonAsync<OrderView>($"/api/orders/{order.Id}", ct);
+            Assert.Equal("AwaitingPayment", current!.Status);
+            Assert.Equal(0, await store.NoticeCount(order.Id, ct));
+        }
+        finally
+        {
+            await store.SetOutboxConstraint(false, CancellationToken.None);
+        }
+
+        using var retry = await StoreFixture.Mutate(client, HttpMethod.Post, $"/api/orders/{order.Id}/sandbox-payment");
+        retry.EnsureSuccessStatusCode();
+        Assert.Equal(1, await store.NoticeCount(order.Id, ct));
+        Assert.Equal("Paid", (await retry.Content.ReadFromJsonAsync<OrderView>(ct))!.Status);
+        Assert.Null((await store.Notice(order.Id, ct)).SentAt);
+        Assert.True(await store.DispatchOne(new RecordingMailer(), ct));
+    }
+
     private async Task<(Guid Order, string Buyer)> PayOrder(CancellationToken ct)
     {
         using var client = store.Client();

@@ -13,7 +13,21 @@ Ana encontra a última caneca e clica em **Adicionar ao carrinho**. Bruno ainda 
 
 O carrinho precisa lembrar a escolha quando Ana recarregar a página. Como ela ainda não entrou na loja, a API emite um identificador aleatório e guarda esse identificador em `shop.guest`. As linhas ficam no PostgreSQL. O navegador envia o cookie em novas requisições e a aplicação usa o identificador para localizar as linhas. Um novo contexto de navegador começa sem aquele cookie e vê seu próprio carrinho.
 
-O quinto checkpoint, `codex/eshop-cp05` (`37c9e32`), reúne carrinho, contas e administração. Vamos introduzir uma parte por capítulo. Comece na pasta do capítulo 8. Use a base de demonstração com 12 produtos e mantenha o `.env` e o volume existentes. Se ainda não rodou a loja do capítulo 8 nessa pasta, faça isso antes de aplicar o anexo.
+Comece na pasta do capítulo 8. Use a base de demonstração com 12 produtos e mantenha o `.env` e o volume existentes. Se ainda não rodou a loja do capítulo 8 nessa pasta, faça isso antes de aplicar o anexo.
+
+## Escreva a decisão antes de abrir o anexo
+
+Ana colocou uma caneca no carrinho. Em seguida, digitou `3` no campo de quantidade e apertou **Atualizar**. Se o programa somasse três ao valor anterior, quantas canecas apareceriam? E se ela tivesse usado **Adicionar** mais uma vez na página do produto?
+
+Abra um rascunho fora da pasta da loja. Escreva o corpo de `int Quantidade(int atual, int entrada, bool adicionar)`. A entrada é o valor digitado ou o número de unidades a mais. Use estes três exemplos para decidir.
+
+| Atual | Ação | Entrada | Como conferir |
+| --- | --- | --- | --- |
+| 1 | Atualizar | 3 | A linha passa a 3 |
+| 1 | Adicionar | 1 | A linha passa a 2 |
+| 3 | Atualizar | 0 | A linha desaparece |
+
+Se você escolheu somar sempre, rode o primeiro exemplo à mão. O carrinho mostraria quatro canecas. Só some quando a ação for acrescentar. Valide o limite de vinte depois da soma. Duas entradas individualmente válidas podem passar do limite juntas.
 
 ## Abra os arquivos desta etapa
 
@@ -21,8 +35,8 @@ Baixe o anexo e ajuste o caminho se o navegador salvá-lo em outra pasta. Os ane
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-09.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 | Arquivo ou pasta | Responsabilidade |
@@ -33,6 +47,10 @@ tar -xmzf "$archive"
 | `src/Shop.Api/Persistence/TransactionLock.cs` | Serializa as escritas do mesmo carrinho no PostgreSQL. |
 | `apps/storefront/src/routes/api/$.ts` e `src/api/backend.server.ts` no storefront | Recebem chamadas de mesma origem e encaminham para a API .NET. |
 | `apps/storefront/src/components/AddToCart.tsx` e `src/routes/carrinho.tsx` no storefront | Ligam as ações dos componentes ao cliente gerado no capítulo 6. |
+
+## Compare sua decisão com a loja
+
+Em `src/Shop.Api/Ordering/Shopping.cs`, procure `SetQuantity`. Cubra a linha que começa por `if (increment)` e reescreva-a com sua decisão. O parâmetro `quantity` já contém a entrada. Para descobrir o valor anterior, procure o mesmo `ProductId` em `cart?.Items` e use zero se o carrinho ou a linha ainda não existir. Compare a sua versão com a do arquivo antes de continuar.
 
 ## Modele uma linha e sua identidade
 
@@ -82,42 +100,60 @@ O volume `identity-keys` mantém as chaves de Data Protection quando o processo 
 
 ## Gere a migration e atualize o cliente
 
-Use `shop_sdk` do capítulo 3 e `shop_node` do capítulo 6. Gere `Carts` uma vez no histórico já iniciado com `Catalog`.
+Gere `Carts` uma vez no histórico já iniciado com `Catalog`.
 
 ```bash
-shop_sdk dotnet restore Shop.slnx --locked-mode
-shop_sdk sh -ec 'dotnet tool restore
+./m dotnet restore Shop.slnx --locked-mode
+./m shell -ec 'dotnet tool restore
   dotnet ef migrations add Carts --project src/Shop.Api --output-dir Persistence/Migrations'
 ```
 
 Abra a migration. `Up` cria `carts` e `cart_lines`, a chave estrangeira para os produtos e o check de quantidade de `1` a `20`. Zero é um comando para remover a linha e, por isso, fica fora dos valores persistidos. `Down` remove as duas tabelas. A tabela de produtos já vem de `Catalog`.
 
-Defina `shop_refresh` no terminal. Ela sobe primeiro a API atualizada, exporta seu contrato, regenera o cliente e só então compila o frontend que depende dele. Use a mesma ordem nos capítulos seguintes. Se usou outras portas, ajuste `SHOP_API_BASE` para a origem da API e `SHOP_WEB_BASE` para a origem do storefront, com o protocolo e a porta de cada um.
+A API ganhou novas operações. O cliente ainda conhece a loja do capítulo 8. Se compilarmos a vitrine agora, de onde virão as funções de carrinho? Faça a sequência uma vez na raiz da loja. Se mudou as portas, ajuste `SHOP_API_BASE` e `SHOP_WEB_BASE` com a origem completa e exporte as variáveis antes de começar.
 
 ```bash
-shop_refresh() {
-  mkdir -p .local || return
-  docker compose up --build -d api || return
-  curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
-    "${SHOP_API_BASE:-http://127.0.0.1:5214}/openapi/v1.json" -o contracts/openapi.next.json || return
-  mv contracts/openapi.next.json contracts/openapi.json || return
-  shop_node npm run generate:client || return
-  docker compose up --build -d storefront || return
-  curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+(
+  set -e
+  mkdir -p .local
+  docker compose up --build -d api
+  ./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+    "${SHOP_API_BASE:-http://127.0.0.1:5214}/openapi/v1.json" -o contracts/openapi.next.json
+  mv contracts/openapi.next.json contracts/openapi.json
+  ./m npm run generate:client
+  docker compose up --build -d storefront
+  ./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
     "${SHOP_WEB_BASE:-http://127.0.0.1:5115}/" -o .local/home.html
-}
-shop_refresh
+)
+```
+
+Se a exportação falhar, `set -e` interrompe o bloco antes do `mv` e o contrato anterior fica intacto. Acrescente a mesma sequência ao `m` antes de `*)`. A partir de agora, `./m refresh` reconstrói a API, gera o cliente e só então constrói a vitrine.
+
+```bash
+# Balcão · comando
+  refresh)
+    mkdir -p .local
+    docker compose up --build -d api
+    ./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+      "${SHOP_API_BASE:-http://127.0.0.1:5214}/openapi/v1.json" -o contracts/openapi.next.json
+    mv contracts/openapi.next.json contracts/openapi.json
+    ./m npm run generate:client
+    docker compose up --build -d storefront
+    ./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+      "${SHOP_WEB_BASE:-http://127.0.0.1:5115}/" -o .local/home.html ;;
 ```
 
 ## Exercícios
 
 ### 1. Adicione, altere e remova uma linha
 
+Antes de testar, preveja qual quantidade aparecerá em outra aba comum e em uma janela privativa. O que cada uma pode enviar para a loja identificar o carrinho?
+
 Abra a caneca em `http://127.0.0.1:5115/produto/2`. Adicione uma unidade, siga **Ver carrinho** e troque a quantidade para `3`. O preço unitário é `US$ 8,50` e o total fica em `US$ 25,50`. Atualize a página. Depois abra o carrinho numa janela privativa e veja que ela começa vazia. Na janela original, remova a linha e confirme que a lista fica vazia.
 
 ### 2. Observe a sessão e a proteção da escrita
 
-Nas ferramentas do navegador, abra a rede e inspecione as chamadas feitas ao adicionar. Localize o `GET` para buscar o token e o `POST` para acrescentar. Observe os atributos do cookie nas ferramentas de armazenamento. O teste a seguir tenta escrever mantendo o cookie mas omitindo `X-CSRF`, no mesmo site. A API devolve `400` e mantém a quantidade anterior. Isso demonstra que a identidade da visita e a permissão para enviar uma escrita são verificações distintas.
+Nas ferramentas do navegador, abra a rede e inspecione as chamadas feitas ao adicionar. Localize o `GET` para buscar o token e o `POST` para acrescentar. Observe os atributos do cookie nas ferramentas de armazenamento. O teste a seguir tenta escrever mantendo o cookie mas omitindo `X-CSRF`, no mesmo site. Depois da resposta `400`, o teste recarrega a página e exige três unidades. Só o código da resposta não provaria que o banco ficou intacto. Isso demonstra que a identidade da visita e a permissão para enviar uma escrita são verificações distintas.
 
 ### 3. Rode o exercício automatizado
 
@@ -128,7 +164,15 @@ docker compose -f compose.yaml -f compose.browser.yaml run --rm --no-deps browse
 
 O teste do anexo abre a loja num Chromium, altera a quantidade, recarrega, compara dois contextos e verifica a rejeição por antiforgery. Ao portar a ideia para outra aplicação, defina primeiro o que precisa sobreviver ao reload e qual identificador permite recuperar esse estado.
 
+### 4. Provoque o erro da soma
+
+Agora que o teste passou, tente fazê-lo falhar por um motivo que você consegue prever. Em `SetQuantity`, substitua `if (increment)` por `if (true)`. Reconstrua a API com `docker compose up --build -d api`, aguarde `/health/ready` e repita o teste anterior.
+
+A linha já tinha uma unidade. Ao digitar três e escolher **Atualizar**, o carrinho passa a mostrar quatro, ou US$ 34,00. O teste procura US$ 25,50. Se ele parar antes desse ponto, investigue o primeiro erro antes de atribuí-lo à soma. Restaure a condição, reconstrua a API e repita a prova.
+
 ## Confira e guarde
+
+Abra outro terminal e volte à pasta da loja. Execute `./m refresh`. Se aparecer “Comando desconhecido”, confira se inseriu o ramo `refresh)` antes de `*)`. O anexo entrega as mudanças da loja e preserva o atalho que você vem escrevendo desde a primeira aula.
 
 Guarde a migration `Carts`, o contrato e o cliente regenerado. Preserve o banco para o capítulo seguinte. Vamos criar uma identidade que possa continuar existindo mesmo quando o cookie de visita for embora.
 

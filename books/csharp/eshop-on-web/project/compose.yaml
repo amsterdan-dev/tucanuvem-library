@@ -1,12 +1,12 @@
 name: eshop-on-web
 x-api: &api
-  image: eshop-modern-api:local
+  image: ${COMPOSE_PROJECT_NAME}-api:local
   build:
     context: .
     dockerfile: Dockerfile.api
   environment:
     ASPNETCORE_ENVIRONMENT: Development
-    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh}
+    ConnectionStrings__Shop: Host=database;Database=eshop;Username=shop;Password=${POSTGRES_PASSWORD:?Run scripts/setup-local.sh};GSS Encryption Mode=Disable
     Shop__PublicOrigin: http://127.0.0.1:${ESHOP_WEB_PORT:-5110}
     Shop__DataProtectionPath: /keys
     Shop__SandboxPayments: 'true'

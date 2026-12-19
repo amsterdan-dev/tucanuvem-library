@@ -49,6 +49,7 @@ jobs:
       - run: npm run build
       - run: npm run check
       - run: npx playwright install --with-deps chromium
+      - run: bash tests/primeira-partida.sh
       - run: ./scripts/setup-local.sh
       - name: Wait for storefront and inbox
         run: |
@@ -70,4 +71,4 @@ jobs:
       - if: failure()
         run: docker compose -f compose.staging.yaml logs --tail 100
       - if: always()
-        run: docker compose -f compose.staging.yaml down
+        run: ./scripts/staging.sh down

@@ -19,8 +19,8 @@ Aplique o [anexo do capítulo 24](arquivos/eshop-capitulo-24.tar.gz). Ele acresc
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-24.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 Na primeira inicialização do volume, a imagem do PostgreSQL cria `shop_schema` como administrador do banco do laboratório e executa o script que cria `shop_runtime`. Depois o serviço `migrate` conecta como `shop_schema` e aplica as migrations existentes. A API usa `shop_runtime` para consultar e modificar dados. Esse usuário tem acesso ao schema, às tabelas e às sequências que a loja precisa, com as permissões padrão definidas para os objetos criados pelo migrador. A implantação retira desse papel a edição do histórico de migrations e mantém a leitura usada no diagnóstico. Em um banco gerenciado, é possível atribuir a um migrador só as permissões de DDL necessárias, usando um papel de administração separado.
@@ -54,7 +54,7 @@ Mesmo depois de uma conexão HTTPS chegar ao Caddy, o Kestrel recebe HTTP na red
 
 ### 1. Suba as imagens e observe a ordem do deploy
 
-Com Docker e Compose disponíveis, execute na raiz da loja. Em um terminal em que você definiu `COMPOSE_PROJECT_NAME` para o ambiente anterior, execute primeiro `unset COMPOSE_PROJECT_NAME` ou escolha explicitamente outro nome para staging.
+Com Docker e Compose disponíveis, execute na raiz da loja. Em um terminal em que você definiu `COMPOSE_PROJECT_NAME` para o ambiente anterior, execute primeiro `unset COMPOSE_PROJECT_NAME` ou exporte outro nome, por exemplo `export COMPOSE_PROJECT_NAME=balcao-ensaio`. Faça essa escolha em um terminal separado. O nome isola os volumes e as imagens. Mantenha esse terminal para o capítulo 25.
 
 ```bash
 bash scripts/staging.sh deploy
@@ -70,16 +70,16 @@ O Caddy cria a CA e o certificado local. Copie apenas a parte pública da CA e a
 ```bash
 (
   set -e
-  cert=$(mktemp)
+  cert=$(mktemp .local/staging/ca.XXXXXX)
   trap 'rm -f "$cert"' EXIT
   origin="https://${STAGING_HOST:-localhost}:${STAGING_HTTPS_PORT:-5443}"
 
   docker compose -f compose.staging.yaml cp \
     gateway:/data/caddy/pki/authorities/local/root.crt "$cert"
-  curl --cacert "$cert" -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+  ./m curl --cacert "$cert" -fsS --retry 20 --retry-all-errors --retry-delay 1 \
     "$origin/health/ready"
   printf '\n'
-  curl --cacert "$cert" -fsS "$origin/" -o .local/staging/home.html
+  ./m curl --cacert "$cert" -fsS "$origin/" -o .local/staging/home.html
   grep -oE 'id="catalog-title">Catálogo|Nenhum produto encontrado' .local/staging/home.html
 )
 ```
@@ -87,6 +87,24 @@ O Caddy cria a CA e o certificado local. Copie apenas a parte pública da CA e a
 Se a primeira cópia ocorrer enquanto o Caddy ainda gera a CA, execute o bloco novamente. Enquanto a API sobe, o Caddy pode devolver `502` e o `curl` repete a consulta até a prontidão. O esperado é `Healthy`, a marca do título e a mensagem de catálogo vazio em um volume novo. A última leitura inspeciona HTML recebido diretamente do servidor, sem executar JavaScript. Uma página de erro do SSR pode responder com HTML também, por isso o comando procura conteúdo próprio do catálogo.
 
 ### 3. Compare os dois modos de instalar a loja
+
+Qual processo precisa mudar tabelas? `migrate` usa `shop_schema` para aplicar mudanças. A API usa `shop_runtime` para ler e escrever dados. A vitrine pede informações à API. O Caddy apresenta o certificado, e o cliente `curl` é quem verifica o nome e a cadeia usando a autoridade local.
+
+Faça a prova abaixo no banco de homologação da aula. Ela lê o histórico com a conta de execução e tenta criar uma tabela na mesma sessão. A transação mantém o ensaio reversível mesmo se a permissão tiver sido concedida por engano. A senha é lida dentro do serviço.
+
+```bash
+docker compose -f compose.staging.yaml exec -T database sh -ec '
+  export PGPASSWORD="$(cat /run/secrets/staging_runtime_password)"
+  exec psql -X -h 127.0.0.1 -U shop_runtime -d eshop
+' <<'SQL'
+SELECT count(*) FROM "__EFMigrationsHistory";
+BEGIN;
+CREATE TABLE public.prova_de_permissao (id integer);
+ROLLBACK;
+SQL
+```
+
+Procure uma contagem positiva e uma recusa de permissão no esquema `public`. Uma falha de conexão não prova restrição de escrita. Se aparecer `CREATE TABLE` como resultado, a conta tem poder demais. Confira os privilégios antes de prosseguir.
 
 Compare `compose.yaml` e `compose.staging.yaml`. Identifique quem cria dados de demonstração, quem executa o DDL, por quais portas você entra e onde ficam as chaves de proteção dos cookies. Escolha uma mudança no esquema que sua próxima versão precisa e descreva a ordem em que publicaria o código e a migration se a versão anterior ainda pudesse estar atendendo tráfego.
 

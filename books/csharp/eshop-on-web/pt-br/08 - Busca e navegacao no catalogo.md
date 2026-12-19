@@ -248,14 +248,16 @@ O nome do arquivo define o segmento dinâmico. `Link` recebe o valor de `$produc
 
 ### 1. Compare navegação, refresh e detalhe
 
+Na aba Rede do navegador, preserve o histórico e filtre por documento. Com o JavaScript desabilitado, envie a busca por `roslyn`. Guarde a URL e a quantidade de solicitações de documento. Agora habilite o JavaScript, recarregue a página inicial, espere os controles responderem e repita a busca. A primeira forma pede outra página inteira. A segunda pode atualizar a rota sem pedir outro documento. Compare os resultados, cole a URL em uma aba nova e confira se a seleção sobreviveu. Um pedido de dados não conta como um novo documento.
+
 ```bash
 bash scripts/setup-local.sh
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
   'http://127.0.0.1:5115/?q=roslyn&category=Camiseta&brand=Roslyn' -o .local/catalogo-filtrado.html
 grep -Fq '<h2>Roslyn Red T-Shirt</h2>' .local/catalogo-filtrado.html
-curl -fsS http://127.0.0.1:5115/produto/7 -o .local/produto.html
-curl -sS -o .local/produto-ausente.html -w '%{http_code}\n' http://127.0.0.1:5115/produto/999999
+./m curl -fsS http://127.0.0.1:5115/produto/7 -o .local/produto.html
+./m curl -sS -o .local/produto-ausente.html -w '%{http_code}\n' http://127.0.0.1:5115/produto/999999
 ```
 
 No navegador, faça a mesma busca pelo formulário. A URL passa a guardar o termo e os filtros. Atualize a aba e confira o mesmo produto. Clique na camiseta, confira o título da página e use o botão Voltar do navegador para recuperar a consulta. O produto ausente imprime `404` no terminal. Uma busca válida sem correspondências devolve uma lista vazia com `200`.
@@ -364,7 +366,7 @@ test('recupera da página vazia e diferencia um detalhe ausente', async ({ page 
 ```
 
 ```bash
-shop_node npm ci --no-fund
+./m npm ci --no-fund
 docker compose -f compose.yaml -f compose.browser.yaml run --rm --no-deps browser
 ```
 

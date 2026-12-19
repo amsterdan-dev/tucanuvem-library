@@ -11,21 +11,25 @@
 
 Ana fez o pedido da caneca e recebeu a confirmação de que a unidade foi reservada. Ela ainda pode pagar ou desistir. Se pagar, a reserva fica com a compra. Se cancelar enquanto aguarda pagamento, a unidade volta ao saldo. Se o pedido já estiver pago, devolver dinheiro e devolver produto envolvem outras regras. Neste capítulo o cancelamento devolve `409` para o pedido pago.
 
+![Um pedido pendente pode ser pago ou cancelado. Cancelar devolve a unidade uma única vez.](imagens/pagamento.png)
+
+Comece com saldo dois. Ao aceitar o pedido de uma unidade, a loja deixa uma livre. Pagar mantém uma livre. Cancelar o pedido ainda pendente devolve a unidade e deixa duas livres. Imagine repetir o cancelamento. Se você conferir só a resposta `200`, como saberá se o saldo foi indevidamente para três? Use o mesmo pedido nas duas chamadas e confira o produto depois de cada uma.
+
 | Estado atual | Pedido para pagar | Pedido para cancelar |
 | --- | --- | --- |
 | `AwaitingPayment` | Vai para `Paid` e conserva o saldo reservado. | Vai para `Cancelled` e devolve as unidades. |
 | `Paid` | Retorna `Paid` sem cobrar ou baixar estoque novamente. | Retorna `409`. |
 | `Cancelled` | Retorna `409`. | Retorna `Cancelled` sem devolver estoque novamente. |
 
-O pagamento é o **sandbox local** do checkpoint. A ação só muda o estado na nossa base e não recebe dados de cartão. `Shop__SandboxPayments` habilita a operação no Compose de desenvolvimento. O backend também verifica a configuração antes de executar o comando. Numa integração real, a confirmação confiável viria do provedor, com identidade e semântica de repetição próprias. O redirecionamento do navegador, sozinho, apenas indica onde a pessoa chegou.
+O pagamento é o **sandbox local**, uma simulação. A ação só muda o estado na nossa base e não recebe dados de cartão. `Shop__SandboxPayments` habilita a operação no Compose de desenvolvimento. O backend também verifica a configuração antes de executar o comando. Numa integração real, a confirmação confiável viria do provedor, com identidade e semântica de repetição próprias. O redirecionamento do navegador, sozinho, apenas indica onde a pessoa chegou.
 
 Extraia o anexo do capítulo 16 sobre o capítulo 15 e regenere o contrato. [Arquivos do capítulo 16](arquivos/eshop-capitulo-16.tar.gz)
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-16.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
-shop_refresh
+./m listar "$archive"
+./m aplicar "$archive"
+./m refresh
 ```
 
 ## Use o estado que o banco confirmou

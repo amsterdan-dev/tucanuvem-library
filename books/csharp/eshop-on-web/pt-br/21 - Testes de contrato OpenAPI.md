@@ -15,8 +15,8 @@ Baixe o anexo do capítulo e aplique na raiz da loja. Ele acrescenta o comparado
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-21.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 Há duas verificações com perguntas diferentes. A comparação **ao vivo** comprova que `contracts/openapi.json` representa a API que está rodando. A comparação de **compatibilidade** pergunta se alguém que usa a versão anterior pode chamar a nova da mesma forma. Uma extensão opcional pode gerar um documento diferente sem invalidar os usos antigos. Uma remoção de rota pode tornar inválida uma chamada que já existia.
@@ -37,24 +37,28 @@ A exigência de `confirmedItems` do capítulo 14 exemplifica uma mudança incomp
 
 ### 1. Compare a API em execução com o contrato salvo
 
-Se a loja estiver parada, suba as imagens com `bash scripts/setup-local.sh`. Use `shop_node` do capítulo 6. Ajuste `SHOP_API_BASE` se publicou a API em outra porta.
+Se a loja estiver parada, suba as imagens com `bash scripts/setup-local.sh`. Use `./m node` do capítulo 6. Ajuste `SHOP_API_BASE` se publicou a API em outra porta.
 
 ```bash
 mkdir -p .local
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 \
   "${SHOP_API_BASE:-http://127.0.0.1:5214}/openapi/v1.json" -o .local/openapi-observado.json
-shop_node node tests/contract/compare-live.mjs contracts/openapi.json .local/openapi-observado.json
+./m node tests/contract/compare-live.mjs contracts/openapi.json .local/openapi-observado.json
 ```
 
-O script compara os objetos JSON, dispensando diferenças apenas de indentação ou de ordem das propriedades. Se a comparação falhar após uma alteração deliberada, leia as diferenças antes de atualizar o artefato. `shop_refresh` exporta o documento, regenera o cliente e compila o storefront. No container do build, o TanStack gera `routeTree.gen.ts` antes de o TypeScript verificar os tipos. Para reproduzir a parte do frontend diretamente no workspace, gere o cliente e a árvore antes do typecheck.
+Se você retomou pelo pacote 20 em outra porta, olhe primeiro o campo `servers` nos dois arquivos. A cópia de estudo usa `http://127.0.0.1:5214/`. Mudar a origem altera o documento. Confira que essa é a única diferença antes de gerar a sua cópia local com `./m refresh`.
+
+O script compara os objetos JSON, dispensando diferenças apenas de indentação ou de ordem das propriedades. Se a comparação falhar após uma alteração deliberada, leia as diferenças antes de atualizar o artefato. `./m refresh` exporta o documento, regenera o cliente e compila o storefront. No container do build, o TanStack gera `routeTree.gen.ts` antes de o TypeScript verificar os tipos. Para reproduzir a parte do frontend diretamente no workspace, gere o cliente e a árvore antes do typecheck.
 
 ```bash
-shop_node npm run generate:client
-shop_node npm run build
-shop_node npm run check
+./m npm run generate:client
+./m npm run build
+./m npm run check
 ```
 
 ### 2. Faça uma mudança compatível e outra que quebre a API
+
+Considere uma pessoa com a versão antiga da vitrine aberta. Ela ainda chama o endereço do detalhe do pedido. Qual documento representa a promessa que essa página conhece? Coloque-o primeiro. Se inverter a comparação, uma remoção passa a parecer uma adição. O script monta os arquivos como somente leitura no container do oasdiff. Quando o caminho é relativo, o Bash acrescenta a pasta atual antes da montagem. Você pode usar nomes com espaços entre aspas sem instalar `realpath`.
 
 ```bash
 bash tests/contract/check-breaking-change.sh

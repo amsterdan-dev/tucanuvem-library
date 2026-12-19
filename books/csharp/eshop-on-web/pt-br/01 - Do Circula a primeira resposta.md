@@ -2,45 +2,31 @@
 
 ## Mapa do capítulo
 
-- Transformar uma situação de negócio em uma regra que possa ser testada.
-- Escolher a primeira etapa de um projeto e definir qual resultado ela precisa entregar.
-- Escrever uma API HTTP mínima e acompanhar uma requisição do terminal até o código C#.
-- Executar a API em Docker, distinguir a imagem de desenvolvimento da imagem de execução e verificar o efeito de salvar um arquivo.
-- Diagnosticar uma resposta inesperada pela camada em que o problema apareceu.
+- Dizer o que a loja promete quando alguém coloca um produto no carrinho.
+- Fazer um programa em C# responder pelo endereço da loja.
+- Acompanhar uma edição desde o arquivo salvo até a resposta que chega ao terminal.
 
-## Dê um nome ao que precisa continuar verdadeiro
+## O que a loja prometeu a Ana e Bruno?
 
-Imagine que sobraram uma caneca e dois compradores. Ana adiciona a caneca ao carrinho. Bruno faz o mesmo. Os dois prosseguem para a entrega com poucos milissegundos de diferença. A loja precisa conseguir explicar o que prometeu a cada pessoa.
+Ana abre o carrinho e vê uma caneca. Na outra ponta da cidade, Bruno também vê uma caneca no dele. Os dois estão olhando para a última unidade da loja. Algum dos carrinhos está errado?
 
-Se a regra for «adicionar ao carrinho já reserva estoque», Bruno pode ser impedido de montar seu carrinho enquanto Ana está apenas pesquisando. Se a reserva acontecer no checkout, os dois podem montar o carrinho, mas, enquanto existir somente uma unidade, só um dos dois pode receber uma reserva válida. Vamos adotar essa segunda regra. Ela permite explorar o catálogo sem bloquear estoque. Em troca, a interface precisa mostrar que a disponibilidade pode mudar antes da reserva.
+Depende do significado de “adicionar”. Em uma loja que guarda o produto já nesse momento, o primeiro carrinho poderia impedir o segundo de levar a caneca. Ana poderia fechar a página e ir dormir. Quando a loja deveria liberar o produto para Bruno?
 
-No Circula, identificar o **exemplar físico** foi decisivo. Havia vários exemplares do mesmo livro, e cada um só podia estar emprestado uma vez por vez. Na loja, interessa o **saldo de unidades vendáveis** de um produto. A regra que queremos manter verdadeira é que as reservas aceitas nunca consumam mais unidades do que as que estavam disponíveis. Esse tipo de regra é um **invariante**. Para formulá-lo em qualquer aplicação, procure duas operações que possam interferir uma na outra e descreva o que deve permanecer verdadeiro quando ambas terminarem.
+No Balcão, cada carrinho é uma lista do que a pessoa **quer comprar**. A loja só separa o produto quando aceita o pedido. Por isso, os dois carrinhos podem mostrar a caneca. Quando Ana e Bruno pedirem a última unidade, a loja terá de aceitar um pedido e explicar ao outro comprador que o produto acabou.
 
-| Situação | Invariante a preservar | Resultado verificável |
-| --- | --- | --- |
-| Duas pessoas reservam a última caneca | Uma unidade suporta uma única reserva ativa | Um checkout obtém a reserva, o outro recebe indisponibilidade |
-| Duas pessoas solicitam a mesma sala no mesmo horário | Reservas confirmadas da mesma sala não se sobrepõem | A agenda contém apenas um compromisso naquele horário |
-| Um crédito é consumido duas vezes | Um consumo válido reduz o saldo uma vez | A repetição devolve o resultado registrado e o saldo permanece igual |
+Se você estudou o Circula, pense na etiqueta que identifica um exemplar da biblioteca. Duas cópias do mesmo livro podem ter etiquetas diferentes. Nossa loja pode entregar qualquer caneca daquele modelo. Basta saber quantas restam. Com duas, podemos atender a dois pedidos de uma unidade. Com uma, só podemos atender a um. Essa regra vai nos servir de teste no capítulo 14.
 
-Esses exemplos já sugerem testes. Ainda precisamos decidir onde existe o estado e quem tem autoridade para mudá-lo. Na loja usaremos as seguintes responsabilidades.
+## Qual é a primeira pergunta que o programa pode responder?
 
-- **Catálogo** mantém os dados dos produtos e o saldo disponível. Ele pode responder quanto resta e, quando pedirmos uma reserva, decidir se a quantidade cabe nesse saldo.
-- **Contas** identifica quem está usando a loja. A identidade autenticada nos permitirá restringir pedidos ao comprador e a administração a quem tem permissão.
-- **Pedidos** decide quando o carrinho vira pedido, registra o preço daquela compra e coordena a reserva com Catálogo. Quando o pagamento entrar no fluxo, Pedidos também decidirá quais transições de estado são permitidas.
+Imagine que o botão de compra ficou girando. A loja chegou a receber o pedido? Antes de investigar o estoque, queremos saber se conseguimos falar com o programa. Vamos dar a ele um endereço só para isso, `/health/live`. Ao receber uma consulta nesse endereço, o programa deve responder `{"status":"ok"}`.
 
-Um limite de responsabilidade ajuda a localizar a mudança. Se a loja alterar a regra de disponibilidade, procuramos em Catálogo. Se mudar o prazo para pagamento, procuramos em Pedidos. Esse arranjo começa como um **monólito modular**, com um processo ASP.NET Core que reúne os módulos. Podemos coordenar a reserva e o pedido numa transação do mesmo banco quando chegarmos ao checkout. A divisão entre módulos vem da responsabilidade de cada parte e pode existir desde o primeiro projeto.
+Essa conversa já tem duas partes. Um cliente faz uma pergunta e o programa devolve a resposta. O conjunto de operações que oferecemos a outros programas é a **API** da loja. Vamos usar HTTP, o protocolo que o navegador também usa para pedir uma página. Hoje o cliente será um comando no terminal.
 
-## Escolha uma entrega que consiga verificar
-
-Em um projeto recém-iniciado, ainda há perguntas sobre compilação, configuração, portas e HTTP. Se implementarmos estoque junto com tudo isso, uma falha de conexão pode parecer erro na regra de estoque. Vamos primeiro atravessar toda a fronteira mais curta que a loja precisa ter. Um cliente HTTP chama um processo escrito em C# e recebe uma resposta JSON.
-
-O primeiro contrato será `GET /health/live`. Ele verifica se o processo está em execução e consegue responder pela rota. Chamamos isso de **liveness**. Mais tarde, **readiness** verificará se a instância consegue cumprir as condições para receber tráfego. Uma instância pode responder ao health check enquanto o banco está fora do ar. Essa distinção permite diagnosticar cada situação antes de tomar uma decisão operacional. [Health checks no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0)
-
-Essa forma de iniciar serve para uma clínica, uma biblioteca ou uma aplicação financeira. Defina uma primeira operação pequena, escolha um cliente que consiga testá-la e escreva o resultado que considera suficiente. A partir daí, cresça por **fatias verticais**. A primeira fatia de negócio da nossa loja vai atravessar entrada HTTP, consulta do catálogo e resposta. O leitor poderá experimentar a busca antes de existir uma página de pagamento.
+Antes de escrever o código, complete a frase “Se eu receber `ok`, sei que …”. Guarde a resposta. Conseguir falar com a loja prova que ela consegue guardar um pedido? No capítulo 4 vamos desligar o banco e repetir a pergunta.
 
 ## Abra o laboratório
 
-Use o Zed para editar e um terminal com Docker Engine, o plugin Docker Compose e `curl`. No Windows, use o Bash no WSL com integração do Docker. A compilação e a execução do .NET acontecem em containers. A extensão C# do Zed pode precisar localizar um SDK para completar código e mostrar diagnósticos no editor. O build deste laboratório roda pelo Docker mesmo quando o editor oferece apenas edição de texto. [C# no Zed](https://zed.dev/docs/languages/csharp)
+Use Bash e Docker Engine no Linux com o plugin Compose. No Docker Desktop, use containers Linux, versão 4.34 ou posterior e habilite [a rede do host](https://docs.docker.com/engine/network/drivers/host/) para as consultas do terminal. No Windows, trabalhe no Bash do WSL integrado ao Docker. O editor pode ser o que você preferir. A compilação acontece no container.
 
 Confirme que o Docker está respondendo.
 
@@ -55,8 +41,6 @@ Comece em uma pasta vazia e crie a raiz do laboratório. Os caminhos de **Arquiv
 mkdir -p eshop-livro/src/Shop.Api
 cd eshop-livro
 ```
-
-Se você já tem a cópia de referência com as branches do livro, pode comparar seu trabalho com o primeiro checkpoint, `codex/eshop-cp01` (`c16e6e5`). Para conferir os arquivos, rode `git ls-tree -r --name-only codex/eshop-cp01` na cópia de referência.
 
 ## Escreva o menor host que consegue responder
 
@@ -130,7 +114,7 @@ A solução é o mapa dos projetos que serão trabalhados em conjunto. Quando ti
 }
 ```
 
-`global.json` seleciona o SDK que roda os comandos de desenvolvimento. `latestFeature` permite um SDK instalado compatível a partir da versão solicitada, na mesma linha major/minor. `net10.0` define o alvo de compilação. No Docker, vamos usar uma imagem com o SDK exato do checkpoint. Essa combinação dá uma referência ao time e deixa explícito qual parte mudar quando precisarmos atualizar o SDK. [Seleção de SDK no .NET](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)
+`global.json` seleciona o SDK que roda os comandos de desenvolvimento. `latestFeature` permite um SDK instalado compatível a partir da versão solicitada, na mesma linha major/minor. `net10.0` define o alvo de compilação. No Docker, vamos usar uma imagem com o SDK exato desta aula. Essa combinação dá uma referência ao time e deixa explícito qual parte mudar quando precisarmos atualizar o SDK. [Seleção de SDK no .NET](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)
 
 **Arquivo `Directory.Packages.props`**
 
@@ -142,7 +126,7 @@ A solução é o mapa dos projetos que serão trabalhados em conjunto. Quando ti
 </Project>
 ```
 
-O manifesto acima já prepara a gestão central de versões NuGet. Neste capítulo, nenhuma referência a pacote foi declarada no `.csproj`. O checkpoint inclui entradas de versão reservadas para os capítulos seguintes. Uma entrada nesse manifesto só tem efeito quando um projeto referencia aquele pacote. Por isso a versão mínima que acabamos de escrever reproduz o mesmo build. [Gerenciamento central de pacotes NuGet](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
+O manifesto acima já prepara a gestão central de versões NuGet. Neste capítulo, nenhuma referência a pacote foi declarada no `.csproj`. Uma entrada nesse manifesto só tem efeito quando um projeto referencia aquele pacote. Por isso a versão mínima que acabamos de escrever reproduz o mesmo build. [Gerenciamento central de pacotes NuGet](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
 
 **Arquivo `src/Shop.Api/packages.lock.json`**
 
@@ -254,7 +238,9 @@ Comece pela imagem de execução. O `-d` deixa o serviço em segundo plano.
 ```bash
 docker compose up --build -d
 docker compose ps
-curl -i --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/live
+docker run --rm --network host --user "$(id -u):$(id -g)" \
+  -v "$PWD:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:10.0.405 \
+  curl -i --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/live
 ```
 
 Depois que a API iniciar, você deve ver `HTTP/1.1 200 OK`, um `Content-Type` que inclui `application/json` e o corpo a seguir. Cabeçalhos como data e tamanho da resposta podem variar.
@@ -264,6 +250,42 @@ Depois que a API iniciar, você deve ver `HTTP/1.1 200 OK`, um `Content-Type` qu
 ```
 
 Siga o caminho da requisição em voz alta. O `curl` envia um `GET` para a porta publicada. O Docker encaminha a conexão para a porta do container. O Kestrel interpreta a mensagem HTTP. O roteamento combina o método e o caminho com o endpoint registrado. A função cria o resultado, e o ASP.NET Core envia o status, os cabeçalhos e o JSON. No banco ainda não há nada para consultar, e o exercício termina quando esse caminho responde da forma que combinamos.
+
+## Guarde o comando, conserve a liberdade de mudar a pergunta
+
+O `curl` da imagem do SDK faz a consulta. Sem `--network host`, o endereço `127.0.0.1` desse cliente aponta para o próprio container dele. Aqui compartilhamos a rede da máquina para alcançar a porta que o Compose publicou. O cliente terá acesso a serviços locais, por isso usamos uma imagem conhecida e reservamos essa opção para as consultas. O `-v` disponibiliza a pasta e `-w` entra nela. Isso fará diferença quando salvarmos respostas em arquivos.
+
+Crie `m` na raiz, ao lado de `compose.yaml`. No ramo `up` deixamos espaço para o preparo do banco que só existirá no capítulo 4.
+
+```bash
+#!/usr/bin/env bash
+# Balcão · m
+set -euo pipefail
+cd "$(dirname "$0")"
+cmd=${1:?Informe o comando}
+shift
+work=(--rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace)
+sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
+case "$cmd" in
+  up)
+    if [[ -f scripts/setup-local.sh ]]; then exec bash scripts/setup-local.sh "$@"; fi
+    exec docker compose up --build -d "$@" ;;
+  down) exec docker compose down "$@" ;;
+  curl) exec docker run "${work[@]}" --network host "$sdk" curl "$@" ;;
+  *) echo "Comando desconhecido: $cmd" >&2; exit 2 ;;
+esac
+```
+
+`shift` consome a palavra `curl`. O que resta em `"$@"` chega ao cliente argumento por argumento, inclusive uma URL entre aspas. `exec` devolve ao terminal o resultado do próprio comando. Dê permissão de execução uma vez, abra outro terminal na mesma pasta e faça uma pergunta que ainda não sabemos responder.
+
+```bash
+# Balcão · exercício
+chmod +x m
+./m curl -i http://127.0.0.1:5214/health/live
+./m curl -i http://127.0.0.1:5214/api/catalog
+```
+
+Se o primeiro endereço devolveu `200` e o segundo `404`, o programa está respondendo. Falta ensinar a ele o que fazer quando alguém pede o catálogo. Você pode repetir `./m up` para construir e iniciar a loja ou `./m down` para pará-la. O arquivo não depende das funções de um terminal anterior.
 
 | Sintoma | Onde começar a verificar |
 | --- | --- |
@@ -285,9 +307,9 @@ Quando precisar depurar outro backend, separe **conectividade**, **roteamento** 
 Antes de rodar cada comando, escreva o status que espera receber.
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5214/health/live
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5214/health/ready
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:5214/health/live
+./m curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5214/health/live
+./m curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5214/health/ready
+./m curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:5214/health/live
 ```
 
 Os resultados de referência são `200`, `404` e `405`. A segunda rota ainda será criada quando a API tiver dependências cuja prontidão precise verificar. A terceira usa um caminho que existe com um método que esse endpoint não aceita. Repita a última chamada com `curl -i -X POST http://127.0.0.1:5214/health/live`. O cabeçalho `Allow: GET` indica o método registrado. [Semântica de HTTP](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.6)
@@ -304,7 +326,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up --watch --build
 Em outro terminal, chame a rota para ver o valor inicial. No Zed, troque apenas o literal `"ok"` do handler por `"ativo"` e salve. Aguarde o log do watcher e repita o comando.
 
 ```bash
-curl -fsS http://127.0.0.1:5214/health/live
+./m curl -fsS http://127.0.0.1:5214/health/live
 ```
 
 O corpo passa a ser `{"status":"ativo"}`. Você observou o caminho do código-fonte até o comportamento da API. Uma alteração compatível pode ser aplicada por Hot Reload e mudanças estruturais podem exigir uma nova inicialização. A distinção importa quando uma alteração depende de executar o código de startup outra vez. Volte para `"ok"`, salve e confira a resposta original antes de encerrar o modo watch com Ctrl+C.
@@ -326,8 +348,8 @@ Execute um build da imagem publicada. Em seguida, consulte as duas rotas.
 ```bash
 docker compose -f compose.yaml -f compose.dev.yaml down
 docker compose up --build -d
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/about
-curl -fsS http://127.0.0.1:5214/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/about
+./m curl -fsS http://127.0.0.1:5214/health/live
 ```
 
 A primeira rota responde com `{"service":"eshop","checkpoint":"capitulo-01"}`. A segunda continua retornando `{"status":"ok"}`. O exercício mostra que cada contrato pode mudar seguindo sua própria responsabilidade. Um cliente de monitoramento pode continuar verificando a rota de saúde mesmo se a informação do laboratório passar a incluir a versão do projeto. Remova o endpoint do exercício e encerre o ambiente com `docker compose down`.
@@ -342,6 +364,6 @@ Em uma agenda, a primeira fatia pode listar horários disponíveis. A resposta j
 
 Ao final deste capítulo, você consegue explicar quem deve garantir a última unidade, partir de uma pasta vazia e observar a API responder. Consegue também distinguir uma falha de conexão de uma rota ausente e acompanhar o efeito de salvar uma linha de C#. Use esses mesmos critérios quando abrir um projeto novo. Eles fornecem uma base que você pode testar e estender em pequenos passos.
 
-O checkpoint termina com apenas `GET /health/live`. Na próxima etapa, vamos organizar o ambiente de trabalho e aprofundar o ciclo de build e execução que usaremos para implementar o catálogo.
+A aula termina com apenas `GET /health/live`. Na próxima etapa, vamos organizar o ambiente de trabalho e aprofundar o ciclo de build e execução que usaremos para implementar o catálogo.
 
 [Voltar ao sumário](Sum%C3%A1rio.md) · [Próximo capítulo: Do código ao container](02%20-%20Do%20codigo%20ao%20container.md)

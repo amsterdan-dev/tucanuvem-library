@@ -2,7 +2,9 @@
 
 19/12/2026 · Acervo `d292c19` · [projeto de referência](../../books/csharp/eshop-on-web/project/README.md) · [livro em português](../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) · [critérios de escrita](../didatica.md#fontes-escrita-e-revisão) · [padrão de estudo](../didatica.md).
 
-**Decisão.** O Balcão atende em parte ao padrão atual. A loja passou nas provas de negócio. O aluno que usa só um editor, Bash e Docker ainda encontra obstáculos para iniciar, repetir e retomar o estudo. A prioridade técnica está na primeira partida da referência e na geração do cliente pelo validador. A prioridade pedagógica está na passagem para os anexos a partir do capítulo 9.
+**Estado da revisão.** Esta auditoria preserva o diagnóstico da edição anterior. O [registro da correção local](#correção-local) separa as novas provas das observações históricas.
+
+**Decisão na auditoria.** O Balcão atende em parte ao padrão atual. A loja passou nas provas de negócio. O aluno que usa só um editor, Bash e Docker ainda encontra obstáculos para iniciar, repetir e retomar o estudo. A prioridade técnica está na primeira partida da referência e na geração do cliente pelo validador. A prioridade pedagógica está na passagem para os anexos a partir do capítulo 9.
 
 [Projeto](#1-projeto-de-referência) · [Livro](#2-livro-e-projeto-construído-pelo-estudante) · [Revisão por capítulo](#revisão-por-capítulo) · [Amostras](#três-amostras-de-revisão) · [Próximos passos](#decisão-e-ordem-de-trabalho)
 
@@ -178,3 +180,39 @@ O saldo final sozinho não revela qual compra venceu. Esse ensaio isola a espera
 2. **Validação.** Corrigir a montagem do capítulo 6 e criar uma prova que falhe quando o arquivo volta à raiz. Incluir as provas da vitrine, do contrato e dos fluxos dependentes da etapa correta. Não atualizar o manifesto automaticamente para fazer uma prova passar.
 3. **Livro.** Ensinar e construir os atalhos no percurso público, tornar possível a retomada e trabalhar as passagens do quadro. Repetir a montagem sem o clone privado. Usar como leitura-piloto a abertura e os capítulos 9, 14 e 19. Pedir ao participante que explique a promessa da loja, implemente a decisão e investigue a falha sem consultar o resultado antes da tentativa.
 4. **Fechamento.** Registrar os resultados e as limitações restantes. Tratar Encontros em uma revisão própria, começando pelo projeto. Nenhuma mudança de publicação decorre deste parecer.
+
+## Correção local
+
+19/12/2026 · Revisão no acervo após o commit editorial `8dfac42`. Escopo restrito ao Balcão. Os resultados abaixo foram obtidos em cópias descartáveis, sem publicar o livro nem consultar o R2.
+
+### Projeto de referência
+
+| Pergunta | Ensaio em Docker e evidência |
+| --- | --- |
+| O primeiro acesso deixa um arquivo inválido se o gerador falhar? | [Primeira partida](../../books/csharp/eshop-on-web/project/tests/primeira-partida.sh) recusou o Docker indisponível sem gravar nada, criou a senha com Bash e Docker, manteve os bytes na segunda partida e recusou um arquivo inválido sem substituí-lo. |
+| Consigo trabalhar sem SDK ou Node instalados? | A [receita](../../books/csharp/eshop-on-web/project/README.md) exercitou a CLI, argumentos com espaços, retorno de erro, migration descartável, exportação de OpenAPI e geração do cliente. A regeneração inicial coincidiu com os arquivos de referência. Uma troca de rota na cópia apareceu no contrato e no cliente. O oasdiff aceitou o contrato original e recusou a remoção de uma rota. |
+| Uma falha ao gravar o recibo pode deixar o pedido pago? | `./m test` passou nos 23 testes, incluindo a recusa da inserção na outbox, a leitura do pedido ainda pendente e o novo pagamento. `./m web` passou em seis cenários no Chromium. |
+| O que sobrevive à troca de processo? | Começamos com 12 produtos. A mudança de 20 para 17 unidades no primeiro item persistiu depois de encerrar e reabrir a pilha. Uma alteração em C# e outra na vitrine apareceram em execução com Compose Watch. A homologação local passou por dois ciclos de implantação e verificação com CA local e encerrou também o Mailpit. |
+| A carga devolveu o estoque? | Duas rodadas com cinco compradores e quatro iterações cada passaram em 137 verificações por rodada. O saldo inicial foi restaurado. P95 do checkout de 253,4 ms e 385,08 ms nos ambientes ensaiados. O segundo ambiente manteve as 17 unidades. Prometheus registrou 20 compras, Grafana encontrou o painel e Tempo devolveu rastros. Esses tempos caracterizam o laboratório. |
+
+### Percurso das aulas
+
+O [sumário](../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) abre com a escolha de Ana e Bruno. Os capítulos retomam essa promessa quando apresentam o código, as decisões e os ensaios. A primeira consulta, os comandos livres do SDK, o cliente TypeScript, a extração de anexos e a atualização da vitrine passam a ser ensinados na ordem de uso. Os [fontes dos desenhos](../../books/csharp/eshop-on-web/project/docs/diagramas/) acompanham o projeto. Os PNGs dos capítulos 7, 14 e 16 ficam no idioma da edição.
+
+1. A montagem anterior pôs `orval.config.ts` na raiz. Reintroduzir o erro numa cópia fez o reconstrutor parar no 6. Com o caminho correto, o cliente foi gerado pelo Orval 8.53.0. A chamada com número passou, a chamada com texto produziu `TS2322` no arquivo do exercício e a restauração voltou a passar.
+2. A montagem percorreu 25 etapas, com testes .NET em 21 delas, cinco migrations e 27 testes na última suíte. No 17, a prova temporária com relógio fixo deu 13 casos verdes. Substituir `<=` por `<` fez falhar só o caso dos 1.800 segundos. A restauração devolveu os 13 verdes. O exercício sai antes da mudança de contrato do 18.
+3. A revisão conferiu os 17 anexos incrementais e os arquivos de retomada em relação à montagem pública. As pastas dos capítulos 8, 14 e 20 começaram vazias e os três bancos foram criados separadamente. Os pacotes tinham 67, 111 e 144 arquivos, respectivamente. A conferência normaliza apenas o instante gerado no identificador das migrations. Nenhum pacote traz dados da máquina, `.env`, dependências instaladas ou credenciais de serviço.
+4. A retomada do 8 passou nos três cenários de catálogo com e sem JavaScript. Na passagem para o 9, o atalho `refresh` precisa ser escrito pelo estudante. Sem essa etapa o comando foi recusado. Com o ramo extraído do capítulo, o teste conferiu o carrinho inclusive após a escrita sem token. No 14, duas contas disputaram a última unidade e o segundo cenário desfez a primeira baixa. No 20, a compra chegou ao recibo e a comparação do 21 confirmou o contrato, aceitou uma extensão e rejeitou a remoção de rota.
+5. No 18, o banco mostrou `Cancelled|0|0` e `Paid|1|0` antes da introdução do processo de envio. No 19, o servidor de e-mail foi desligado depois da criação do pedido. Observamos `Paid|1|f|t` durante a falha e `Paid|1|t|t` após a recuperação. O processo da API permaneceu o mesmo. O ensaio não estabelece entrega única em caso de interrupção depois do aceite pelo servidor de e-mail.
+6. Na homologação do livro, uma conta de laboratório foi confirmada pelo Mailpit e a sessão permaneceu válida após o reinício da API. A conta de execução leu as cinco migrations, mas o PostgreSQL recusou a criação de tabela no esquema `public`. Uma segunda implantação no mesmo volume manteve o teste de HTTPS verde. Ao encerrar, o perfil `mail-capture` foi incluído para desligar o serviço de e-mail.
+7. A suíte do leitor `818e5e6` passou nos 29 testes em Node 26 com tipos, build e catálogo. A validação editorial conferiu 21 obras e nove skills. Bash verificou a sintaxe de 123 blocos do roteiro. Isso não equivale a executar toda ação manual do livro.
+
+### Repetição e limites
+
+Na repetição local, separamos a [montagem do backend](../../.github/casos/compilar.sh) da [prova do cliente](../../.github/casos/vitrine.sh) e comparamos os 20 contratos de API entre execuções, byte a byte. O cliente foi gerado e verificado em todas as etapas de 6 a 25. A compilação da interface começa no 7. As três [retomadas](../../.github/casos/retomadas.py) foram comparadas outra vez após a geração. A troca de porta nos ensaios preservou a origem do contrato no teste do capítulo 21.
+
+O primeiro ensaio da vitrine terminou com erro de leitura depois de uma edição no próprio script montado. A repetição usou cópia fixa e passou. O verificador agora separa os arquivos de execução das edições no checkout. A validação da referência e das aulas usou Docker em Linux. Não houve ensaio de instalação em cada sistema operacional, uso de provedores externos ou publicação.
+
+### Leitura-piloto pendente
+
+Apresente a abertura sem antecipar a resposta. Peça à pessoa que explique o que foi prometido a cada comprador. No 9, observe se ela consegue distinguir somar de substituir uma quantidade. No 14, peça que localize a espera e explique por que o saldo final não identifica o vencedor. No 19, peça a interpretação das quatro colunas antes de mostrar o diagnóstico. Registre onde a pessoa precisou de uma pista. A revisão técnica não mede a compreensão de um leitor real. O Encontros permanece para uma revisão independente.

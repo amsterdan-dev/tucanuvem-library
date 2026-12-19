@@ -26,16 +26,25 @@ Para explorar a CLI, monte a pasta para escrita com seu usuário. As mudanças p
 
 ```bash
 docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
-  -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet --version
+  -e HOME=/work/.local/tools -e DOTNET_CLI_HOME=/work/.local/tools mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet --version
 docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
-  -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home mcr.microsoft.com/dotnet/sdk:10.0.405 bash
+  -e HOME=/work/.local/tools -e DOTNET_CLI_HOME=/work/.local/tools mcr.microsoft.com/dotnet/sdk:10.0.405 bash
 ```
 
 O primeiro mostra a versão do SDK. O segundo mantém entrada e terminal ativos até `exit`. Os atalhos são `./m dotnet --version` e `./m shell`. Substitua `--version` pelos argumentos da CLI que queira aprender. `./m help` lista as opções. A rede das provas só existe durante `./m test`.
 
 ## Rodar a loja
 
-Para desenvolver, use Docker com Compose e OpenSSL. O Node.js e o SDK .NET ficam nos containers.
+Use um editor, Bash com os utilitários básicos do sistema e Docker com Compose v2 recente. O SDK, Node, npm, o cliente HTTP e o gerador de senhas rodam nos contêineres. No terminal da máquina, comece vendo como a preparação e a subida se separam.
+
+```bash
+bash scripts/setup-local.sh --prepare
+docker compose -f compose.yaml up --build -d
+```
+
+O [preparador](scripts/setup-local.sh) pede a [um contêiner sem rede](scripts/local-key.sh) 24 bytes aleatórios. Valida os 48 caracteres hexadecimais antes de criar o arquivo com acesso restrito. A opção `--prepare` confere o Compose sem iniciar serviços. Se a geração falhar, repita depois de corrigir o Docker. Se já existir um `.env` com senha vazia, guarde o arquivo e recupere a senha do volume original. Só numa instalação realmente nova, sem banco existente, renomeie o arquivo defeituoso, execute a preparação e restaure as demais opções. A senha de um volume inicializado não muda ao editar um arquivo.
+
+O comando `up` compila a loja, espera o banco e aplica as migrations. Para repetir os dois passos, use `./m up`. Para desenvolver, em vez da segunda linha, rode `docker compose -f compose.yaml -f compose.dev.yaml up --build --watch`. A forma curta é `./m up --watch`. O script abaixo continua disponível.
 
 ```bash
 ./scripts/setup-local.sh --watch
@@ -43,7 +52,9 @@ Para desenvolver, use Docker com Compose e OpenSSL. O Node.js e o SDK .NET ficam
 
 O Compose Watch sincroniza os arquivos salvos com os containers. O Vite atualiza a interface no navegador. O `dotnet watch` aplica alterações compatíveis à API em execução e reinicia o processo automaticamente quando a alteração exige recompilação. As novas respostas da API aparecem na próxima requisição, por exemplo ao navegar ou recarregar a página. Mantenha esse terminal aberto enquanto edita e use Ctrl+C para parar. Mudanças nos manifests e lockfiles de dependências reconstroem a imagem do serviço afetado. Para rodar o build e deixar a loja em segundo plano, use `./scripts/setup-local.sh`.
 
-Fora dos containers, os comandos de build e teste usam o .NET SDK 10.0.405 ou o SDK 10.0 mais recente, Node.js 24 LTS e npm.
+Para isolar duas cópias, escolha **antes de subir** um nome de projeto e portas livres em cada terminal. Por exemplo, `export COMPOSE_PROJECT_NAME=loja-ana ESHOP_WEB_PORT=5113 ESHOP_MAIL_PORT=8029`. As portas do painel também podem ser alteradas com `ESHOP_GRAFANA_PORT`, `ESHOP_TEMPO_PORT` e `ESHOP_PROMETHEUS_PORT`. Conserve o nome e o arquivo de senha ao retomar. Uma segunda cópia precisa de uma pasta própria.
+
+`docker compose stop` pausa os serviços. `docker compose start` os retoma. Para remover os contêineres mantendo os dados, use `docker compose -f compose.yaml -f compose.observability.yaml down` ou `./m down`. Suba de novo e confira um saldo que você modificou. Para começar do zero, prefira uma pasta e um nome novos. A opção `--volumes` em `down` apaga os dados daquele projeto. Reserve-a para laboratórios descartáveis. Se faltarem faixas de rede, encerre o seu ensaio anterior antes do próximo.
 
 O script cria um `.env` ignorado pelo Git se ainda não existir, com uma senha aleatória para PostgreSQL. O Compose aplica as migrações em um serviço de inicialização, sem depender do processo HTTP. Também carrega doze produtos em um banco de desenvolvimento vazio. Os dois endereços ficam disponíveis na interface local.
 
@@ -111,30 +122,33 @@ O checkout usa a porta `ICheckoutStore`. O adaptador EF Core em `Persistence` ab
 
 ## Contrato e testes
 
-Para atualizar o cliente depois de alterar endpoints ou DTOs, instale as dependências npm e gere o contrato novamente. Inclua o JSON e o TypeScript gerado na mesma alteração.
+Uma mudança em uma rota pode compilar em C# e ainda deixar a vitrine chamando o endereço antigo. Para acompanhar o caminho da API ao cliente, trabalhe na raiz da loja em Bash. Primeiro, obtenha a descrição da API em um contêiner do SDK. Depois, rode o gerador TypeScript com Node.
 
 ```bash
-npm ci
-dotnet build Shop.slnx -c Release
-./scripts/export-contract.sh
-npm run check
-npm run build
+docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
+  -e HOME=/work/.local/tools -e DOTNET_CLI_HOME=/work/.local/tools \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 bash scripts/read-openapi.sh
+docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
+  -e HOME=/work/.local/tools node:24-bookworm-slim npm ci --no-audit --no-fund
+docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
+  -e HOME=/work/.local/tools node:24-bookworm-slim npm run generate:client
 ```
 
-Para aplicar uma migration em um banco, forneça `ConnectionStrings__Shop` e execute a tarefa `migrate`. Para criar outra migration durante o desenvolvimento, use a ferramenta EF Core da solução.
+O [primeiro script](scripts/read-openapi.sh) restaura versões travadas, compila e abre a API em `Testing` apenas no contêiner. O endereço do banco é um valor de configuração para gerar o contrato. O download interno termina antes da cópia para `contracts/openapi.json`. O npm instala o lockfile e o Orval usa `apps/storefront/orval.config.ts` para gerar `apps/storefront/src/api/generated.ts`. Conserve os dois resultados na mesma alteração. Para repetir a sequência, use `./m client`. Substitua `npm run generate:client` na última linha por `npm run build` e depois `npm run check`. Os atalhos são `./m npm run build` e `./m npm run check`. O build gera a árvore de rotas antes da conferência de tipos. Experimente mudar o caminho de uma rota em uma cópia. Confira se o novo caminho aparece nos dois arquivos e o anterior desaparece. A prova de compatibilidade abaixo detecta o custo para clientes antigos.
+
+Para criar uma migration, o EF precisa construir o modelo. No terminal da máquina, execute o SDK com uma configuração de desenho, sem credenciais de acesso a dados reais.
 
 ```bash
-dotnet tool restore
-dotnet ef migrations add NomeDaMudanca --project src/Shop.Api --output-dir Persistence/Migrations
+docker run --rm -i --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work \
+  -e HOME=/work/.local/tools -e DOTNET_CLI_HOME=/work/.local/tools \
+  -e 'ConnectionStrings__Shop=Host=database;Database=eshop;GSS Encryption Mode=Disable' \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 bash -ec '
+    dotnet tool restore
+    dotnet ef migrations add NomeDaMudanca --project src/Shop.Api --output-dir Persistence/Migrations
+    dotnet ef migrations has-pending-model-changes --project src/Shop.Api'
 ```
 
-No executor nativo, os testes .NET iniciam um PostgreSQL 18.7 descartável via Testcontainers. O Playwright usa a loja renderizada pelo build, via Compose, e recebe os links de cadastro e de redefinição de senha no Mailpit.
-
-```bash
-dotnet test Shop.slnx -c Release
-npx playwright install chromium
-npm run test:e2e
-```
+Escolha o nome depois de alterar o modelo. Leia as operações geradas antes de subir a loja. A primeira linha instala a versão do manifesto, a segunda compara o modelo com a última fotografia e a terceira verifica se ainda há mudanças sem migration. Um modelo inalterado pode gerar uma migration vazia. Faça esse exercício em cópia descartável. Para executar uma linha de cada vez, troque `dotnet` por `./m dotnet`. O diretório ignorado `.local/tools` preserva os pacotes e as ferramentas entre contêineres sem misturá-los com o banco. O serviço `init` aplica as mudanças na próxima subida. Os testes de integração usam a bancada isolada descrita no início do guia.
 
 ## Contrato e carga
 
@@ -148,13 +162,10 @@ O oasdiff compara a revisão com o OpenAPI da branch de destino ao revisar um pu
 O k6 exercita catálogo, carrinho, reserva e cancelamento com cinco compradores. Ele exige 20 reservas concluídas, mede o p95 do checkout e confere se o saldo final voltou ao valor inicial. Os limites do roteiro são para esse laboratório. Faça a execução em outro projeto Compose para manter os pedidos de carga separados.
 
 ```bash
-export COMPOSE_PROJECT_NAME=eshop-load ESHOP_WEB_PORT=5113 ESHOP_MAIL_PORT=8029
-./scripts/setup-local.sh
-curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:5113/api/catalog > /dev/null
-docker compose -f compose.yaml -f compose.load.yaml run --rm --no-deps k6
-docker compose down
-unset COMPOSE_PROJECT_NAME ESHOP_WEB_PORT ESHOP_MAIL_PORT
+bash scripts/load.sh
 ```
+
+O [roteiro](scripts/load.sh) escolhe um nome único, espera a vitrine responder na rede interna e executa `docker compose -f compose.yaml -f compose.provas-web.yaml -f compose.load.yaml run --rm -T --no-deps k6` nesse ambiente. Ao terminar, remove somente a bancada de carga, incluindo os volumes. Para repetir use `./m load`. O comando `./m contract` repete o teste de incompatibilidade. Para testar falha de geração, primeira partida sem OpenSSL local, repetição e senha vazia, use `bash tests/primeira-partida.sh`.
 
 ## Grafana e confirmação de pagamento
 
@@ -173,11 +184,14 @@ Para observar a recuperação, confirme uma conta, monte um carrinho e pare o se
 ```bash
 ./scripts/staging.sh deploy
 ./scripts/staging.sh smoke
+./scripts/staging.sh down
 ```
+
+A primeira linha cria a homologação, a segunda a confere e a terceira encerra também o perfil do Mailpit, preservando dados. Interrompa antes de `down` para investigar. Atalhos equivalentes são `./m stage deploy`, `./m stage smoke` e `./m stage down`. Se outra instância estiver rodando, use outra pasta e, antes das três operações, escolha `export STAGING_PROJECT_NAME=loja-ana-ensaio STAGING_HTTPS_PORT=5543 STAGING_MAIL_PORT=8131`.
 
 O staging roda em [https://localhost:5443](https://localhost:5443). Ele tem volumes e banco próprios, roda com `ASPNETCORE_ENVIRONMENT=Staging` e usa as imagens compiladas da API e do frontend. O deploy aplica as migrações em uma tarefa separada, antes de subir a aplicação. A conta de runtime tem permissão para trabalhar com os dados e a conta de migração aplica as mudanças de schema. O catálogo começa vazio e o ambiente tem o simulador de pagamento desativado.
 
-O Caddy termina o TLS e é a entrada do staging. A API fica na rede privada e usa a origem HTTPS configurada para cookies e antiforgery. O certificado local usa a CA interna do Caddy. O smoke test copia essa CA para validar o HTTPS. Para abrir a loja no navegador, confie nessa CA no perfil usado para o teste.
+O Caddy termina o TLS e é a entrada do staging. A API fica na rede privada e usa a origem HTTPS configurada para cookies e antiforgery. O certificado local usa a CA interna do Caddy. O [teste](scripts/smoke.sh) usa apenas o certificado público dessa CA. O cliente em Docker compartilha a rede do gateway e conecta à porta interna 8443, preservando o nome a validar e a origem HTTP. Confira também a porta publicada no navegador, pois a prova interna não atravessa o mapeamento do host. Para abrir a loja no navegador, confie nessa CA no perfil usado para o teste.
 
 As senhas geradas ficam em `.local/staging/`, pasta ignorada pelo Git. O modo local usa o SMTP de teste em [localhost:8031](http://127.0.0.1:8031). Para usar SMTP autenticado, preencha `.local/staging/smtp-password` e configure `STAGING_SMTP_HOST`, `STAGING_SMTP_PORT`, `STAGING_SMTP_FROM`, `STAGING_SMTP_USER` e `STAGING_SMTP_TLS` no ambiente. Conserve os arquivos de senha e os volumes da instância entre deploys.
 
@@ -187,4 +201,4 @@ Leitura complementar: [política de suporte do .NET](https://dotnet.microsoft.co
 
 ## Livro
 
-Veja os [checkpoints do segundo livro](docs/checkpoints-do-livro.md) para seguir a construção em uma cópia separada do repositório.
+Veja os [marcos de estudo](docs/checkpoints-do-livro.md) para distinguir o que é construído nas aulas desta referência.

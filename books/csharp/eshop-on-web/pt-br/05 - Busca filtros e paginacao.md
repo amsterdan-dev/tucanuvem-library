@@ -12,7 +12,7 @@
 
 Ana procura uma camiseta da Roslyn. Ela digita `roslyn` e depois seleciona `Camiseta`. A aplicação precisa devolver os produtos que atendem às duas condições, dizer quantos produtos foram encontrados e informar quais categorias e marcas podem ser selecionadas. Se Bruno abrir a segunda página, ele precisa de uma regra de ordenação que defina quais itens já apareceram na primeira.
 
-Continue na pasta do capítulo 4, com a migration `Catalog` gerada e o volume do PostgreSQL preservado. Ainda estamos no terceiro checkpoint, `codex/eshop-cp03` (`7d00ca0`). Vamos implementar as consultas e o formato de resposta desse checkpoint. Para a leitura em etapas, mantemos o JSON de `/health/live` do capítulo anterior e reservamos o registro do OpenAPI para o capítulo 6. A consulta usa a mesma tabela e o mesmo seed, então o banco continua com a migration que você já aplicou.
+Continue na pasta do capítulo 4, com a migration `Catalog` gerada e o volume do PostgreSQL preservado. Vamos implementar as consultas e decidir o formato da resposta. Para a leitura em etapas, mantemos o JSON de `/health/live` do capítulo anterior e reservamos o registro do OpenAPI para o capítulo 6. A consulta usa a mesma tabela e o mesmo seed, então o banco continua com a migration que você já aplicou.
 
 | Entrada ou saída | Decisão de contrato |
 | --- | --- |
@@ -177,15 +177,15 @@ app.Run();
 
 O filtro executa o handler e transforma `ShopException` em `Problem Details`, uma resposta estruturada que inclui status e detalhe. As chamadas `ProducesProblem` descrevem os status das rotas para a documentação que faremos na próxima etapa. O domínio continua sem depender de tipos HTTP. [Erros em Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0)
 
-Um erro como `page=abc` acontece antes de o handler receber os parâmetros. No ambiente `Development` do checkpoint, o binding pode lançar uma exceção que o middleware genérico devolve como `500`. Configuramos `ThrowOnBadRequest = false` para que o binding retorne `400` diretamente nos dois ambientes. `UseStatusCodePages`, junto com `AddProblemDetails`, preenche o corpo de uma resposta de erro que ainda estiver vazia. Assim o cliente pode distinguir uma entrada inválida de uma falha interna. [RouteHandlerOptions.ThrowOnBadRequest](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.routing.routehandleroptions.throwonbadrequest?view=aspnetcore-10.0)
+Um erro como `page=abc` acontece antes de o handler receber os parâmetros. No ambiente `Development`, com `ThrowOnBadRequest` habilitado, a conversão pode lançar uma exceção que o middleware genérico devolve como `500`. Configuramos `ThrowOnBadRequest = false` para que o binding retorne `400` diretamente nos dois ambientes. `UseStatusCodePages`, junto com `AddProblemDetails`, preenche o corpo de uma resposta de erro que ainda estiver vazia. Assim o cliente pode distinguir uma entrada inválida de uma falha interna. [RouteHandlerOptions.ThrowOnBadRequest](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.routing.routehandleroptions.throwonbadrequest?view=aspnetcore-10.0)
 
-Suba o ambiente e aguarde `ready`. Use a função `shop_sdk` do capítulo 3 se rodar o teste de domínio em um novo terminal. Os arquivos da API mudaram, mas as dependências e a migration continuam as do capítulo 4.
+Suba o ambiente e aguarde `ready`. Os arquivos da API mudaram, mas as dependências e a migration continuam as do capítulo 4.
 
 ```bash
 bash scripts/setup-local.sh
-curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
-curl -fsS http://127.0.0.1:5214/api/catalog
-shop_sdk dotnet test Shop.slnx --no-restore
+./m curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/ready
+./m curl -fsS http://127.0.0.1:5214/api/catalog
+./m dotnet test Shop.slnx --no-restore
 ```
 
 Na base de demonstração, procure `count: 12`, `page: 1`, `pageSize: 12` e 12 objetos dentro de `items`. A resposta inclui `Camiseta` em `categories` e `Roslyn` em `brands`.
@@ -196,7 +196,7 @@ Faça uma chamada com os três filtros e capture o log da API. A variável guard
 
 ```bash
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-curl -fsS --get http://127.0.0.1:5214/api/catalog \
+./m curl -fsS --get http://127.0.0.1:5214/api/catalog \
   --data-urlencode 'q=roslyn' \
   --data-urlencode 'category=Camiseta' \
   --data-urlencode 'brand=Roslyn'
@@ -245,10 +245,10 @@ Uma busca `%termo%` funciona bem para o seed de 12 produtos. Para uma base muito
 ### 1. Compare o termo, os filtros e as opções disponíveis
 
 ```bash
-curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'q=RoSlYn'
-curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Cup<T>'
-curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'q=%'
-curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'q=_'
+./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'q=RoSlYn'
+./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Cup<T>'
+./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'q=%'
+./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'q=_'
 ```
 
 `RoSlYn` encontra `Roslyn Red Sheet` e `Roslyn Red T-Shirt`. Quando você adiciona `category=Camiseta` e `brand=Roslyn` como no teste dos logs, sobra só a camiseta. A busca por marca `Cup<T>` encontra os dois produtos dessa marca. Os sinais `%` e `_` produzem `count: 0` no seed, pois nenhum nome os contém. Mesmo assim, `categories` e `brands` trazem as opções conhecidas. Numa busca de biblioteca, esse mesmo raciocínio decide se autores e gêneros continuam visíveis após um resultado vazio.
@@ -269,12 +269,14 @@ WHERE NOT EXISTS (
 )
 ORDER BY n;
 SQL
-curl -fsS 'http://127.0.0.1:5214/api/catalog?page=1'
-curl -fsS 'http://127.0.0.1:5214/api/catalog?page=2'
-curl -fsS 'http://127.0.0.1:5214/api/catalog?page=3'
-curl -fsS 'http://127.0.0.1:5214/api/catalog?page=0'
-curl -fsS 'http://127.0.0.1:5214/api/catalog?page=10001'
+./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=1'
+./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=2'
+./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=3'
+./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=0'
+./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=10001'
 ```
+
+Antes de apagar as amostras, filtre pela marca `Margem Lab` com `./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Margem Lab' --data-urlencode 'page=2'`. Preveja o total e quantos itens aparecerão nessa página. Repita com `page=1`. Só as duas amostras passam pelo filtro, ambas na primeira página. A segunda existe como consulta e devolve uma lista vazia com total dois. Compare com pedir um produto inexistente no exercício seguinte. Volte agora às consultas sem filtro.
 
 O total é `14` em todas as chamadas. A primeira página mantém os 12 produtos do seed. A segunda tem só as duas amostras, em ordem de ID. A terceira tem `items: []`. A consulta com `0` resulta em `page: 1`, e a consulta com `10001` resulta em `page: 10000` com `items: []`. O tamanho dos resultados e o número da página são informações diferentes. Também é possível devolver uma página vazia sem concluir que o catálogo inteiro está vazio.
 
@@ -291,11 +293,11 @@ SQL
 ### 3. Teste a consulta por ID e os erros de entrada
 
 ```bash
-curl -fsS http://127.0.0.1:5214/api/catalog/2
-curl -i http://127.0.0.1:5214/api/catalog/999999
-curl -i 'http://127.0.0.1:5214/api/catalog?page=abc'
+./m curl -fsS http://127.0.0.1:5214/api/catalog/2
+./m curl -i http://127.0.0.1:5214/api/catalog/999999
+./m curl -i 'http://127.0.0.1:5214/api/catalog?page=abc'
 long_query=$(printf '%0121d' 0)
-curl -i --get http://127.0.0.1:5214/api/catalog --data-urlencode "q=$long_query"
+./m curl -i --get http://127.0.0.1:5214/api/catalog --data-urlencode "q=$long_query"
 ```
 
 No seed, o ID `2` é a caneca. O ID inexistente devolve `404` com o detalhe `Produto não encontrado.`. O valor `abc` devolve `400` porque o binding espera um inteiro. O termo de 121 caracteres também devolve `400`, neste caso com o detalhe `A busca aceita até 120 caracteres.`. Compare o status e o detalhe de cada resposta para descobrir qual fronteira rejeitou o pedido.
@@ -305,8 +307,8 @@ Ainda no banco de demonstração, oculte a caneca e confira as duas rotas. Em se
 ```bash
 docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 \
   -c 'UPDATE products SET "Active" = false WHERE "Id" = 2;'
-curl -i http://127.0.0.1:5214/api/catalog/2
-curl -fsS http://127.0.0.1:5214/api/catalog
+./m curl -i http://127.0.0.1:5214/api/catalog/2
+./m curl -fsS http://127.0.0.1:5214/api/catalog
 docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 \
   -c 'UPDATE products SET "Active" = true WHERE "Id" = 2;'
 ```
@@ -324,7 +326,7 @@ Uma solução é ordenar por `(StartAt, Id)`. Uma interface com salto direto pod
 Confirme que o catálogo voltou aos 12 produtos de demonstração e encerre o ambiente preservando o volume.
 
 ```bash
-curl -fsS http://127.0.0.1:5214/api/catalog
+./m curl -fsS http://127.0.0.1:5214/api/catalog
 docker compose down
 ```
 

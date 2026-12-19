@@ -23,9 +23,9 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Estudos de caso
 
-19/12/2026 · **Balcão avaliado localmente, com correções pendentes.** O [parecer do projeto e dos 25 capítulos](balcao.md) separa a referência privada da loja construída com as aulas. A referência passou em 22 testes .NET e 6 de navegador. A loja reconstruída passou em 27 testes .NET e 17 cenários selecionados no navegador. A geração da senha sem OpenSSL falhou na referência. O validador coloca a configuração do Orval na raiz. O capítulo 6 indica a pasta correta. A correção foi ensaiada apenas em cópia. Não houve alteração na loja, no livro, nos anexos ou no verificador do acervo.
+19/12/2026 · **Balcão revisado localmente.** O [registro das correções e das provas](balcao.md#correção-local) distingue o projeto da loja construída nas aulas. O sumário tem retomadas após os capítulos 8, 14 e 20. Para revisar as aulas, comece pelos arquivos públicos e preserve a sequência de cinco migrations do estudante. O projeto de referência conserva o histórico próprio.
 
-**Próxima ação.** Para corrigir o Balcão, começar pela [primeira partida em Docker e pela montagem da vitrine](balcao.md#decisão-e-ordem-de-trabalho). Depois revisar as aulas com as provas por capítulo. O próximo estudo de caso é [Encontros](../../books/csharp/mymeetings/project/README.md), primeiro o projeto e depois o livro. Só então ampliar a revisão. Conferir o histórico na [auditoria dos estudos de caso](../auditoria-estudos.md). O guia, a abertura de Reembolsos e o parecer continuam locais, sem publicação. Esteira aguarda autorização. Preservar os estudos de capas em `docs/capas/estudos/` fora dos envios.
+**Próxima ação.** Fazer a [leitura-piloto](balcao.md#leitura-piloto-pendente) da abertura e das aulas 9, 14 e 19. A revisão de Encontros será independente, primeiro o projeto e depois o texto.
 
 ## Entrega de Cofre
 

@@ -27,13 +27,13 @@ builder.Services.AddAuthorization(options => options.AddPolicy("ManageCatalog",
 
 ## Instale a etapa e promova uma conta do laboratório
 
-Extraia o anexo na raiz da loja do capítulo 11. O quinto checkpoint tem uma tarefa de bootstrap. A variante do livro promove uma conta já confirmada apenas no ambiente de desenvolvimento. Ela usa um comando local e não expõe uma rota pública de concessão de papéis. A configuração do catálogo e a estrutura de identidade do capítulo 10 já suportam esta etapa. [Arquivos do capítulo 12](arquivos/eshop-capitulo-12.tar.gz)
+Extraia o anexo na raiz da loja do capítulo 11. A tarefa de preparação promove uma conta já confirmada apenas no ambiente de desenvolvimento. Ela usa um comando local e não expõe uma rota pública de concessão de papéis. A configuração do catálogo e a estrutura de identidade do capítulo 10 já suportam esta etapa. [Arquivos do capítulo 12](arquivos/eshop-capitulo-12.tar.gz)
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-12.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
-shop_refresh
+./m listar "$archive"
+./m aplicar "$archive"
+./m refresh
 ```
 
 | Arquivo | Responsabilidade no fluxo |
@@ -93,8 +93,8 @@ Entre em **Conta** com o usuário promovido. Abra **Administração** e confirme
 Os testes do anexo criam uma conta descartável em dois passos. O primeiro registra e confirma pelo Mailpit. A tarefa local então atribui o papel. O segundo teste ativa MFA, compara o acesso com e sem o segundo fator, edita um produto, envia uma revisão anterior e espera `409`. Ele restaura o saldo inicial e também verifica que um código de recuperação é aceito uma vez e rejeitado na repetição. Execute todos os comandos no mesmo terminal para que as variáveis geradas continuem disponíveis.
 
 ```bash
-LAB_ADMIN_EMAIL="admin-$(openssl rand -hex 6)@example.test"
-LAB_ADMIN_PASSWORD=$(openssl rand -hex 20)
+LAB_ADMIN_EMAIL="admin-$(./m node -p "require('node:crypto').randomBytes(6).toString('hex')")@example.test"
+LAB_ADMIN_PASSWORD=$(./m node -p "require('node:crypto').randomBytes(20).toString('hex')")
 export LAB_ADMIN_EMAIL LAB_ADMIN_PASSWORD
 
 docker compose -f compose.yaml -f compose.browser.yaml run --rm --no-deps \
@@ -111,6 +111,18 @@ unset LAB_ADMIN_EMAIL LAB_ADMIN_PASSWORD
 ```
 
 ### 3. Separe autenticação, autorização e concorrência
+
+Compare a mesma edição de um produto fictício. Comece com a linha de controle e mude uma condição de cada vez. Use o mesmo caminho de escrita com o token de proteção válido. Para testar uma revisão antiga, abra duas abas e salve uma mudança pequena na primeira antes de enviar a segunda.
+
+| O que muda em relação ao controle | O que conferir |
+| --- | --- |
+| Administrador com segundo fator e versão atual | A alteração aparece ao recarregar |
+| A sessão terminou | A API precisa identificar quem pediu a alteração |
+| A conta não tem o papel administrativo | A identidade é conhecida, mas falta permissão |
+| O administrador entrou só com a senha | A sessão ainda não tem a prova do segundo fator |
+| A outra aba já gravou uma versão | A edição antiga é recusada e a primeira permanece |
+
+Para desfazer, leia a versão mais recente e restaure o valor original com a revisão que acabou de receber. Reenviar a revisão antiga só reproduziria o conflito.
 
 Imagine que alguém tentou editar uma sala. Em três tentativas, recebeu `401`, `403` e `409`. Identifique qual evidência falta em cada caso. O primeiro aponta para uma sessão ausente ou inválida. O segundo indica que a sessão existe, mas não cumpre a regra da operação. O terceiro indica que a pessoa passou pela autorização e precisa reconciliar a versão que tentou salvar com a versão atual.
 

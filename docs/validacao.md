@@ -29,7 +29,8 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Almoxarifado | Reconstrução com PostgreSQL, transações, disputas, migrations e snapshot. |
 | Expedição, Arquivo, Tarifa, Cotador, Oficina e Reembolsos | `scripts/validar.sh` no ambiente do próprio projeto, etapas e verificações específicas. Os testes vermelhos de TDD têm resultado previsto. |
 | Avisos, Vitrine e Ingressos | Banco ou broker do ensaio, cache quando aplicável, perfil de leitura do Ingressos, reconstrução e casos de falha. |
-| eShopOnWeb e MyMeetings | Montagem independente com trechos selecionados e anexos, compilação e testes de backend. Consulte a [auditoria](auditoria-estudos.md) para interpretar os limites. |
+| Balcão | [Montagem do aluno e retomadas](metodologia/balcao.md#correção-local), cliente gerado a partir da API de cada etapa, exercício de tipos, regra do prazo e comparação com os três pacotes. |
+| MyMeetings | Montagem independente com trechos selecionados e anexos, compilação e testes de backend. Consulte a [auditoria](auditoria-estudos.md) para interpretar os limites. |
 
 Nos dois estudos de caso, confira também a solução de referência. Entre em `books/csharp/eshop-on-web/project` ou `books/csharp/mymeetings/project`. O README apresenta os comandos completos de Docker e depois `./m test`, `./m web`, `./m dotnet --version` e `./m shell`. A CI preserva as provas de referência em executores hospedados, com ferramentas instaladas pelos jobs. Elas complementam a reconstrução do livro.
 
@@ -58,6 +59,10 @@ O [workflow](../.github/workflows/acervo.yml) chama o [seletor](../.github/selec
 4. Rode a receita inteira. Em cópia descartável, introduza um defeito na aula mantendo o projeto intacto. O processo deve terminar com erro e dizer qual etapa falhou. Desfaça o defeito e prove a recuperação. Um livro de C# com projeto entra na descoberta automaticamente. Para outra categoria com código, estenda a seleção, a receita e os testes de roteamento.
 
 ## Alterar um dos dois estudos de caso
+
+No Balcão, use `bash .github/validar-livro.sh eshop-on-web`. O verificador copia os scripts e o registro para a pasta temporária antes de montar os containers, para que uma edição durante a execução não altere o programa em andamento. O [reconstrutor](../.github/casos/reconstruir.py) lê os blocos de arquivos e monta `m` inserindo os ramos antes do caso desconhecido. Mantenha os comentários `# Balcão · comando` e `# Balcão · exercício` que distinguem os acréscimos dos blocos posicionais. Nenhum comando livre do Markdown é avaliado como script de terminal. O exercício de tipos é temporário no 6 e o do relógio no 17.
+
+A API exporta o contrato antes de passar à próxima versão. A [prova da vitrine](../.github/casos/vitrine.sh) usa o lockfile npm do primeiro pacote de retomada, gera cada cliente e confere a compilação. A [comparação dos pacotes](../.github/casos/retomadas.py) verifica também os caminhos e o conteúdo das migrations. Se uma aula mudar, reconstrua as retomadas alcançadas por ela a partir do conteúdo do livro e dos arquivos gerados na etapa. Não empacote o projeto de referência. Faça os ensaios de retomada do sumário em pastas e volumes separados antes de aceitar novos hashes.
 
 Os registros JSON em [casos](../.github/casos/) guardam SHA-256 dos blocos de cada capítulo e dos pacotes. Uma mudança de prosa já aciona a prova. Uma mudança em bloco ou pacote também exige revisão do registro. O [reconstrutor](../.github/casos/reconstruir.py) usa índices explícitos para os arquivos iniciais e lê os anexos como dados. Não interpreta comandos Bash extraídos do texto. Cada etapa aplica apenas o delta, preservando arquivos gerados, inclusive migrations. A [compilação](../.github/casos/compilar.sh) usa comandos revisados em contêiner separado.
 

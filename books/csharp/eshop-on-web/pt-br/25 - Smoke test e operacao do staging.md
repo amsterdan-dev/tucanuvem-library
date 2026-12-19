@@ -15,8 +15,8 @@ O [anexo do capítulo 25](arquivos/eshop-capitulo-25.tar.gz) acrescenta `scripts
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-25.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 O script espera a prontidão com limite de tempo, copia a CA pública do Caddy para um diretório temporário e faz suas requisições com validação TLS. Uma das consultas usa o runtime do Node que já está dentro do container do storefront para interpretar JSON. A verificação básica usa portas locais do staging e deixa as contas intactas. O modo `--account` é reservado ao staging com captura de e-mail e cria uma conta identificada como sintética.
@@ -51,6 +51,8 @@ Leia quais condições foram verificadas. Para investigar uma falha de prontidã
 
 ### 2. Cadastre, autentique e reinicie a API
 
+Faça a previsão antes de rodar. Qual resposta provaria que a sessão aberta antes do reinício sobreviveu à troca do processo? Repita a leitura da conta com o mesmo cliente, sem outro login. Registre apenas se a identidade coincidiu, se o catálogo voltou e se o banco ainda reconhece o cadastro. Nunca cole o cookie, a senha ou o link de confirmação nas anotações. Uma página inicial que voltou a abrir só resolve a parte do catálogo.
+
 Com o Mailpit do staging em execução, use o modo de conta para receber uma mensagem de confirmação sem enviar e-mail externo. A opção de reinício abaixo interrompe a API local e só deve ser usada nesse laboratório.
 
 ```bash
@@ -70,10 +72,14 @@ O segundo deploy reaplica o comando de migration sobre a mesma base. O EF Core l
 
 ## Confira e guarde
 
-Ao terminar, você tem uma loja que evoluiu de uma resposta HTTP para uma aplicação com catálogo, contas, pedidos, outbox, testes e um ambiente de deploy local. Em outro backend, reaproveite as perguntas de cada etapa. Qual regra precisa sobreviver à concorrência? Qual contrato alguém consome? Que falha precisa de recuperação? Que sinais permitem saber se a versão que acabou de subir está atendendo?
+Volte à última caneca. Ana e Bruno puderam escolher o mesmo produto. Uma só pessoa conseguiu reservá-lo. Você viu a outra continuar com o carrinho, a reserva voltar ao estoque no cancelamento e a compra paga sobreviver à indisponibilidade do correio. Qual teste falharia se a loja aceitasse dois pedidos? Qual perceberia uma devolução em dobro? E qual detectaria um pagamento gravado sem a intenção de enviar o recibo?
+
+Guarde com sua solução as evidências dos capítulos 14, 16 e 20. Os ensaios de hoje acrescentam outra evidência, a de que esta instalação preserva a sessão ao reiniciar a API. O pagamento continua simulado, o e-mail ficou no laboratório e a autoridade do certificado é local. Ligar uma adquirente e entregar mensagens a endereços reais exigiria novos testes.
+
+Ao encerrar, inclua o perfil `mail-capture`. O Mailpit foi iniciado explicitamente e pode ficar de fora do encerramento sem o perfil. O comando abaixo conserva o banco, as chaves de sessão e os certificados. Com a mesma configuração, consulte `docker compose -f compose.staging.yaml --profile mail-capture ps` e confira que nenhum serviço ficou em execução.
 
 ```bash
-docker compose -f compose.staging.yaml down
+docker compose -f compose.staging.yaml --profile mail-capture down
 ```
 
 [Voltar ao capítulo 24](24%20-%20Staging%20com%20Docker%20e%20HTTPS.md) · [Sumário](Sum%C3%A1rio.md)

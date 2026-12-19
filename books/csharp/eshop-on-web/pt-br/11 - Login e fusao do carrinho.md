@@ -19,9 +19,9 @@ Continue na loja do capítulo 10 e baixe o próximo anexo. A estrutura de armaze
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-11.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
-shop_refresh
+./m listar "$archive"
+./m aplicar "$archive"
+./m refresh
 ```
 
 No `Program.cs`, `AddSignInManager` liga o fluxo de verificação de senha ao Identity. `AddAuthentication` configura o esquema de aplicação. Na pipeline, `UseAuthentication` identifica a pessoa antes de `UseAuthorization` decidir se ela pode entrar numa rota. `AddIdentityCookies` registra os esquemas que o `SignInManager` usa.
@@ -64,6 +64,8 @@ Compare com uma agenda que permite salvar rascunhos sem conta. Seria possível c
 ## Exercícios
 
 ### 1. Conte o que foi fundido
+
+Imagine duas canecas na conta e duas na visita anônima. Escreva o total depois do primeiro login e depois de sair e entrar novamente. Que informação teria de sobreviver indevidamente para aparecerem seis canecas? Em `Shopping.MergeGuest`, acompanhe `db.Carts.Remove(guest)` até a confirmação da transação. Somar as linhas e consumir a origem precisam ter o mesmo destino. Caso contrário, repetir a entrada poderia somar a mesma visita duas vezes.
 
 1. Entre com a conta confirmada do capítulo 10. Adicione a caneca e deixe a quantidade em `2`.
 2. Saia e, como visitante, adicione a mesma caneca duas vezes.

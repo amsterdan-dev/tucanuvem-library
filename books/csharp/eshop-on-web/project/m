@@ -18,14 +18,35 @@ case "$cmd" in
     web)
         (( $# == 0 )) || exit 2
         exec bash scripts/test-web.sh ;;
-    dotnet|shell)
-        cli=(dotnet "$@")
-        if [[ $cmd == shell ]]; then cli=(bash "$@"); fi
-        terminal=()
-        if [[ -t 0 && -t 1 ]]; then terminal=(-it); else terminal=(-i); fi
+    up|stage|client|contract|load)
+        case "$cmd" in
+            up) exec bash scripts/setup-local.sh "$@" ;;
+            stage) exec bash scripts/staging.sh "$@" ;;
+        esac
+        (( $# == 0 )) || exit 2
+        case "$cmd" in
+            client) exec bash scripts/export-contract.sh ;;
+            contract) exec bash tests/contract/check-breaking-change.sh ;;
+            load) exec bash scripts/load.sh ;;
+        esac ;;
+    down)
+        exec docker compose -f compose.yaml -f compose.observability.yaml down "$@" ;;
+    dotnet|shell|npm|node)
+        image=mcr.microsoft.com/dotnet/sdk:10.0.405
+        case "$cmd" in
+            npm|node) image=node:24-bookworm-slim ;;
+            shell) cmd=bash ;;
+        esac
+        terminal=(-i)
+        if [[ -t 0 && -t 1 ]]; then terminal=(-it); fi
         exec docker run --rm "${terminal[@]}" --user "$(id -u):$(id -g)" \
-            -v "$PWD:/work" -w /work -e HOME=/tmp/home -e DOTNET_CLI_HOME=/tmp/home \
-            mcr.microsoft.com/dotnet/sdk:10.0.405 "${cli[@]}" ;;
-    help|-h|--help) echo 'Uso: ./m test | ./m web | ./m dotnet [argumentos] | ./m shell' ;;
+            -v "$PWD:/work" -w /work -e HOME=/work/.local/tools -e DOTNET_CLI_HOME=/work/.local/tools \
+            -e DOTNET_GENERATE_ASPNET_CERTIFICATE=false -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+            -e 'ConnectionStrings__Shop=Host=database;Database=eshop;GSS Encryption Mode=Disable' \
+            "$image" "$cmd" "$@" ;;
+    help|-h|--help)
+        printf '%s\n' './m up [--prepare] [--watch] [--observe] | down' \
+            './m dotnet ... | shell [argumentos] | npm ... | node ...' \
+            './m client | contract | test | web | load' './m stage deploy|smoke|down' ;;
     *) echo 'Consulte ./m help' >&2; exit 2 ;;
 esac

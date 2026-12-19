@@ -111,6 +111,25 @@ public sealed class StoreFixture : IAsyncLifetime
     public Task RunExpiry(CancellationToken ct) =>
         app.Services.GetServices<IHostedService>().OfType<ReservationExpiry>().Single().ReleaseExpired(ct);
 
+    internal async Task SetOutboxConstraint(bool block, CancellationToken ct)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShopDb>();
+        if (block)
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE order_notices ADD CONSTRAINT lab_block_notice CHECK (false) NOT VALID", ct);
+        else
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE order_notices DROP CONSTRAINT lab_block_notice", ct);
+    }
+
+    internal async Task<int> NoticeCount(Guid order, CancellationToken ct)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ShopDb>().OrderNotices
+            .CountAsync(x => x.OrderId == order, ct);
+    }
+
     internal async Task<OrderNotice> Notice(Guid order, CancellationToken ct)
     {
         await using var scope = app.Services.CreateAsyncScope();

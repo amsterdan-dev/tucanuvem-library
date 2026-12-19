@@ -13,7 +13,7 @@ Ana paga a caneca. Ela precisa conseguir abrir o pedido e ver **Pago** mesmo que
 
 Chamamos de **transactional outbox** a tabela que guarda a intenção de comunicar um fato, escrita na mesma transação do fato. Aqui é uma notificação de pagamento. O commit registra `Paid` e uma linha em `order_notices`. No capítulo seguinte, um worker em segundo plano na API vai ler essa linha e conversar com o SMTP. Assim definimos duas garantias distintas. O banco confirma juntos o estado do pedido e o trabalho pendente. O envio ao serviço externo tem seu próprio ciclo de tentativas. [Transações no EF Core](https://learn.microsoft.com/en-us/ef/core/saving/transactions)
 
-Continue no laboratório do capítulo 17. Os capítulos 18 a 25 usam o sétimo checkpoint, `codex/eshop-cp07` (`ca87dc1`). Vamos separar a gravação da outbox da execução do worker para observar a fila pendente antes do primeiro envio. A telemetria e o ambiente de staging ficam para os próximos capítulos.
+Continue no laboratório do capítulo 17. Vamos separar a gravação da outbox da execução do worker para observar a fila pendente antes do primeiro envio. A telemetria e o ambiente de staging ficam para os próximos capítulos.
 
 ## Acrescente a mensagem ao commit do pagamento
 
@@ -21,8 +21,8 @@ Baixe o anexo e extraia na raiz da loja. Ajuste `archive` se o navegador usar ou
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-18.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
+./m listar "$archive"
+./m aplicar "$archive"
 ```
 
 `OrderLifecycle.Pay` decide se o pedido pode mudar para `Paid` e se deve enfileirar o recibo. A porta `IOrderTransaction` ganha `QueueReceipt`. No adaptador `OrderStore`, essa operação busca o e-mail do comprador e adiciona `OrderNotice` no mesmo `ShopDb` que acompanha o pedido. A próxima chamada a `Commit` salva o estado e a mensagem na transação que já mantém o lock.
@@ -50,16 +50,18 @@ Em `ShopDb`, o índice parcial em `(AvailableAt, OrderId)` inclui as linhas com 
 
 ### 1. Estenda o banco sem reescrever os pedidos
 
-Use `shop_sdk` do capítulo 3 e `shop_refresh` do capítulo 9. Gere a migration uma vez, preservando os arquivos e o volume dos capítulos anteriores.
+Gere a migration uma vez, preservando os arquivos e o volume dos capítulos anteriores.
 
 ```bash
-shop_sdk dotnet restore Shop.slnx --locked-mode
-shop_sdk sh -ec 'dotnet tool restore
+./m dotnet restore Shop.slnx --locked-mode
+./m shell -ec 'dotnet tool restore
   dotnet ef migrations add OrderConfirmationOutbox --project src/Shop.Api --output-dir Persistence/Migrations'
-shop_refresh
+./m refresh
 ```
 
 Leia a operação `CreateTable` no `Up`. Procure a chave primária e estrangeira de `OrderId` e o filtro do índice. A migration cria a tabela para as próximas confirmações. Compras já pagas em capítulos anteriores continuam com os valores gravados. Carregar recibos históricos exigiria uma operação explícita com outra política de envio.
+
+**Faça uma previsão.** Se a mudança para `Paid` funcionar, mas o banco recusar a gravação do aviso, o que uma nova consulta deve mostrar? No capítulo 20, `IfTheOutboxInsertFailsThePaymentDoesNotCommit` força essa recusa. Procure o pedido ainda pendente e a ausência do aviso antes de tentar pagar novamente.
 
 ### 2. Pague duas vezes e cancele outro pedido
 
@@ -72,6 +74,8 @@ O Chromium cria uma conta no Mailpit, confirma o e-mail e envia dois pagamentos 
 ### 3. Localize a transação de outro processo
 
 Desenhe a confirmação de inscrição em um curso que envia e-mail. Quais informações a equipe precisa gravar juntas? O que aconteceria se a mensagem fosse enviada antes do commit? Escreva uma chave que signifique «uma confirmação desta inscrição». Assim fica claro o que pode ser repetido e o que deve ser contado uma única vez.
+
+Nesta etapa, um recibo pendente e nenhum envio são o resultado esperado. Ainda não existe uma tarefa retirando mensagens da fila. Repetir essa contagem com a versão do capítulo 19 criaria uma disputa entre a consulta e o envio. Deixe a linha pendente e acompanhe o que a próxima versão da loja fará com ela.
 
 ## Confira e guarde
 

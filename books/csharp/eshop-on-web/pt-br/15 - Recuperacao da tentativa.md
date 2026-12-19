@@ -10,6 +10,8 @@
 
 ## Separe a resposta do resultado gravado
 
+Ana clicou para confirmar a compra e viu um erro de conexão. Em outra aba, Bruno mudou a quantidade e recebeu um novo resumo antes da confirmação. Em qual caso você consultaria o resultado de uma tentativa que já existe? Em qual pediria outro clique? Antes de continuar, anote o que espera encontrar em **pedidos**, **quantidades das linhas** e **saldo** logo após o primeiro clique. Contar pedidos ao fim do exercício pode esconder uma compra criada cedo demais.
+
 Ana envia o endereço para reservar a caneca. O PostgreSQL confirma a transação e a conexão cai antes de o navegador receber a resposta. Do ponto de vista de Ana, o botão falhou. Do ponto de vista da loja, já existe um pedido e o estoque já foi reduzido. Um novo envio com outra chave faria outra tentativa, caso um carrinho estivesse disponível novamente. Se o cliente ainda conhece a chave anterior, ele pode perguntar por aquele resultado ou, quando for adequado, repetir o mesmo comando.
 
 A chave representa **uma tentativa de checkout**. O comprador vem da sessão. Usamos `(BuyerId, RequestId)` para procurar o pedido e manter a unicidade no banco. Se uma tentativa com a mesma chave e os mesmos dados normalizados já tiver sido aceita, o caso de uso devolve o pedido anterior antes de procurar o carrinho. Essa ordem é essencial porque o checkout aceito já consumiu o carrinho. Se a chave existir com outro endereço ou outro resumo, o `409` pede uma decisão explícita em vez de tratar a mudança como a mesma operação.
@@ -20,9 +22,9 @@ Extraia o anexo na raiz da loja do capítulo 14. Ele acrescenta a leitura da ten
 
 ```bash
 archive="$HOME/Downloads/eshop-capitulo-15.tar.gz"
-tar -tzf "$archive"
-tar -xmzf "$archive"
-shop_refresh
+./m listar "$archive"
+./m aplicar "$archive"
+./m refresh
 ```
 
 | Onde olhar | Decisão |

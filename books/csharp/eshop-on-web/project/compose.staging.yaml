@@ -1,6 +1,6 @@
 name: eshop-staging
 x-api: &api
-  image: ${STAGING_API_IMAGE:-eshop-staging-api:local}
+  image: ${STAGING_API_IMAGE:-${COMPOSE_PROJECT_NAME}-api:local}
   build:
     context: .
     dockerfile: Dockerfile.api
@@ -55,7 +55,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
   storefront:
-    image: ${STAGING_STOREFRONT_IMAGE:-eshop-staging-storefront:local}
+    image: ${STAGING_STOREFRONT_IMAGE:-${COMPOSE_PROJECT_NAME}-storefront:local}
     build:
       context: .
       dockerfile: Dockerfile.storefront

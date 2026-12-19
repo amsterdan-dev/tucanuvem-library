@@ -12,7 +12,7 @@
 
 No capítulo 1, a loja respondeu `GET /health/live`. Imagine que esse código funciona na sua máquina e falha no primeiro dia de uma colega. O arquivo C# pode ser idêntico, enquanto o SDK, os pacotes, as configurações e as portas disponíveis são diferentes. Antes de incluir uma regra de catálogo, vamos fazer o ambiente dizer o que espera e onde algo quebrou.
 
-Continue na mesma pasta em que você construiu o primeiro capítulo. `src/Shop.Api/Program.cs` deve responder `{"status":"ok"}`, com os endpoints dos exercícios removidos. Se estiver comparando com o Git, os dois capítulos correspondem ao checkpoint `codex/eshop-cp01`, commit `c16e6e5`. Os exercícios deste capítulo são temporários. Ao final, teremos a mesma API e saberemos como reproduzir o caminho até ela.
+Continue na mesma pasta em que você construiu o primeiro capítulo. `src/Shop.Api/Program.cs` deve responder `{"status":"ok"}`, com os endpoints dos exercícios removidos. Os exercícios deste capítulo são temporários. Ao final, teremos a mesma API e saberemos como reproduzir o caminho até ela.
 
 O editor salva os arquivos, o terminal chama o Docker e o Compose coordena o build e a execução. O SDK .NET fica na imagem usada para compilar. O usuário precisa ter acesso ao Docker Engine, ao Compose e a um cliente HTTP como `curl`. A API só precisa de C# e ASP.NET Core nesta etapa. Assim, a preparação continua a mesma mesmo que cada pessoa use um editor diferente.
 
@@ -35,7 +35,7 @@ Essa separação vale em outras stacks. Pergunte o que precisa estar disponível
 
 O Docker também tem um build. Nele, cada `RUN` executa uma instrução durante a construção da imagem. Um `docker compose build api` que passa só indica que a imagem foi construída. `docker compose up` inicia o processo a partir de uma imagem, e a requisição confirma que ele consegue atender ao contrato. Essa diferença ajuda a localizar a falha antes de começar a editar código ou configuração.
 
-O Dockerfile atual copia `src/` antes do restore. Portanto, uma mudança em `Program.cs` pode invalidar a camada do `COPY` e levar o Docker a rodar o restore outra vez quando a imagem for construída. O custo é pequeno neste checkpoint. Quando houver muitos projetos e pacotes, poderemos copiar primeiro os `.csproj`, lockfiles e manifests necessários para restaurar, e só depois os fontes. Essa mudança precisa preservar a estrutura relativa dos projetos. Medir o custo do build indica quando a reorganização vale a pena. [Invalidação do cache de build](https://docs.docker.com/build/cache/invalidation/)
+O Dockerfile atual copia `src/` antes do restore. Portanto, uma mudança em `Program.cs` pode invalidar a camada do `COPY` e levar o Docker a rodar o restore outra vez quando a imagem for construída. O custo é pequeno nesta etapa. Quando houver muitos projetos e pacotes, poderemos copiar primeiro os `.csproj`, lockfiles e manifests necessários para restaurar, e só depois os fontes. Essa mudança precisa preservar a estrutura relativa dos projetos. Medir o custo do build indica quando a reorganização vale a pena. [Invalidação do cache de build](https://docs.docker.com/build/cache/invalidation/)
 
 ## Leia o que o Compose vai executar
 
@@ -92,11 +92,13 @@ A saída inclui `Microsoft.AspNetCore.App 10.0.16` e os arquivos publicados em `
 
 ### 2. Compare uma edição sincronizada com uma nova publicação
 
+Antes de salvar, desenhe duas colunas, uma para a porta `5214` e outra para `5215`. Qual delas vai exibir a nova mensagem primeiro? Faça as consultas em outro terminal na pasta da loja. O `./m curl` usa o endereço que você passar. Se o texto mudar nas duas portas, confira se os dois endereços realmente apontam para processos distintos.
+
 Os exemplos usam `5214` para a publicação e `5215` para o desenvolvimento. Se uma estiver ocupada, escolha outra porta local e use-a em todo o exercício. Suba a versão publicada no primeiro terminal.
 
 ```bash
 docker compose up --build -d
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/live
 ```
 
 Em outro terminal, suba o ambiente de desenvolvimento e deixe-o exibindo os logs. `-p` dá um nome diferente ao projeto Compose, permitindo manter os dois ambientes ao mesmo tempo.
@@ -110,14 +112,14 @@ Com os dois ambientes respondendo, abra um terceiro terminal e registre o ID do 
 
 ```bash
 dev_container=$(docker compose -p eshop-livro-dev -f compose.yaml -f compose.dev.yaml ps -q api)
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5215/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5215/health/live
 ```
 
 Em `Program.cs`, mude `status = "ok"` para `status = "em-edicao"` e salve. Aguarde o log do watcher. Volte ao terceiro terminal e compare.
 
 ```bash
-curl -fsS http://127.0.0.1:5215/health/live
-curl -fsS http://127.0.0.1:5214/health/live
+./m curl -fsS http://127.0.0.1:5215/health/live
+./m curl -fsS http://127.0.0.1:5214/health/live
 test "$dev_container" = "$(docker compose -p eshop-livro-dev -f compose.yaml -f compose.dev.yaml ps -q api)"
 ```
 
@@ -136,16 +138,16 @@ Agora troque o conteúdo temporário de `src/Shop.Api/Shop.Api.csproj` pelo XML 
 Espere o rebuild e a volta do serviço na porta `5215`. Compare os IDs e as respostas outra vez.
 
 ```bash
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5215/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5215/health/live
 test "$dev_container" != "$(docker compose -p eshop-livro-dev -f compose.yaml -f compose.dev.yaml ps -q api)"
-curl -fsS http://127.0.0.1:5214/health/live
+./m curl -fsS http://127.0.0.1:5214/health/live
 ```
 
 O ID do desenvolvimento mudou, enquanto o serviço na porta `5214` continua com `{"status":"ok"}`. Para tornar a edição visível na porta publicada, construa a imagem final e suba o serviço de novo.
 
 ```bash
 docker compose up --build -d
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/live
+./m curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:5214/health/live
 ```
 
 Agora a publicação responde `{"status":"em-edicao"}`. Volte `Program.cs` para `"ok"` e `Shop.Api.csproj` para `<Project Sdk="Microsoft.NET.Sdk.Web" />`. Encerre o watch com Ctrl+C no terminal onde o iniciou e limpe os dois ambientes.
@@ -157,7 +159,7 @@ docker compose down
 
 ### 3. Veja o que acontece quando o projeto e o lockfile divergem
 
-Imagine que alguém incluiu uma dependência no projeto e esqueceu de atualizar o lockfile. Vamos simular essa mudança em um container temporário. O `.csproj` passa a declarar `Humanizer.Core`, enquanto o lockfile continua registrando um grafo vazio. Usamos `VersionOverride` para indicar uma versão excepcional só neste projeto, pois o checkpoint habilita o gerenciamento central de versões. Quando a loja adotar uma dependência de verdade, a versão irá no `Directory.Packages.props`. [Gerenciamento central de pacotes NuGet](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
+Imagine que alguém incluiu uma dependência no projeto e esqueceu de atualizar o lockfile. Vamos simular essa mudança em um container temporário. O `.csproj` passa a declarar `Humanizer.Core`, enquanto o lockfile continua registrando um grafo vazio. Usamos `VersionOverride` para indicar uma versão excepcional só neste projeto, pois o projeto usa o gerenciamento central de versões. Quando a loja adotar uma dependência de verdade, a versão irá no `Directory.Packages.props`. [Gerenciamento central de pacotes NuGet](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
 
 ```bash
 docker compose -p eshop-livro-sdk -f compose.yaml -f compose.dev.yaml \
@@ -193,6 +195,6 @@ Uma resposta possível é registrar o digest da imagem criada pela CI, comparar 
 
 ## Confira e guarde
 
-Suba novamente o checkpoint com `docker compose up --build -d`. Confira que `GET /health/live` volta a responder `{"status":"ok"}` e encerre com `docker compose down`. Ao final, você deve conseguir apontar os arquivos que ligam o restore ao build, os artefatos que ligam a publicação à execução e a regra que o Compose aplica quando você altera um arquivo de projeto. No próximo capítulo usaremos esse ciclo para crescer a loja com um catálogo em memória e testes para suas primeiras regras.
+Suba novamente a loja com `docker compose up --build -d`. Confira que `GET /health/live` volta a responder `{"status":"ok"}` e encerre com `docker compose down`. Ao final, você deve conseguir apontar os arquivos que ligam o restore ao build, os artefatos que ligam a publicação à execução e a regra que o Compose aplica quando você altera um arquivo de projeto. No próximo capítulo usaremos esse ciclo para crescer a loja com um catálogo em memória e testes para suas primeiras regras.
 
 [Voltar ao capítulo 1](01%20-%20Do%20Circula%20a%20primeira%20resposta.md) · [Sumário](Sum%C3%A1rio.md) · [Próximo capítulo · Catálogo em memória](03%20-%20Catalogo%20em%20memoria.md)

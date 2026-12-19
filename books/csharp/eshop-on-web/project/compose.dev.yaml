@@ -1,6 +1,6 @@
 services:
   api:
-    image: eshop-modern-api:dev
+    image: ${COMPOSE_PROJECT_NAME}-api:dev
     build:
       target: development
     environment:
@@ -22,7 +22,7 @@ services:
         - { action: rebuild, path: ./global.json }
         - { action: rebuild, path: ./Dockerfile.api }
   storefront:
-    image: eshop-modern-storefront:dev
+    image: ${COMPOSE_PROJECT_NAME}-storefront:dev
     build:
       target: development
     develop:
