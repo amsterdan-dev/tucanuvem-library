@@ -1,0 +1,7 @@
+sequenceDiagram
+    participant C as Loja
+    participant A as Conector
+    C->>A: GET /v1/relatorios/7
+    A-->>C: 200 com 790 centavos
+    C->>A: GET /v1/relatorios/8
+    A-->>C: 404 com problema

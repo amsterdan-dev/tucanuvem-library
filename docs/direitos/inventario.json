@@ -130,6 +130,49 @@
       }
     }
   },
+  "books/csharp/conector/pt-br": {
+    "projeto": "Conector",
+    "paginas": 17,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "docs.github.com",
+      "github.com",
+      "learn.microsoft.com",
+      "openapi-generator.tech",
+      "spec.openapis.org",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/aviso.png": {
+        "origem": "project/diagramas/aviso.mmd",
+        "sha256": "62522daea4a221b4bc493acba78361275aa8bc734c0530ebee4710383a263355"
+      },
+      "imagens/caixa.png": {
+        "origem": "project/diagramas/caixa.mmd",
+        "sha256": "dbe1f4db1563eaee72568abeea5a1fc45197158e13f92ddeb53ebf7d2cdda243"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Camaleão",
+        "sha256": "361dade7181ea1f47adcb1d6f331bf9428ee3e821a66ebf12c474c5eff75c839"
+      },
+      "imagens/contratos.png": {
+        "origem": "project/diagramas/contratos.mmd",
+        "sha256": "50ac7555795f63c66b7fe1f3145d1a07d25a547d4a2aea34c20515594f8cbebc"
+      },
+      "imagens/operacao.png": {
+        "origem": "project/diagramas/operacao.mmd",
+        "sha256": "7b0db30ee3ebbfc0d705f6c4c1f9059d47b0aec47e7d333cff78c05e9abac018"
+      },
+      "arquivos/conector.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "89a6354c5e40315f5bc8e4bb9be324f9d0d191fb925d7d2c163eee45dc1369e1"
+      }
+    }
+  },
   "books/csharp/cotador/pt-br": {
     "projeto": "Cotador",
     "paginas": 14,

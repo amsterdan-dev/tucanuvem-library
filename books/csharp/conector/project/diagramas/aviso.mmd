@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant C as Conector
+    participant L as Loja
+    participant B as Banco da loja
+    C->>L: Aviso assinado
+    L->>B: Registra evento e alerta
+    B-->>L: Confirma
+    L--xC: Resposta perdida
+    C->>L: Mesmo evento assinado de novo
+    L->>B: Evento já registrado
+    B-->>L: Mesmo conteúdo
+    L-->>C: 204 sem novo alerta

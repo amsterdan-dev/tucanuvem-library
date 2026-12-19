@@ -1,0 +1,81 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Conector · consulta de caixa",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/v2/relatorios/{id}": {
+      "get": {
+        "operationId": "consultarExtrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendas confirmadas no fechamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Extrato"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Relatório ausente"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Extrato": {
+        "type": "object",
+        "required": [
+          "id",
+          "valor"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valor": {
+            "$ref": "#/components/schemas/Valor"
+          }
+        }
+      },
+      "Valor": {
+        "type": "object",
+        "required": [
+          "unidadesMenores",
+          "moeda"
+        ],
+        "properties": {
+          "unidadesMenores": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Centavos confirmados em base dez."
+          },
+          "moeda": {
+            "type": "string",
+            "enum": [
+              "BRL"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

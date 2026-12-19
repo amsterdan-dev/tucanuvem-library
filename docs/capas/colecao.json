@@ -322,5 +322,17 @@
       145
     ],
     "fundo": "#FDF0B5"
+  },
+  "conector": {
+    "titulo": "Design avançado de APIs e integrações públicas",
+    "projeto": "Conector",
+    "situacao": "O caixa e o painel concordam durante a troca?",
+    "animal": "Camaleão",
+    "paleta": "Verde-petróleo profundo",
+    "amostra": [
+      172,
+      184
+    ],
+    "fundo": "#004A45"
   }
 }

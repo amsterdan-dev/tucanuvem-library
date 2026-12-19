@@ -1,0 +1,125 @@
+# 10. Um pedido que leva minutos
+
+A atendente recebeu um número de protocolo e tentou abrir o relatório. A pasta ainda estava vazia. O que o protocolo deveria permitir fazer imediatamente?
+
+## Devolva o endereço da pergunta seguinte
+
+O acordo de exportação separa o aceite do resultado. A loja envia o pedido, recebe 202 com `Location` e passa a consultar aquele endereço. Uma resposta 200 à consulta significa que o serviço conseguiu informar o estado atual. A conclusão do trabalho é uma informação dentro desse estado.
+
+![O pedido ganha um endereço antes do término. O arquivo só fica disponível quando a operação chega a cem por cento.](imagens/operacao.png)
+
+Para uma janela longa de espera, o padrão [Asynchronous Request-Reply](https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply) descreve alternativas para orientar o cliente até o resultado. Nosso laboratório acrescenta `Retry-After` enquanto o trabalho está pendente. Combinamos que o cliente de loja espera dois segundos antes de perguntar de novo. O teste é o próprio controlador do tempo e força as transições sem dormir.
+
+## Ligue o progresso ao que o parceiro pode abrir
+
+Em `aulas/10.cs`, construa três observações. Na primeira, só o pedido existe. Na segunda, o trabalho foi assumido e marcamos metade. Na terceira, disponibilizamos o CSV e a conclusão na mesma atualização. Cada linha do arquivo tem identificação da venda e valor confirmado. O percentual representa marcos escolhidos para a aula. Cinquenta não promete metade do tempo restante.
+
+```csharp
+static partial class Conector
+{
+    static async Task<int?> Andamento(int id, string parceiro = "padaria")
+    {
+        await using var db = await Abrir();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT progresso FROM pedidos WHERE id=$1 AND parceiro=$2", db);
+        cmd.Parameters.AddWithValue(id);
+        cmd.Parameters.AddWithValue(parceiro);
+        return (int?)await cmd.ExecuteScalarAsync();
+    }
+
+    static async Task<bool> Avancar(int id, int progresso, int geracao, bool ignorar = false)
+    {
+        await using var db = await Abrir();
+        const string sql = """
+            UPDATE pedidos SET progresso=$2,
+                resultado=CASE WHEN $2=100 THEN $5 ELSE NULL END
+            WHERE id=$1 AND caixa=7 AND progresso < $2
+                AND $2 IN (50,100) AND (geracao=$3 OR $4)
+            """;
+        await using var cmd = new NpgsqlCommand(sql, db);
+        cmd.Parameters.AddWithValue(id);
+        cmd.Parameters.AddWithValue(progresso);
+        cmd.Parameters.AddWithValue(geracao);
+        cmd.Parameters.AddWithValue(ignorar);
+        cmd.Parameters.AddWithValue(string.Join("\n", Diario.Where(v => v.Confirmada)
+            .Select(v => $"{v.Id},{v.Centavos}")));
+        return await cmd.ExecuteNonQueryAsync() == 1;
+    }
+
+    static void Acompanhar(WebApplication app, bool antecipar = false)
+    {
+        app.MapGet("/resultados/{id:int}", async (int id) =>
+        {
+            await using var db = await Abrir();
+            const string sql = "SELECT resultado FROM pedidos WHERE id=$1 AND parceiro='padaria'";
+            await using var cmd = new NpgsqlCommand(sql, db);
+            cmd.Parameters.AddWithValue(id);
+            return await cmd.ExecuteScalarAsync() is string csv
+                ? Results.Text(csv, "text/csv") : Results.NotFound();
+        });
+        app.MapGet("/operacoes/{id:int}", async (int id, HttpResponse resposta) =>
+        {
+            int? feito = await Andamento(id);
+            if (feito is null) return Results.NotFound();
+            if (feito < 100) resposta.Headers.RetryAfter = "2";
+            return Results.Ok(new { percentual = feito, pronto = antecipar || feito == 100 });
+        });
+    }
+
+    public static async Task Aula10(bool erro, string[] args)
+    {
+        await Preparar();
+        await using var app = Servidor();
+        Solicitar(app);
+        Acompanhar(app, erro);
+        using var http = await Cliente(app);
+        http.DefaultRequestHeaders.Add("Idempotency-Key", "manha");
+        using var r = await http.PostAsJsonAsync("/exportacoes", new Pedido(7));
+        var url = r.Headers.Location!;
+        int id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        foreach (int n in new[] { 0, 50, 100 })
+        {
+            if (n > 0 && !await Avancar(id, n, 0)) throw new Exception("transição");
+            using var leitura = await http.GetAsync(url);
+            var estado = await leitura.Content.ReadFromJsonAsync<JsonElement>();
+            Console.WriteLine(estado);
+            using var arquivo = await http.GetAsync($"/resultados/{id}");
+            Console.WriteLine($"estado do arquivo={(int)arquivo.StatusCode}");
+            if (n == 100 ? await arquivo.Content.ReadAsStringAsync() != "1,500\n3,210\n4,80"
+                         : arquivo.StatusCode != HttpStatusCode.NotFound) throw new Exception("arquivo");
+            Exigir(estado.GetProperty("pronto").GetBoolean() == (n == 100) &&
+                   estado.GetProperty("percentual").GetInt32() == n &&
+                   leitura.Headers.Contains("Retry-After") == (n < 100), "conclusão antecipada");
+        }
+        if (await Avancar(id, 50, 0) || await Andamento(id, "outra") != null)
+            throw new Exception("recuo ou exposição");
+    }
+}
+```
+
+`Avancar` recebe um número de geração. Por enquanto usamos zero. A aula seguinte vai explicar por que um processo que volta tarde não pode usar qualquer número. Repare agora nas outras condições do `UPDATE`. A operação precisa existir, pertencer ao caixa exercitado e estar menos avançada. Uma tentativa de voltar de cem para cinquenta precisa deixar a linha intacta.
+
+Preparar a tabela em uma bancada usada revelou uma diferença importante. `CREATE TABLE IF NOT EXISTS` conserva a tabela que já existe. Se ela ainda não possuir a coluna do resultado, uma consulta nova pode falhar. Em `Preparar` usamos `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` para incorporar as colunas sem depender de um volume recém-criado. Em uma aplicação real, registre migrações e a ordem de versões compatíveis. O reinício dos dados é exclusivo da bancada.
+
+```bash
+docker compose run --rm -T dev bash montar 10 aula
+docker compose run --rm -T dev bash montar 10 erro
+
+./m aula 10
+./m erro 10
+docker compose run --rm -T dev bash validar 10
+```
+
+O caminho com defeito já diz `pronto=true` quando `percentual` vale zero. O teste abre o endereço do resultado e espera 404 durante a preparação. No fim compara todo o conteúdo com `1,500`, `3,210` e `4,80` em linhas separadas. A ausência do papel 2 é uma condição do contrato, não um detalhe de ordenação.
+
+## O caso que pode ficar preso
+
+Nossa produção de CSV acontece sob comando do teste. O laboratório não mantém um serviço permanente executando o trabalho. Um serviço contínuo precisaria encontrar pedidos pendentes, marcar falhas finais, limitar tentativas e definir a expiração dos arquivos. Para um CSV grande, gravá-lo inteiro em uma coluna também aumenta o custo das consultas e cópias. Um armazenamento separado introduziria outra fronteira de confirmação.
+
+**Oficina.** A página de conversão de um vídeo marca cem quando termina o cálculo. O link só funciona após copiar o arquivo para outro serviço. O que a pessoa deve enxergar nesse intervalo?
+
+**Resposta.** Se a promessa é entregar o vídeo, descreva uma etapa de publicação. Só anuncie disponibilidade quando o destinatário puder abri-lo. Agora precisamos garantir que essa última decisão pertença a quem ainda tem autoridade para concluir o trabalho.
+
+---
+
+[Um lote com uma linha recusada](09%20-%20Um%20lote%20com%20uma%20linha%20recusada.md) · [Sumário](Sum%C3%A1rio.md) · [O trabalhador que não voltou](11%20-%20O%20trabalhador%20que%20n%C3%A3o%20voltou.md)

@@ -1,0 +1,129 @@
+# 3. A loja que não pode atualizar
+
+No dia em que a equipe resolve encurtar `totalCentavos` para `total`, o gerente pergunta se precisa marcar uma visita à loja. A mensagem ainda diz 790. Será que dá para mudar só no servidor?
+
+## Monte o outro lado sem consultar a API
+
+Um SDK reúne funções e tipos para alguém usar um serviço na própria linguagem. Em vez de ensinar a toda loja a escrever um pedido HTTP do zero, vamos produzir parte desse programa a partir do documento OpenAPI. O gerador lê o caminho, os parâmetros, os modelos e as operações. A equipe da loja decide como usar o resultado.
+
+O `Dockerfile` da bancada separa a geração da compilação de cada consumidor. Confira principalmente o que entra na primeira etapa. O gerador não recebe os arquivos C# que calculam vendas.
+
+```dockerfile
+FROM openapitools/openapi-generator-cli:v7.18.0 AS contratos
+COPY contratos /entradas
+RUN java -jar /opt/openapi-generator/modules/openapi-generator-cli/target/openapi-generator-cli.jar generate \
+    -i /entradas/v1.json -g go --additional-properties=packageName=antigo -o /gerados/antigo && \
+    java -jar /opt/openapi-generator/modules/openapi-generator-cli/target/openapi-generator-cli.jar generate \
+    -i /entradas/v2.json -g typescript-fetch --additional-properties=supportsES6=true -o /gerados/novo
+
+FROM golang:1.27.5-bookworm AS caixa
+WORKDIR /caixa
+COPY --from=contratos /gerados/antigo .
+COPY clientes/caixa.go programa/main.go
+RUN go mod edit -module=conector.local/antigo && CGO_ENABLED=0 GOPROXY=off go build -o /cliente ./programa
+
+FROM node:26-bookworm-slim AS painel
+WORKDIR /painel
+RUN npm install --global --ignore-scripts --no-fund --no-audit typescript@5.9.3
+COPY --from=contratos /gerados/novo sdk
+COPY clientes/painel.ts .
+RUN tsc painel.ts --strict --target ES2022 --module commonjs --outDir /js
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405
+ENV DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 HOME=/home/app
+COPY --from=caixa /cliente /usr/local/bin/caixa
+COPY --from=painel /usr/local/bin/node /usr/local/bin/node
+COPY --from=painel /js /js
+COPY --from=contratos /gerados /gerados
+USER app
+WORKDIR /home/app
+COPY --chown=app:app Conector.csproj packages.lock.json ./
+RUN dotnet restore --locked-mode && node --version
+WORKDIR /livro
+```
+
+`FROM` inicia cada ambiente de construção. Com [compilação em várias etapas](https://docs.docker.com/build/building/multi-stage/), `COPY --from` transfere os arquivos necessários entre eles. O [gerador para Go](https://openapi-generator.tech/docs/generators/go/) recebe o documento antigo e produz o pacote `antigo`. `go mod edit` escolhe um nome local, o mesmo do `import` da loja. O outro gerador prepara o painel do capítulo 6. A versão 7.18.0 está fixada para podermos observar a mesma geração. Uma atualização do gerador também exige nova prova dos consumidores.
+
+No terminal de `./m shell`, use `ls /gerados/antigo` e `grep ConsultarFechamento /gerados/antigo/api_default.go`. Volte ao editor e abra `clientes/caixa.go`. Procure onde o documento se tornou uma função e onde aparece a primeira decisão da loja.
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "os"
+    "time"
+    antigo "conector.local/antigo"
+)
+
+func main() {
+    config := antigo.NewConfiguration()
+    config.Servers = antigo.ServerConfigurations{{URL: os.Args[1]}}
+    cliente := antigo.NewAPIClient(config)
+    ctx, encerrar := context.WithTimeout(context.Background(), 5*time.Second)
+    defer encerrar()
+    dados, _, err := cliente.DefaultAPI.ConsultarFechamento(ctx, 7).Execute()
+    if err != nil { panic(err) }
+    if dados.Id != 7 { panic("caixa incorreto") }
+    fmt.Printf("BRL %d\n", dados.TotalCentavos)
+}
+```
+
+`NewAPIClient` reúne as operações do pacote. O endereço vem da chamada do laboratório. O contexto limita a espera. A loja pede o relatório 7 e só imprime o total se reconhece a identificação. `panic` é uma saída ruidosa de ensaio, útil para perceber uma falha no processo cliente. Em um caixa em uso, apresente o erro com contexto e preserve o trabalho que ainda precisa ser conciliado.
+
+## Preserve uma testemunha antiga
+
+Altere só a resposta do servidor em `aulas/03.cs` ativando a opção de renomear. Mantenha o documento da loja e o binário do cliente intactos. Se regenerarmos os dois lados a partir do mesmo erro, perderemos a testemunha de como o parceiro instalado se comporta.
+
+```csharp
+static partial class Conector
+{
+    static async Task<(int Codigo, string Saida)> Executar(string comando, string url)
+    {
+        var inicio = new ProcessStartInfo(comando)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+        };
+        if (comando == "node") inicio.ArgumentList.Add("/js/painel.js");
+        inicio.ArgumentList.Add(url);
+        using var processo = Process.Start(inicio)!;
+        var saida = processo.StandardOutput.ReadToEndAsync();
+        var detalhes = processo.StandardError.ReadToEndAsync();
+        await processo.WaitForExitAsync();
+        if (processo.ExitCode != 0) Console.WriteLine((await detalhes).Split('\n')[0]);
+        return (processo.ExitCode, (await saida).Trim());
+    }
+
+    public static async Task Aula03(bool erro, string[] args)
+    {
+        await using var app = Servidor();
+        VersaoUm(app, renomear: erro);
+        using var http = await Cliente(app);
+        var antigo = await Executar("caixa", app.Urls.Single());
+        Console.WriteLine($"Go={antigo}");
+        Exigir(antigo == (0, "BRL 790"), "cliente antigo quebrou");
+    }
+}
+```
+
+`ProcessStartInfo` inicia o programa sem passar a URL por um interpretador de comandos. Lemos as duas saídas enquanto ele roda para evitar que um canal cheio impeça a conclusão. O teste exige tanto o código zero quanto o texto `BRL 790`. Quando um processo termina com erro, a primeira linha de diagnóstico ajuda a distinguir resposta incompatível de falha de transporte.
+
+```bash
+docker compose run --rm -T dev bash montar 03 aula
+docker compose run --rm -T dev bash montar 03 erro
+
+./m aula 03
+./m erro 03
+docker compose run --rm -T dev bash validar 03
+```
+
+O cliente gerado acusou falta da propriedade obrigatória `totalCentavos`. Ele nem chegou a calcular um total. Um cliente mais tolerante poderia preencher o campo com zero. A forma de quebrar depende tanto do documento quanto da biblioteca que o interpreta.
+
+**Oficina.** Acrescente à resposta original um campo opcional chamado `loja`, mantendo os anteriores. Refaça o ensaio sem reconstruir o binário. Depois simule um leitor que recusa campos desconhecidos. É seguro declarar toda adição compatível?
+
+**Comentário.** Observe os leitores que você sustenta e as regras de extensibilidade que foram combinadas. Um cliente permissivo pode continuar funcionando e outro recusar. Mesmo que ambos aceitem, ainda há uma mudança que o nome e o tipo de um campo não detectam.
+
+---
+
+[Do papel à primeira resposta](02%20-%20Do%20papel%20%C3%A0%20primeira%20resposta.md) · [Sumário](Sum%C3%A1rio.md) · [Quando o mesmo número muda de sentido](04%20-%20Quando%20o%20mesmo%20n%C3%BAmero%20muda%20de%20sentido.md)

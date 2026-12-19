@@ -64,6 +64,8 @@ Importe milhões de registros com memória limitada. Explique CLR, alocação e 
 
 ### 15. Conector — Design avançado de APIs e integrações públicas
 
+[Sumário](../books/csharp/conector/pt-br/Sum%C3%A1rio.md) · [Projeto e ensaios](../books/csharp/conector/project/README.md) · [Progresso](metodologia/volumes-14-24.md)
+
 Uma plataforma de relatórios atende parceiros que atualizam seus sistemas em épocas diferentes. Desenvolva o contrato primeiro, gere SDKs a partir de OpenAPI, planeje compatibilidade, versionamento, descontinuação, paginação, filtros e ordenação. Modele lotes, falhas parciais, operações longas, progresso, webhooks assinados, repetição, deduplicação, cotas e documentação executável em um portal.
 
 **Prova.** Mantenha dois clientes em linguagens diferentes operacionais durante a mudança. Verifique o significado dos dados além da validade do esquema. Reenvie uma notificação após a perda da resposta e confira os efeitos.

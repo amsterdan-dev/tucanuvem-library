@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+modo=${1:-help}
+if (($#)); then shift;fi
+dev(){ docker compose run --rm -T dev "$@"; }
+case "$modo" in
+  aula|erro) dev bash montar "${1:?informe o capítulo com dois dígitos}" "$modo" "${@:2}" ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) docker compose run --rm dev bash "$@" ;;
+  portal) docker compose -f compose.portal.yaml run --rm -T -p 127.0.0.1:5081:5081 portal bash montar 15 aula portal ;;
+  up) docker compose up -d --wait db ;;
+  down) docker compose down ;;
+  sql) docker compose exec -T db psql -U postgres -d relatorios -v ON_ERROR_STOP=1 "$@" ;;
+  help) echo './m up | aula NN [argumentos] | erro NN | portal | shell | dotnet [argumentos] | sql [argumentos] | down' ;;
+  *) echo 'Use ./m help' >&2;exit 2;;
+esac

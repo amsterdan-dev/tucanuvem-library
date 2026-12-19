@@ -160,3 +160,9 @@ Iconic Brazilian three-banded armadillo (tatu-bola), curling into a ball under a
 [Salmão-vermelho](../../books/csharp/esteira/pt-br/imagens/capa.webp) · Creme de baunilha. Um salmão em curva acaba de lançar a cauda para fora do rio. Uma gota acompanha o salto à direita. Corpo coral, cabeça verde profunda e nadadeiras índigo recortados contra céu creme. Espuma branca sobre ondas de três azuis na base.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Conector
+
+[Camaleão](../../books/csharp/conector/pt-br/imagens/capa.webp) · Verde-petróleo profundo. O camaleão alaranjado estende a pata na direção de uma única folha no segundo galho. Cauda espiralada, crista acesa, listras magenta e silhueta escura de folhagem na base.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

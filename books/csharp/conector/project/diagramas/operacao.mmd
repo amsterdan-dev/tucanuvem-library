@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant L as Loja
+    participant C as Conector
+    participant B as Banco
+    L->>C: Pedido e chave
+    C->>B: Registra a intenção
+    C-->>L: 202 com endereço
+    L->>C: Consulta o endereço
+    C-->>L: 50 por cento
+    C->>B: Guarda arquivo e conclusão
+    L->>C: Consulta novamente
+    C-->>L: 100 por cento
+    L->>C: Busca o arquivo
+    C-->>L: Três vendas confirmadas

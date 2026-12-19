@@ -1,0 +1,8 @@
+flowchart TB
+    S["Vendas confirmadas"] --> A["Soma do fechamento"]
+    A --> B["v1 • inteiro em centavos"]
+    A --> C["v2 • texto decimal e moeda"]
+    B --> G["Caixa em Go"]
+    C --> T["Painel em TypeScript"]
+    G --> J["Conferir 790 centavos"]
+    T --> J

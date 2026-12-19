@@ -1,0 +1,10 @@
+services:
+  portal:
+    build: .
+    user: app
+    network_mode: bridge
+    working_dir: /livro
+    volumes: [".:/livro:ro"]
+    init: true
+    mem_limit: 768m
+    cpus: 2

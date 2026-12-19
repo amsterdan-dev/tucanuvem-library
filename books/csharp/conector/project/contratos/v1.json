@@ -1,0 +1,64 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Conector · consulta de caixa",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/relatorios/{id}": {
+      "get": {
+        "operationId": "consultarFechamento",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendas confirmadas no fechamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fechamento"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Relatório ausente"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Fechamento": {
+        "type": "object",
+        "required": [
+          "id",
+          "totalCentavos"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCentavos": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "Vendas confirmadas em centavos de real, sem as pendentes."
+          }
+        }
+      }
+    }
+  }
+}

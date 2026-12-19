@@ -6,8 +6,8 @@ Use o [roteiro](memoria.md#como-acompanhar-cada-ciclo). START confirma o escopo.
 
 | Volume | Projeto | Caso que encerra o percurso | Situação |
 | --- | --- | --- | --- |
-| 14 | Esteira | Importar dez milhões de linhas com memória limitada e explicar um incidente | C · 20 etapas e escala conferidas no Docker. Aguardando ativação |
-| 15 | Conector | Evoluir um contrato com dois clientes em produção | START autorizado |
+| 14 | Esteira | Importar dez milhões de linhas com memória limitada e explicar um incidente | END · produção conferida |
+| 15 | Conector | Evoluir um contrato com dois clientes em produção | C · 16 etapas, dois SDKs e portal conferidos. Aguardando ativação |
 | 16 | Condomínio | Restaurar uma empresa sem expor ou parar as demais | START autorizado |
 | 17 | Viagem | Recuperar uma confirmação parcial e uma compensação interrompida | START autorizado |
 | 18 | Central | Recuperar a conversa em outra réplica | START autorizado |
@@ -21,3 +21,5 @@ Use o [roteiro](memoria.md#como-acompanhar-cada-ciclo). START confirma o escopo.
 ## Entregas verificadas
 
 Registre abaixo o commit, a execução e o endereço de cada edição após abrir o resultado público.
+
+**Esteira · 1 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/programacao-assincrona-concorrencia-e-internals-do-net-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 0fded39](https://github.com/caranguejo-mg/books/actions/runs/50532290288) · [Acervo 09befae](https://github.com/caranguejo-mg/margem-library/actions/runs/50532701103). Catálogo `128bb33e0b805f8815739fdca1e27ef93d3e8beddd373a00ae94364336cb6cb1`. 28 objetos enviados, 21 páginas indexadas e 21 livros reaproveitados. Conferidos HTML das 21 páginas, seis recursos e duas respostas 404 no domínio. eShopOnWeb e MyMeetings fora da seleção. [Resultados](../../books/csharp/esteira/project/README.md).
