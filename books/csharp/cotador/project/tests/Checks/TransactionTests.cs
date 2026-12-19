@@ -44,6 +44,37 @@ public class TransactionTests
         Assert.Equal(Status.Accepted, read.Quotes.Single().Status);
     }
 
+    [Fact]
+    public void FalhaNoEnvioMantemCotacaoPendente()
+    {
+        using var lab = new Lab();
+        var id = Seed(lab);
+        using (var write = lab.Open())
+        {
+            write.Database.ExecuteSqlRaw("""
+                CREATE TRIGGER interromper BEFORE INSERT ON Dispatches
+                BEGIN SELECT RAISE(ABORT, 'sem coleta'); END;
+                """);
+            var error = Assert.Throws<DbUpdateException>(() =>
+                new Booking(write).Decide(id, true));
+            Assert.Contains("sem coleta", error.InnerException!.Message);
+        }
+
+        using (var check = lab.Open())
+        {
+            Assert.Equal(Status.Pending, check.Quotes.Single(q => q.Id == id).Status);
+            Assert.Empty(check.Dispatches.ToList());
+            check.Database.ExecuteSqlRaw("DROP TRIGGER interromper");
+        }
+
+        using (var retry = lab.Open())
+            Assert.Equal(Status.Accepted, new Booking(retry).Decide(id, true));
+
+        using var read = lab.Open();
+        Assert.Equal(id, Assert.Single(read.Dispatches.ToList()).QuoteId);
+        Assert.Equal(Status.Accepted, read.Quotes.Single(q => q.Id == id).Status);
+    }
+
     [Theory]
     [InlineData(false, Status.Accepted)]
     [InlineData(true, Status.Pending)]

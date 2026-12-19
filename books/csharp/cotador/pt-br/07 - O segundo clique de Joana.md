@@ -4,6 +4,8 @@ A cliente aceitou a cotação. O visor congelou. Joana clicou de novo e ficou na
 
 Na mesa do atendimento desenhe três círculos e tente ligar cada um aos demais. Nando, que cuida das remessas, elimina duas setas. Depois de uma decisão, o balcão pode repeti-la, mas não pode invertê-la. Um cancelamento formal exigiria outro procedimento.
 
+![A cotação pendente pode ser aceita ou recusada. Repetir o mesmo pedido mantém o estado. A decisão oposta causa conflito.](imagens/decisao.png)
+
 | Situação atual | Aceitar | Recusar |
 | --- | --- | --- |
 | Pendente | Passa a aceita | Passa a recusada |
@@ -127,5 +129,11 @@ Compare com Strategy. O contrato comercial é escolhido na montagem. Aqui o hist
 Em `Move`, faça a primeira condição devolver `true`. Rode a classe. O estado final de cada cotação mudou?
 
 **Resposta comentada.** Não. A repetição passou a anunciar uma mudança que não ocorreu. Um consumidor que use esse sinal para registrar o envio fará trabalho duplicado. A segunda asserção sobre `decide()` protege justamente esse efeito. Restaure `false`.
+
+## Uma resposta é suficiente?
+
+O primeiro clique aceitou a proposta. O segundo devolveu a mesma decisão. Se o atendente pedir uma coleta a cada resposta de aceite, quantos veículos poderão aparecer?
+
+**Resposta comentada.** Duas solicitações de coleta poderiam partir. A situação final informa o que a cotação é agora. O retorno booleano de `Accept` informa se o pedido atual provocou uma mudança. Guarde as duas informações. No capítulo 10 vamos decidir quando registrar o envio.
 
 **A seguir** · [Uma cotação em outro balcão](08%20-%20Uma%20cota%C3%A7%C3%A3o%20em%20outro%20balc%C3%A3o.md)

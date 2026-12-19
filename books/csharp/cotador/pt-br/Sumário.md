@@ -1,11 +1,14 @@
 # Padrões de projeto para backends em C#
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Quanto custa pôr um cartão de agradecimento numa caixa de livros? Joana descobriu que um único grama pode mudar a conta. Quando a livraria troca de transportadora, até o significado do peso muda.
+Vamos construir o **Cotador**, o programa que Joana usa no balcão de uma livraria para descobrir quanto vai custar o envio de uma caixa. O cliente quer saber o preço antes de decidir se leva os livros ou pede a entrega.
 
-Você vai construir o **Cotador**, da primeira função de frete a uma API em ASP.NET Core 10. Cada capítulo traz um pedido do balcão, uma decisão de desenho e uma forma de verificar se ela sobrevive à próxima mudança. Guarde uma folha com três colunas. Anote o que mudou, onde foi preciso editar e qual teste perceberia uma escolha errada.
+A caixa pesa exatamente um quilo. Joana acrescenta um cartão de agradecimento de um grama. A transportadora cobra por quilo iniciado. A loja vai pagar o envio de um quilo ou de dois?
+
+Primeiro vamos escrever o cálculo de uma transportadora. Quando chegar outra que pesa a caixa de maneira diferente, você terá de decidir o que pode aproveitar e o que precisa mudar. É assim que vamos estudar os padrões de projeto. Guarde uma folha com três colunas. Anote o pedido da livraria, os trechos de código que mudaram e o teste que denunciaria uma escolha errada.
 
 ## Como acompanhar
 

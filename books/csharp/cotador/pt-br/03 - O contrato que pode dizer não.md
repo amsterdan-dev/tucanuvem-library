@@ -90,4 +90,10 @@ Acrescente temporariamente uma entrada `"feira"` com `new Contract(8000, 200)`. 
 
 **Resposta comentada.** Com 8.000 g, espere 3.100 centavos. Com 8.001 g, espere `null`. Se precisou criar outra implementação de `IRate`, compare os corpos dos métodos. O que variou foram os dados do contrato. Retire a entrada e os dois exemplos ao concluir.
 
+## Quando manter uma escolha simples
+
+A segunda tabela de preços foi adiada por um ano e a equipe só precisa alterar uma constante. Você ainda dividiria a fórmula em várias classes?
+
+**Resposta comentada.** Uma função com casos de fronteira bem escolhidos pode resolver a alteração. A troca entre políticas merece um contrato quando existem decisões que variam de forma independente e o balcão precisa escolher entre elas. O custo inclui dar nomes, ligar os objetos e garantir o mesmo significado para uma recusa.
+
 **A seguir** · [Duas transportadoras e três unidades](04%20-%20Duas%20transportadoras%20e%20tr%C3%AAs%20unidades.md)

@@ -87,4 +87,10 @@ Faça o Sul devolver zero na função do teste e envolva-o em `Wrapped`. Repita 
 
 **Resposta comentada.** Um frete gratuito continua oferecendo o serviço e a embalagem custa 150. Sem cobertura, o total continua ausente. Converter `null` em zero antes de decorar permitiria vender embalagem para um destino que ninguém atende. Restaure a função original.
 
+## O recibo como explicação
+
+Joana encontra 1.306 centavos em um orçamento para o qual esperava 1.321. Em vez de abrir a calculadora, procure na diferença uma pista sobre o que entrou na promoção.
+
+**Resposta comentada.** Os quinze centavos de diferença correspondem a dez por cento da embalagem de 150. Se a fita recebeu desconto, o cálculo da promoção deve ter recebido o valor já embalado. Inverta a ordem dos objetos e confirme que o preço base da transportadora continuou o mesmo.
+
 **A seguir** · [Quem tem o direito de responder](06%20-%20Quem%20tem%20o%20direito%20de%20responder.md)

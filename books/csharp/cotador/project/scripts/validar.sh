@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 7 10 15 21 24 30 32 34 38 43 54 59 59)
+counts=(0 7 10 15 21 24 30 32 34 38 44 55 60 60)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -68,6 +68,11 @@ for key in {01..13}; do
             sed -i 's/q.Cents <= MaxCents/q.Cents < MaxCents/' src/Freight/Queries.cs
             negative QueryTests.IncluiALinhaDoLimite 'Assert.Single() Failure' ;;
         10)
+            cp src/Freight/Booking.cs "$work/booking.cs"
+            sed -i '/if (accept) db.Dispatches/i\        db.SaveChanges();' src/Freight/Booking.cs
+            negative TransactionTests.FalhaNoEnvioMantemCotacaoPendente 'Expected: Pending'
+            cp "$work/booking.cs" src/Freight/Booking.cs
+
             sed -i '/IsConcurrencyToken/d' src/Freight/Ledger.cs
             negative TransactionTests.DuasLeiturasNaoPermitemSobrescreverADecisao 'Assert.Throws() Failure' ;;
         11)

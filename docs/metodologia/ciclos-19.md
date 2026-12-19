@@ -12,8 +12,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | 4 | [Almoxarifado](../../books/csharp/almoxarifado/project/README.md) | END | [`cef919c`](https://github.com/caranguejo-mg/margem-library/actions/runs/50507844401) · [No leitor](https://margem-livros.vercel.app/livros/ef-core-e-postgresql-1-edicao-2026-12-17/pt-br/sumario) |
 | 5 | [Expedição](../../books/csharp/expedicao/project/README.md) | END | [`79b0406`](https://github.com/caranguejo-mg/margem-library/actions/runs/50508857976) · [No leitor](https://margem-livros.vercel.app/livros/testes-de-apis-em-net-1-edicao-2026-12-17/pt-br/sumario) |
 | 6 | [Arquivo](../../books/csharp/arquivo/project/README.md) | END | [`a2c8f45`](https://github.com/caranguejo-mg/margem-library/actions/runs/50509591277) · [No leitor](https://margem-livros.vercel.app/livros/identidade-e-autorizacao-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
-| 7 | [Tarifa](../../books/csharp/tarifa/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 8 | [Cotador](../../books/csharp/cotador/project/README.md) | START | Na fila |
+| 7 | [Tarifa](../../books/csharp/tarifa/project/README.md) | END | [`bd8b759`](https://github.com/caranguejo-mg/margem-library/actions/runs/50510379188) · [No leitor](https://margem-livros.vercel.app/livros/tdd-e-refatoracao-em-c-1-edicao-2026-12-17/pt-br/sumario) |
+| 8 | [Cotador](../../books/csharp/cotador/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 | 9 | [Oficina](../../books/csharp/oficina/project/README.md) | START | Na fila |
 | 10 | [Avisos](../../books/csharp/avisos/project/README.md) | START | Na fila |
 | 11 | [Vitrine](../../books/csharp/vitrine/project/README.md) | START | Na fila |
@@ -35,3 +35,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 - **Expedição.** O teste de perda contava etiquetas sem comparar o número da resposta com a primeira confirmação. A suíte agora detecta a troca do número sem duplicação. Os clientes HTTP e Chromium voltam aos 501 g após a recusa de 502 g.
 - **Arquivo.** Uma edição posterior podia ocultar o estado de uma recusa anterior. A revisão confere título, convidado e versão entre as operações. Os testes do painel verificam métodos e cabeçalhos e a prova de registro distingue os dois marcadores fictícios.
 - **Tarifa.** A duração de 744 horas pode atravessar 32 datas com tempo pago. Os novos testes com e sem vale distinguem esse caso da entrada à meia-noite. O ensaio de rede agora associa cada valor possível à linha impressa inteira.
+- **Cotador.** A experiência isolada com duas gravações não exercitava a falha no serviço do balcão. O teste agora interrompe o envio em Booking, verifica a cotação pendente e tenta outra vez. A imagem distingue propostas de preço idêntico que receberam decisões opostas.

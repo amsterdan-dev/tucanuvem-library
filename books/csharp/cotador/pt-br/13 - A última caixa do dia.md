@@ -91,9 +91,25 @@ post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
 jq -e '.carrier == "serra" and .cents == 2859 and .status == "Pending"' /tmp/reply
 path="/cotacoes/$(jq -er .id /tmp/reply)"
 post "$path/aceitar" 200
+jq -e '.status=="Accepted"' /tmp/reply
 post "$path/aceitar" 200
+jq -e '.status=="Accepted"' /tmp/reply
 post "$path/recusar" 409
-curl -fsS --max-time 8 "$base$path" | jq -e '.status == "Accepted" and .cents == 2859'
+check() {
+    curl -fsS --max-time 8 "$base$1" | jq -e --arg id "${1##*/}" --arg status "$2" \
+        '.id==$id and .status==$status and .carrier=="serra" and .cents==2859'
+}
+check "$path" Accepted
+post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
+second="/cotacoes/$(jq -er .id /tmp/reply)"
+test "$second" != "$path"
+post "$second/recusar" 200
+jq -e '.status=="Declined"' /tmp/reply
+post "$second/recusar" 200
+jq -e '.status=="Declined"' /tmp/reply
+post "$second/aceitar" 409
+check "$second" Declined
+check "$path" Accepted
 echo "Cotação confirmada na imagem Release."
 ```
 
@@ -158,6 +174,12 @@ HELP
 O atalho dá ao projeto de rede um nome com o número do processo. A função `lab` guarda as opções comuns e o `trap` pede a limpeza ao sair. A última linha para a bancada de estudo. Para retomar, rode `./m up` e `./m watch`. O volume de perfil conserva o arquivo SQLite entre partidas. Se quiser descartar as cotações fictícias **e** o cache da bancada, confira o nome do projeto e use `docker compose down --volumes` na raiz correspondente.
 
 A execução de laboratório não oferece autenticação, contato real com transportadoras, entrega externa, backups ou evolução do esquema. A linha em `Dispatch` registra uma intenção. Enviar a solicitação para outro sistema com segurança diante de repetições exigiria uma nova fronteira de trabalho.
+
+## Dois orçamentos iguais, duas decisões diferentes
+
+Compare os dois endereços que o cliente guarda. As caixas têm o mesmo peso, vão para a mesma região e recebem o mesmo preço. Joana pode aceitar uma proposta e recusar a outra. Se o serviço usasse apenas o preço para procurar a decisão anterior, qual leitura denunciaria a confusão?
+
+**Resposta comentada.** O roteiro exige dois identificadores. Repete o aceite na primeira cotação e a recusa na segunda. Depois das tentativas de inversão volta aos dois endereços. A segunda ficha continua recusada e a primeira continua aceita. Cada uma precisa conservar seu próprio número, a transportadora e os 2.859 centavos.
 
 ## Exercício final · Uma mudança que não cabe na cadeia
 

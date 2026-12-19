@@ -127,6 +127,12 @@ A propriedade `Status` participa da condição da atualização. Quando dois con
 
 ## Produza uma falha depois da primeira escrita
 
+## Pare a operação no meio
+
+O teste de repetição mostra quantos envios restam quando tudo dá certo. Agora imagine que a coleta seja recusada porque o banco não conseguiu registrar o envio. Joana deve encontrar uma cotação aceita sem coleta ou uma cotação que ainda pode aceitar? Desenhe o estado da cotação e a lista de envios antes da falha, logo depois e após tentar de novo.
+
+Vamos instalar uma regra temporária no SQLite da prova. Toda tentativa de inserir um envio produzirá o erro “sem coleta”. O teste chama o mesmo `Booking.Decide` usado pelo balcão. Em seguida abre outro contexto para consultar o banco. O objeto que tentou aceitar ainda pode conter a mudança em memória. Consultá-lo esconderia justamente o que queremos medir.
+
 **Arquivo `tests/Checks/TransactionTests.cs`**
 
 ```csharp
@@ -176,6 +182,37 @@ public class TransactionTests
         Assert.Equal(Status.Accepted, read.Quotes.Single().Status);
     }
 
+    [Fact]
+    public void FalhaNoEnvioMantemCotacaoPendente()
+    {
+        using var lab = new Lab();
+        var id = Seed(lab);
+        using (var write = lab.Open())
+        {
+            write.Database.ExecuteSqlRaw("""
+                CREATE TRIGGER interromper BEFORE INSERT ON Dispatches
+                BEGIN SELECT RAISE(ABORT, 'sem coleta'); END;
+                """);
+            var error = Assert.Throws<DbUpdateException>(() =>
+                new Booking(write).Decide(id, true));
+            Assert.Contains("sem coleta", error.InnerException!.Message);
+        }
+
+        using (var check = lab.Open())
+        {
+            Assert.Equal(Status.Pending, check.Quotes.Single(q => q.Id == id).Status);
+            Assert.Empty(check.Dispatches.ToList());
+            check.Database.ExecuteSqlRaw("DROP TRIGGER interromper");
+        }
+
+        using (var retry = lab.Open())
+            Assert.Equal(Status.Accepted, new Booking(retry).Decide(id, true));
+
+        using var read = lab.Open();
+        Assert.Equal(id, Assert.Single(read.Dispatches.ToList()).QuoteId);
+        Assert.Equal(Status.Accepted, read.Quotes.Single(q => q.Id == id).Status);
+    }
+
     [Theory]
     [InlineData(false, Status.Accepted)]
     [InlineData(true, Status.Pending)]
@@ -207,7 +244,7 @@ public class TransactionTests
 ./m test
 ```
 
-Os 43 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `SaveChanges` aceita. Depois tentamos inserir dois envios da mesma cotação. O índice único rejeita a segunda gravação. Conferimos a causa do erro e lemos de outro contexto.
+Os 44 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `SaveChanges` aceita. Depois tentamos inserir dois envios da mesma cotação. O índice único rejeita a segunda gravação. Conferimos a causa do erro e lemos de outro contexto.
 
 | Limite da transação | Situação lida | Envios |
 | --- | --- | ---: |
@@ -215,6 +252,12 @@ Os 43 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `S
 | Transação externa com reversão | Pendente | 0 |
 
 A primeira linha é o defeito reproduzido. Na segunda, revertemos explicitamente a transação que envolve as duas chamadas. A [documentação sobre transações do EF Core](https://learn.microsoft.com/en-us/ef/core/saving/transactions) explica a garantia de uma gravação e o controle manual quando há mais de uma. Nosso serviço normal precisa de uma única gravação.
+
+## A demonstração também protege o programa?
+
+A experiência com duas gravações ensina o efeito de uma transação. Se alguém dividisse `Booking.Decide` em duas gravações, aquele experimento isolado continuaria dando o mesmo resultado. Em uma cópia, acrescente `db.SaveChanges();` logo antes de `if (accept) db.Dispatches.Add(...)`. Rode `./m only TransactionTests` e restaure o arquivo.
+
+**Conferência.** `FalhaNoEnvioMantemCotacaoPendente` encontra `Accepted` no lugar de `Pending`. A primeira gravação já confirmou o aceite. Com a versão original, a cotação continua pendente e a lista continua vazia. Depois de retirar o gatilho, uma nova tentativa confirma a mesma cotação e deixa exatamente um envio com o identificador dela. Essa última tentativa distingue recuperação de uma operação que simplesmente nunca consegue aceitar.
 
 ## Exercício · Uma leitura antiga
 

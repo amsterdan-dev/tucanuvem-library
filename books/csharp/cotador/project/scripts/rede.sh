@@ -21,7 +21,23 @@ post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
 jq -e '.carrier == "serra" and .cents == 2859 and .status == "Pending"' /tmp/reply
 path="/cotacoes/$(jq -er .id /tmp/reply)"
 post "$path/aceitar" 200
+jq -e '.status=="Accepted"' /tmp/reply
 post "$path/aceitar" 200
+jq -e '.status=="Accepted"' /tmp/reply
 post "$path/recusar" 409
-curl -fsS --max-time 8 "$base$path" | jq -e '.status == "Accepted" and .cents == 2859'
+check() {
+    curl -fsS --max-time 8 "$base$1" | jq -e --arg id "${1##*/}" --arg status "$2" \
+        '.id==$id and .status==$status and .carrier=="serra" and .cents==2859'
+}
+check "$path" Accepted
+post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
+second="/cotacoes/$(jq -er .id /tmp/reply)"
+test "$second" != "$path"
+post "$second/recusar" 200
+jq -e '.status=="Declined"' /tmp/reply
+post "$second/recusar" 200
+jq -e '.status=="Declined"' /tmp/reply
+post "$second/aceitar" 409
+check "$second" Declined
+check "$path" Accepted
 echo "Cotação confirmada na imagem Release."

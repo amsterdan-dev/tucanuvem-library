@@ -17,7 +17,7 @@ export COTADOR_PORT=5550
 ./m dotnet --version
 ./m dotnet restore Cotador.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 59
+./m test --no-build --minimum-expected-tests 60
 ./m sql
 ./m watch
 ```
@@ -93,10 +93,10 @@ A extração usa `01` a `13` e recusa um destino já existente. Guarde o que qui
 | 07 | 32 | Uma ação repetida não deve anunciar uma nova decisão |
 | 08 | 34 | Outro contexto só vê a escrita confirmada |
 | 09 | 38 | As mesmas duas ofertas podem exigir volumes diferentes de dados |
-| 10 | 43 | Uma cópia antiga não deve sobrescrever uma decisão já tomada |
-| 11 | 54 | Compare a cadeia original e a estendida. Uma aproximação do peso ainda escapa |
-| 12 | 59 | A caixa de 567 g revela a aproximação. A API atravessa a decisão completa |
-| 13 | 59 | A troca pela cadeia antiga precisa quebrar o pedido da serra |
+| 10 | 44 | Uma cópia antiga não deve sobrescrever uma decisão já tomada |
+| 11 | 55 | Compare a cadeia original e a estendida. Uma aproximação do peso ainda escapa |
+| 12 | 60 | A caixa de 567 g revela a aproximação. A API atravessa a decisão completa |
+| 13 | 60 | A troca pela cadeia antiga precisa quebrar o pedido da serra |
 
 ## Conferência editorial
 
@@ -138,3 +138,7 @@ Ambiente Linux amd64, Docker 29.10.2, Compose 5.8.1, SDK 10.0.405, ASP.NET Core 
 - Conferimos a passagem de argumentos com espaços, o filtro vazio com saída 8, a recarga com edição e restauração da resposta e a preservação do arquivo da bancada durante os testes HTTP. Uma cotação aceita continuou aceita com 2.859 centavos após parar e subir o serviço. A consulta do NuGet não indicou pacotes vulneráveis nas fontes usadas nessa data.
 - O comando completo de rede e `./m wire` concluíram o ciclo com 400, 422, 201, 200, 200 e 409, seguidos de leitura da cotação aceita.
 - O leitor local em Node 26 passou nos 14 testes com acesso ao R2 desativado. No Chromium a 360 px, a busca, o sumário, os 13 capítulos e os 26 links internos foram conferidos. Os 110 blocos de código coincidiram com o texto. Também conferimos a cópia do primeiro bloco de cada capítulo.
+
+## Um envio interrompido
+
+Nos 60 testes finais, `FalhaNoEnvioMantemCotacaoPendente` exercita o serviço de verdade com SQLite. A reconstrução insere uma gravação antecipada na cópia descartável da [aula 10](../pt-br/10%20-%20A%20decis%C3%A3o%20que%20ficou%20pela%20metade.md) e exige a falha da leitura de estado. A imagem Release verifica duas propostas iguais, uma aceita e outra recusada. [Fonte da figura da aula 7](diagramas/decisao.mmd).

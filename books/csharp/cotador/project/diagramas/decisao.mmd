@@ -1,0 +1,8 @@
+flowchart TD
+ P[Pendente] -->|Aceitar| A[Aceita]
+ P -->|Recusar| R[Recusada]
+ A -->|Aceitar de novo| M[Manter]
+ R -->|Recusar de novo| M
+ A -->|Recusar| C[Conflito]
+ R -->|Aceitar| C
+ style C fill:#ffdfd3,stroke:#9e4826

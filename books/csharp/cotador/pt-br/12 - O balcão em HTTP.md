@@ -324,7 +324,7 @@ public class ApiTests
 ./m test
 ```
 
-Espere 59 casos. O teste segue o endereço devolvido em `Location` em vez de montar uma chave esperada. Leia os resultados que interessam a Joana.
+Espere 60 casos. O teste segue o endereço devolvido em `Location` em vez de montar uma chave esperada. Leia os resultados que interessam a Joana.
 
 | Ação | Resultado combinado |
 | --- | --- |
