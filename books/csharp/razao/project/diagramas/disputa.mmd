@@ -1,0 +1,6 @@
+flowchart TD
+  A["Dois pedidos de 700"] --> B["Primeiro trava a linha do vale"]
+  B --> C["Lê 1.000, gasta 700 e confirma"]
+  C --> D["Segundo adquire a trava"]
+  D --> E["Nova consulta lê 300"]
+  E --> F["Recusa e desfaz o recibo"]

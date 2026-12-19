@@ -54,6 +54,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Busca e indexação com OpenSearch](../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | [Acervo](../books/csharp/acervo/project/README.md) | Como encontrar a foto com outra grafia? | [Panda-vermelho](../books/csharp/acervo/pt-br/imagens/capa.webp) | Violeta de montanha `#8A23DE` |
 | [GraphQL com ASP.NET Core](../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | [Galeria](../books/csharp/galeria/project/README.md) | Como manter o totem antigo na inauguração? | [Pavão](../books/csharp/galeria/pt-br/imagens/capa.webp) | Pêssego de verão `#FDC795` |
 | [Kubernetes para aplicações .NET](../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | [Frota](../books/csharp/frota/project/README.md) | A placa continuará respondendo durante a troca? | [Elefante](../books/csharp/frota/pt-br/imagens/capa.webp) | Carmim da savana `#E6174B` |
+| [Processamento financeiro e consistência de dados](../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | [Razão](../books/csharp/razao/project/README.md) | Quem gastou o último vale da feira? | [Capivara](../books/csharp/razao/pt-br/imagens/capa.webp) | Azul da lagoa `#0097CB` |
 
 <!-- capas:fim -->
 

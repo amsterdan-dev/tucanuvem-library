@@ -1049,6 +1049,45 @@
       }
     }
   },
+  "books/csharp/razao/pt-br": {
+    "projeto": "Razão",
+    "paginas": 16,
+    "referencias": [
+      "creativecommons.org",
+      "docs.stripe.com",
+      "docs.tigerbeetle.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Capivara",
+        "sha256": "1c6b7328072a209d5d6ed9dc935f764517c8504b270d018b8e3cbfa4672235e9"
+      },
+      "imagens/disputa.png": {
+        "origem": "project/diagramas/disputa.mmd",
+        "sha256": "205efb8c978f7272be404b62d55a781d932b88a736e47de0bec6e39b321677ad"
+      },
+      "imagens/feira.png": {
+        "origem": "project/diagramas/feira.mmd",
+        "sha256": "c92ac6cfcb940fdaf7341123bd10159fe9e651c4c2e03721e41b5b4caf9bae70"
+      },
+      "imagens/partida.png": {
+        "origem": "project/diagramas/partida.mmd",
+        "sha256": "852210d507e9ac40efff7125769c53474a87a2db8b8dc17efa38c14f1f3ca95d"
+      },
+      "imagens/repeticao.png": {
+        "origem": "project/diagramas/repeticao.mmd",
+        "sha256": "3f10234ced67839d568d480d87e0bc87161245cb2d89d70ce8431e6ebd723970"
+      },
+      "arquivos/razao.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "15b55d0996300569d3988a08822327887399238e6b9d2ec79ff92b0d24532830"
+      }
+    }
+  },
   "books/csharp/reembolsos/pt-br": {
     "projeto": "Reembolsos",
     "paginas": 14,

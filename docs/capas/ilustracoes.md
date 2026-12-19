@@ -208,3 +208,9 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Elefante](../../books/csharp/frota/pt-br/imagens/capa.webp) · Carmim da savana. Um elefante de orelhas abertas lança gotas sobre a savana ao sol baixo.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Razão
+
+[Capivara](../../books/csharp/razao/pt-br/imagens/capa.webp) · Azul da lagoa. Uma capivara nada em direção a uma flor entre folhas flutuantes.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

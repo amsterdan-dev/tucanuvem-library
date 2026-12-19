@@ -1,0 +1,6 @@
+flowchart TD
+  A["Pedido sopa · 300"] --> B["Banco confirma"]
+  B --> C["Resposta perdida"]
+  C --> D{"Mesma chave?"}
+  D -->|Sim| E["Comparar intenção e reconhecer"]
+  D -->|Não| F["Pode ocorrer nova compra"]

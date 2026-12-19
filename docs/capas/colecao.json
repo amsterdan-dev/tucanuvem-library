@@ -418,5 +418,17 @@
       75
     ],
     "fundo": "#E6174B"
+  },
+  "razao": {
+    "titulo": "Processamento financeiro e consistência de dados",
+    "projeto": "Razão",
+    "situacao": "Quem gastou o último vale da feira?",
+    "animal": "Capivara",
+    "paleta": "Azul da lagoa",
+    "amostra": [
+      400,
+      275
+    ],
+    "fundo": "#0097CB"
   }
 }
