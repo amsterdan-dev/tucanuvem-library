@@ -130,6 +130,43 @@
       }
     }
   },
+  "books/csharp/condominio/pt-br": {
+    "projeto": "Condomínio",
+    "paginas": 17,
+    "referencias": [
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Castor",
+        "sha256": "bf29e0498cd7fd6923e31a46df2ebbe4fc9725bbbbe05dc3a27237e0f880eaca"
+      },
+      "imagens/plantao.png": {
+        "origem": "project/diagramas/plantao.mmd",
+        "sha256": "790553444410eaf251168936337d5a57b359c25e0489dd1a3528fd2292df0869"
+      },
+      "imagens/sessao.png": {
+        "origem": "project/diagramas/sessao.mmd",
+        "sha256": "49a02c6ee6244f0739ebd3da37840a4570dff4bb21ace15d485376c2ae32e3c1"
+      },
+      "imagens/vagas.png": {
+        "origem": "project/diagramas/vagas.mmd",
+        "sha256": "4fc3030a75c33ab7fd7d12b2828b9de81041aaa9b10365ca9372acb788ede670"
+      },
+      "imagens/vinculos.png": {
+        "origem": "project/diagramas/vinculos.mmd",
+        "sha256": "478ca3c8dbeeabdda4737a7c7b616c0512c82a0ddfdc793181e02ca409b172ba"
+      },
+      "arquivos/condominio.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "b9b8571112508e406e9abc0b5b860cf1c81c21abf5ac17c6d5cff9ebf6818c87"
+      }
+    }
+  },
   "books/csharp/conector/pt-br": {
     "projeto": "Conector",
     "paginas": 17,

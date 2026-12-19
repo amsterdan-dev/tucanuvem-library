@@ -166,3 +166,9 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Camaleão](../../books/csharp/conector/pt-br/imagens/capa.webp) · Verde-petróleo profundo. O camaleão alaranjado estende a pata na direção de uma única folha no segundo galho. Cauda espiralada, crista acesa, listras magenta e silhueta escura de folhagem na base.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Condomínio
+
+[Castor](../../books/csharp/condominio/pt-br/imagens/capa.webp) · Laranja poente. O castor segura um ramo de casca clara com as duas patas. A folha acompanha o ramo sobre anéis turquesa. Ao fundo, pinheiros baixos no céu laranja e a cauda índigo em forma de pá.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

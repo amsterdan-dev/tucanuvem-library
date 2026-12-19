@@ -334,5 +334,17 @@
       184
     ],
     "fundo": "#004A45"
+  },
+  "condominio": {
+    "titulo": "Aplicações SaaS e Multi-tenancy com ASP.NET Core",
+    "projeto": "Condomínio",
+    "situacao": "A vizinha pode trabalhar durante a restauração?",
+    "animal": "Castor",
+    "paleta": "Laranja poente",
+    "amostra": [
+      162,
+      151
+    ],
+    "fundo": "#FD6D0E"
   }
 }

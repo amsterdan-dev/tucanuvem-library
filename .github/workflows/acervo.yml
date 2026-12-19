@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  READER_REVISION: e3101aa88f31333769d03a40b2ec5a33b997af4b
+  READER_REVISION: 2a9d6d83252e838f5b4fda226c88bc30748ad03b
   BIBLIOTECA_DIR: ${{ github.workspace }}/acervo/books
 
 jobs:

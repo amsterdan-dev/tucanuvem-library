@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant A as Balcão A
+    participant B as Balcão B
+    participant D as Banco
+    A->>D: Consulta • 2 usadas de 3
+    B->>D: Consulta • 2 usadas de 3
+    A->>D: Some 1 se ainda couber
+    D-->>A: Altera 1 linha
+    B->>D: Some 1 se ainda couber
+    A->>D: Confirma
+    D-->>B: Reavalia com 3 usadas • 0 linhas

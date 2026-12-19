@@ -72,6 +72,8 @@ Uma plataforma de relatórios atende parceiros que atualizam seus sistemas em é
 
 ### 16. Condomínio — Aplicações SaaS e Multi-tenancy com ASP.NET Core
 
+[Sumário](../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) · [Projeto e ensaios](../books/csharp/condominio/project/README.md) · [Progresso](metodologia/volumes-14-24.md)
+
 Um SaaS de gestão de pequenas empresas precisa recuperar os dados de uma única organização. Resolva o contexto pela identidade, domínio e rota. Compare banco compartilhado e banco por cliente. Exercite filtros do EF Core, Row-Level Security do PostgreSQL, cache, arquivos, filas, tarefas, permissões, planos, assinaturas, cotas, provisionamento, migrações, exportação e exclusão.
 
 **Prova.** Sob uso simultâneo, confira isolamento em cada camada e restaure uma organização. Compare os dados, acesso e disponibilidade das vizinhas antes e depois.

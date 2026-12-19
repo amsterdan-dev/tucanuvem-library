@@ -1,0 +1,8 @@
+flowchart TB
+  A["Primeira transação · Ipê vê 1 ficha"] --> B{"Duração da escolha"}
+  B -->|Local| C["Confirma e encerra o contexto"]
+  B -->|Sessão| D["Confirma e conserva Ipê"]
+  C --> E["Segunda transação · 0 fichas"]
+  D --> F["Segunda transação · 1 ficha herdada"]
+  E --> G["Escolhe Maré · Revisão"]
+  F --> G

@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant I as Recuperação da Ipê
+    participant D as Banco
+    participant M as Atendimento da Maré
+    I->>D: Inicia a troca e apaga só na transação
+    M->>D: Consulta
+    D-->>M: Revisão
+    M->>D: Confirma a entrega
+    D-->>M: Entregue
+    I->>D: Insere cópia e confirma
+    D-->>I: Pintura
+    D-->>M: Entregue
