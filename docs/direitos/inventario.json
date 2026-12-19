@@ -533,6 +533,47 @@
       }
     }
   },
+  "books/csharp/galeria/pt-br": {
+    "projeto": "Galeria",
+    "paginas": 15,
+    "referencias": [
+      "creativecommons.org",
+      "graphql-dotnet.github.io",
+      "graphql.github.io",
+      "graphql.org",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.nuget.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/campos.png": {
+        "origem": "project/diagramas/campos.mmd",
+        "sha256": "8f6ddb72ba8e606576efe85fd42e4ae122c0d2f43f8a686137601a34b6662a27"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Pavão",
+        "sha256": "4904d7c0dc39ee35c2d4174ec31d36b0ccd3f54a5ffaa392cb2f3f789270b996"
+      },
+      "imagens/limite.png": {
+        "origem": "project/diagramas/limite.mmd",
+        "sha256": "df1adc5600b26144b589b0a9d4c3cc2be22369e6fc15dd7a026f9b14963a4bfa"
+      },
+      "imagens/lote.png": {
+        "origem": "project/diagramas/lote.mmd",
+        "sha256": "2df42efe0b9dbe7e36121a0a9ba10f2cf5c9ee0f61f4a8ecb770f7a10b91b95d"
+      },
+      "imagens/nulo.png": {
+        "origem": "project/diagramas/nulo.mmd",
+        "sha256": "569a4d99b2952daad7afd4549f6d2daad4ec3a9ea2e872607ee915bea02b7b1f"
+      },
+      "arquivos/galeria.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "47bd327d1ad4f1a02d4bc57e209104ef0f9c2eb68e280984020db05511cade52"
+      }
+    }
+  },
   "books/csharp/ingressos/pt-br": {
     "projeto": "Ingressos",
     "paginas": 14,

@@ -1,0 +1,14 @@
+01 responder somente com o título
+02 impedir execução de seleção desconhecida
+03 resolver autoria só quando pedida
+04 enviar o pedido à rota de consulta
+05 recusar variável de tipo incompatível
+06 respeitar o embargo também pelo código
+07 manter o título sem revelar a nota
+08 poupar o banco sem autoria
+09 resolver três autorias com dois comandos
+10 continuar pelo último código visto
+11 barrar custo antes do SQL
+12 preservar o pedido gravado no totem
+13 aceitar uma única revisão concorrente
+14 inaugurar com dois clientes e orçamento

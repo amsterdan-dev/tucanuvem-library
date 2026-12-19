@@ -1,0 +1,8 @@
+flowchart TD
+ A["Visitante pede título e nota"] --> B["A equipe restringiu a nota"]
+ B --> C{"Nota admite nulo?"}
+ C -->|Sim| D["Obra presente · título legível e nota nula"]
+ C -->|Não| E["Propagar até o primeiro campo anulável"]
+ E --> F["Obra inteira nula"]
+ D --> G["Erro aponta para obra e nota"]
+ F --> G

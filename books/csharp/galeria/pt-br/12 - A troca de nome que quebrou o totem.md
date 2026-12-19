@@ -1,0 +1,80 @@
+# 12. A troca de nome que quebrou o totem
+
+As etiquetas da exposição agora vão chamar o título de “nome”. A equipe do celular consegue publicar uma atualização hoje. O totem da entrada só recebe uma visita técnica por semestre. É possível mudar o vocabulário sem deixar a parede em branco?
+
+## Guarde o pedido antigo
+
+Copie o documento do totem para uma constante antes de mudar qualquer tipo. Guarde também uma resposta de referência. Se atualizarmos o pedido de teste junto com a API, o teste passará e o aparelho instalado continuará enviando uma pergunta que já não existe.
+
+O novo guia precisa de `nome`, `autoria` e `cursor`. O primeiro continua pedindo `titulo` com o tamanho padrão da lista. A compatibilidade inclui os valores padrão que aparecem quando alguém omite um argumento.
+
+## Ofereça duas entradas para a mesma informação
+
+Em `aulas/12.cs` use o ponto de extensão de `Vitrine` para acrescentar um campo antes de inicializar o esquema. O valor dos dois campos vem da mesma propriedade da obra. Marque o antigo com o motivo da descontinuação. Na variante defeituosa faça somente a troca de nome.
+
+```csharp
+static partial class Galeria
+{
+    const string Totem = "{ obras { titulo } }";
+    const string Guia = "{ obras(primeiras:3){ nome autoria cursor } }";
+    static Schema Atual(Leituras bd, bool retirar = false) => Vitrine(bd, ajustar: tipo => {
+        var anterior = tipo.GetField("titulo")!;
+        if (retirar) anterior.Name = "nome";
+        else
+        {
+            anterior.DeprecationReason = "Prefira nome";
+            tipo.Field<NonNullGraphType<StringGraphType>>("nome").Resolve(c => c.Source.Titulo);
+        }
+    });
+
+    public static async Task Aula12(bool erro, string[] args)
+    {
+        await MontarMostra();
+        using var v1 = Vitrine(new Leituras());
+        using var v2 = Atual(new Leituras(), erro);
+        var antes = await Executar(v1, Totem);
+        var agora = await Executar(v2, Totem);
+        var guia = await Executar(v2, Guia);
+        Exigir(JsonNode.DeepEquals(antes, agora) && agora["errors"] == null &&
+            (string)guia["data"]!["obras"]![0]!["nome"]! == "Vento",
+            "preservar o pedido gravado no totem");
+    }
+}
+```
+
+```bash
+docker compose run --rm -T dev bash montar 12 aula
+docker compose run --rm -T dev bash montar 12 erro
+
+./m aula 12
+./m erro 12
+docker compose run --rm -T dev bash validar 12
+```
+
+O guia funciona mesmo na variante defeituosa. Para o totem, a validação recusa `titulo` antes de consultar a gravura. Com os dois campos presentes, `DeepEquals` compara os dois documentos de resposta à seleção anterior. A comparação considera a estrutura JSON e a ordem dos elementos da lista.
+
+## Veja o aviso pelo lado do cliente
+
+Faça um pedido de inspeção no esquema novo, dentro de `Aula12`. Experimente a consulta abaixo como texto em `Executar` usando `v2`.
+
+```graphql
+{
+  __type(name: "Obra") {
+    fields(includeDeprecated: true) {
+      name
+      isDeprecated
+      deprecationReason
+    }
+  }
+}
+```
+
+Procure `titulo` e o conselho de preferir `nome`. O aviso é uma ferramenta de migração. Ele não instala uma nova versão no totem. Consulte o [contrato dos tipos](https://graphql.org/learn/schema/) antes de planejar outras mudanças, especialmente novos argumentos obrigatórios.
+
+## Quando apagar o campo?
+
+Inventarie os clientes conhecidos, meça o uso do campo antigo, comunique um prazo e ensaie com exemplares realmente instalados. Uma semana sem uso não comprova que um aparelho desligado foi atualizado. Se o compromisso for manter clientes antigos, talvez valha sustentar duas entradas por bastante tempo. O erro que gostaríamos de evitar é fazer as duas significarem coisas diferentes. Na próxima aula vamos alterar o título na fonte.
+
+---
+
+[Quanto custa abrir uma vitrine](11%20-%20Quanto%20custa%20abrir%20uma%20vitrine.md) · [Sumário](Sum%C3%A1rio.md) · [Duas edições da mesma legenda](13%20-%20Duas%20edi%C3%A7%C3%B5es%20da%20mesma%20legenda.md)

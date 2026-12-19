@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+printf '%s\n' LICENSE-CODE.txt .dockerignore Dockerfile Galeria.csproj packages.lock.json compose.yaml Base.cs Entrada.txt m montar validar criterios aulas/??.cs | sort

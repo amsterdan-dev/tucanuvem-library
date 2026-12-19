@@ -196,3 +196,9 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Panda-vermelho](../../books/csharp/acervo/pt-br/imagens/capa.webp) · Violeta de montanha. No alto do galho, o panda-vermelho estende a pata para uma folha dourada que cai.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Galeria
+
+[Pavão](../../books/csharp/galeria/pt-br/imagens/capa.webp) · Pêssego de verão. Um pavão de pescoço azul ergue o leque de penas esmeralda, com desenhos dourados.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

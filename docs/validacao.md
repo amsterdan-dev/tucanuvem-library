@@ -21,6 +21,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
 | [Cofre](../books/csharp/cofre/project/README.md) | Dez montagens do anexo com contraprovas, nove oficinas em C#, PostgreSQL isolado, HTTPS e simulação de S3. |
 | [Esteira](../books/csharp/esteira/project/README.md) | Vinte montagens pelo pacote, falha e recuperação por etapa, leitura progressiva, fila, PostgreSQL e ASP.NET Core. Prova de dez milhões e diagnósticos em bancada separada. |
+| [Galeria](../books/csharp/galeria/project/README.md) | ASP.NET Core, GraphQL.NET e PostgreSQL. Verifica uso de SQL, lote por operação, cursor, conflito de revisão, compatibilidade e limite de custo. |
 | [Acervo](../books/csharp/acervo/project/README.md) | PostgreSQL e OpenSearch em rede interna. Fichas, permissões, PIT, lote e versões. Mede MRR e ensaia troca de alias e volta após correção. |
 | [Placar](../books/csharp/placar/project/README.md) | Redis, ranking, empates, expiração, correção de leituras antigas, perda da projeção durante escritas e reconciliação com PostgreSQL. |
 | [Central](../books/csharp/central/project/README.md) | SSE, WebSocket, dois transportes SignalR, concorrência, reconexão e passagem entre instâncias com retomada autorizada PostgreSQL. |

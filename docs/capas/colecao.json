@@ -394,5 +394,17 @@
       130
     ],
     "fundo": "#8A23DE"
+  },
+  "galeria": {
+    "titulo": "GraphQL com ASP.NET Core",
+    "projeto": "Galeria",
+    "situacao": "Como manter o totem antigo na inauguração?",
+    "animal": "Pavão",
+    "paleta": "Pêssego de verão",
+    "amostra": [
+      130,
+      126
+    ],
+    "fundo": "#FDC795"
   }
 }

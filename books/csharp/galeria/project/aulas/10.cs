@@ -1,0 +1,50 @@
+static partial class Galeria
+{
+    static string Marca(int id) => Convert.ToBase64String(Encoding.UTF8.GetBytes($"obra:{id}"));
+    static int Codigo(string? marca)
+    {
+        if (marca == null) return 0;
+        try
+        {
+            string texto = Encoding.UTF8.GetString(Convert.FromBase64String(marca));
+            if (texto.StartsWith("obra:", StringComparison.Ordinal) &&
+                int.TryParse(texto[5..], out var id) && id > 0) return id;
+        }
+        catch (FormatException) { }
+        throw new ExecutionError("Marcador inválido");
+    }
+    static Schema Vitrine(Leituras bd, bool ignorar = false,
+        Action<ObjectGraphType<Obra>>? ajustar = null)
+    {
+        var tipo = ComAutoria(bd);
+        ajustar?.Invoke(tipo);
+        tipo.Field<StringGraphType>("cursor").Resolve(c => Marca(c.Source.Id));
+        var raiz = new ObjectGraphType { Name = "Consulta" };
+        raiz.Field("obras", new ListGraphType(tipo))
+            .Argument<IntGraphType>("primeiras").Argument<StringGraphType>("apos")
+            .ResolveAsync(async c => {
+                int n = c.GetArgument("primeiras", 2);
+                if (n is < 1 or > 3) throw new ExecutionError("Escolha de 1 a 3 obras");
+                int fim = Codigo(c.GetArgument<string?>("apos"));
+                return await bd.Listar(ignorar ? 0 : fim, n);
+            });
+        return new Schema { Query = raiz };
+    }
+
+    public static async Task Aula10(bool erro, string[] args)
+    {
+        await MontarMostra();
+        var bd = new Leituras();
+        using var esquema = Vitrine(bd, erro);
+        var a = await Executar(esquema, "{ obras { id cursor } }");
+        string cursor = (string)a["data"]!["obras"]![1]!["cursor"]!;
+        await using var db = await Abrir();
+        await Alterar(db, "insert into obra values(5,'Norte',8,true,1)");
+        var b = await Executar(esquema, "query($c:String!){obras(apos:$c){id}}",
+            new Inputs(new Dictionary<string, object?> { ["c"] = cursor }));
+        var ids = b["data"]!["obras"]!.AsArray().Select(x => (int)x!["id"]!);
+        var ruim = await Executar(esquema, "{ obras(primeiras:500){ id } }");
+        Exigir(ruim["errors"] != null && bd.Total == 2 && ids.SequenceEqual([3,5]),
+            "continuar pelo último código visto");
+    }
+}

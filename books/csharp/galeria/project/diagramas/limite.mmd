@@ -1,0 +1,7 @@
+flowchart TD
+ A["Documento bem formado"] --> B["Conferir tipos e calcular custo"]
+ B --> C{"Cabe em 18?"}
+ C -->|"7 · uma lista"| D["Executar sob permissão"]
+ D --> E["Duas leituras SQL"]
+ C -->|"28 · quatro listas"| F["Erro de complexidade"]
+ F --> G["Nenhuma leitura SQL"]
