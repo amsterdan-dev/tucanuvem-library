@@ -1,6 +1,6 @@
 # 7. Uma bancada de cada vez
 
-Uma pessoa está anexando o desenho do prato. Outra aprovou uma alteração da API. É seguro instalar a nova versão no nó que ainda recebe o desenho? O número de réplicas responde quantos caminhos existem. Não informa se algum deles está ocupado, se a versão nova é compatível ou se o outro caminho suporta o trabalho todo.
+Bia está enviando o desenho da travessa. A equipe quer instalar uma versão nova do programa. É seguro desligar a máquina que ainda está recebendo o desenho? Vamos chamar de **nó** cada participante que pode atender o pedido. O número de réplicas responde quantos caminhos existem. Não informa se algum deles está ocupado, se a versão nova é compatível ou se o outro caminho suporta o trabalho todo.
 
 ## Estabeleça condições para avançar
 
@@ -18,17 +18,7 @@ Uma publicação gradual, *rolling deployment*, substitui uma réplica por vez. 
 
 Mesmo sem erro sob três chegadas por segundo, o ensaio só autoriza concluir algo sobre esse intervalo de carga. Coloque no registro a imagem anterior, o nó que vai mudar e qual evidência impede passar ao segundo. Escolhemos duas barreiras, uma sonda direta com a revisão esperada e um HTML que realmente contém a tarefa.
 
-```mermaid
-flowchart LR
-  A[v1 e v1] --> E[Expandir esquema]
-  E --> D[Drenar app01]
-  D --> T[Testar candidata]
-  T -->|falha| R[Repor v1 em app01]
-  T -->|passou| M[v2 e v1]
-  M --> V[Validar clientes]
-  V --> B[Drenar e trocar app02]
-  B --> F[v2 e v2]
-```
+![Expandir o esquema e drenar app01. Se falhar, repor a versão anterior. Validar as duas versões antes de trocar app02.](imagens/desenho-07.png)
 
 Uma falha em app01 não autoriza experimentar a mesma versão em app02. Guarde o processo saudável como controle para descartar uma mudança na entrada ou no banco compartilhado.
 
@@ -46,7 +36,24 @@ Expandir o esquema antes de depender dele permite voltar ao executável anterior
 
 ## Retire o nó, observe o trabalho e faça o recuo
 
-Leia `ops/rodada` até a chamada `trocar 1 defeito`. Ele seleciona web e API em conjunto, consulta a interface de administração e exige duas linhas com o total de sessões correntes igual a zero. Se faltar uma linha, não interprete ausência como zero. Uma conexão longa pode impedir a drenagem. Há um limite de espera e uma saída com erro. A escolha conservadora é interromper a publicação, decidir sobre os clientes em andamento e manter o nó drenado para investigação.
+Leia `ops/rodada` até a chamada `trocar 1 defeito`. Ele retira a web e a API da distribuição de novos pedidos. Para retirar uma bancada saudável, exige uma linha de cada serviço em `DRAIN` e zero sessões correntes nas duas. O script também alimenta o teste com linhas enganosas antes de iniciar a troca. Duas cópias do zero da API não dizem nada sobre a web. Se faltar uma linha, não interprete ausência como zero. Uma conexão longa pode impedir a drenagem. Há um limite de espera e uma saída com erro. A escolha conservadora é interromper a publicação, decidir sobre os clientes em andamento e manter o nó drenado para investigação.
+
+### Como flagrar uma transferência em andamento
+
+Use a bancada descartável do capítulo 6, sem outras visitas. O ensaio exige a tarefa inicial de número 1 e recusa sobrescrever um anexo existente. Para repetir desde o início em outra bancada, use um nome `LAB` novo e o roteiro até a etapa 07.
+
+1. Por um instante, retiramos api02 da distribuição para que o envio comece na outra bancada. Enviamos 65.536 bytes de teste pela entrada com a velocidade limitada. O tamanho é o máximo aceito pela API. O arquivo simula o desenho.
+2. Procuramos uma sessão ativa em api01. O limite de velocidade aumenta a oportunidade de observá-la. A evidência é a contagem positiva. Sem ela, a execução para. Devolvemos api02 à distribuição antes de retirar app01.
+3. Esperamos web e API esvaziarem. Antes de substituir o processo, exigimos a conclusão do cliente com código HTTP 204 e comparamos cada byte recuperado pelas duas APIs. Os aplicativos consultam o mesmo banco. Ainda não testamos replicação.
+4. Repetimos a comparação no intervalo com versões diferentes e no encerramento. Se uma falhar, preserve as evidências e interrompa a troca. Uma resposta da outra máquina poderia esconder o defeito.
+
+### E quando a candidata já falhou?
+
+No primeiro ensaio de revisão exigimos `DRAIN` também para voltar à v1. A troca parou logo depois que a candidata devolveu 503. A condição para fazer o recuo dependia de uma candidata saudável. Tínhamos criado um impasse no próprio roteiro.
+
+Em [`drain`, o HAProxy continua verificando a saúde do destino](https://www.haproxy.com/documentation/haproxy-runtime-api/reference/set-server/). A sonda pode marcar a API como indisponível. Para repor a v1 após a recusa, mantemos a bancada fora do atendimento e pedimos `maint`, que também suspende essas verificações. Exigimos as **duas** linhas em `MAINT` e o zero de cada uma. Apenas ver `DOWN` não comprova que a bancada foi retirada pelo operador.
+
+Confira a ordem no terminal. Primeiro `app01 DRAIN sem sessões`, depois a candidata recusada. Antes de recriar a versão anterior, procure `app01 MAINT sem sessões`. Quem confirma que a v1 voltou enquanto o balanceador não faz a verificação? O próprio roteiro, consultando a API e o HTML diretamente. Só depois pede `ready` e espera as duas linhas em `UP`.
 
 A versão desejada fica em `.estado/oficina/versoes`. O comando `docker compose up -d --no-deps api01` sob o projeto da bancada recria apenas o serviço cuja imagem mudou. A web permanece na versão inicial. Durante a drenagem, uma leitura pela entrada pode cair no vizinho e nos enganar. Por isso o script pergunta à porta interna correta e confere a revisão que respondeu.
 
@@ -58,9 +65,9 @@ bash ops/rodada
 for i in {1..6}; do ./m lab http /api/pronta -f; echo; done
 ```
 
-O roteiro exige que a candidata falhe especificamente com 503 e que a identidade de api02 permaneça intacta. Recua a primeira para v1, valida, instala a v2 boa em app01, faz uma leitura no período misto e, agora sim, atualiza app02. A prova de publicação completa termina com as duas APIs em v2. Uma mensagem de candidata recusada no meio é parte do teste. Uma interrupção antes de chegar à segunda bancada não é sucesso.
+Procure `Envio observado em app01`, a confirmação 204 e três linhas `Anexo idêntico nas duas APIs`. O roteiro exige que a candidata falhe especificamente com 503 e que a identidade de api02 permaneça intacta. Recua a primeira para v1, valida, instala a v2 boa em app01, faz uma leitura no período misto e, agora sim, atualiza app02. A prova de publicação completa termina com as duas APIs em v2. Uma mensagem de candidata recusada no meio é parte do teste. Uma interrupção antes de chegar à segunda bancada não é sucesso.
 
-Se algo diferente acontecer, em A use `./m lab dc ps -a`, `./m lab dc logs --tail 30 api01` e `./m lab estado`. Com a réplica removida da rotação, edite no Zed apenas `V1=v1` no arquivo de versões. Em seguida:
+Se algo diferente acontecer, em A use `./m lab dc ps -a`, `./m lab dc logs --tail 30 api01` e `./m lab estado`. Com a réplica removida da rotação, edite no Zed apenas `V1=v1` no arquivo de versões. A seguir, confirme a resposta da bancada antes de reabrir a rota.
 
 ```bash
 # A, recuperação de app01 apenas se foi interrompida
@@ -82,6 +89,12 @@ Em R de db01 execute `docker compose exec -T banco psql -X -U postgres -d tarefa
 ## Versões e fontes
 
 Compose v5.8.1, HAProxy 3.2.29 e PostgreSQL 18.7. A bancada executou a candidata defeituosa, o recuo e a troca em série. Consulta em 18/12/2026. [controle dos destinos](https://www.haproxy.com/documentation/haproxy-runtime-api/reference/set-server/) · [canário](https://sre.google/workbook/canarying-releases/) · [alteração de tabelas](https://www.postgresql.org/docs/18/ddl-alter.html).
+
+## A foto parece certa em um dos balcões
+
+A entrada devolveu o anexo. A consulta direta a api01 também. Falta algum teste para trocar api02?
+
+**Resposta comentada.** Descubra quem respondeu pela entrada. Os dois pedidos podem ter passado pela mesma versão. Consulte api02 diretamente e compare os bytes. Ainda falta saber se há um cliente enviando outro arquivo. A leitura e a contagem de sessões protegem momentos diferentes do trabalho.
 
 ## Sua vez
 

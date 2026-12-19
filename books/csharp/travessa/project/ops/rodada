@@ -2,15 +2,52 @@
 source "$(dirname "$0")/base"
 # Todas as alterações deste exercício precedem a promoção e usam db01.
 sql db01 < db/expandir.sql
+# O estado projetado pelo controle tem cinco campos. Uma linha ausente
+# ou duplicada, um estado divergente ou uma contagem ilegível bloqueia a troca.
+livre_agora(){
+  awk -v n="$1" -v esperado="${2:-DRAIN}" '$2==n {
+    if (NF!=5 || $3!=esperado || $4!~/^[0-9]+$/ || $4!=0) erro=1
+    vistos[$1]++
+  } END{exit !(!erro && vistos["web"]==1 && vistos["api"]==1)}'
+}
+for invalida in 'api app01 DRAIN 0 7' 'web app01 DRAIN - 2' 'web app01 UP 0 2' 'web app01 DRAIN 1 2';do
+  if printf '%s\n' 'api app01 DRAIN 0 7' "$invalida" | livre_agora app01;then exit 1;fi
+done
+printf '%s\n' 'api app01 DRAIN 0 7' 'web app01 DRAIN 0 2' | livre_agora app01
+
+if printf '%s\n' 'api app01 DOWN 0 7' 'web app01 MAINT 0 2' | livre_agora app01 MAINT;then exit 1;fi
+printf '%s\n' 'api app01 MAINT 0 7' 'web app01 MAINT 0 2' | livre_agora app01 MAINT
+
+anexo=/api/itens/1/arquivo
+conferir_anexo(){
+  for porta in 8081 8082;do
+    executar cliente bash -ec '
+      curl -fsS --max-time 5 "http://127.0.0.1:$1$2" -o /tmp/recebido
+      cmp /tmp/desenho /tmp/recebido
+    ' bash "$porta" "$anexo" || return 1
+  done
+  echo 'Anexo idêntico nas duas APIs'
+}
+
 trocar(){
   local i=$1 v=$2 n=app0$1
-  ambas "$n" drain || exit 1
+  local acao=drain
+  # Após o 503 a candidata permanece fora. Não dependemos da saúde
+  # dela para repor a versão anterior. Ainda exigimos zero sessões.
+  if [[ $v == v1 ]];then acao=maint;fi
+  ambas "$n" "$acao" || exit 1
   local livre=0
   for z in {1..15};do
-    if estado show stat|awk -v n="$n" '$2==n{tot+=$4;linhas++}END{exit !(linhas==2 && tot==0)}'; then livre=1;break;fi
+    if estado show stat | livre_agora "$n" "${acao^^}"; then livre=1;break;fi
     sleep 1
   done
-  [[ $livre == 1 ]] || return 2
+  if [[ $livre != 1 ]];then estado show stat >&2;return 2;fi
+  echo "$n ${acao^^} sem sessões"
+  if [[ $v == defeito ]];then
+    wait "$envio" || exit 1
+    grep -Fx '204' "$D/envio" || exit 1
+    conferir_anexo || exit 1
+  fi
   alterar "V$i" "$v" || exit 1
   dc up -d --no-deps "api0$i" || exit 1
   local ok=0
@@ -25,17 +62,46 @@ trocar(){
     executar cliente curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:808$i/api/pronta"|grep -q 503 || return 2
     return 3
   fi
-  ambas "$n" ready
-  esperar "$n"
+  ambas "$n" ready || exit 1
+  esperar "$n" || exit 1
   http /api/pronta -f
 }
 # Erros imprevistos interrompem o script mantendo o destino retirado.
 antes=$(docker inspect -f '{{.Id}}' "$p-api02-1")
+# A primeira peça é a semente descartável do laboratório.
+test "$(sql db01 -c "SELECT nome FROM patio.itens WHERE id=1 AND arquivo IS NULL")" = 'Pintar a travessa'
+esperar app01
+esperar app02
+rota api app02 drain
+executar cliente bash -ec '
+  head -c 65536 /dev/zero > /tmp/desenho
+  bash /ops/http "$1" -f -X PUT -H "Content-Type: application/octet-stream" \
+    --data-binary @/tmp/desenho --limit-rate 8192 --max-time 25 -o /dev/null -w "%{http_code}\n"
+' bash "$anexo" >"$D/envio" &
+envio=$!
+ocupada=0
+for z in {1..20};do
+  if estado show stat | awk '$1=="api" && $2=="app01" && $4~/^[1-9][0-9]*$/ {ok=1} END{exit !ok}';then
+    ocupada=1;break
+  fi
+  sleep 0.1
+done
+rota api app02 ready
+esperar app02
+if [[ $ocupada == 0 ]];then
+  wait "$envio" || :
+  echo 'Não foi possível observar o envio. Pare e verifique a bancada.' >&2
+  exit 1
+fi
+echo 'Envio observado em app01'
+
 if trocar 1 defeito;then exit 1;else test "$?" = 3;fi
 test "$antes" = "$(docker inspect -f '{{.Id}}' "$p-api02-1")"
 echo 'Candidata rejeitada. app02 preservada.'
 trocar 1 v1
 trocar 1 v2
+conferir_anexo
 http /api/itens -f |grep -q 'Pintar a travessa'
 trocar 2 v2
+conferir_anexo
 estado show stat

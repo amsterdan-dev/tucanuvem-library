@@ -18,16 +18,7 @@ docker network inspect --format '{{.Name}} {{json .IPAM.Config}}' $(docker netwo
 
 Uma rota padrão satisfaz `ip route get` mesmo quando a faixa está livre. Compare prefixos, inclusive um /16 de VPN que englobe nosso /24. Confira também as redes inativas que você usa em outros dias. Em caso de colisão, escolha uma faixa privada realmente livre e substitua de forma consistente no XML, Netplan, inventário, pacotes, regras, endereços da aplicação, Keepalived e restrição do k6. Não apague a rota da VPN para vencer o teste.
 
-```mermaid
-flowchart LR
-  H[Host .1] --> B[Ponte isolada]
-  B --> L[lb01 .10]
-  L --> A[app01 .21]
-  L --> C[app02 .22]
-  A --> D[db01 .31]
-  C --> D
-  D --> E[db02 .32]
-```
+![A ponte leva ao balanceador. Os dois aplicativos consultam o primário, que alimenta a réplica.](imagens/desenho-02.png)
 
 A ponte virtual é um switch de software. Aprender o MAC na ponte não implica conhecer o nome do site. O host tem um endereço no segmento para administrar os convidados. `vm/rede.xml` omite `forward`, desativa o DNS dessa rede e não oferece DHCP. Vamos atribuir os endereços estaticamente. Não crie a rede se o nome ou a interface já pertencerem a outro projeto.
 

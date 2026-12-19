@@ -8,16 +8,7 @@ Na primeira instalação você escolheu a placa, conferiu a identidade e abriu u
 
 Um *playbook* do Ansible é uma lista de instruções para um conjunto de máquinas. O inventário liga nomes a grupos, endereços e opções de conexão. Aqui `ansible/inventario.ini` preserva os IPs para conferência, mas `ansible_connection=local` faz o trabalho no contêiner que executa o Ansible. Não tenta abrir seis sessões SSH. Cada nome corresponde a um diretório distinto. Assim podemos testar o mapeamento antes de transferir qualquer pacote.
 
-```mermaid
-flowchart LR
-  I[Inventario] --> P[Playbook local]
-  O[Pacotes por nome] --> P
-  P --> V{Nome confere}
-  V -->|nao| F[Interromper]
-  V -->|sim| D[Copiar para previa]
-  D --> C[Comparar conteudo]
-  C --> S[Repetir e contar mudancas]
-```
+![O inventário e o nome dos pacotes orientam a verificação antes da cópia. Repetir a execução revela mudanças inesperadas.](imagens/desenho-12.png)
 
 Em A, use a bancada principal depois de verificar que db02 é o único primário. A preparação de VM do capítulo 3 estava em outro terminal, com outro nome. Aqui gere o conjunto padrão no laboratório `oficina`. São seis diretórios. É possível ensaiar até as extensões sem ligar nenhuma delas.
 
@@ -126,6 +117,12 @@ docker exec -i travessa-oficina-cliente-1 curl -fsS http://127.0.0.1:8082/api/pr
 docker exec -i travessa-oficina-cliente-1 curl -fsS http://127.0.0.1:8082/api/itens
 docker exec -i travessa-oficina-web02-1 node -e 'console.log(process.env.APP,process.env.API_INTERNA)'
 ```
+
+### Quando começar a contar
+
+Durante a troca, a porta de web02 pode ficar fechada por um instante. A entrada pode devolver 503 mesmo se, logo em seguida, a página funcionar. Se você parar no primeiro 503, como saberá se viu a pane ou só a partida do processo?
+
+O roteiro exige três observações juntas. O Node já responde diretamente com a página `Lista indisponível`, a sonda já retirou web02 da rotação (`DOWN`) e a entrada continua devolvendo 503. Teste com `docker exec -i travessa-oficina-cliente-1 curl -s http://127.0.0.1:3002/`. Aqui interessa o corpo da resposta, inclusive quando o código indica erro. Volte à entrada e compare as duas páginas. Quem escreveu cada uma? A página que cita a lista vem do Node. A recusa de encaminhar a chamada sem destino disponível vem do HAProxy.
 
 O processo web02 esperava `catalogo` e recebeu `tarefas`. A guarda de `web/src/routes/index.tsx` interrompe a renderização se a identidade da lista divergir. Desabilitar a guarda exibiria conteúdo de um destino que o programa não reconhece. O arquivo temporário `desvio.yaml` em `.estado/oficina` explica a origem. A configuração habitual do Compose contém o valor correto. A divergência derrubou a única web em rotação.
 

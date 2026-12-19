@@ -6,15 +6,7 @@ Bia recebe a confirmação de “verniz”. Duas janelas da oficina mostram resu
 
 WAL é *write-ahead log*. Antes de uma página de dados alterada ser persistida no arquivo correspondente, a descrição necessária à recuperação deve estar registrada. Numa instalação com os padrões de durabilidade do exercício, o primário pode confirmar o commit depois de tornar o WAL local durável. Ele não precisa esperar que uma réplica assíncrona aplique a mudança.
 
-```mermaid
-flowchart LR
-  C[Commit em db01] --> W[WAL local]
-  W --> S[Enviado]
-  S --> R[Recebido em db02]
-  R --> F[Persistido]
-  F --> P[Reaplicado]
-  P --> L[Visivel em nova leitura]
-```
+![Depois de enviado ao seguidor, o registro precisa chegar, ser persistido e reaplicado antes da nova leitura.](imagens/desenho-08.png)
 
 Esses estados distinguem três perguntas. O dado sobrevive à queda do processo? A segunda máquina recebeu os bytes? Uma nova consulta nela já enxerga a tarefa? Em `pg_stat_replication` observe `sent_lsn`, `write_lsn`, `flush_lsn` e `replay_lsn`. LSN, *log sequence number*, é uma posição na sequência de WAL. Compare posições da mesma história de banco. Depois de uma promoção podem existir linhas do tempo diferentes.
 

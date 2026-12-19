@@ -8,16 +8,7 @@ Um cookie é um dado que o navegador guarda e envia segundo regras de domínio, 
 
 `api/Sessoes.cs` cria um **visitante fictício**, sempre Bia. Não verifica identidade nem aceita senha. O objetivo é separar dois motivos para um login sumir sem pedir uma conta real. No POST, o servidor sorteia um identificador, guarda por cinco minutos a associação com o nome e protege o identificador usando ASP.NET Core Data Protection. O cookie `oficina` é Secure, HttpOnly, SameSite Strict e limitado a `/api`. Isso restringe transporte, leitura por scripts e envio entre sites. O endpoint de demonstração não deve ser utilizado para autenticar um produto.
 
-```mermaid
-flowchart TD
-  C[Cookie protegido] --> K{Consigo abrir o selo}
-  K -->|nao| E[401 selo]
-  K -->|sim| R{Existe o registro}
-  R -->|nao| F[401 registro]
-  R -->|sim| B[200 Bia]
-  D[Anel de chaves] --> K
-  M[Memoria local ou Redis] --> R
-```
+![Para reconhecer Bia, uma réplica precisa abrir o selo e encontrar o registro da sessão.](imagens/desenho-05.png)
 
 O primeiro teste requer chaves compatíveis. O segundo requer que a associação ainda exista. O corpo diz em qual etapa falhou **só no laboratório**. Em produção prefira registrar o detalhe internamente e devolver um erro uniforme ao cliente.
 

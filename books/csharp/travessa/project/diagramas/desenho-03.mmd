@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant B as Bia
+  participant L as HAProxy
+  participant W as Node
+  participant A as API
+  participant D as PostgreSQL
+  B->>L: GET /
+  L->>W: GET /
+  W->>A: GET /api/itens
+  A->>D: SELECT
+  D-->>A: Tarefa e categoria
+  A-->>W: JSON
+  W-->>L: HTML
+  L-->>B: Página
+  B->>L: POST /api/itens
+  L->>A: JSON
+  A->>D: Transação
+  A-->>L: 201 e id
+  L-->>B: Recibo

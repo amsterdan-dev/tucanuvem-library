@@ -38,15 +38,7 @@ Uma vCPU é trabalho escalonável no host. Quatro convidados com duas vCPUs cada
 
 Comece com discos virtuais de 20 GiB por máquina e mais espaço no banco para cópias. Uma imagem QCOW2 registra blocos de disco em arquivo e admite alocação sob demanda. A soma dos tamanhos virtuais pode superar o espaço físico. Se todos crescerem juntos, o erro de escrita pode atingir até o sistema pessoal. Guarde margem e meça no diretório real das imagens.
 
-```mermaid
-flowchart TD
-  H[Linux pessoal] --> L[libvirt e QEMU com KVM]
-  L --> P[lb01]
-  L --> A[app01]
-  L --> B[app02]
-  L --> D[db01]
-  H --> I[Bancada Docker alternativa]
-```
+![Linux pode hospedar convidados isolados com KVM e QEMU ou a bancada em Docker. Os contêineres compartilham o kernel.](imagens/desenho-01.png)
 
 Há quatro kernels convidados no perfil padrão. Todos dependem de H. A caixa da bancada representa outro caminho de estudo. Não mantenha os dois ligados por hábito.
 

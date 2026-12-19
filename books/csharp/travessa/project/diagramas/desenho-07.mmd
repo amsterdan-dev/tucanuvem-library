@@ -1,0 +1,9 @@
+flowchart TD
+  A[v1 e v1] --> E[Expandir esquema]
+  E --> D[Drenar app01]
+  D --> T[Testar candidata]
+  T -->|falha| R[Repor v1 em app01]
+  T -->|passou| M[v2 e v1]
+  M --> V[Validar clientes]
+  V --> B[Drenar e trocar app02]
+  B --> F[v2 e v2]

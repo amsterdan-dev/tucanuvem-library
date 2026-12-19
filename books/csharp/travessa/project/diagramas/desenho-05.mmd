@@ -1,0 +1,8 @@
+flowchart TD
+  C[Cookie protegido] --> K{Consigo abrir o selo}
+  K -->|não| E[401 selo]
+  K -->|sim| R{Existe o registro}
+  R -->|não| F[401 registro]
+  R -->|sim| B[200 Bia]
+  D[Anel de chaves] --> K
+  M[Memória local ou Redis] --> R

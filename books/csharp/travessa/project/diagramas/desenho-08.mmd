@@ -1,0 +1,7 @@
+flowchart TD
+  C[Commit em db01] --> W[WAL local]
+  W --> S[Enviado]
+  S --> R[Recebido em db02]
+  R --> F[Persistido]
+  F --> P[Reaplicado]
+  P --> L[Visível em nova leitura]

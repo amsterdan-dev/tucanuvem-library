@@ -1,0 +1,8 @@
+flowchart TD
+  H[HAProxy] --> A[API]
+  A --> D[(PostgreSQL)]
+  A -->|OTLP| J[Jaeger]
+  A -->|métricas| P[Prometheus]
+  P --> G[Grafana]
+  H --> L[Log com X-Pedido]
+  A --> L

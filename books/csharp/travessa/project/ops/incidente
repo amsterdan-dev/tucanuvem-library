@@ -9,11 +9,23 @@ case "$1" in
   # Falha reproduzível de configuração na web 02. O restante dos componentes fica intacto.
   printf '%s\n' 'services:' '  web02:' '    environment:' '      APP: catalogo' > "$D/desvio.yaml"
   dc -f "$D/desvio.yaml" up -d --no-deps --force-recreate web02
-  for z in {1..20};do
-    [[ $(http / -w '%{http_code}' -o /dev/null) == 503 ]] && break
+  # A primeira recusa pode durar apenas o tempo de subir o Node.
+  # A falha deve persistir com web02 respondendo e fora da rotação.
+  confirmado=0
+  for z in {1..25};do
+    if executar cliente curl -s --max-time 3 http://127.0.0.1:3002/ | grep -q 'Lista indisponível' &&
+       estado show stat | awk '$1=="web" && $2=="app02" && $3=="DOWN" {ok=1} END{exit !ok}' &&
+       [[ $(http / -w '%{http_code}' -o /dev/null) == 503 ]];then
+      confirmado=1;break
+    fi
     sleep 1
   done
-  test "$(http / -w '%{http_code}' -o /dev/null)" = 503
+  if [[ $confirmado != 1 ]];then
+    estado show stat >&2
+    executar cliente curl -s --max-time 3 http://127.0.0.1:3002/ -o /dev/null -w 'web02 HTTP %{http_code}\n' >&2
+    echo 'Não foi possível confirmar o incidente.' >&2
+    exit 1
+  fi
   http /api/itens -f | grep -q 'Pintar a travessa'
   echo 'Incidente pronto para investigar' ;;
  recuperar)

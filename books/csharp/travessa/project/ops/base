@@ -14,7 +14,7 @@ executar(){ local s=$1;shift; docker exec -i "$p-$s-1" "$@"; }
 sql(){ local n=$1;shift;executar "$n" psql -X -qAt -v ON_ERROR_STOP=1 -d tarefas -U postgres "$@"; }
 estado(){ executar controle node /lb/controle.mjs "$@"; }
 rota(){ estado set server "$1/$2" state "$3"; }
-ambas(){ for b in web api;do rota "$b" "$1" "$2";done; }
+ambas(){ for b in web api;do rota "$b" "$1" "$2" || return 1;done; }
 http(){ executar cliente bash /ops/http "$@"; }
 esperar(){
   local n=$1 x

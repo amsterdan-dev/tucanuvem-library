@@ -22,8 +22,8 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 | 14 | [Radar](../../books/csharp/radar/project/README.md) | END | [`6f6f980`](https://github.com/caranguejo-mg/margem-library/actions/runs/50515510478) · [No leitor](https://margem-livros.vercel.app/livros/processadores-concorrencia-e-paralelismo-com-c-1-edicao-2026-12-18/pt-br/sumario) |
 | 15 | [Escala](../../books/csharp/escala/project/README.md) | END | [`a9f3c1a`](https://github.com/caranguejo-mg/margem-library/actions/runs/50516158917) · [No leitor](https://margem-livros.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) |
 | 16 | [Virada](../../books/csharp/virada/project/README.md) | END | [`f7b18f6`](https://github.com/caranguejo-mg/margem-library/actions/runs/50516895785) · [No leitor](https://margem-livros.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario) |
-| 17 | [Pátio](../../books/csharp/patio/project/README.md) | C | Validado localmente, aguardando confirmação no app |
-| 18 | [Travessa](../../books/csharp/travessa/project/README.md) | START | Na fila |
+| 17 | [Pátio](../../books/csharp/patio/project/README.md) | END | [`900cec7`](https://github.com/caranguejo-mg/margem-library/actions/runs/50517475449) · [No leitor](https://margem-livros.vercel.app/livros/minha-primeira-vps-em-producao-1-edicao-2026-12-18/pt-br/sumario) |
+| 18 | [Travessa](../../books/csharp/travessa/project/README.md) | C | Validado localmente, aguardando confirmação no app |
 | 19 | [Cofre](../../books/csharp/cofre/project/README.md) | START | Na fila |
 
 ## Diagnóstico, intervenção e prova
@@ -45,3 +45,4 @@ Os resultados abaixo correspondem ao último fechamento registrado. Cada linha d
 - **Escala.** Os totais permitiam um recibo em nome de quem ficou. A auditoria agora cruza presença e comprovante num único comando. A troca intencional de Lia por Rui mantém os dois totais, gera duas divergências e devolve 19.
 - **Virada.** A agenda podia bater mesmo com uma recusa perdida. O auditor confere o total emitido, devolve 27 para registros inválidos e distingue auditoria íntegra de decisão de promover. O plantão retira uma única recusa e repete a prova com os arquivos completos.
 - **Pátio.** Uma cópia legível podia esconder a perda de uma coluna ou a impossibilidade de cadastrar. A bancada confere a origem, grava e relê nos dois destinos, preserva o anexo e compara o inventário completo do pacote. Os onze diagramas agora abrem como imagens.
+- **Travessa.** Duas linhas repetidas podiam simular uma bancada vazia. O roteiro exige uma por serviço, estado de drenagem e zero observado. Uma execução parou após o 503 porque a reposição da versão anterior ainda exigia a candidata saudável. O recuo passou a verificar manutenção explícita e zero sessões. Um anexo de 65.536 bytes atravessa a troca e é conferido nas duas APIs antes, durante e depois. A preparação do incidente confere o erro direto, a sonda e o 503 na entrada para separar a pane de uma recusa durante a partida. Os doze desenhos estão renderizados.

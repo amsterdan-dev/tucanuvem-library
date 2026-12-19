@@ -1,0 +1,10 @@
+flowchart TD
+  C[Cliente] --> L[travessa.test]
+  L -->|página| W1[web01]
+  L -->|página| W2[web02]
+  L -->|API| A1[api01]
+  L -->|API| A2[api02]
+  W1 --> A1
+  W2 --> A2
+  A1 --> D[(tarefas)]
+  A2 --> D

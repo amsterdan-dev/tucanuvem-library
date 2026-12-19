@@ -1,0 +1,8 @@
+flowchart TD
+  A[db01 escreve] --> B[Parar admissão de escrita]
+  B --> C[Conferir réplica e recibos]
+  C --> D[Impedir db01 de servir]
+  D --> E[Promover db02]
+  E --> F[Redirecionar os clientes]
+  F --> G[Gravar pela API e conciliar]
+  G --> H[Reconstruir seguidor]

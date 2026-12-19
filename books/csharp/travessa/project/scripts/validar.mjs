@@ -27,7 +27,12 @@ for(const [i,p] of paginas.entries()){
   const s=ler('/texto/'+p,'utf8')
   assert.ok(sumario.includes(encodeURIComponent(p)))
   assert.ok(s.includes('arquivos/travessa.tar.gz') && s.includes('Sum%C3%A1rio.md'))
-  assert.ok(s.includes('https://') && s.includes('```mermaid') && s.includes('## Sua vez') && s.includes('### Depois da tentativa'))
+  const nome='desenho-'+String(i+1).padStart(2,'0')
+  const img=ler('/texto/imagens/'+nome+'.png')
+  assert.ok(img.length>512 && img.toString('hex',0,8)==='89504e470d0a1a0a')
+  assert.ok(arquivos.includes('travessa/diagramas/'+nome+'.mmd'))
+
+  assert.ok(s.includes('https://') && s.includes('](imagens/'+nome+'.png)') && s.includes('## Sua vez') && s.includes('### Depois da tentativa'))
   assert.ok(s.includes('18/12/2026'))
   assert.equal((s.match(/^```/gm)||[]).length%2,0)
   console.log(i+1,p,s.split(/\s+/).length,'palavras com comandos')

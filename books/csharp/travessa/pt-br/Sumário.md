@@ -1,10 +1,12 @@
 # Infraestrutura distribuída no meu Linux
 
-**Projeto Travessa · 1ª edição · 18 de dezembro de 2026**
+- **Autora:** Margem
+- **Edição:** 1ª edição, 18 de dezembro de 2026
+- **Idioma:** Português do Brasil
 
-Um laboratório local de redes, balanceamento de carga, replicação e recuperação de falhas com KVM e QEMU.
+Bia pediu que a oficina pintasse uma travessa. A tela ficou esperando. Antes de clicar outra vez, ela quer saber se a tarefa entrou na lista. Se o primeiro computador parar de responder, o segundo saberá o que aconteceu?
 
-Bia manda pintar uma travessa. O navegador ficou esperando. A pessoa ao lado propõe clicar de novo. Antes de responder, você precisa descobrir se a tarefa chegou ao banco, se já existe na segunda máquina e quem poderá aceitar a próxima gravação. Em cada etapa vamos desligar uma parte diferente da oficina e responder a duas perguntas. **O que a pessoa percebe? O que aconteceu com os dados?**
+Em **Travessa**, vamos dar à oficina duas bancadas para atender o mesmo pedido. A cada interrupção, compare o que Bia viu com o que ficou guardado. O desafio final é voltar a trabalhar sem perder uma encomenda nem fazê-la em dobro. Vamos praticar no Linux com Docker. Há também um percurso em máquinas virtuais com KVM e QEMU.
 
 [Baixar o Travessa completo, com aplicação, laboratório e inventário](arquivos/travessa.tar.gz)
 

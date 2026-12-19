@@ -1,0 +1,8 @@
+flowchart TD
+  I[Inventário] --> P[Playbook local]
+  O[Pacotes por nome] --> P
+  P --> V{Nome confere}
+  V -->|não| F[Interromper]
+  V -->|sim| D[Copiar para prévia]
+  D --> C[Comparar conteúdo]
+  C --> S[Repetir e contar mudanças]

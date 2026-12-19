@@ -6,27 +6,7 @@ A oficina tem só uma pessoa na bancada. Bia pede para abrir outra. Se a espera 
 
 O código em `web/` renderiza a página no Node.js com TanStack Start e Solid. O código em `api/` mantém o monólito modular de tarefas. Um módulo coordena a criação e seus recibos, outro cuida da visita de estudo. Itens, categorias e anexo continuam no mesmo banco. São decisões relativas ao negócio. Copiar o executável para outro computador é uma decisão de implantação. Não precisamos inventar um serviço de categorias nem uma chamada remota para concluir um cadastro.
 
-```mermaid
-sequenceDiagram
-  participant B as Bia
-  participant L as HAProxy
-  participant W as Node
-  participant A as API
-  participant D as PostgreSQL
-  B->>L: GET /
-  L->>W: GET /
-  W->>A: GET /api/itens
-  A->>D: SELECT
-  D-->>A: Tarefa e categoria
-  A-->>W: JSON
-  W-->>L: HTML
-  L-->>B: Pagina
-  B->>L: POST /api/itens
-  L->>A: JSON
-  A->>D: Transacao
-  A-->>L: 201 e id
-  L-->>B: Recibo
-```
+![A leitura passa pelo Node antes da API. O cadastro chega à API pela entrada e a confirmação volta a Bia.](imagens/desenho-03.png)
 
 A função de servidor em `web/src/routes/index.tsx` usa `API_INTERNA` para ler os itens. O navegador faz a gravação relativa a `/api/itens` na mesma origem. O HAProxy do ensaio já conhece um segundo endereço, mas só ligaremos o primeiro. Há uma única réplica de aplicação ativa nessa referência.
 

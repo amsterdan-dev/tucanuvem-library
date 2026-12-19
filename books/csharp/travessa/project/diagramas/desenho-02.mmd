@@ -1,0 +1,8 @@
+flowchart TD
+  H[Host .1] --> B[Ponte isolada]
+  B --> L[lb01 .10]
+  L --> A[app01 .21]
+  L --> C[app02 .22]
+  A --> D[db01 .31]
+  C --> D
+  D --> E[db02 .32]

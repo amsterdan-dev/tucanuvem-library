@@ -12,18 +12,7 @@ docker exec -i "travessa-$LAB-controle-1" node /lb/controle.mjs show stat
 
 `bash ops/lab duplicar` ou `./m lab duplicar` reúne a ativação e a espera pelos dois destinos de app02. `./m lab estado` repete a leitura. Procure quatro linhas em `UP`. As duas últimas colunas indicam sessões correntes e sessões acumuladas. Acumulado pode reiniciar ao recriar a entrada. Na VM siga a mesma instalação de app01 em app02. Use a mesma versão de imagens e o próprio IP. O endereço `BANCO` continua apontando para db01.
 
-```mermaid
-flowchart LR
-  C[Cliente] --> L[travessa.test]
-  L -->|pagina| W1[web01]
-  L -->|pagina| W2[web02]
-  L -->|API| A1[api01]
-  L -->|API| A2[api02]
-  W1 --> A1
-  W2 --> A2
-  A1 --> D[(tarefas)]
-  A2 --> D
-```
+![Uma entrada distribui pedidos entre duas versões da página e da API que compartilham o banco de tarefas.](imagens/desenho-04.png)
 
 Os dois nós têm o mesmo código. Na rede privada de VMs a dupla usa os mesmos números de porta em IPs diferentes. No loopback compartilhado, cada um tem sua porta. A correspondência está nos parâmetros `API1`, `API2`, `WEB1` e `WEB2`. A página produzida em web01 lê diretamente de api01. Uma escrita do navegador pode cair em api02. Como o banco é comum, a próxima leitura deve encontrar o mesmo registro.
 

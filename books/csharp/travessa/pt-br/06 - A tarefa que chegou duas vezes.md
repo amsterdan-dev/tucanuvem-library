@@ -4,20 +4,7 @@ A etiqueta de uma peça está na lista duas vezes. Bia só fez um pedido e tem c
 
 ## Separe interrupção de incerteza
 
-```mermaid
-sequenceDiagram
-  participant B as Cliente
-  participant A as API
-  participant D as Banco
-  B->>A: POST com chave
-  A->>D: Item e recibo
-  D-->>A: COMMIT
-  B--xA: Prazo do cliente expirou
-  B->>A: Repetir a mesma chave
-  A->>D: Procurar recibo
-  D-->>A: Mesmo id
-  A-->>B: 200
-```
+![O banco confirma antes de o prazo do cliente acabar. A repetição com a mesma chave recupera o número sem duplicar o pedido.](imagens/desenho-06.png)
 
 Se o servidor morreu antes de receber, não há transação. Se caiu após o commit, a confirmação pode ter se perdido. Entre esses pontos, o cliente não tem uma visão privilegiada da gravação. Um timeout limita a espera. Para estabelecer o estado precisamos de uma leitura ou de uma maneira de repetir a operação sem duplicar seu efeito.
 

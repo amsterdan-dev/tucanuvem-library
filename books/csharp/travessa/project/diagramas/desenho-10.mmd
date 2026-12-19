@@ -1,0 +1,8 @@
+flowchart TD
+  C[Cliente em H] --> VIP[10.77.40.9]
+  VIP --> L1[lb01 ativo]
+  L1 -. anúncios VRRP .-> L2[lb02 reserva]
+  L1 --> A[app01]
+  L1 --> B[app02]
+  L2 -. após assumir .-> A
+  L2 -. após assumir .-> B

@@ -100,3 +100,7 @@ Aplique o mesmo padrão a `./m dotnet restore --locked-mode` e `./m dotnet build
 - `db` inicializa e amplia o banco, copia a base e exibe o estado. `lb` configura a entrada e consulta o socket local. `carga` contém as três leituras permitidas.
 - `ops` orquestra os experimentos. `obs` provisiona a coleta e o painel. `ansible` aplica as configurações locais por nome. `vm` contém os arquivos exclusivos dos convidados. A pasta de trabalho gerada não faz parte da distribuição.
 - O teste editorial do repositório compara o pacote com a referência. Ele permanece fora do anexo e não é requisito de execução.
+
+## Uma transferência antes da troca
+
+Veja [a passagem de uma versão para outra](diagramas/desenho-07.mmd). No capítulo 7 use a tarefa 1 original sem anexo e uma bancada exclusiva. A rodada drena a bancada saudável, usa manutenção explícita para recuar da candidata que falhou, grava dados de teste nessa peça, bloqueia leituras incompletas do painel e confirma o corpo inteiro nos dois destinos. Repetir a rodada exige uma bancada nova. Os doze desenhos editáveis estão em `diagramas/`.

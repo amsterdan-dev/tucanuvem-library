@@ -23,16 +23,7 @@ O resultado foi uma recusa de conexão. Um 502 teria outro significado, a entrad
 
 No perfil padrão o endereço do site está preso à VM .10. Uma segunda VM .11 com configuração idêntica ainda exige que o cliente saiba chegar até ela. Dois registros DNS podem fornecer alternativas, mas a escolha, o cache e o comportamento após falha dependem do cliente. Vamos experimentar um endereço de serviço, chamado IP virtual ou VIP, com um único dono de cada vez.
 
-```mermaid
-flowchart TD
-  C[Cliente em H] --> VIP[10.77.40.9]
-  VIP --> L1[lb01 ativo]
-  L1 -. anuncios VRRP .-> L2[lb02 reserva]
-  L1 --> A[app01]
-  L1 --> B[app02]
-  L2 -. apos assumir .-> A
-  L2 -. apos assumir .-> B
-```
+![O cliente usa o endereço virtual. O segundo balanceador pode assumir o caminho até as duas aplicações.](imagens/desenho-10.png)
 
 Keepalived implementa VRRP, protocolo de redundância de roteadores virtuais. No mesmo segmento de enlace, o dono anuncia sua presença e prioridade. A ausência de anúncios por tempo suficiente permite ao reserva assumir. A atualização das associações IP/MAC informa aos vizinhos o novo caminho. O endereço dos clientes continua .9. O estado TCP e as chaves de sessão TLS negociadas na conexão anterior continuam pertencendo ao processo antigo.
 

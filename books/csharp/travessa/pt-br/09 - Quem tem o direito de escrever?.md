@@ -6,16 +6,7 @@ A troca de primário é um *failover*. Quando a equipe controla o instante e con
 
 ## Uma sequência que não pode ser invertida
 
-```mermaid
-flowchart TD
-  A[db01 escreve] --> B[Parar admissao de escrita]
-  B --> C[Conferir replica e recibos]
-  C --> D[Impedir db01 de servir]
-  D --> E[Promover db02]
-  E --> F[Redirecionar os clientes]
-  F --> G[Gravar pela API e conciliar]
-  G --> H[Reconstruir seguidor]
-```
+![Parar as escritas, comparar recibos e isolar o antigo primário antes de promover db02 e redirecionar as aplicações.](imagens/desenho-09.png)
 
 *Fencing* é o mecanismo que impede o servidor antigo de continuar produzindo efeitos. Pode ser corte de energia controlado por uma autoridade externa, revogação efetiva de armazenamento ou isolamento de todos os caminhos de escrita com garantia de que não voltam sozinhos. Alterar DNS, ver uma porta fechada ou revogar uma permissão de conexão sem encerrar clientes existentes não resolve por si só. Se não consegue provar exclusão, preserve a indisponibilidade de gravação enquanto investiga.
 

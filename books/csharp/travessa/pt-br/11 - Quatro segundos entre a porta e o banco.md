@@ -6,16 +6,7 @@ A entrada recebeu uma chamada, o processo ASP.NET Core registrou espera e a equi
 
 Um log é o relato de um evento. Uma métrica resume observações em série, por exemplo quantas respostas falharam. Um *trace* registra uma operação como árvore de intervalos, os *spans*. O identificador do trace relaciona os intervalos. Duas atividades de 300 ms em paralelo podem caber nos mesmos 300 ms. Somar todas as durações de uma árvore conta o mesmo tempo várias vezes.
 
-```mermaid
-flowchart LR
-  H[HAProxy] --> A[API]
-  A --> D[(PostgreSQL)]
-  A -->|OTLP| J[Jaeger]
-  A -->|metricas| P[Prometheus]
-  P --> G[Grafana]
-  H --> L[Log com X-Pedido]
-  A --> L
-```
+![O identificador liga o pedido no HAProxy à API. A operação gera rastros e medidas para investigar a espera.](imagens/desenho-11.png)
 
 A seta de métricas mostra a origem dos dados. Prometheus inicia a consulta. A API envia spans por OTLP, protocolo de telemetria do OpenTelemetry. O HAProxy registra a resposta `X-Pedido` recebida da API. Isso permite relacionar o salto do proxy, mas não cria um span de rede no HAProxy nem mede todo o caminho desde o navegador. O exercício rastreia a rota direta da API. Para SSR precisaríamos também instrumentar Node e propagar contexto nas requisições internas.
 
