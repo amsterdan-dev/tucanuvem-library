@@ -1,0 +1,1 @@
+sed -i 's/Results.NoContent()/Results.Ok()/' "$1/Program.cs"

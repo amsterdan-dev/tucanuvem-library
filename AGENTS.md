@@ -2,9 +2,13 @@
 
 Você está em **`caranguejo-mg/margem-library`**, repositório privado dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
-**Regra principal** — um push de conteúdo na `main` pode alterar a [biblioteca em produção](https://go-margem.vercel.app). Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/books](https://github.com/caranguejo-mg/books) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/books/blob/main/AGENTS.md). Não é necessário criar um deploy na Vercel nem obter chaves do R2 para editar livros.
+**Regra principal** — um push de conteúdo na `main` pode alterar a [biblioteca em produção](https://margem-livros.vercel.app). Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/books](https://github.com/caranguejo-mg/books) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/books/blob/main/AGENTS.md). Não é necessário criar um deploy na Vercel nem obter chaves do R2 para editar livros.
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
+
+**Para retomar a metodologia da Margem**, consulte o [plano de nove etapas e o histórico](docs/metodologia/plano.md). O andamento desse plano é independente da fila de livros.
+
+Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](docs/metodologia/memoria.md) e as [skills locais](.agents/skills/). Abra `margem-book/SKILL.md` para a sequência completa. Se a ferramenta não descobrir skills, abra o arquivo diretamente.
 
 **Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md). Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md).
 
@@ -61,7 +65,7 @@ margem-library/
             │   ├── imagens/       capa e figuras opcionais
             │   └── arquivos/      pacotes de download opcionais
             ├── en/                inglês, mesma estrutura
-            └── project/           código privado opcional, fora do catálogo
+            └── project/           privado, obrigatório nos novos livros de programação
 ```
 
 | Categoria | Pasta | Categoria | Pasta |
@@ -71,8 +75,8 @@ margem-library/
 | IA | `ai` | Banco de Dados | `databases` |
 
 - Cada subpasta de livro precisa de `book.json` e ao menos uma edição em `pt-br/` ou `en/`. Use UTF-8 e respeite maiúsculas, espaços e acentos. Categorias e idiomas desconhecidos podem ser ignorados silenciosamente. Acrescentar suporte requer primeiro um leitor compatível.
-- **Identidade.** Exemplo válido de `book.json` em uma linha — `{"name":"Filas em Go","edition":"1ª edição","publication":"2026","project":"Fila","access":"draft"}`. Use a data real em `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. Os três campos formam o identificador da URL. Evite duplicatas após normalizar caixa, acentos e pontuação. Uma nova edição bibliográfica ganha outra pasta. Traduções da mesma edição compartilham os metadados.
-- **Ficha.** O primeiro título `#` do sumário e uma linha como `- **Autora:** Ana Silva` alimentam o cartão. A preferência é pelo sumário em português. Preserve a autoria, o ISBN e as referências existentes. A capa usa `imagens/capa.webp`. Com capas nos dois idiomas, a última processada pelo indexador prevalece.
+- **Identidade.** Exemplo válido de `book.json` em uma linha — `{"name":"Filas em Go","edition":"1ª edição","publication":"2026-12-16","project":"Fila","access":"draft"}`. Use a data real em `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. Os três campos formam o identificador da URL. Evite duplicatas após normalizar caixa, acentos e pontuação. Uma nova edição bibliográfica ganha outra pasta. Traduções da mesma edição compartilham os metadados.
+- **Ficha.** O primeiro título `#` do sumário e uma linha como `- **Autora:** Margem` alimentam o cartão. A preferência é pelo sumário em português. Preserve a autoria, o ISBN e as referências existentes. A capa usa `imagens/capa.webp`. Com capas nos dois idiomas, a última processada pelo indexador prevalece.
 - **Catálogo.** O indexador encontra os livros pelas pastas e os ordena automaticamente pelo título exibido, inclusive nos filtros por categoria. Não crie listas manuais para cadastrar livros.
 - **Capítulos.** Em cada idioma, inclusive inglês, use o nome exato `Sumário.md` e pelo menos mais um `.md` diretamente nessa pasta. O sumário vem primeiro, depois aberturas como `00 - Introdução.md`, capítulos citados na ordem dos links e demais Markdown por nome.
 - **Links.** Use nomes normais no disco e destinos relativos codificados no Markdown, como `[Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)`. O rótulo aparece na navegação. O nome do arquivo gera o identificador do capítulo. O título de seção afeta a âncora. Evite colisões com outros capítulos e com `sumario`.
@@ -211,7 +215,7 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 | Evento | O que deve acontecer |
 | --- | --- |
 | Pull request para `main` | Validação e testes aplicáveis, sem publicação. |
-| Push na `main` só de documentação | Validação roda e **Publicar no R2 privado** fica `skipped`. Inclui `AGENTS.md`, `README.md`, Markdown na raiz e em `.github/` e tudo em `docs/` na raiz. |
+| Push na `main` só de documentação | Validação roda e **Publicar no R2 privado** fica `skipped`. Inclui `AGENTS.md`, `README.md`, Markdown na raiz e em `.github/`, `.agents/skills/<nome>/SKILL.md` e tudo em `docs/` na raiz. |
 | Push na `main` com mudanças em `books/`, no filtro ou no YAML | Validação, testes específicos quando aplicáveis e publicação habilitada após aprovação. Markdown dentro de `books/` é conteúdo para o filtro. |
 | **Run workflow** na `main` | Pode escrever no R2 mesmo sem mudança recente de conteúdo. A opção `projects` acrescenta as provas de todos os projetos C# e .NET. Não use como teste inofensivo. |
 
@@ -248,7 +252,7 @@ O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o i
 Na raiz do acervo, use uma sessão Bash dedicada. Execute um bloco por vez. Preserve as variáveis e funções entre comandos. **Se algo falhar, interrompa a etapa. Depois do primeiro push, priorize a restauração da seção 8.5 mesmo se uma verificação falhar.**
 
 1. Confirme acesso de escrita à `main` do acervo e leitura do Actions, do bucket privado e dos [deployments do projeto margem](https://vercel.com/amsterdan-vasconcelos-projects-abee6310/margem/deployments). Use `gh`, `wrangler` e `vercel` já autenticados, `jq`, `sha256sum` e Node 26. Combine uma janela sem outros envios.
-2. Abra o [sumário em produção](https://go-margem.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) com sessão válida. Se o endereço mudou, localize MyMeetings na biblioteca. Confirme título e idioma. Guarde em memória o texto visível do artigo e a lista ordenada dos destinos dos links. Use sempre a mesma região da página. Não cole o livro em logs.
+2. Abra o [sumário em produção](https://margem-livros.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) com sessão válida. Se o endereço mudou, localize MyMeetings na biblioteca. Confirme título e idioma. Guarde em memória o texto visível do artigo e a lista ordenada dos destinos dos links. Use sempre a mesma região da página. Não cole o livro em logs.
 3. Confira a seção 1. Verifique que `origin` aponta para `caranguejo-mg/margem-library` na leitura e na escrita. Não prossiga com publicação pendente, branch divergente ou outras alterações.
 
 ```sh
@@ -278,7 +282,7 @@ Consulte a Vercel pelo domínio. Execute o Wrangler fora do clone para isolar o 
 
 ```sh
 deploy_ativo_margem() {
-  vercel api /v13/deployments/go-margem.vercel.app --raw |
+  vercel api /v13/deployments/margem-livros.vercel.app --raw |
     jq -e 'select(.name=="margem" and .target=="production" and .readyState=="READY"
       and .projectId and .id) | {projectId,id,sha:(.meta.margemCommit // .gitSource.sha // .meta.githubCommitSha)}'
 }

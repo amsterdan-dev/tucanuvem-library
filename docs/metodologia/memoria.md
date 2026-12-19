@@ -1,0 +1,40 @@
+# Onde o trabalho parou
+
+O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) ordena as propostas. A [tabela gerada](../titulos-e-capas.md) liga cada obra ao sumário, projeto, animal e fundo. Para o ponto de partida dos 20 títulos, consulte as [provas por obra](livros-2026-12-18.md) e o [registro de reconstruções](../validacao.md). Preserve o histórico. Acrescente aqui apenas mudanças de estado, com a prova ou o próximo teste.
+
+## Entrega de Cofre
+
+18/12/2026 · **Publicação autorizada pelo autor** para a metodologia e para o volume 13, [Segurança de APIs com ASP.NET Core](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md). O [projeto](../../books/csharp/cofre/project/README.md) inclui dez etapas e nove oficinas adicionais. Consulte as [provas locais](ensaios.md#prévia-do-cofre). A publicação é acompanhada pela [fila](../colecao-dotnet.md).
+
+**Próxima ação.** Depois de confirmar a entrega, aguardar a conversa com o autor sobre os dois livros que deseja validar. Ainda não foram indicados os títulos. Esteira continua na fila, sem autorização de início. Preservar os estudos locais de capas em `docs/capas/estudos/`, fora dos envios.
+
+### Ficha técnica da retomada
+
+- Foram usadas as bases `92e4535` do leitor e `9d3a5af` do acervo nos ensaios. A versão anterior do leitor fixada no acervo era `82fb87d`. O [leitor da entrega](https://github.com/caranguejo-mg/books/commit/947c33e0aac03c1632dbc1d6a5761e08ee14ba4e) integra a cena e as verificações editoriais.
+- Consulte a situação e o SHA de cada clone antes de alterar. Não reutilize esta autorização para outros volumes.
+
+## Como escolher o procedimento
+
+Comece pelo pedido. Abra os arquivos mesmo que a ferramenta não faça descoberta automática. Os três do site ficam em `books/.agents/skills/<nome>/SKILL.md`. Os demais ficam neste acervo.
+
+| Trabalho | Procedimentos | Saída que outra sessão deve encontrar |
+| --- | --- | --- |
+| Entender um título em curso | [margem-book](../../.agents/skills/margem-book/SKILL.md) | Última prova, restrição vigente e decisão que falta |
+| Propor ou planejar | [margem-plan](../../.agents/skills/margem-plan/SKILL.md) e [margem-naming](../../.agents/skills/margem-naming/SKILL.md) | Promessa, par título e projeto, cena e mapa |
+| Transformar uma dúvida em aula | [margem-research](../../.agents/skills/margem-research/SKILL.md) e [margem-writing](../../.agents/skills/margem-writing/SKILL.md) | Afirmação sustentada, exemplo e variação independente |
+| Ensaiar e revisar | [margem-project](../../.agents/skills/margem-project/SKILL.md) e [margem-review](../../.agents/skills/margem-review/SKILL.md) | Comando, dados, erro específico e passagem recuperada |
+| Criar a identidade | [margem-cover](../../.agents/skills/margem-cover/SKILL.md), `margem-design` e `margem-motion` | Registro, painel e gesto avaliados em repouso e em ação |
+| Separar prévia de publicação | [margem-publish](../../.agents/skills/margem-publish/SKILL.md) e `margem-deploy` | Provas locais ou, se autorizado, SHA e verificação real no destino |
+
+## Decisões que sobrevivem à sessão
+
+| Escolha | Razão e alternativa | Consequência e ocasião para rever |
+| --- | --- | --- |
+| Assinar novos originais como Margem | A editora responde pelo conjunto. Nomes pessoais pedem autorização individual | Manter os créditos. Rever por obra em caso de coautoria. Os 20 cartões históricos permanecem intactos |
+| Uma aprovação por título, com precedência do limite local | A fila organiza ideias enquanto a encomenda compromete trabalho | Transportar a restrição para a próxima sessão. Rever ao receber autorização específica |
+| Estudar sem clone privado | Um leitor público precisa reconstruir o projeto com editor, Bash e Docker | Publicar só recursos revisados. Separar as exceções históricas. Reavaliar dependências a cada edição |
+| Capas por espécie e fundo | Um título desenhado na imagem seria ilegível no cartão pequeno | Registrar cor medida e avaliar o conjunto. Revisar se duas silhuetas se confundirem |
+| Procedimentos locais em cada repositório | Uma instalação global não acompanha a revisão do projeto | Usar os guias como fonte única e testar descoberta em sessão limpa ao mudar as pastas |
+| Separar prévia de publicação | A autorização no catálogo inclui todas as edições e recursos | Validar a cópia. Rever os dois filtros quando formatos novos entrarem no Git |
+
+Ao pausar anote data, edição, autorização, revisões e alterações preexistentes, última etapa comprovada, falha reproduzível, comando seguinte e responsável pela decisão. Ao publicar acrescente SHA, execução e destino conferido na fila. Não substitua provas datadas por expectativas.

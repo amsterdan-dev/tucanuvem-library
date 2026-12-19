@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $1 =~ ^(0[1-9]|10)$ && -d aulas/$1 ]] || exit 2
+destino=${DESTINO:-/tmp/cofre}
+if [[ -e "$destino/Program.cs" ]]; then echo "Use um destino vazio." >&2; exit 2; fi
+mkdir -p "$destino"
+cp Cofre.csproj packages.lock.json "$destino/"
+for aula in aulas/??; do
+    cp "$aula"/*.cs "$destino/"
+    [[ $aula != aulas/$1 ]] || break
+done
+if [[ ${2:-} == erro ]]; then
+    bash "aulas/$1/defeito" "$destino"
+fi
+cd "$destino"
+dotnet restore --locked-mode -p:NuGetAudit=false --source /tmp/cache
+if [[ -n ${2:-} ]]; then
+    dotnet build -v:q --no-restore
+    exec dotnet bin/Debug/net10.0/Cofre.dll
+fi

@@ -26,7 +26,7 @@ docker run --rm --init --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/acervo:ro" margem-capas:local conferir
 ```
 
-O comando `conferir` cruza as pastas com o registro, o primeiro título do sumário e o projeto de cada `book.json`. Detecta nomes repetidos de projeto, animal e paleta mesmo com variação de caixa, acentos e pontuação. Confere formato, opacidade, dimensões, cor medida, cores reservadas e arquivos de capa idênticos. Reconstitui o painel e a tabela em memória e compara os resultados byte a byte. Se o painel divergir, verifique os arquivos e a versão do ambiente antes de gerar outra cópia. A referência foi validada em Linux x64.
+O comando `conferir` cruza as pastas com o registro, o primeiro título do sumário e o projeto de cada `book.json`. Detecta nomes repetidos de título, projeto, animal e paleta mesmo com variação de caixa, acentos e pontuação. Confere formato, opacidade, dimensões, cor medida, cores reservadas e arquivos de capa idênticos. Reconstitui o painel e a tabela em memória e compara os resultados byte a byte. Se o painel divergir, verifique os arquivos e a versão do ambiente antes de gerar outra cópia. A referência foi validada em Linux x64.
 
 A ferramenta não reconhece sinônimos, anatomia, texto desenhado ou cores visualmente próximas. Essas verificações dependem da revisão visual abaixo.
 

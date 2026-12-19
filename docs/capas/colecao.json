@@ -298,5 +298,17 @@
     "reservadas": [
       "#A52256"
     ]
+  },
+  "cofre": {
+    "titulo": "Segurança de APIs com ASP.NET Core",
+    "projeto": "Cofre",
+    "situacao": "Quem pode abrir o recibo?",
+    "animal": "Tatu-bola",
+    "paleta": "Cobre queimado",
+    "amostra": [
+      240,
+      220
+    ],
+    "fundo": "#8C3A14"
   }
 }

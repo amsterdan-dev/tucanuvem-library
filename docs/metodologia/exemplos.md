@@ -1,0 +1,19 @@
+# Uma pequena biblioteca de contraprovas
+
+Use estas passagens durante o planejamento ou a revisão. As frases entre aspas na coluna fraca são exemplos inventados para diagnóstico. Antes de abrir a coluna de aceite, tente dar uma resposta errada que ainda seria aprovada pela orientação fraca.
+
+| Tipo e passagem | Versão fraca e contraexemplo | O que muda quando aprofundamos | Como avaliar |
+| --- | --- | --- | --- |
+| Explicação em [Tarifa 6](../../books/csharp/tarifa/pt-br/06%20-%20O%20teto%20que%20esconde%20um%20erro.md) | “Atingiu R$ 16, logo o teto funciona.” Aos 101 minutos a regra ausente passa | Seguir primeiro a conta bruta. Aos 121 minutos os R$ 18,50 revelam o que o teto corta | Peça duas entradas e a previsão com e sem a regra. A pessoa deve explicar por que só uma separa as implementações |
+| Teste em [Expedição 16](../../books/csharp/expedicao/pt-br/16%20-%20A%20linha%20executada%20e%20o%20erro%20invis%C3%ADvel.md) | “A linha foi coberta.” A execução com 500 g deixa uma subtração errada sobreviver | Acrescentar 501 g muda a contribuição. A linha já era verde. O segundo caso distingue 1.440 de 960 | Exija o erro aritmético observado, sua correção e nova execução. Quebrar o build não serve |
+| Exercício em [Sonda 15](../../books/csharp/sonda/pt-br/15%20-%20O%20plant%C3%A3o%20de%20abertura.md) | “Investigue a rede.” Um boletim vazio também poderia estar atualizado e ainda sem notas | Trocar a feira pela escola obriga a separar dado ausente de resposta antiga. Escolher uma comparação que preserve dados pessoais | Dê crédito a diagnósticos diferentes se houver controle, previsão, evidência mínima e limite de divulgação |
+| Arquitetura em [Ingressos 7](../../books/csharp/ingressos/pt-br/07%20-%20O%20recibo%20que%20n%C3%A3o%20chegou.md) | “Tente de novo em caso de falha.” Perder a resposta depois de gravar produz outra operação se a chave mudar | Desenhar a sequência até a gravação. Repetir a mesma intenção e depois trocar a cadeira. Explicar por quanto tempo guardar o vínculo | Mesmo pedido recupera o recibo e mantém uma reserva. Pedido diferente não pode herdar o recibo |
+| Projeto em [Escala](../../books/csharp/escala/project/README.md) | “Duas requisições deram respostas diferentes.” Requisições em série podem fazer o mesmo | Levar duas instâncias à última vaga, explicar a coordenação e confrontar respostas com a persistência | Recrie o estado, mostre a disputa, conte as saídas e leia de novo depois do reinício |
+| Título e capa em [Circula](../capas/ilustracoes.md#circula) | “Uma ave tropical.” Outra ave colorida também satisfaz a frase | O bico aberto e o fruto identificam um instante. O título comunica a matéria, o projeto evoca circulação e a miniatura permite reencontro | Oculte os cartões, peça que alguém localize o tucano entre as vizinhas e descreva a ação. Verifique também a cor medida |
+| Gesto em [Design](https://github.com/caranguejo-mg/books/blob/main/DESIGN.md#gestos-das-capas) | “Aumente a imagem.” A mesma mudança serviria para todos os animais | Seguir a direção sugerida pelo desenho, devolver o foco à leitura e preservar a imagem original no repouso | Observe saída antecipada, teclado, tela de toque, pausa e movimento reduzido. A navegação deve funcionar em todos |
+
+## Como transformar um parecer em aula
+
+“Falta profundidade” deixa o autor sem uma ação observável. Em Tarifa, peça que retire o teto numa cópia, rode os dois casos e anote o primeiro minuto que denunciaria a retirada. O texto precisa explicar por que o primeiro caso ainda merece ficar. A resposta que só substitui 101 por 121 perde a discussão sobre a fronteira.
+
+Agora aplique o método a uma cota de dois anexos. Um ensaio com dois aceitos mede a possibilidade de preencher a cota. O terceiro precisa ser recusado e a contagem continuar em dois. Um serviço que recusa tudo passaria na segunda metade isolada. Essa é uma boa pergunta de revisão para [Cofre](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md).

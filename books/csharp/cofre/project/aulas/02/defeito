@@ -1,0 +1,1 @@
+sed -i 's/== "ana", "sessao"/== "bia", "sessao"/' "$1/Program.cs"

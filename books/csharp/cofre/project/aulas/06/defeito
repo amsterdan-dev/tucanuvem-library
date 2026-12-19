@@ -1,0 +1,1 @@
+sed -i 's/objetos.Ler(id) == "lote 31/objetos.Ler(id) == "lote 32/' "$1/Program.cs"

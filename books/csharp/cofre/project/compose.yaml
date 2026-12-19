@@ -1,0 +1,51 @@
+services:
+  preparar:
+    image: postgres:18.7-alpine
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        umask 077
+        if ! test -s /acesso/banco; then
+          cat /proc/sys/kernel/random/uuid > /acesso/banco
+        fi
+        chown 1654:1654 /acesso/banco /chaves
+    volumes: [acesso:/acesso, chaves:/chaves]
+  db:
+    image: postgres:18.7-alpine
+    depends_on:
+      preparar: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_PASSWORD_FILE: /acesso/banco
+    volumes: [acesso:/acesso:ro, pg:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  s3:
+    build: ./s3
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/')"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  dev:
+    build: {context: ., target: dev}
+    environment: {DOTNET_PROCESSOR_COUNT: "2"}
+    depends_on: &apoio
+      db: {condition: service_healthy}
+      s3: {condition: service_healthy}
+    volumes: [".:/livro:ro", "acesso:/acesso:ro", "chaves:/chaves"]
+    command: ["bash", "validar"]
+  bancada:
+    profiles: [entrega]
+    build: {context: ., target: execucao}
+    depends_on: *apoio
+    volumes: ["acesso:/acesso:ro", "chaves:/chaves"]
+networks:
+  default:
+    internal: true
+volumes:
+  acesso:
+  pg:
+  chaves:

@@ -11,6 +11,7 @@ fi
 # Somente documentação do repositório. Markdown dentro de books/ é conteúdo.
 if git diff --quiet --no-renames "$base" "$head" -- . \
   ':(exclude,top)docs/' \
+  ':(exclude,top,glob).agents/skills/*/SKILL.md' \
   ':(exclude,top,glob,icase)*.md' ':(exclude,top,glob,icase)*.mdx' \
   ':(exclude,top,icase)README' ':(exclude,top,icase)README.txt' \
   ':(exclude,top,icase)README.rst' ':(exclude,top,icase)README.adoc' \

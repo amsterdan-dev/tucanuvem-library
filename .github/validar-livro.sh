@@ -14,6 +14,7 @@ chave() { docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 c
 arquivo=compose.yaml
 servicos=()
 case "$book" in
+    cofre) servicos=(db s3) ;;
     circula|pauta) arquivo=compose.editorial.yaml ;;
     almoxarifado)
         ALMOX_PASSWORD=$(chave)

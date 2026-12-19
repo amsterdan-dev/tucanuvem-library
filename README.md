@@ -1,10 +1,14 @@
 # Margem · acervo
 
-Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Margem](https://go-margem.vercel.app). O site fica em [`books`](https://github.com/caranguejo-mg/books). **Para publicar conteúdo, faça push na `main` de `margem-library`.** A atualização chega ao leitor sem novo deploy na Vercel.
+Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Margem](https://margem-livros.vercel.app). O site fica em [`books`](https://github.com/caranguejo-mg/books). **Para publicar conteúdo, faça push na `main` de `margem-library`.** A atualização chega ao leitor sem novo deploy na Vercel.
 
 [Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
 [Inventário e guia de títulos](docs/titulos-e-capas.md) · [Modelo e conferência das capas](docs/capas/README.md) · [Coleção de C# e .NET](docs/colecao-dotnet.md)
+
+[Plano da metodologia e progresso](docs/metodologia/plano.md) · [Didática e profundidade](docs/didatica.md) · [Validação dos projetos](docs/validacao.md)
+
+O [manual editorial](EDITORIAL.md) orienta as novas obras. Consulte [decisões e retomada](docs/metodologia/memoria.md) antes de escolher o próximo trabalho.
 
 ## Biblioteca pública
 
@@ -75,7 +79,7 @@ Em `pt-br/Sumário.md`, use o título do livro como primeiro título de nível 1
 ```markdown
 # Filas em Go
 
-- **Autora:** Ana Silva
+- **Autora:** Margem
 
 1. [Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)
 ```
@@ -189,7 +193,7 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    ```
 
 3. Abra [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml) e escolha a execução do seu commit. Confira se **Publicar no R2 privado** executou **Sincronizar objetos e ativar o catálogo** com sucesso. Se a publicação aparecer como `skipped`, a execução não atualizou a biblioteca.
-4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://go-margem.vercel.app), confira sem login a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
+4. Aguarde cerca de 15 segundos após a publicação. Recarregue a [Margem](https://margem-livros.vercel.app), confira sem login a edição, o trecho alterado ou restaurado e os links afetados. Para um livro novo, teste também a busca e a abertura do primeiro capítulo.
 
 ### Quando a publicação é pulada
 
@@ -198,6 +202,7 @@ O [filtro do workflow](.github/precisa-publicar.sh) compara o início e o fim de
 - Arquivos `.md` ou `.mdx` na raiz, incluindo `README.md` e `AGENTS.md`, e os nomes `README`, `README.txt`, `README.rst` e `README.adoc`.
 - Qualquer arquivo em `docs/` na raiz, inclusive imagens.
 - Arquivos `.md` ou `.mdx` em `.github/`.
+- O arquivo `.agents/skills/<nome>/SKILL.md` de cada procedimento. Scripts auxiliares continuam no cálculo da publicação.
 
 Arquivos Markdown em `books/` fazem parte do acervo. Se o push também alterar um capítulo, um sumário ou qualquer outro arquivo fora dessa lista, o workflow mantém a publicação após a validação. Mover um capítulo para `docs/` conta como remoção do capítulo.
 

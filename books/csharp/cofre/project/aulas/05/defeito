@@ -1,0 +1,1 @@
+sed -i 's/banco.Titulo(id, "bia")/banco.Titulo(id, "ana")/' "$1/Program.cs"

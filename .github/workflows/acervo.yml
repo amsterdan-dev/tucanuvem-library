@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  READER_REVISION: 82fb87d82c4b4450b60b6da6f6c02d2edb3a184f
+  READER_REVISION: 947c33e0aac03c1632dbc1d6a5761e08ee14ba4e
   BIBLIOTECA_DIR: ${{ github.workspace }}/acervo/books
 
 jobs:
@@ -62,6 +62,12 @@ jobs:
         with:
           node-version: '26.x'
           package-manager-cache: false
+      - name: Conferir manual, skills, projetos, sumários e capas
+        working-directory: acervo
+        run: |
+          node .github/editorial.mjs
+          docker build -f docs/capas/Dockerfile -t margem-capas:local docs/capas
+          docker run --rm --init --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" margem-capas:local conferir
       - working-directory: leitor
         run: npm ci && npm run check
 

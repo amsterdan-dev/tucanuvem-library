@@ -1,0 +1,1 @@
+sed -i 's/Http(bia, "GET", rota/Http(ana, "GET", rota/' "$1/Program.cs"

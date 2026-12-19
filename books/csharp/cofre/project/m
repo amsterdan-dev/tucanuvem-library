@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+case "${1:-help}" in
+  help) echo 'm build | aula NN | erro NN | validar | shell | dotnet ARG... | parar | descartar' ;;
+  build) exec docker compose build dev s3 ;;
+  aula|erro) exec docker compose run --rm -T dev bash montar "${2:?use 01 a 10}" "$1" ;;
+  validar) exec docker compose run --rm -T dev bash validar ;;
+  shell) shift; exec docker compose run --rm dev bash "$@" ;;
+  dotnet) shift; exec docker compose run --rm -T dev dotnet "$@" ;;
+  parar) exec docker compose down ;;
+  descartar) exec docker compose down --volumes ;;
+  *) exit 2 ;;
+esac

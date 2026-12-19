@@ -1,0 +1,12 @@
+---
+name: margem-review
+description: Revisar tecnicamente e pedagogicamente uma obra Margem, testar profundidade, links e reconstrução.
+---
+
+# Margem · review
+
+Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDITORIAL.md) e da [memória](../../../docs/metodologia/memoria.md). Confira os clones e os diffs antes de alterar. Consulte [exemplos.md](../../../docs/metodologia/exemplos.md) e [validacao.md](../../../docs/validacao.md) e [didatica.md](../../../docs/didatica.md).
+
+1. Leia como estudante sem abrir a solução. Anote passagem, hipótese, custo da ambiguidade e prova que falta. Tente uma solução incorreta que ainda passe. Em repetições confronte os identificadores, o corpo e o instante de cada medição com a narrativa.
+2. Reconstrua em cópia isolada, confira controle, contraprova, fontes, acessibilidade, licenças e navegação. Confira a assinatura sem reatribuir obra antiga.
+3. Relate por gravidade com caminho, correção, repetição e limites. Separe revisão automatizada e leitura humana. Deixe em draft se faltar autorização ou prova essencial.

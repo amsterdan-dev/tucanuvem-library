@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/selecionar-livros.sh"
+publish="$(dirname "$script")/precisa-publicar.sh"
 lab=$(mktemp -d)
 trap 'rm -r -- "$lab"' EXIT
 cd "$lab"
@@ -60,3 +61,17 @@ touch books/csharp/novo/{book.json,project/compose.editorial.yaml}
 commit
 expect HEAD^ false false '["novo"]'
 echo 'Seleção por livro conferida.'
+mkdir -p .agents/skills/margem-book
+touch .agents/skills/margem-book/SKILL.md
+commit
+[[ $(bash "$publish" HEAD^ HEAD) == false ]]
+expect HEAD^ false false '[]'
+touch .agents/skills/margem-book/programa.sh
+commit
+[[ $(bash "$publish" HEAD^ HEAD) == true ]]
+git mv .agents/skills/margem-book/SKILL.md docs/ajuda.md
+commit
+[[ $(bash "$publish" HEAD^ HEAD) == false ]]
+git mv docs/ajuda.md books/csharp/novo/aula.md
+commit
+[[ $(bash "$publish" HEAD^ HEAD) == true ]]

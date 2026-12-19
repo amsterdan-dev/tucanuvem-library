@@ -1,0 +1,31 @@
+# Segurança de APIs com ASP.NET Core
+
+- **Autora:** Margem
+- Projeto **Cofre** · 1ª edição · .NET 10 e PostgreSQL 18
+
+Na sexta-feira, Ana enviou um recibo. Na segunda, o suporte recebeu a pergunta que deveria ter feito antes de lançar o sistema. Se Bia receber o endereço por engano, vai poder abrir o documento?
+
+Você vai montar uma API e a bancada que a interroga. Primeiro identifique quem chegou. Depois descubra a quem pertence cada decisão. No último plantão, compare o que a API prometeu com o que sobrou em três lugares depois de uma interrupção.
+
+## Para acompanhar
+
+É útil já ter criado uma rota em C#, usado `async` e lido um `SELECT`. Com editor, Bash e Docker com Compose, baixe o [laboratório completo por etapas](arquivos/cofre.tar.gz). O capítulo 1 começa numa pasta vazia. Use apenas os dados fictícios do exercício. O servidor fica dentro do contêiner.
+
+O desafio é decidir se **um recibo de texto** pode circular entre pessoas. O armazenamento S3 é simulado. O curso distingue proteção de dados, autenticação, decisão de acesso e continuidade. O laboratório termina com um parecer sobre o que ainda faltaria para expor o serviço.
+
+## Percurso
+
+1. [A porta que responde](01%20-%20A%20porta%20que%20responde.md)
+2. [Quem voltou com o cookie](02%20-%20Quem%20voltou%20com%20o%20cookie.md)
+3. [Um pedido feito em meu nome](03%20-%20Um%20pedido%20feito%20em%20meu%20nome.md)
+4. [Um recibo de mil e vinte e quatro bytes](04%20-%20Um%20recibo%20de%20mil%20e%20vinte%20e%20quatro%20bytes.md)
+5. [O apóstrofo e a segunda chave](05%20-%20O%20ap%C3%B3strofo%20e%20a%20segunda%20chave.md)
+6. [A caixa longe do banco](06%20-%20A%20caixa%20longe%20do%20banco.md)
+7. [Duas pessoas e um endereço](07%20-%20Duas%20pessoas%20e%20um%20endere%C3%A7o.md)
+8. [Duas entregas para a última vaga](08%20-%20Duas%20entregas%20para%20a%20%C3%BAltima%20vaga.md)
+9. [O plantão em que trocamos as chaves](09%20-%20O%20plant%C3%A3o%20em%20que%20trocamos%20as%20chaves.md)
+10. [Uma caixa a mais no inventário](10%20-%20Uma%20caixa%20a%20mais%20no%20invent%C3%A1rio.md)
+
+## Créditos e fontes
+
+Texto, aplicação didática e direção da capa da Margem. Ilustração original do tatu-bola gerada com ImageGen. Os exemplos usam APIs públicas dos projetos citados em cada capítulo. O anexo contém o código didático e as receitas de instalação. As imagens de ambiente e bibliotecas são obtidas dos respectivos distribuidores na primeira construção.

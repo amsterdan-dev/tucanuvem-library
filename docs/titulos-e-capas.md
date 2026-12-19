@@ -2,7 +2,7 @@
 
 [Guia para escrever](didatica.md) · [Modelo de capa](capas/README.md) · [Próximos volumes](colecao-dotnet.md)
 
-A biblioteca pública tem 20 livros da Margem, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
+O inventário inclui livros publicados e rascunhos locais, todos com projetos próprios. As 23 obras de referência e suas traduções ficam no [arquivo pessoal privado](https://github.com/caranguejo-mg/margem-arquivo). O arquivo não participa do catálogo nem dos fluxos de publicação.
 
 ## O nome da biblioteca
 
@@ -42,6 +42,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Publicação, CI/CD e infraestrutura de APIs .NET](../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | [Virada](../books/csharp/virada/project/README.md) | A oficina de bicicletas abre outro balcão enquanto duas pessoas pedem o último horário | [Raposa-do-ártico](../books/csharp/virada/pt-br/imagens/capa.webp) | Rosa-antigo `#ECA3AE` |
 | [Minha primeira VPS em produção](../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | [Pátio](../books/csharp/patio/project/README.md) | A lista de tarefas sai do ar e a mesma oficina ainda registra peças no catálogo | [Abelha](../books/csharp/patio/pt-br/imagens/capa.webp) | Verde-limão `#8AE102` |
 | [Infraestrutura distribuída no meu Linux](../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | [Travessa](../books/csharp/travessa/project/README.md) | Uma bancada fecha enquanto a outra precisa cumprir o pedido de uma travessa sem perder nem duplicar a tarefa | [Formiga-cortadeira](../books/csharp/travessa/pt-br/imagens/capa.webp) | Coral-salmão `#FB8284` |
+| [Segurança de APIs com ASP.NET Core](../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | [Cofre](../books/csharp/cofre/project/README.md) | Quem pode abrir o recibo? | [Tatu-bola](../books/csharp/cofre/pt-br/imagens/capa.webp) | Cobre queimado `#8C3A14` |
 
 <!-- capas:fim -->
 

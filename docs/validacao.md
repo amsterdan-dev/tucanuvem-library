@@ -19,6 +19,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | Livros | O que é exercitado |
 | --- | --- |
 | Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
+| [Cofre](../books/csharp/cofre/project/README.md) | Dez montagens do anexo com contraprovas, nove oficinas em C#, PostgreSQL isolado, HTTPS e simulação de S3. |
 | [Sonda](../books/csharp/sonda/project/README.md) | Serviço `livro` de `compose.editorial.yaml` e origem `feira` em outro contêiner. Reconstrói os 15 capítulos e testa DNS, TCP, UDP, TLS, HTTP/1.1 e HTTP/2, proxy, cache, CORS, medições e três incidentes no Chromium. O guia traz ensaios complementares de falha e recuperação e de HTTP/3 com Caddy. |
 | [Radar](../books/csharp/radar/project/README.md) | Serviço `dev` do Compose e `scripts/validar.sh`. Reconstrói as 15 etapas com o SDK .NET. Testa consultas HTTP no loopback, falhas e recuperação, divisão do cálculo, cancelamento, concorrência, ThreadPool, canais e admissão por escola. As medições de cota e tempo ficam no ensaio manual. |
 | [Escala](../books/csharp/escala/project/README.md) | Serviço `livro` em `compose.editorial.yaml` com PostgreSQL descartável. Reconstrói 01 a 15, testa restrições, isolamento, versões, travas, impasses, savepoints, repetição, persistência e dois servidores HTTP. Em `project/`, `bash scripts/ensaio.sh` complementa a prova com reinício real e duas imagens de execução na etapa recuperada. |
@@ -33,6 +34,12 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 Nos dois estudos de caso, confira também a solução de referência. Entre em `books/csharp/eshop-on-web/project` ou `books/csharp/mymeetings/project`. O README apresenta os comandos completos de Docker e depois `./m test`, `./m web`, `./m dotnet --version` e `./m shell`. A CI preserva as provas de referência em executores hospedados, com ferramentas instaladas pelos jobs. Elas complementam a reconstrução do livro.
 
 O leitor tem sua própria validação de tipos, build, catálogo e testes. Confira o SHA fixado em `READER_REVISION` e siga a [seção 4 do guia](../AGENTS.md#4-validar-mesmo-com-apenas-este-repositório). Uma prova de projeto isolada não valida o catálogo.
+
+## Validação editorial
+
+Na raiz do acervo com Node 26, `node .github/editorial.mjs` lê também os rascunhos da coleção. Confere os destinos dos guias, as nove skills, a identidade, o projeto e os capítulos numerados no sumário. No Cofre compara também assinatura, navegação e montagem de cada etapa. Rode [a conferência de capas](capas/README.md#verificar-uma-edição-sem-gravar-no-acervo). O job de validação executa ambos antes do leitor fixado. Para o site, `npm run check` inclui `tests/metodologia.test.mjs`. Quando só existe uma amostra de livros sem o registro do acervo, a comparação com a fauna fica explicitamente dispensada.
+
+Asserções estruturais não medem clareza da explicação, força do contraexemplo, autorização de uso, silhuetas parecidas ou gestos interrompidos. Para esses pontos, use [os exemplos](metodologia/exemplos.md) e [os ensaios](metodologia/ensaios.md).
 
 ## Seleção no GitHub Actions
 

@@ -24,13 +24,14 @@ function validar() {
   assert(importar.every(p => gerar && Object.hasOwn(livros, p)), 'Confira as pastas para importação')
   assert.deepEqual(Object.keys(livros).sort(), fs.readdirSync(raiz, { withFileTypes: true })
     .filter(d => d.isDirectory()).map(d => d.name).sort(), 'Atualize o registro de capas')
-  const projetos = new Map(), animais = new Map(), paletas = new Map(), fundos = new Map()
+  const titulos = new Map(), projetos = new Map(), animais = new Map(), paletas = new Map(), fundos = new Map()
   for (const [pasta, livro] of Object.entries(livros)) {
     const { projeto, titulo, situacao, animal, paleta, fundo, amostra, reservadas = [] } = livro
     assert.match(pasta, /^[a-z0-9]+(-[a-z0-9]+)*$/)
     for (const campo of [projeto, titulo, situacao, animal, paleta]) {
       assert(typeof campo === 'string' && chave(campo) && !/[\r\n|]/.test(campo), 'Texto inválido em ' + pasta)
     }
+    reservar(titulos, chave(titulo), pasta, 'Título')
     reservar(projetos, chave(projeto), pasta, 'Projeto')
     reservar(animais, chave(animal), pasta, 'Animal')
     reservar(paletas, chave(paleta), pasta, 'Nome de paleta')

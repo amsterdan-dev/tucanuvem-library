@@ -1,0 +1,68 @@
+// Auditoria offline do acervo, incluindo o que a indexação pública não lê.
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+
+const ler = p => readFileSync(p, 'utf8')
+const normal = s => s.toLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '').replace(/[^a-z0-9]/g, '')
+const identidade = new Set()
+function links(file) {
+  for (const [, raw] of ler(file).replace(/```[^]*?```/g, '').matchAll(/\]\(([^)]+)\)/g)) {
+    if (/^https?:/.test(raw)) continue
+    const [alvo, ancora] = decodeURIComponent(raw).split('#')
+    const destino = alvo ? resolve(dirname(file), alvo) : file
+    assert(existsSync(destino), file + ' · destino ausente ' + raw)
+    if (ancora) {
+      const titulos = [...ler(destino).matchAll(/^#+ +(.+)$/gm)].map(m => m[1].toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-'))
+      assert(titulos.includes(ancora), file + ' · âncora ' + raw)
+    }
+  }
+}
+for (const file of ['EDITORIAL.md', ...['plano','memoria','exemplos','ensaios'].map(p => 'docs/metodologia/' + p + '.md')])
+  links(file)
+
+const skills = 'book plan research writing naming project cover review publish'.split(' ')
+for (const nome of skills) {
+  const id = 'margem-' + nome
+  const file = '.agents/skills/' + id + '/SKILL.md'
+  assert(ler(file).startsWith('---\nname: ' + id + '\ndescription: ') &&
+    /\ndescription: .{35,}\n---\n/.test(ler(file)), 'skill ' + id)
+  links(file)
+}
+for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d => d.isDirectory())) {
+  const base = 'books/csharp/' + pasta.name
+  const livro = JSON.parse(ler(base + '/book.json'))
+  assert(['draft','public'].includes(livro.access) && livro.project?.trim(), 'ficha ' + base)
+  const id = normal([livro.name, livro.edition, livro.publication].join(' '))
+  assert(id && !identidade.has(id), 'identidade ' + base)
+  identidade.add(id)
+  const projeto = base + '/project/'
+  for (const file of ['README.md','m']) assert(existsSync(projeto + file), 'projeto ' + projeto + file)
+  assert(statSync(projeto + 'm').mode & 0o111, 'permissão do atalho ' + base)
+  if (!['eshop-on-web','mymeetings'].includes(pasta.name))
+    assert(['compose.yaml','compose.editorial.yaml'].some(f => existsSync(projeto + f)), 'Docker ' + base)
+
+  const idioma = base + '/pt-br/'
+  const indice = ler(idioma + 'Sumário.md')
+  const arquivos = readdirSync(idioma).filter(n => /^\d+ .*\.md$/.test(n)).sort()
+  assert(arquivos.length, 'capítulos ' + base)
+  const ordem = [...indice.matchAll(/\]\(([^)]+\.md)\)/g)].map(m=>decodeURIComponent(m[1]))
+  for (const nome of arquivos) assert(ordem.includes(nome), 'sumário ' + base + '/' + nome)
+  if (pasta.name === 'cofre') {
+    assert(indice.startsWith('# ' + livro.name + '\n\n- **Autora:** Margem\n'), 'assinatura Cofre')
+    assert.deepEqual(ordem, arquivos, 'ordem Cofre')
+    assert.equal(arquivos.length, readdirSync(projeto + 'aulas').length, 'etapas Cofre')
+    for (const nome of arquivos) {
+      links(idioma + nome)
+      const passo = nome.slice(0,2)
+      const texto = ler(idioma + nome)
+      const chamadas = [...texto.matchAll(/\.\/m (?:aula|erro) (\d+)/g)].map(m => m[1])
+      assert(texto.includes('./m aula ' + passo) && chamadas.every(n => n === passo) &&
+        texto.includes('docker compose run --rm -T dev bash montar ' + passo + ' aula') &&
+        existsSync(projeto + 'aulas/' + passo + '/Program.cs'), 'etapa ' + passo)
+    }
+    links(idioma + 'Sumário.md')
+  }
+}
+console.log(identidade.size, 'livros com projeto e sumário,', skills.length, 'skills e manual conferidos')
