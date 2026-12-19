@@ -16,9 +16,11 @@ O [cancelamento do .NET](https://learn.microsoft.com/en-us/dotnet/standard/threa
 
 Na última linha ainda é preciso perguntar quem é dono do trabalho. Uma busca compartilhada por duas pessoas pode ter motivo para continuar depois que uma sair. Uma consulta de banco exclusiva daquele pedido deve receber o token até a operação de I/O, quando o provedor o admite. Se a gravação já ocorreu, cancelar a resposta não estorna a compra.
 
+![O cliente desiste. Se só a espera local foi cancelada, a origem continua ativa até a limpeza. Com propagação, esperamos o fim na origem antes de limpar.](imagens/dois-instantes.png)
+
 ## Separe desistência de prazo
 
-Usaremos dois donos de sinal. O usuário pode cancelar e o relógio pode vencer. Uma fonte ligada aos dois acorda quando qualquer um deles dispara. Para classificar o motivo, guardamos as fontes individuais. Na simulação só uma dispara. Num sistema real os dois eventos podem ocorrer muito próximos. Ler os dois estados no final sem registrar os instantes não prova qual veio primeiro.
+Usaremos dois donos de sinal. O usuário pode cancelar e o relógio pode vencer. Uma fonte ligada aos dois acorda quando qualquer um deles dispara. Para classificar o motivo, guardamos as fontes individuais. Na simulação só uma dispara. Vamos anotar as duas marcas antes de dar um nome à causa. Se ambas estiverem acesas, registraremos a incerteza. Num sistema real os dois eventos podem ocorrer muito próximos. Ler os dois estados no final sem registrar os instantes não prova qual veio primeiro.
 
 Retome a bancada do capítulo 7. Vamos segurar a origem em um portão controlado, em lugar de adivinhar em quanto tempo ela receberá o pedido.
 
@@ -77,7 +79,15 @@ static class Desistencia
                 }
                 catch (OperationCanceledException) when (grupo.IsCancellationRequested)
                 {
-                    Console.WriteLine(usuario.IsCancellationRequested ? "desistência" : "prazo");
+                    bool saiu = usuario.IsCancellationRequested;
+                    bool venceu = prazo.IsCancellationRequested;
+                    Console.WriteLine($"usuario={saiu} prazo={venceu}");
+                    Console.WriteLine((saiu, venceu) switch
+                    {
+                        (true, false) => "desistência",
+                        (false, true) => "prazo",
+                        _ => "causa indeterminada"
+                    });
                 }
                 if (modo != "local") await terminou.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 Console.WriteLine($"origem ativa={ativos} canceladas={canceladas}");
@@ -129,6 +139,8 @@ echo "$?"
 docker compose run --rm -T dev dotnet run --project Radar -c Release -- cancelar prazo
 echo "$?"
 ```
+
+Leia primeiro a linha que começa com `usuario=`. Nos dois primeiros comandos deve aparecer `usuario=True prazo=False`. No terceiro, `usuario=False prazo=True`. O primeiro par é igual para `local` e `usuario`. Ele explica **quem pediu** a parada. Para descobrir **até onde ela chegou**, leia a linha de atividade da origem antes da limpeza.
 
 | Modo | O que aparece antes da limpeza | Retorno |
 | --- | --- | --- |

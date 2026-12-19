@@ -210,4 +210,10 @@ docker compose down
 ./m down
 ```
 
+## A linha que o relatório omitiu
+
+O relatório do plantão diz que, depois da limpeza, não sobrou trabalho. O autor concluiu que todas as desistências liberaram as vagas imediatamente. Que resultado do Radar você apresentaria para contestar a conclusão?
+
+**Resposta comentada.** O modo `local` termina limpo e mesmo assim devolve 21. Guarde a sequência completa. Quem desistiu, qual era a atividade da origem e o que a limpeza fez. Nenhuma dessas medidas sozinha dá o tempo real até a liberação. Para estimá-lo seria preciso marcar os instantes nos dois lados e repetir o ensaio.
+
 [Voltar ao sumário](Sum%C3%A1rio.md)

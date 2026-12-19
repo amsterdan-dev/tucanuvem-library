@@ -50,7 +50,15 @@ static class Desistencia
                 }
                 catch (OperationCanceledException) when (grupo.IsCancellationRequested)
                 {
-                    Console.WriteLine(usuario.IsCancellationRequested ? "desistência" : "prazo");
+                    bool saiu = usuario.IsCancellationRequested;
+                    bool venceu = prazo.IsCancellationRequested;
+                    Console.WriteLine($"usuario={saiu} prazo={venceu}");
+                    Console.WriteLine((saiu, venceu) switch
+                    {
+                        (true, false) => "desistência",
+                        (false, true) => "prazo",
+                        _ => "causa indeterminada"
+                    });
                 }
                 if (modo != "local") await terminou.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 Console.WriteLine($"origem ativa={ativos} canceladas={canceladas}");

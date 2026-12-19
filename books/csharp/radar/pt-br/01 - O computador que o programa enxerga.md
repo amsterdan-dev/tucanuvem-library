@@ -1,5 +1,7 @@
 # 1. O computador que o programa enxerga
 
+Davi tem de testar combinações de livros para várias escolas. Para terminar mais cedo, quer repartir o cálculo. Pense em duas perguntas diferentes. Quantos pedaços ele pode preparar? Quanto trabalho o computador consegue fazer ao mesmo tempo?
+
 A máquina da equipe anuncia doze processadores lógicos. Davi divide um lote em doze pedaços, põe o Radar num contêiner e promete que a fila de escolas vai andar doze vezes mais rápido. Logo na abertura, a monitoração mostra uma cota de uma CPU e meia. Quantos pedaços podem progredir? O que o programa vai imprimir se perguntarmos quantos processadores existem?
 
 Escreva dois números antes de começar. Um para a resposta do .NET. Outro para o máximo de **tempo de CPU** que o processo poderia consumir em cem milissegundos, se esse fosse o período da cota. No fim da aula, explique por que as perguntas têm unidades diferentes.

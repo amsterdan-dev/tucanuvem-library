@@ -1,11 +1,12 @@
 # Processadores, concorrência e paralelismo com C#
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 18 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-A equipe da feira recebeu dois chamados. O painel de preços demora a responder. A seleção de pacotes para as escolas também. Uma pessoa propõe aumentar a máquina. Outra quer escrever `async` em todos os métodos. Que observação faria você defender uma dessas mudanças ou descartar as duas?
+Lia precisa do preço de três livrarias. Davi tenta descobrir quais combinações de livros cabem no dinheiro de uma escola. Os dois esperam a manhã inteira. Vale a pena comprar um computador mais rápido para os dois?
 
-Em **Radar**, você constrói uma ferramenta em C# para comparar ofertas de três livrarias e calcular combinações de livros. O terminal mostra o custo do trabalho. Uma pequena aplicação ASP.NET Core registra o que chegou enquanto o cliente esperava. Todo o laboratório cabe em uma pasta e funciona sem outros projetos da coleção.
+Com o projeto **Radar**, você vai medir quanto tempo o computador passa fazendo contas e quanto passa à espera das lojas. Depois vai deixar vários pedidos em andamento, dividir um cálculo e verificar se a escola continuou recebendo o mesmo resultado. Vamos escrever a ferramenta em C# e simular as lojas no próprio computador.
 
 ## Antes de começar
 

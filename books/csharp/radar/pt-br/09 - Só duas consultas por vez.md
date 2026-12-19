@@ -148,4 +148,10 @@ Dez portarias independentes permitem que os dez pedidos entrem. A vida útil do 
 
 Uma coleção materializada de tarefas pode conservar argumentos, buffers e continuações enquanto espera. A contagem dois limita só os que entraram. Um leitor incremental que aguarde espaço antes de publicar o próximo item consegue limitar trabalho pendente. Voltaremos a essa ideia com canais. Antes disso precisamos proteger um tipo diferente de vaga, aquela que deixa de existir quando alguém a reserva.
 
+## Quem pode devolver a chave?
+
+A primeira escola cancelou a espera no próprio terminal. A segunda ainda tem uma cotação em andamento. A terceira quer entrar. O terminal da primeira mostrar “cancelado” basta para prometer à loja um máximo de duas consultas simultâneas?
+
+**Resposta comentada.** Se a primeira consulta continuar ativa na loja, admitir a terceira produzirá três operações lá. Desenhe separadamente as vagas do cliente e as operações que a loja iniciou e concluiu. Um limite local protege o recurso local. Se a promessa for sobre a loja inteira, precisamos de uma forma de controlar admissões também onde o trabalho acontece.
+
 [Voltar ao sumário](Sum%C3%A1rio.md)

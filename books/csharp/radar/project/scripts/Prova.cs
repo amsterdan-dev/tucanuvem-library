@@ -240,10 +240,29 @@ static async Task Conferir(string[] args)
         }
         if (etapa is 8 or 15)
         {
-            await Cli("cancelar local", 21, "origem ativa=1 canceladas=0", "limpeza ativos=0");
-            foreach (var modo in new[] { "usuario", "prazo" })
-                await Cli("cancelar " + modo, 0, modo == "usuario" ? "desistência" : "prazo",
-                    "origem ativa=0 canceladas=1", "limpeza ativos=0");
+            static bool Confere(string texto, params string[] linhas)
+            {
+                var observadas = texto.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(l => l.StartsWith("usuario=") || l.StartsWith("origem ativa=") ||
+                        l.StartsWith("limpeza ativos=") ||
+                        l is "desistência" or "prazo" or "causa indeterminada");
+                return observadas.SequenceEqual(linhas);
+            }
+            foreach (var modo in new[] { "local", "usuario", "prazo" })
+            {
+                var texto = await Cli("cancelar " + modo, modo == "local" ? 21 : 0);
+                string[] ordem = [
+                    modo == "prazo" ? "usuario=False prazo=True" : "usuario=True prazo=False",
+                    modo == "prazo" ? "prazo" : "desistência",
+                    modo == "local" ? "origem ativa=1 canceladas=0" : "origem ativa=0 canceladas=1",
+                    "limpeza ativos=0"
+                ];
+                if (!Confere(texto, ordem))
+                    throw new Exception($"Cancelamento fora de ordem em {modo}\n{texto}");
+                (ordem[2], ordem[3]) = (ordem[3], ordem[2]);
+                if (Confere(texto, ordem))
+                    throw new Exception("O teste aceitou medir depois de limpar.");
+            }
         }
         if (etapa is 9 or 15)
         {

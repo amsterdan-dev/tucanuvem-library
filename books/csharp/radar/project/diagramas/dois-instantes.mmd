@@ -1,0 +1,8 @@
+flowchart TD
+ A["O cliente deixa de esperar"] --> B{"A origem recebeu o sinal?"}
+ B -->|Não| C["O trabalho continua ativo"]
+ B -->|Sim| D["Esperar o fim na origem"]
+ C --> E["Medir antes da limpeza"]
+ D --> E
+ E --> F["Abrir o portão de emergência"]
+ F --> G["Medir outra vez"]

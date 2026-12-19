@@ -122,3 +122,7 @@ Use cada linha para conferir a previsão do estudante e exigir uma explicação 
 | 13 · produtor rápido | Onde esperar quando enche? | Channel limitado e drenagem | Ignorar a escrita recusada | Separar telemetria e auditoria |
 | 14 · integração | Como isolar I/O e CPU na API? | Orçamentos separados, admissão e liberação | Aceitar mais cálculos que o limite | Rever o contrato de sobrecarga |
 | 15 · dia de feira | Que alteração defender? | Comparação sob carga fixa, justiça e recuperação | Excluir uma escola sem alterar o total de sucessos | Produzir um parecer de capacidade |
+
+## Duas observações da origem
+
+Compare [a desistência e a limpeza](diagramas/dois-instantes.mmd). Nas aulas 8 e 15, a prova exige na ordem as fontes, o motivo, a origem e a limpeza. Invertemos as duas últimas expectativas como controle. `local` e `usuario` têm o mesmo solicitante, mas só o segundo propaga o sinal ao transporte.
