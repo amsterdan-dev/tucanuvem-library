@@ -1,0 +1,9 @@
+sequenceDiagram
+    participant A as Leitor A
+    participant R as Redis
+    participant B as Leitor B
+    A->>R: Adquire com marca A
+    R->>R: Expira A
+    B->>R: Adquire com marca B
+    A->>R: Libere se ainda for A
+    R-->>A: Marca diferente

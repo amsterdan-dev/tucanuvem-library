@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+n=${1:?etapa}; modo=${2:?modo};shift 2
+[[ "$n" =~ ^[0-9]{2}$ && -f "aulas/$n.cs" ]] || exit 2
+[[ $modo == aula || $modo == erro || $modo == preparar ]] || exit 2
+destino=${DESTINO:-$(mktemp -d)}
+mkdir -p "$destino"
+cp Placar.csproj packages.lock.json Base.cs "$destino"
+for ((i=1;i<=10#$n;i++));do
+  printf -v f '%02d' "$i"
+  cp "aulas/$f.cs" "$destino/"
+done
+sed "s/ETAPA/$n/g" Entrada.txt > "$destino/Program.cs"
+cd "$destino"
+dotnet restore --locked-mode --source "$HOME/.nuget/packages" -v:q
+dotnet build --disable-build-servers --no-restore -c Release -v:q
+[[ "$modo" != preparar ]] || exit 0
+exec dotnet bin/Release/net10.0/Placar.dll "$modo" "$@"

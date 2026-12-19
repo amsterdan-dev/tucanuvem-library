@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: pontos
+    volumes:
+      - banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d pontos -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: redis:8.6.10-alpine
+    volumes:
+      - segredo:/chave
+    tmpfs: [/data]
+    command:
+      - sh
+      - -ec
+      - |
+        test -s /chave/local || cat /proc/sys/kernel/random/uuid > /chave/local
+        chown 1654:1654 /chave/local
+        chmod 400 /chave/local
+        exec docker-entrypoint.sh redis-server --save "" --appendonly no --maxmemory 32mb --maxmemory-policy noeviction --requirepass "$(cat /chave/local)"
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$(cat /chave/local)" redis-cli ping | grep -qx PONG']
+      interval: 3s
+      timeout: 4s
+      retries: 20
+  dev:
+    build: .
+    user: app
+    working_dir: /livro
+    init: true
+    volumes:
+      - .:/livro:ro
+      - dados:/home/app/dados
+      - segredo:/chave:ro
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2
+    environment:
+      DOTNET_PROCESSOR_COUNT: 2
+      DOTNET_USE_POLLING_FILE_WATCHER: 1
+      PG: Host=db;Database=pontos;Username=postgres;Maximum Pool Size=6;Include Error Detail=false
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+networks:
+  default:
+    internal: true
+volumes:
+  banco:
+  dados:
+  segredo:

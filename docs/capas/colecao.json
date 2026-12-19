@@ -370,5 +370,17 @@
       168
     ],
     "fundo": "#A10265"
+  },
+  "placar": {
+    "titulo": "Redis avançado e sistemas de cache distribuído",
+    "projeto": "Placar",
+    "situacao": "Quem leva a primeira posição depois da correção?",
+    "animal": "Lebre",
+    "paleta": "Menta de primavera",
+    "amostra": [
+      151,
+      173
+    ],
+    "fundo": "#B8F5DC"
   }
 }

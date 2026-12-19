@@ -1,0 +1,8 @@
+sequenceDiagram
+    participant A as Consulta lenta
+    participant B as Correção
+    participant R as Redis
+    A->>A: Lê 12 na versão 3
+    B->>R: Grava 14 na versão 4
+    A->>R: Oferece 12 na versão 3
+    R-->>A: Recusa a versão antiga

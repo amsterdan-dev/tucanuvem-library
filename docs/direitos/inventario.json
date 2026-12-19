@@ -873,6 +873,44 @@
       }
     }
   },
+  "books/csharp/placar/pt-br": {
+    "projeto": "Placar",
+    "paginas": 16,
+    "referencias": [
+      "creativecommons.org",
+      "learn.microsoft.com",
+      "redis.io",
+      "stackexchange.github.io",
+      "tucanuvem.vercel.app",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Lebre",
+        "sha256": "18489c17eb7c87f994217889d75323477ccec5e74a5020f5e2342244d7b5a23a"
+      },
+      "imagens/corrida.png": {
+        "origem": "project/diagramas/corrida.mmd",
+        "sha256": "c6115b8cf051e8ab1340baf7d5150fbf4fe40f1ed402ebf2887ff0568fe8593e"
+      },
+      "imagens/dono.png": {
+        "origem": "project/diagramas/dono.mmd",
+        "sha256": "96ee9abe64bb830685984821ba030d6625d79b730fe8372b53be05491b91b548"
+      },
+      "imagens/geracao.png": {
+        "origem": "project/diagramas/geracao.mmd",
+        "sha256": "ec8148f0675b636e664a6dfa06311e3ccb4ddac92b298a73e75aa83c83782156"
+      },
+      "imagens/posicoes.png": {
+        "origem": "project/diagramas/posicoes.mmd",
+        "sha256": "5b1e3f9671fa1b82498c40ffbefe76384f7ef99db41e197f08c93bafa80328ff"
+      },
+      "arquivos/placar.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "a691b921a912e4ecb9a6e6ea1cee9af76a985c862e196c229acf9bd8158f897b"
+      }
+    }
+  },
   "books/csharp/radar/pt-br": {
     "projeto": "Radar",
     "paginas": 16,
