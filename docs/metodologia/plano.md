@@ -6,9 +6,9 @@
 
 ## Onde retomar
 
-**9/9 · Metodologia concluída.** O [Cofre](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) teve a publicação autorizada após a revisão local. Consulte as [provas de independência e da prévia](ensaios.md) e o [mapa das dez etapas executáveis](../../books/csharp/cofre/project/README.md).
+**9/9 · Metodologia concluída.** O [Cofre](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) foi publicado e verificado em produção. Consulte as [provas de independência e da prévia](ensaios.md) e o [mapa das dez etapas executáveis](../../books/csharp/cofre/project/README.md).
 
-**Próxima ação.** Conferir a entrega na [fila](../colecao-dotnet.md) e seguir a [memória de retomada](memoria.md). O autor quer conversar sobre a validação de dois livros antes de iniciar outro volume.
+**Próxima ação.** Consultar a [fila atualizada](../colecao-dotnet.md) e a [memória de retomada](memoria.md). O autor quer conversar sobre a validação de dois livros antes de iniciar outro volume.
 
 ## Entregas e critérios de conclusão
 
@@ -54,3 +54,4 @@
 | 18/12/2026 | 8 | [Sessões independentes](ensaios.md). Retomada, aula, proposta, revisão, prévia e gesto. Sem envio ou participante humano. |
 | 18/12/2026 | 7 | [Validações e contraprovas](ensaios.md#falhas-controladas-e-recuperação) em cópias locais. Os fluxos foram preparados para a próxima execução autorizada. Nenhum Actions disparado. |
 | 18/12/2026 | 9 | [Cofre em rascunho local](../../books/csharp/cofre/book.json). Dez capítulos, dez falhas intencionais e recuperações, nove extensões compiladas, anexo, tatu-bola e gesto. [Duas prévias e revisão](ensaios.md#prévia-do-cofre). Sem produção. |
+| 18/12/2026 | Entrega | [Deploy do leitor](https://github.com/caranguejo-mg/books/actions/runs/50426086225) e [publicação do acervo](https://github.com/caranguejo-mg/margem-library/actions/runs/50426455950) confirmados. Busca por tatu-bola, 11 páginas, download e hashes de capa e anexo verificados na [Margem](https://margem-livros.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). |

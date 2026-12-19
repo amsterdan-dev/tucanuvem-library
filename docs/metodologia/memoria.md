@@ -4,9 +4,9 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Entrega de Cofre
 
-18/12/2026 · **Publicação autorizada pelo autor** para a metodologia e para o volume 13, [Segurança de APIs com ASP.NET Core](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md). O [projeto](../../books/csharp/cofre/project/README.md) inclui dez etapas e nove oficinas adicionais. Consulte as [provas locais](ensaios.md#prévia-do-cofre). A publicação é acompanhada pela [fila](../colecao-dotnet.md).
+18/12/2026 · **Publicação concluída e conferida** para a metodologia e para o volume 13, [Segurança de APIs com ASP.NET Core](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md). O [projeto](../../books/csharp/cofre/project/README.md) inclui dez etapas e nove oficinas adicionais. Consulte as [provas locais](ensaios.md#prévia-do-cofre). Consulte o [registro de entrega](../colecao-dotnet.md) e a [edição no site](https://margem-livros.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). O catálogo ativo `6d4ab80072c05b415012111856c68f82375f86f8b91e48d6c4d0277bb9a0b37d` coincidiu com o cálculo local no momento da publicação.
 
-**Próxima ação.** Depois de confirmar a entrega, aguardar a conversa com o autor sobre os dois livros que deseja validar. Ainda não foram indicados os títulos. Esteira continua na fila, sem autorização de início. Preservar os estudos locais de capas em `docs/capas/estudos/`, fora dos envios.
+**Próxima ação.** Aguardar a conversa com o autor sobre os dois livros que deseja validar. Ainda não foram indicados os títulos. Esteira continua na fila, sem autorização de início. Preservar os estudos locais de capas em `docs/capas/estudos/`, fora dos envios.
 
 ### Ficha técnica da retomada
 

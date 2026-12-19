@@ -26,7 +26,7 @@ A trilha usa uma feira de livros como cenário comum. Cada projeto funciona sozi
 
 ## Segunda fase · fila aprovada
 
-Virada foi publicado. Cofre teve a publicação autorizada. A partir de Esteira, a fila aguarda proposta individual. Consulte a [memória](metodologia/memoria.md). Os nomes de projeto são os nomes de trabalho acordados.
+Virada e Cofre foram publicados. A partir de Esteira, a fila aguarda proposta individual. Consulte a [memória](metodologia/memoria.md). Os nomes de projeto são os nomes de trabalho acordados.
 
 ### 12. Virada — Publicação, CI/CD e infraestrutura de APIs .NET
 
@@ -38,7 +38,7 @@ Virada foi publicado. Cofre teve a publicação autorizada. A partir de Esteira,
 
 ### 13. Cofre — Segurança de APIs com ASP.NET Core
 
-[Sumário](../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) · [Guia e provas](../books/csharp/cofre/project/README.md) · Concluído localmente em 18/12/2026. Dez capítulos, dez montagens com contraprovas, oficinas e [prévia conferida](metodologia/ensaios.md#prévia-do-cofre). Publicação autorizada em 18/12/2026.
+[Sumário](../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) · [Guia e provas](../books/csharp/cofre/project/README.md) · [Edição pública de 18 de dezembro de 2026](https://margem-livros.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). Dez capítulos, dez montagens com contraprovas, oficinas e [prévia conferida](metodologia/ensaios.md#prévia-do-cofre). [Leitor `947c33e`](https://github.com/caranguejo-mg/books/actions/runs/50426086225) e [acervo `cb06786`](https://github.com/caranguejo-mg/margem-library/actions/runs/50426455950). As 23 tarefas passaram, incluindo os 21 projetos. O catálogo ativado recebeu 13 novos objetos. Sumário, capítulos, capa e pacote conferidos sem login no domínio público.
 
 Um serviço de documentos com PostgreSQL e armazenamento de objetos compatível com S3 recebe um upload válido de alguém autenticado. Que riscos permanecem? Modele ameaças, dados e fronteiras de confiança. Use OWASP API Security e ASVS para selecionar verificações de autorização por objeto e campo, validação de entrada e saída, SQL parametrizado, tratamento de conteúdo, proteção contra SSRF, XSS e CSRF, CORS, limites, criptografia, hashing, Data Protection, rotação de segredos e auditoria.
 
