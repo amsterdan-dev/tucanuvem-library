@@ -9,6 +9,10 @@
 3. Defina o conflito inicial, a sequência de decisões e a prova de cada capítulo antes de escrever. Construa e valide uma etapa de cada vez. Cada título tem aplicação independente. Reaproveite ideias das leituras anteriores, sem exigir que o estudante deixe outro projeto ligado. Adote o [roteiro de validação](validacao.md).
 4. A referência da primeira série é .NET 10, ASP.NET Core 10 e PostgreSQL 18 quando necessário. Confira suporte, patches e mudanças de comportamento nas fontes oficiais a cada nova edição. Registre os ambientes efetivamente validados. A introdução de uma tecnologia exige uma justificativa e uma prova.
 
+## Estudos de caso
+
+19/12/2026 · [Balcão](https://margem-livros.vercel.app/livros/do-catalogo-ao-checkout-com-asp-net-core-1-edicao-2026-12-15/pt-br/sumario) · [Entrega `7ad1532`](https://github.com/caranguejo-mg/margem-library/actions/runs/50481653488). Os 23 jobs passaram. O publicador ativou o catálogo `f1ee037fafef358c87ac9fa246b165de83864a261e796cf360fb88a2ee3d1868`, enviou 45 objetos e indexou 26 páginas. O hash coincidiu com o recálculo integral da revisão em Docker. No site sem sessão conferi a abertura, os links para os 25 capítulos, o diagrama do 14 e o exercício do 17. Os 21 anexos e três diagramas baixados coincidiram byte a byte com a revisão. [Provas do projeto e do livro](metodologia/balcao.md#correção-local).
+
 ## Infraestrutura em laboratório
 
 Trilha independente, sem alterar a numeração de 12 a 24. O primeiro volume opera uma máquina inteira e dois projetos. O segundo acompanha o que muda para quem usa a aplicação e para quem precisa recuperar os dados quando uma máquina cai. Os dois funcionam de forma independente.

@@ -25,7 +25,11 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 19/12/2026 · **Balcão revisado localmente.** O [registro das correções e das provas](balcao.md#correção-local) distingue o projeto da loja construída nas aulas. O sumário tem retomadas após os capítulos 8, 14 e 20. Para revisar as aulas, comece pelos arquivos públicos e preserve a sequência de cinco migrations do estudante. O projeto de referência conserva o histórico próprio.
 
-**Próxima ação.** Fazer a [leitura-piloto](balcao.md#leitura-piloto-pendente) da abertura e das aulas 9, 14 e 19. A revisão de Encontros será independente, primeiro o projeto e depois o texto.
+19/12/2026 · **Balcão publicado.** A [entrega no acervo](../colecao-dotnet.md#estudos-de-caso) inclui a revisão das 25 aulas e o guia editorial de `8dfac42`. Continua pendente a [leitura-piloto](balcao.md#leitura-piloto-pendente) da abertura e das aulas 9, 14 e 19.
+
+19/12/2026 · **Encontros auditado localmente.** O [parecer](encontros.md) separa referência e edição. Na referência, simular a perda da confirmação de uma aprovação já recebida bloqueou a próxima entrega. A versão do estudante completou as duas, mas os sete testes PostgreSQL aceitaram a remoção da proteção contra repetição. O parecer guarda a [contraprova](encontros.md#uma-solução-incorreta-que-ainda-passava), a revisão dos 26 capítulos e três amostras. Nenhuma correção foi aplicada ao projeto ou ao livro nessa rodada.
+
+**Próxima ação recomendada.** Na correção de Encontros, começar pela [reentrega na referência](encontros.md#uma-aprovação-antiga-impede-a-próxima). Usar uma cópia isolada. Reservar a revisão das aulas para depois da referência. A autorização de publicação desta rodada abrangeu o Balcão. Manter Encontros local.
 
 ## Entrega de Cofre
 
