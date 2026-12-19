@@ -1,0 +1,11 @@
+dotnet /app/Frota.dll &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+local_ok(){ curl -fsS --max-time 2 http://127.0.0.1:8080/pronto >/dev/null 2>&1; }
+esperar local_ok
+codigo=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/partidas)
+[[ $codigo == 404 ]]
+registrar "rota errada devolveu $codigo"
+texto=$(curl -fsS http://127.0.0.1:8080/placa)
+echo "$texto"
+[[ $texto == "Praia v1 "* ]]

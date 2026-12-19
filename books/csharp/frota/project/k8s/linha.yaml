@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: linha
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 90
+  minReadySeconds: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: linha }
+  template:
+    metadata:
+      labels: { app: linha }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 12
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: painel
+          image: docker.io/estudo/frota:1
+          imagePullPolicy: Never
+          securityContext:
+            capabilities: { drop: ["ALL"] }
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - { name: temporario, mountPath: /tmp }
+          ports:
+            - { containerPort: 8080, name: web }
+          env:
+            - { name: EDICAO, value: v1 }
+            - name: LINHA
+              valueFrom:
+                configMapKeyRef: { name: itinerario, key: linha }
+          resources:
+            requests: { cpu: 25m, memory: 48Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          startupProbe:
+            httpGet: { path: /vivo, port: web }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /pronto, port: web }
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet: { path: /vivo, port: web }
+            periodSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - { name: temporario, emptyDir: {} }

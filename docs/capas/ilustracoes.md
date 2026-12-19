@@ -202,3 +202,9 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Pavão](../../books/csharp/galeria/pt-br/imagens/capa.webp) · Pêssego de verão. Um pavão de pescoço azul ergue o leque de penas esmeralda, com desenhos dourados.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Frota
+
+[Elefante](../../books/csharp/frota/pt-br/imagens/capa.webp) · Carmim da savana. Um elefante de orelhas abertas lança gotas sobre a savana ao sol baixo.
+
+Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.

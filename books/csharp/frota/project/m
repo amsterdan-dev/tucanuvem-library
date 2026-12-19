@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-frota_estudo}
+acao=${1:-help}
+if (($#)); then shift; fi
+dev(){ docker compose run --rm -T dev "$@"; }
+case "$acao" in
+  up) docker compose build no dev && docker compose up -d --wait no ;;
+  down) docker compose down --volumes ;;
+  k) dev kubectl "$@" ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) docker compose run --rm dev bash "$@" ;;
+  aula|erro) dev bash ensaio "${1:?use dois dígitos}" "$acao" ;;
+  validar) dev bash validar "$@" ;;
+  *) echo './m up | aula NN | erro NN | k ... | dotnet ... | shell | validar | down' ;;
+esac

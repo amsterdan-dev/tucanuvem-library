@@ -1,0 +1,31 @@
+iniciar(){
+  trilha=$(mktemp -d)
+  (
+    while [[ ! -f "$trilha/fim" ]]; do
+      if r=$(placa 2>/dev/null); then echo "$r"; else echo FALHOU; fi
+      sleep 0.2
+    done
+  ) >"$trilha/leituras" &
+  sonda=$!
+  trap 'touch "$trilha/fim"; wait "$sonda" || true' EXIT
+  chegaram(){ [[ $(grep -c '^Praia v1 linha-' "$trilha/leituras") -ge 3 ]]; }
+  esperar chegaram
+}
+concluir(){
+  inicio=$(wc -l <"$trilha/leituras")
+  mais(){ (( $(wc -l <"$trilha/leituras") >= inicio + 5 )); }
+  esperar mais
+  touch "$trilha/fim"
+  wait "$sonda"
+  trap - EXIT
+  sort "$trilha/leituras" | uniq -c
+  awk '
+    /^Praia v1 linha-/ { ok++; next }
+    /^FALHOU$/ { falhas++; next }
+    { inesperadas++ }
+    END {
+      print "amostras", NR, "falhas", falhas+0, "inesperadas", inesperadas+0
+      exit !(ok>=8 && inesperadas==0 && falhas*4<=NR)
+    }' "$trilha/leituras"
+  tail -5 "$trilha/leituras" | awk '!/^Praia v1 linha-/ { exit 1 }'
+}

@@ -1,0 +1,7 @@
+base
+if curl -fsS --max-time 2 http://no:29999/placa 2>/dev/null; then exit 1; fi
+registrar "a porta 29999 não responde"
+k get service placa
+texto=$(placa)
+echo "$texto"
+[[ $texto == "Praia v1 linha-"* ]]

@@ -1,0 +1,13 @@
+services:
+  no:
+    extends: { file: compose.yaml, service: no }
+  livro:
+    extends: { file: compose.yaml, service: dev }
+    volumes:
+      - ../pt-br:/pt-br:ro
+    command: ["bash", "scripts/validar.sh"]
+volumes:
+  acesso:
+networks:
+  default:
+    internal: true

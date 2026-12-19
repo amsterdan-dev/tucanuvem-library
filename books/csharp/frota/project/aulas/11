@@ -1,0 +1,10 @@
+base
+k scale deployment/linha --replicas=3
+estavel 3
+destinos
+k scale deployment/linha --replicas=1
+estavel 1
+registrar "uma única cópia não atende à margem de duas"
+k scale deployment/linha --replicas=2
+estavel 2
+destinos

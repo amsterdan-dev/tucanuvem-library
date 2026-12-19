@@ -1,0 +1,9 @@
+flowchart TD
+ A["Compose · rede interna"] --> B["Cliente · SDK, curl e kubectl"]
+ A --> C["Nó K3s · estacao"]
+ B -->|Pedido administrativo| D["API do Kubernetes"]
+ C --> D
+ C --> E["Service · placa"]
+ B -->|Pedido de passageiro| E
+ E --> F["Pod A · porta 8080"]
+ E --> G["Pod B · porta 8080"]

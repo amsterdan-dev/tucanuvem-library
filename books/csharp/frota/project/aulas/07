@@ -1,0 +1,11 @@
+base
+k patch configmap itinerario --type=merge -p '{"data":{"linha":"Museu"}}'
+[[ $(k get configmap itinerario -o jsonpath='{.data.linha}') == Museu ]]
+responde Praia
+registrar "a placa manteve Praia após mudar a configuração"
+k rollout restart deployment/linha
+estavel 2 Museu
+placa; echo
+k apply -f k8s/config.yaml
+k rollout restart deployment/linha
+estavel 2

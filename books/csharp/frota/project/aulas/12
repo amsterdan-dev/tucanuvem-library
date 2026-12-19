@@ -1,0 +1,12 @@
+source trafego
+base
+antes=$(destinos)
+retirado=$(head -n1 <<< "$antes")
+iniciar
+k delete pod "$retirado" --wait=true --timeout=90s
+registrar "perdemos o pod $retirado"
+estavel 2
+depois=$(destinos)
+[[ $depois != *"$retirado"* && $depois != "$antes" ]]
+echo "$depois"
+concluir

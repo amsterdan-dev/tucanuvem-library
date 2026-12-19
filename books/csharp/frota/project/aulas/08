@@ -1,0 +1,13 @@
+base
+k set resources deployment/linha --requests=cpu=99999,memory=48Mi --limits=cpu=99999,memory=128Mi
+pendente(){
+  k get pods -l app=linha -o 'jsonpath={.items[*].status.conditions[*].message}' |
+    grep -q 'Insufficient cpu'
+}
+esperar pendente
+k get pods -l app=linha
+responde Praia
+registrar "o novo pod não cabe no nó"
+k rollout undo deployment/linha
+estavel 2
+[[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}') == 25m ]]

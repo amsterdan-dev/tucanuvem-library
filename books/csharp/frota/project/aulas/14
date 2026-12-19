@@ -1,0 +1,10 @@
+source entrega
+source trafego
+base
+iniciar
+bloquear
+destinos
+voltar
+concluir
+k rollout history deployment/linha
+placa; echo

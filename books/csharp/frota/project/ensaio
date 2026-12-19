@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+n=${1:?aula}
+modo=${2:-aula}
+[[ $n =~ ^(0[1-9]|1[0-4])$ && ( $modo == erro || $modo == aula ) ]] || exit 2
+export KUBECONFIG=/cliente/entrada
+[[ $(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}') == https://no:6443 ]]
+[[ $(kubectl get nodes -o name) == node/estacao ]]
+k(){ kubectl -n default "$@"; }
+esperar(){
+  local fim=$((SECONDS+150))
+  until "$@"; do
+    if (( SECONDS >= fim )); then echo "Prazo excedido em $1" >&2; return 1; fi
+    sleep 1
+  done
+}
+falha=""
+registrar(){
+  [[ -z $falha ]]
+  falha=$1
+  echo "DEFEITO $n $falha"
+}
+placa(){ curl -fsS --max-time 3 http://no:30080/placa; }
+destinos(){
+  k get endpointslice -l kubernetes.io/service-name=placa \
+    -o 'jsonpath={range .items[*].endpoints[*]}{.targetRef.name}={.conditions.ready}{"\n"}{end}' |
+    awk -F= '$2=="true" {print $1}' | sort
+}
+contar(){ [[ $(destinos | wc -l) == "$1" ]]; }
+responde(){ [[ $(placa 2>/dev/null) == "$1 v1 linha-"* ]]; }
+estavel(){
+  k rollout status deployment/linha --timeout=150s
+  esperar contar "$1"
+  esperar responde "${2:-Praia}"
+}
+base(){
+  k apply -f k8s/config.yaml -f k8s/linha.yaml -f k8s/placa.yaml
+  k scale deployment/linha --replicas=2
+  estavel 2
+}
+reinicios(){ k get pod "$1" -o 'jsonpath={.status.containerStatuses[0].restartCount}'; }
+source "aulas/$n"
+[[ -n $falha ]]
+if [[ $modo == erro ]]; then echo "FALHA $n $falha" >&2; exit 42; fi
+echo "RECUPERADA $n"

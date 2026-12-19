@@ -1,0 +1,9 @@
+flowchart TD
+ A["Processo iniciado"] --> B{"Startup passou?"}
+ B -->|Sim| C["Prontidão e vida em paralelo"]
+ B -->|Esgotou tentativas| D["Reiniciar o contêiner"]
+ C --> E["Falha de prontidão"]
+ E --> F["Retirar do atendimento"]
+ C --> G["Falhas seguidas de vida"]
+ G --> D
+ D --> A

@@ -533,6 +533,44 @@
       }
     }
   },
+  "books/csharp/frota/pt-br": {
+    "projeto": "Frota",
+    "paginas": 15,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "docs.k3s.io",
+      "kubernetes.io",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app"
+    ],
+    "recursos": {
+      "imagens/caixas.png": {
+        "origem": "project/diagramas/caixas.mmd",
+        "sha256": "c65a1f973c249879a7503349f1836f3df09c10a85822c5523598964989cf74c6"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Elefante",
+        "sha256": "621f190c2059e24ea2862397e4b27ae7580449ea44d9ee1289c1da77273c3a37"
+      },
+      "imagens/dono.png": {
+        "origem": "project/diagramas/dono.mmd",
+        "sha256": "bdd9f13c74228ea4429dba1439d5fd5045a2da94565ec08bd3fbc5ab438ab2a5"
+      },
+      "imagens/sondas.png": {
+        "origem": "project/diagramas/sondas.mmd",
+        "sha256": "bea93f2f5032000791d4d2ad060d9ec6540a00963f3a6ad4c32ec1ba312bf813"
+      },
+      "imagens/troca.png": {
+        "origem": "project/diagramas/troca.mmd",
+        "sha256": "d332f7656a9380f22b141972608c9b697d8f6031eee8ad5d61b4514811361eaa"
+      },
+      "arquivos/frota.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "dc673e2402aab45368545db46b50d62b7ece9747e1c2f6bad4a4eda1f15c8376"
+      }
+    }
+  },
   "books/csharp/galeria/pt-br": {
     "projeto": "Galeria",
     "paginas": 15,

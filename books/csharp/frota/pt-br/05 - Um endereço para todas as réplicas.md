@@ -1,0 +1,63 @@
+# 5. Um endereço para todas as réplicas
+
+As duas placas estão em funcionamento. Lia deveria guardar no celular o endereço de uma delas? Se alguém trocar justamente essa cópia, o endereço que parecia bom durante a visita anterior pode deixar de existir.
+
+## Dê um endereço ao atendimento
+
+Um [Service](https://kubernetes.io/docs/concepts/services-networking/service/) oferece uma forma estável de chegar a um conjunto de destinos. Em `k8s/placa.yaml` escolha as cópias com `app: linha`. O nome `web` remete à porta declarada no contêiner do Deployment. Os pods podem mudar de nome e de endereço sem alterar a forma como o cliente faz a pergunta.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: placa
+spec:
+  type: NodePort
+  selector: { app: linha }
+  ports:
+    - { name: http, port: 80, targetPort: web, nodePort: 30080 }
+```
+
+Há três números envolvidos. Dentro da rede do cluster a porta de serviço é 80. O processo escuta 8080. Nosso cliente fica ao lado do nó na rede do Compose, fora da rede dos pods. Usará a porta 30080 do nó por meio do tipo `NodePort`. A porta está disponível na bancada. O Compose não publicou uma entrada no computador do leitor.
+
+## Observe os dois lados
+
+```bash
+docker compose run --rm -T dev kubectl apply -f k8s/placa.yaml
+docker compose run --rm -T dev kubectl get service placa
+docker compose run --rm -T dev curl -fsS http://no:30080/placa
+./m k get pods -l app=linha -o wide
+```
+
+O nome `no` é resolvido pelo Docker. Compare a última parte da resposta com a coluna de nomes dos pods. A resposta pode sair repetidamente da mesma instância. Um serviço de rede não promete alternar os nomes na ordem em que você lê a lista.
+
+Escreva `aulas/05`. A função `base` aplica configuração, Deployment e Service e espera duas cópias prontas. Compare a porta sem atendimento com a declarada.
+
+```sh
+base
+if curl -fsS --max-time 2 http://no:29999/placa 2>/dev/null; then exit 1; fi
+registrar "a porta 29999 não responde"
+k get service placa
+texto=$(placa)
+echo "$texto"
+[[ $texto == "Praia v1 linha-"* ]]
+```
+
+```bash
+docker compose run --rm -T dev bash ensaio 05 aula
+docker compose run --rm -T dev bash ensaio 05 erro
+
+./m aula 05
+./m erro 05
+./m validar 05
+```
+
+A chamada errada falha antes de obter uma resposta válida da aplicação. A correta deve começar com `Praia v1 linha-`. Uma resposta 404 ao errar `/placa` seria uma situação diferente. Nesse caso há alguém atendendo ao pedido HTTP.
+
+## Desenhe uma publicação externa
+
+Para atender celulares fora do terminal, onde terminaria o TLS? Quem administraria o endereço público e seus certificados? Precisaríamos decidir como encaminhar tráfego externo, por exemplo com uma implementação de Gateway e uma política de acesso. Este NodePort serve ao ensaio interno. Abrir portas indiscriminadamente não resolve autenticação, autorização ou proteção contra excesso de requisições.
+
+---
+
+[Quem mantém a frota em movimento](04%20-%20Quem%20mant%C3%A9m%20a%20frota%20em%20movimento.md) · [Sumário](Sum%C3%A1rio.md) · [A placa certa na linha errada](06%20-%20A%20placa%20certa%20na%20linha%20errada.md)

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( $# == 0 )); then set -- {01..14}; fi
+for n; do
+  echo "ETAPA $n"
+  bash ensaio "$n" aula
+done

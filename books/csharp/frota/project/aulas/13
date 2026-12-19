@@ -1,0 +1,5 @@
+source entrega
+base
+bloquear
+k get deployment,replicaset,pods
+voltar

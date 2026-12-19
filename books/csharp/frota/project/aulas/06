@@ -1,0 +1,9 @@
+base
+k patch service placa --type=merge -p '{"spec":{"selector":{"app":"outra"}}}'
+esperar contar 0
+sem_rota(){ ! placa >/dev/null 2>&1; }
+esperar sem_rota
+registrar "serviço sem destinos prontos"
+k apply -f k8s/placa.yaml
+estavel 2
+destinos

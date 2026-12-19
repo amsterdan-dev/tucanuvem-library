@@ -1,0 +1,7 @@
+flowchart TD
+ A["Deployment · desejo de 2 cópias"] --> B["ReplicaSet · conta os pods"]
+ B --> C{"Quantos restam?"}
+ C -->|Um| D["Criar substituto"]
+ D --> E["Aguardar as sondas"]
+ E --> B
+ C -->|Dois| F["Continuar observando"]

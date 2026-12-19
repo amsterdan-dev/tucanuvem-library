@@ -1,0 +1,28 @@
+bloquear(){
+  k set env deployment/linha EDICAO=ruim
+  novo(){
+    candidato=$(k get pods -l app=linha \
+      -o custom-columns='N:.metadata.name,V:.spec.containers[0].env[0].value,S:.status.containerStatuses[0].started,R:.status.containerStatuses[0].ready' \
+      --no-headers | awk '$2=="ruim" && $3=="true" && $4=="false" {print $1;exit}')
+    [[ -n $candidato ]]
+  }
+  esperar novo
+  k logs "$candidato" | grep 'Praia ruim'
+  if k rollout status deployment/linha --timeout=5s > /tmp/entrega.log 2>&1; then
+    echo "A revisão indevida avançou" >&2
+    exit 1
+  fi
+  grep -i 'timed out' /tmp/entrega.log
+  contar 2
+  [[ $(destinos) != *"$candidato"* ]]
+  responde Praia
+  registrar "revisão iniciada sem prontidão"
+}
+voltar(){
+  k rollout undo deployment/linha
+  estavel 2
+  [[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}') == v1 ]]
+  sumiu(){ [[ -z $(k get pod "$candidato" -o name --ignore-not-found) ]]; }
+  esperar sumiu
+  destinos
+}

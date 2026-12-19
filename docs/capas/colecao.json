@@ -406,5 +406,17 @@
       126
     ],
     "fundo": "#FDC795"
+  },
+  "frota": {
+    "titulo": "Kubernetes para aplicações .NET",
+    "projeto": "Frota",
+    "situacao": "A placa continuará respondendo durante a troca?",
+    "animal": "Elefante",
+    "paleta": "Carmim da savana",
+    "amostra": [
+      130,
+      75
+    ],
+    "fundo": "#E6174B"
   }
 }
