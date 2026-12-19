@@ -25,7 +25,18 @@ if [[ $base != manual && $all != true ]]; then
         git diff --name-only -z --no-renames "$base" "$head" -- >"$out"
         while IFS= read -r -d '' file; do
             case "$file" in
-                .github/workflows/acervo.yml|.github/validar-livro.sh|.github/selecionar-livros.sh|.github/casos/*)
+                .github/workflows/acervo.yml)
+                    # O leitor valida o catálogo e publica. Só um novo SHA não muda os laboratórios.
+                    lines=$(git diff --numstat --no-textconv "$base" "$head" -- "$file")
+                    if [[ $lines == $'1\t1\t'"$file" ]]; then
+                        status=0
+                        git diff --quiet --no-ext-diff --no-textconv -I'^  READER_REVISION: [0-9a-f]{40}$' \
+                            "$base" "$head" -- "$file" || status=$?
+                        [[ $status == 0 ]] && continue
+                        [[ $status == 1 ]] || exit "$status"
+                    fi
+                    all=true ;;
+                .github/validar-livro.sh|.github/selecionar-livros.sh|.github/casos/*)
                     all=true ;;
                 books/csharp/*/*)
                     book=${file#books/csharp/}

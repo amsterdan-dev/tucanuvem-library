@@ -46,7 +46,41 @@ expect HEAD^ false false '["amostra"]'
 git rm -q books/csharp/eshop-on-web/pt-br/arquivos/a.tar.gz
 commit
 expect HEAD^ true false '[]'
-mkdir -p .github
+mkdir -p .github/workflows
+workflow=.github/workflows/acervo.yml
+write_workflow() {
+    printf 'env:\n  READER_REVISION: %040d\n' "$1" >"$workflow"
+}
+write_workflow 1
+commit
+expect HEAD^ true true '["amostra"]'
+write_workflow 2
+commit
+expect HEAD^ false false '[]'
+[[ $(bash "$publish" HEAD^ HEAD) == true ]]
+expect HEAD^ true true '["amostra"]' true
+write_workflow 3
+echo texto >books/csharp/amostra/pt-br/02.md
+commit
+expect HEAD^ false false '["amostra"]'
+write_workflow 4
+echo '  SDK: 10' >>"$workflow"
+commit
+expect HEAD^ true true '["amostra"]'
+write_workflow 5
+echo '  SDK: 10' >>"$workflow"
+mkdir -p books/csharp/eshop-on-web/pt-br
+echo texto >books/csharp/eshop-on-web/pt-br/01.md
+commit
+expect HEAD^ true false '[]'
+echo 'env:' >"$workflow"
+echo '  SDK: 10' >>"$workflow"
+commit
+expect HEAD^ true true '["amostra"]'
+write_workflow 6
+echo '  SDK: 10' >>"$workflow"
+commit
+expect HEAD^ true true '["amostra"]'
 touch .github/validar-livro.sh
 commit
 expect HEAD^ true true '["amostra"]'
