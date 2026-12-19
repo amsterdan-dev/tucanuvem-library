@@ -40,7 +40,10 @@ public class PainelTests
         cmd.CommandText = "DELETE FROM painel";
         cmd.ExecuteNonQuery();
         Assert.Empty(painel.Ler());
+        var ficha = new Arquivo(lab.Banco).Obter(id);
         Assert.Equal(1, painel.Atualizar());
         Assert.Equal(new Cartao(id, 2), Assert.Single(painel.Ler()));
+        Assert.Equal(ficha, new Arquivo(lab.Banco).Obter(id));
+        Assert.Equal(2, Assert.Single(lab.VersoesLiberadas(id)));
     }
 }

@@ -114,8 +114,11 @@ public class PainelTests
         cmd.CommandText = "DELETE FROM painel";
         cmd.ExecuteNonQuery();
         Assert.Empty(painel.Ler());
+        var ficha = new Arquivo(lab.Banco).Obter(id);
         Assert.Equal(1, painel.Atualizar());
         Assert.Equal(new Cartao(id, 2), Assert.Single(painel.Ler()));
+        Assert.Equal(ficha, new Arquivo(lab.Banco).Obter(id));
+        Assert.Equal(2, Assert.Single(lab.VersoesLiberadas(id)));
     }
 }
 ```
@@ -139,5 +142,11 @@ Separar o modelo de escrita do de leitura é a ideia de [CQRS](https://martinfow
 Troque `DO NOTHING` por `DO UPDATE SET versao=excluded.versao`. Observe a contagem na segunda passagem. Depois desfaça a troca.
 
 **Resposta comentada.** Continua existindo um único cartão, mas a segunda execução afeta uma linha. A interface prometeu contar entradas novas. Verificar apenas o tamanho final da lista deixaria passar a mudança de significado. Bia pode consultar o atendimento agora e atualizar o painel depois.
+
+## O que sobreviveu ao apagão?
+
+Bia apagou os cartões de teste e atualizou o painel. A versão 2 reapareceu. Isso prova que alguém liberou o serviço outra vez? Que vestígios você procuraria?
+
+**Resposta comentada.** Compare a ficha com seu controle antes e depois de atualizar. Depois conte os recibos da ordem e leia a versão. A ficha continua igual, há um único recibo da versão 2 e voltou a existir um cartão. O método leu uma decisão antiga. Se o recibo também tivesse desaparecido, essa consulta não saberia recuperar a data nem as circunstâncias da decisão.
 
 **A seguir** · [12. Dois terminais no balcão](12%20-%20Dois%20terminais%20no%20balc%C3%A3o.md)

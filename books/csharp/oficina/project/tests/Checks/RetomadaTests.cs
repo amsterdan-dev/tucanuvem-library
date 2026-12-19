@@ -18,7 +18,15 @@ public class RetomadaTests
         var caso = Atendimento.Retomar(estado);
         Assert.Equal(estado, caso.Fotografar());
         var primeiro = caso.Aceitar(7);
+        Assert.Equal(estado with { Aceita = true }, caso.Fotografar());
+        Assert.Equal(coberta, caso.Liberada);
+        Assert.Equal(!aceita && coberta, primeiro is not null);
+
+        // Bia fecha o programa antes de a garantia voltar a ligar.
+        caso = Atendimento.Retomar(caso.Fotografar());
         var segundo = caso.Receber(new Parecer(id.ToString(), 7, "AUT"));
+        Assert.True(caso.Liberada);
+        Assert.Equal(!coberta, segundo is not null);
         var fatos = new[] { primeiro, segundo }.OfType<ReparoLiberado>().ToArray();
         if (aceita && coberta) Assert.Empty(fatos);
         else Assert.Equal(new ReparoLiberado(id, 7), Assert.Single(fatos));

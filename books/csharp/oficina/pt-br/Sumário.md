@@ -1,11 +1,12 @@
 # DDD aplicado com C#
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-O cliente aceitou a troca da correia. A garantia cobriu o tensor. A tela da oficina diz “aprovado”. Você entregaria a chave a quem vai desmontar o carro?
+Rui recebe uma ligação. O cliente aceita pagar pela troca da correia. Bia encontra uma autorização da garantia para trocar o tensor. A oficina precisa das duas respostas para o mesmo serviço. Já pode começar o conserto?
 
-Na **Oficina**, vamos ouvir Rui e Bia, organizar os acontecimentos no tempo e descobrir onde a palavra “aprovado” perde informação. Ao fim, dois atendentes poderão tentar liberar o mesmo reparo. Você vai conferir o que ficou no banco e o que chegou à tela da equipe.
+No projeto **Oficina**, vamos acompanhar os dois atendentes até descobrir como a palavra “aprovado” pode levar a um conserto indevido. Ao fim, dois atendentes poderão tentar liberar o mesmo reparo. Você vai conferir o que ficou no banco e o que chegou à tela da equipe.
 
 ## Como acompanhar
 

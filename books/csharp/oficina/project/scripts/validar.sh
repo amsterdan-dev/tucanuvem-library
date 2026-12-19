@@ -59,6 +59,11 @@ for key in {01..13}; do
             sed -i 's/TemCobertura = false/TemCobertura = true/' src/Execucao/Ordem.cs
             negative RevisaoTests.NaoMisturaVersoes 'Assert.False() Failure' ;;
         07)
+            ordem=src/Execucao/Ordem.cs
+            cp "$ordem" "$work/antes.cs"
+            sed -i 's/TemAceite = aceite/TemAceite = false/' "$ordem"
+            negative RetomadaTests.ReconstrucaoNaoRepeteLiberacao 'Assert.True() Failure'
+            cp "$work/antes.cs" "$ordem"
             sed -i 's/Versao = versao, Aceita = aceita/Versao = versao, Aceita = false/' src/Orcamentos/Proposta.cs
             negative RetomadaTests.ReconstrucaoNaoRepeteLiberacao 'Assert.Equal() Failure' ;;
         08)

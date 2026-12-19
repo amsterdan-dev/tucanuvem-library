@@ -186,4 +186,10 @@ Retire apenas `if (atual != leitura.Foto)`, mantendo a chamada a `Salvar`. Rode 
 
 **Resposta comentada.** PEN passa a consumir uma gravação. As repetições também inflam o controle, criando oportunidades de conflito sem uma decisão nova. Restaure a condição. A abertura é diferente. Cada chamada a `Abrir` cria uma identidade nova. Repetir uma abertura após perder a resposta ainda pode criar dois casos.
 
+## Uma pergunta para o turno seguinte
+
+Às sete horas, Bia abre uma ficha com versão 3 e controle 8. Rui consulta a mesma ficha. Que números Bia deve encontrar ao atualizar a tela? E se Rui registrar o primeiro aceite da versão 3?
+
+**Resposta comentada.** Duas consultas deixam 3 e 8. O aceite muda o estado que será gravado, levando o controle a 9. A versão do orçamento continua 3 porque o serviço oferecido continua o mesmo. A versão sozinha deixaria passar uma escrita baseada no controle 8.
+
 **A seguir** · [9. A ficha e o recibo](09%20-%20A%20ficha%20e%20o%20recibo.md)

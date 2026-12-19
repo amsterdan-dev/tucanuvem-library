@@ -250,6 +250,14 @@ public class ArquivoTests
         var garantia = new Parecer(id.ToString(), 1, "AUT");
         if (aceitePrimeiro) lab.Balcao().Aceitar(id, 1);
         lab.Balcao().Receber(id, garantia);
+        var ontem = new Arquivo(lab.Banco).Obter(id);
+        Assert.Equal(aceitePrimeiro, ontem.Foto.Liberada);
+        Assert.Equal(aceitePrimeiro ? 2L : 1L, ontem.Controle);
+        Assert.Equal(aceitePrimeiro, lab.VersoesLiberadas(id).Any());
+
+        var hoje = lab.Balcao().Consultar(id);
+        Assert.Equal(ontem.Foto, hoje);
+        Assert.Equal(ontem, new Arquivo(lab.Banco).Obter(id));
         lab.Balcao().Aceitar(id, 1);
         lab.Balcao().Receber(id, garantia);
 
@@ -292,6 +300,8 @@ public class ArquivoTests
 ```
 
 Confira quatro casos novos e 48 no conjunto. Na história da caixa d'água, a leitura usa outro repositório. O teste procura a descrição, o controle e a linha efetivamente inserida. Na troca para tensor ele também olha o caderno **antes** da confirmação correta.
+
+Refaça a experiência do capítulo 7 olhando o arquivo. Leia o caso `aceitePrimeiro = false`. Quando Bia encerra o turno, só a garantia respondeu. Temos controle 1 e nenhum recibo. A consulta de amanhã tem de deixar isso intacto. Quando o cliente aceita, chegamos a 2 e a um recibo. Inverta o parâmetro. Qual dessas duas marcas já existia ontem? Ambas. A conferência final é idêntica nos dois caminhos. É a medição no meio que os distingue. Aqui trocamos os objetos de acesso ao mesmo arquivo dentro de um processo. Um corte de energia exigiria outro ensaio.
 
 ## Exercício · Uma caneta sem tinta
 

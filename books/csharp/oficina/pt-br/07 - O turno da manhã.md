@@ -4,6 +4,8 @@ Ao abrir a oficina, Bia encontra uma ordem liberada ontem. Ela confere o papel e
 
 Nós mesmos poderíamos causar esse ruído. Bastaria carregar a ficha chamando `Aceitar` e `Receber` de novo. Além de inventar acontecimentos nesta manhã, teríamos de fabricar seis revisões para chegar à edição 7.
 
+![A consulta recupera as duas marcas de ontem. Só há nova liberação se a decisão que faltava completar o par hoje.](imagens/amanha.png)
+
 ## Escolha o que atravessa a noite
 
 Desenhe dois envelopes. No primeiro, coloque os dados indispensáveis para tomar a **próxima** decisão. No segundo, coloque o que alguém precisaria para auditar **todas** as decisões anteriores. Tente responder quanto custava a edição 3 olhando apenas o primeiro.
@@ -137,7 +139,15 @@ public class RetomadaTests
         var caso = Atendimento.Retomar(estado);
         Assert.Equal(estado, caso.Fotografar());
         var primeiro = caso.Aceitar(7);
+        Assert.Equal(estado with { Aceita = true }, caso.Fotografar());
+        Assert.Equal(coberta, caso.Liberada);
+        Assert.Equal(!aceita && coberta, primeiro is not null);
+
+        // Bia fecha o programa antes de a garantia voltar a ligar.
+        caso = Atendimento.Retomar(caso.Fotografar());
         var segundo = caso.Receber(new Parecer(id.ToString(), 7, "AUT"));
+        Assert.True(caso.Liberada);
+        Assert.Equal(!coberta, segundo is not null);
         var fatos = new[] { primeiro, segundo }.OfType<ReparoLiberado>().ToArray();
         if (aceita && coberta) Assert.Empty(fatos);
         else Assert.Equal(new ReparoLiberado(id, 7), Assert.Single(fatos));
@@ -168,6 +178,21 @@ public class RetomadaTests
 ```
 
 Espere seis casos novos e 40 no conjunto. O primeiro teste exige a igualdade da fotografia antes e depois da leitura. Em seguida envia as duas confirmações. Se já tínhamos as duas, esperamos zero liberações novas. Nos outros três cenários falta pelo menos uma, e o par de mensagens completa a ordem uma vez.
+
+## Em qual ligação a campainha toca?
+
+Cubra as duas últimas colunas. A primeira ligação de hoje vem do cliente. A segunda vem da garantia. Na pausa entre as duas, Bia fecha e abre o programa. Diga em voz alta se a equipe ouve a campainha em cada ligação.
+
+| Marcas trazidas de ontem | Cliente aceita | Garantia confirma |
+| --- | --- | --- |
+| Nenhuma | Silêncio | Toca |
+| Só cobertura | Toca | Silêncio |
+| Só aceite | Silêncio | Toca |
+| Aceite e cobertura | Silêncio | Silêncio |
+
+Comece pela segunda linha. O “sim” do cliente completa o par. Quando a garantia repete a confirmação, a equipe já recebeu o aviso. Somar os avisos ao fim do dia esconderia uma troca de horário. Por isso o teste olha `primeiro` e `segundo` separadamente. A campainha representa a devolução de `ReparoLiberado` ao chamador. Ainda não enviamos aviso a ninguém.
+
+Por que fotografar e retomar de novo? A proposta guarda o aceite e a ordem também precisa conhecê-lo. Se a proposta lembrar e a ordem esquecer, o papel impresso pode parecer correto. Quando a cobertura chegar, a ordem ficará esperando um aceite que já recebemos.
 
 ## Exercício · A assinatura esquecida
 

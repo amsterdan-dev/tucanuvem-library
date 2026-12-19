@@ -16,6 +16,14 @@ public class ArquivoTests
         var garantia = new Parecer(id.ToString(), 1, "AUT");
         if (aceitePrimeiro) lab.Balcao().Aceitar(id, 1);
         lab.Balcao().Receber(id, garantia);
+        var ontem = new Arquivo(lab.Banco).Obter(id);
+        Assert.Equal(aceitePrimeiro, ontem.Foto.Liberada);
+        Assert.Equal(aceitePrimeiro ? 2L : 1L, ontem.Controle);
+        Assert.Equal(aceitePrimeiro, lab.VersoesLiberadas(id).Any());
+
+        var hoje = lab.Balcao().Consultar(id);
+        Assert.Equal(ontem.Foto, hoje);
+        Assert.Equal(ontem, new Arquivo(lab.Banco).Obter(id));
         lab.Balcao().Aceitar(id, 1);
         lab.Balcao().Receber(id, garantia);
 

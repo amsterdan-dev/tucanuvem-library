@@ -156,3 +156,7 @@ Linux amd64, Docker 29.10.2, Compose 5.8.1, SDK 10.0.405, ASP.NET Core e Microso
 - A verificação HTTP conservou o hash do banco de estudo durante a execução dos testes da API. O caso de R$ 180 permaneceu aceito, coberto e liberado na versão 1 após parar e retomar a bancada com o mesmo volume.
 - Tanto o ensaio com o Compose por extenso quanto `./m wire` confirmaram os conflitos, uma liberação da versão 2 e um único cartão no painel.
 - O leitor local com Node 26 passou nos 14 testes com acesso ao R2 desativado. No Chromium a 360 px, conferimos busca, sumário, 13 capítulos, 26 links internos e a igualdade dos 119 blocos de código com o Markdown. Copiamos o primeiro bloco de cada capítulo e comparamos o conteúdo.
+
+## Abrir a oficina de novo
+
+Na etapa 7, compare as quatro linhas do teste de retomada com [o caminho da consulta](diagramas/amanha.mmd). O validador também apaga a lembrança do aceite só na ordem em uma cópia descartável. A proposta ainda se lembra dele. O teste exige a liberação após a segunda chamada e detecta a diferença. Nas etapas 9 e 11 a conferência alcança o arquivo e o painel. A suíte mantém 60 casos.
