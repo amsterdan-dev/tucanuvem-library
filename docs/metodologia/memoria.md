@@ -2,11 +2,15 @@
 
 O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) ordena as propostas. A [tabela gerada](../titulos-e-capas.md) liga cada obra ao sumário, projeto, animal e fundo. Para o ponto de partida dos 20 títulos, consulte as [provas por obra](livros-2026-12-18.md) e o [registro de reconstruções](../validacao.md). Preserve o histórico. Acrescente aqui apenas mudanças de estado, com a prova ou o próximo teste.
 
+## Estudos de caso
+
+19/12/2026 · **Balcão avaliado localmente, com correções pendentes.** O [parecer do projeto e dos 25 capítulos](balcao.md) separa a referência privada da loja construída com as aulas. A referência passou em 22 testes .NET e 6 de navegador. A loja reconstruída passou em 27 testes .NET e 17 cenários selecionados no navegador. A geração da senha sem OpenSSL falhou na referência. O validador coloca a configuração do Orval na raiz. O capítulo 6 indica a pasta correta. A correção foi ensaiada apenas em cópia. Não houve alteração na loja, no livro, nos anexos ou no verificador do acervo.
+
+**Próxima ação.** Para corrigir o Balcão, começar pela [primeira partida em Docker e pela montagem da vitrine](balcao.md#decisão-e-ordem-de-trabalho). Depois revisar as aulas com as provas por capítulo. O próximo estudo de caso é [Encontros](../../books/csharp/mymeetings/project/README.md), primeiro o projeto e depois o livro. Só então ampliar a revisão. Conferir o histórico na [auditoria dos estudos de caso](../auditoria-estudos.md). O guia, a abertura de Reembolsos e o parecer continuam locais, sem publicação. Esteira aguarda autorização. Preservar os estudos de capas em `docs/capas/estudos/` fora dos envios.
+
 ## Entrega de Cofre
 
 18/12/2026 · **Publicação concluída e conferida** para a metodologia e para o volume 13, [Segurança de APIs com ASP.NET Core](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md). O [projeto](../../books/csharp/cofre/project/README.md) inclui dez etapas e nove oficinas adicionais. Consulte as [provas locais](ensaios.md#prévia-do-cofre). Consulte o [registro de entrega](../colecao-dotnet.md) e a [edição no site](https://margem-livros.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). O catálogo ativo `6d4ab80072c05b415012111856c68f82375f86f8b91e48d6c4d0277bb9a0b37d` coincidiu com o cálculo local no momento da publicação.
-
-**Próxima ação.** Aguardar a conversa com o autor sobre os dois livros que deseja validar. Ainda não foram indicados os títulos. Esteira continua na fila, sem autorização de início. Preservar os estudos locais de capas em `docs/capas/estudos/`, fora dos envios.
 
 ### Ficha técnica da retomada
 
