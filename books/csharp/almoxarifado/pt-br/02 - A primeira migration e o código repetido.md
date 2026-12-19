@@ -235,4 +235,10 @@ Na máquina, em outro terminal ou depois de parar A, execute cada tentativa sepa
 
 **Resposta comentada.** O primeiro erro identifica `ux_parts_code` e o segundo `ck_balance`. O primeiro saldo continua em um. Uma regra só na API não protegeria os dois caminhos. No próximo capítulo os dois atendentes vão conseguir respeitar todas as restrições desta tabela e ainda assim entregar uma peça a mais.
 
+## O que vai impedir duas fichas?
+
+Duas pessoas procuram o mesmo código antes de cadastrar. As duas buscas voltam vazias. Em que momento você já pode entregar o número da ficha nova?
+
+**Resposta comentada.** A busca só descreve o instante em que foi feita. Outra sessão ainda pode cadastrar a peça. Aguarde a confirmação da inclusão. A restrição única decide a disputa mesmo entre programas diferentes. Ao tratar o conflito, confira qual restrição foi violada para não atribuir qualquer erro ao código repetido.
+
 **A seguir** · [Duas saídas para a última peça](03%20-%20Duas%20sa%C3%ADdas%20para%20a%20%C3%BAltima%20pe%C3%A7a.md)

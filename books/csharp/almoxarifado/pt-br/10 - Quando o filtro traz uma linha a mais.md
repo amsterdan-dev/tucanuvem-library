@@ -177,4 +177,10 @@ Insira temporariamente `db.ChangeTracker.Clear();` logo antes de `var filtered`,
 
 **Resposta comentada.** As duas coleções passam a ter dois itens. A exceção final mostra que o teste dependia de um contexto já preenchido. Se a consulta filtrada fosse a primeira operação, o defeito relatado por Lia ficaria invisível no teste. Na próxima investigação vamos remover até as entidades da leitura e observar o que muda no próprio PostgreSQL.
 
+## Qual observação separa as hipóteses?
+
+Se o banco tivesse realmente gravado uma saída extra, uma consulta em um contexto novo deveria voltar a mostrar as mesmas três linhas depois do filtro?
+
+**Resposta comentada.** Compare as chaves devolvidas pelo SQL com as que estão na coleção. Se o SQL traz apenas as duas saídas acima de duas unidades, mas o objeto inclui a de duas, investigue a associação automática com entidades já rastreadas. Repetir em outro contexto mantém os dados e muda a memória usada para montar a relação.
+
 **A seguir** · [O saldo mudou entre duas leituras](11%20-%20O%20saldo%20mudou%20entre%20duas%20leituras.md)

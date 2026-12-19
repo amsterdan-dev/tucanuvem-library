@@ -179,6 +179,8 @@ A prova de convivência ainda é separada. Ela exige o binário do capítulo 12.
 
 A versão 12 recebeu uma retirada e perdeu a resposta. A versão nova está atendendo. O extrato de Lia parece certo, mas o terminal oferece um botão para tentar de novo. A equipe também encontrou uma cópia lógica feita às oito da manhã. Agora são dez. Escreva o que pediria ao operador, que evidência verificaria no banco e quando consideraria usar a cópia.
 
+**Pista opcional.** Divida uma folha em duas colunas. À esquerda, escreva como demonstrar que uma tentativa de retirada já estava registrada. À direita, liste quais operações ainda podem faltar numa cópia das oito. Uma cópia que abre normalmente responde a qual dessas perguntas?
+
 **Uma resposta possível.** Primeiro guardaria a operação, a peça e a quantidade do pedido original. Reapresentaria a mesma intenção em `/pedidos` e compararia o comprovante. Conferiria o histórico daquela peça e o saldo. A prova com as duas versões mostra por que trocar o servidor não exige trocar a chave. Se o pedido encontrar uma intenção diferente, interromperia a entrega para investigar. Uma resposta perdida, por si só, não justifica substituir o banco.
 
 Se houver perda real de dados, restauraria a cópia em outro destino e verificaria o que falta desde as oito. O negócio precisa definir a perda de dados tolerável, o **RPO**, e o tempo aceitável para voltar ao serviço, o **RTO**. A cópia isolada das oito não contém as duas horas seguintes. Para recuperar até um instante escolhido, avalie uma cópia física de base e o [arquivamento contínuo dos registros WAL](https://www.postgresql.org/docs/18/continuous-archiving.html).

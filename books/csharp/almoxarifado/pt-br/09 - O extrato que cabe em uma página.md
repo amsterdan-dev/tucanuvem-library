@@ -103,9 +103,23 @@ Por que saiu um índice? O novo também começa pela chave estrangeira. O EF dei
 
 Confira `ix_part_history` e a permanência de `ux_operation`. Um organiza acesso, o outro impede comprovantes duplicados. Para ler o script outra vez, `./m ef migrations script Versao PorPeca` continua disponível.
 
+## O formulário encheu. Existe outra folha?
+
+Com limite dois, guarde uma fotografia da página quando há exatamente duas saídas. Faça a terceira retirada e consulte a primeira página de novo. Quais campos devem mudar?
+
+| Estado do histórico | Operações exibidas | Próxima posição |
+| --- | --- | --- |
+| 41, 45 | 41 e 45 | Nenhuma |
+| 41, 45, 59 | 41 e 45 | 45 |
+| Mesma lista após 45 | 59 | Nenhuma |
+
+![O banco lê 41, 45 e 59. O cliente recebe 41 e 45 e começa depois de 45. O movimento 59 aparece na segunda página.](imagens/pagina.png)
+
+A primeira página tem duas linhas em ambos os ensaios. Só a presença da linha adicional justifica anunciar continuação. Troque temporariamente a condição `rows.Length > size` por `rows.Length >= size`. Preveja a primeira verificação que falhará, rode o cliente desta aula e depois restaure o sinal. O erro aparece **antes** de inserirmos a terceira saída. Se o teste começasse com três, a primeira página ainda pareceria correta.
+
 ## Atravesse a fronteira entre páginas
 
-No fim do laço de `scripts/http.sh`, `id` designa a última peça criada e `route` aponta para as baixas dela. Há uma saída confirmada e duas unidades disponíveis. Vamos consumir as duas antes de consultar. O teste usa os IDs que o banco devolver.
+No fim do laço de `scripts/http.sh`, `id` designa a última peça criada e `route` aponta para as baixas dela. Há uma saída confirmada e duas unidades disponíveis. Vamos consumir as duas antes de consultar. Antes da segunda baixa do laço, o teste confere as duas operações pelo número de pedido e exige `next` explicitamente nulo. Ao final, pede a última página com dois limites distintos. Os números de movimento vêm do banco. Os números das operações vêm do cliente. Conferir os dois protege a ordem e a identidade das linhas.
 
 **Em `scripts/http.sh`, substitua**
 
@@ -120,16 +134,27 @@ call 400 '/pecas?limit=101'
 
 history="$base/pecas/$id/historico"
 call 400 "/pecas/$id/historico?limit=0"
+call 400 "/pecas/$id/historico?after=-1"
+initial=$op
 for i in 1 2; do
     op=$(cat /proc/sys/kernel/random/uuid)
     call 204 "$route" --json "$(jq -nc --arg x "$op" '{operation:$x,quantity:1}')"
+    if [[ $i == 1 ]]; then
+        middle=$op
+        curl -fsS "$history?limit=2" | jq -e --arg a "$initial" --arg b "$middle" \
+            'has("next") and .next==null and [.items[].operation]==[$a,$b]' >/dev/null
+    fi
 done
 first=$(curl -fsS "$history?limit=2")
+jq -e --arg a "$initial" --arg b "$middle" \
+    '[.items[].operation]==[$a,$b] and [.items[].quantity]==[1,1]' <<<"$first" >/dev/null
 next=$(jq -er '.next' <<<"$first")
 jq -e '(.items|length)==2 and .items[0].id<.items[1].id and .next==.items[1].id' \
     <<<"$first" >/dev/null
 curl -fsS "$history?after=$next&limit=2" | jq -e --arg op "$op" --argjson n "$next" \
     '(.items|length)==1 and .items[0].id>$n and .items[0].operation==$op and .next==null' >/dev/null
+curl -fsS "$history?after=$next&limit=1" | jq -e --arg op "$op" \
+    'has("next") and .next==null and [.items[].operation]==[$op]' >/dev/null
 echo 'OK — três movimentos em duas páginas'
 ```
 

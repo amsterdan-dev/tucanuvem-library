@@ -145,4 +145,10 @@ Em uma cópia de estudo, troque temporariamente a chamada `part.Property(p => p.
 
 Hoje qualquer alteração concorrente da linha pode tornar a versão antiga. Imagine que alguém apenas corrigiu a grafia do código e o saldo continua suficiente. A política baseada em versão rejeita uma decisão antiga por segurança. Para uma baixa que depende apenas do saldo disponível, podemos formular uma condição mais específica e deixar o próprio banco fazer a subtração.
 
+## A recusa que merece nova leitura
+
+O banco informou que a ficha mudou desde a leitura. Isso prova que acabou o estoque? Refaça a pergunta com duas unidades no início.
+
+**Resposta comentada.** Outra pessoa pode ter levado só uma de duas. A versão antiga diz que os dados usados na decisão envelheceram. Para tentar novamente, releia a peça e reavalie a quantidade. Reenviar apenas o saldo calculado na primeira leitura pode apagar uma retirada legítima.
+
 **A seguir** · [Debitar e registrar na mesma transação](05%20-%20Debitar%20e%20registrar%20na%20mesma%20transa%C3%A7%C3%A3o.md)

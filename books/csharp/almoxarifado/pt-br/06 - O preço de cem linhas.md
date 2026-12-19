@@ -229,4 +229,10 @@ Em `Measure.cs`, altere temporariamente a linha que atribui `fast` para `var fas
 
 Uma contagem fixa de um comando não é uma lei universal. Quando a tela precisa das coleções completas, consultas divididas podem evitar multiplicação de linhas. Compare a [discussão de consultas únicas e divididas](https://learn.microsoft.com/en-us/ef/core/querying/single-split-queries) com a nossa tela de quatro campos. A regra de uma leitura pertence a esta projeção e a este provedor.
 
+## Uma consulta para cada linha
+
+Se uma página com dez peças faz onze consultas, quantas você prevê com cinquenta peças? Que resultado derrubaria a hipótese?
+
+**Resposta comentada.** Se houver uma busca inicial e uma por peça, serão 51. Se continuarem onze, procure outro limite ou algum reaproveitamento de dados. Compare o conteúdo das mesmas cinquenta linhas antes de considerar uma versão mais barata. Deixar de trazer parte do relatório também reduz o trabalho.
+
 **A seguir** · [Uma prova em banco vazio](07%20-%20Uma%20prova%20em%20banco%20vazio.md)

@@ -307,4 +307,10 @@ Um colega quer adicionar uma transação apenas em torno de `SaveChangesAsync`. 
 
 **Resposta comentada.** A primeira mantém a leitura e a decisão fora da escrita, e o salvamento já reúne as mudanças atomicamente. Cada uma das duas transações pode confirmar uma operação inteira baseada em uma leitura velha. A segunda proíbe vender a última unidade até quando só há um comprador. O predicado de gravação precisa testar alguma informação que possa ter mudado entre a leitura e a escrita.
 
+## O fechamento do turno
+
+Antes de consultar o saldo final, escreva uma igualdade com o saldo de abertura, a soma das retiradas e o que sobrou. O resultado de hoje caberia nela?
+
+**Resposta comentada.** O saldo inicial precisa ser igual ao restante somado às saídas, pois o ensaio não inclui entradas. Um deveria ser igual a zero mais dois. A contradição existe mesmo com saldo não negativo. Proibir saldos abaixo de zero não resolve a perda de uma das atualizações.
+
 **A seguir** · [A versão que o banco viu](04%20-%20A%20vers%C3%A3o%20que%20o%20banco%20viu.md)

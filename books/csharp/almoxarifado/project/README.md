@@ -183,3 +183,7 @@ A restauração dos pacotes e os builds passaram. O SDK mostrou um aviso ao veri
 - Em outra execução, mudamos somente uma etiqueta na cópia restaurada, sem alterar a contagem nem o total. A comparação acusou a divergência, a limpeza descartou a cópia e o banco de origem conservou o valor original. O ensaio sem essa alteração passou.
 - `./m test` passou em uma segunda pasta sem `.env`, `bin` ou `obj`. O leitor da revisão fixada pelo acervo passou nos 14 testes com Node 26.14.0 em Docker. O Chromium abriu o sumário e os 16 capítulos com sessão, conferiu os links e comparou os 209 blocos de código com o Markdown. Em 360 px, as nove tabelas ficaram dentro da página e a cópia funcionou em cada capítulo.
 - Na referência final iniciada em outra pasta, a recuperação isolada da etapa 12 e a publicação em `.anterior` permitiram executar `./m coexist` com a etapa 16. A peça ficou com saldo um e etiqueta B-09. A restauração seguinte passou e a consulta de limpeza encontrou zero bancos temporários.
+
+## De quem é a retirada?
+
+A partir do capítulo 5, `./m race` exige que a operação persistida pertença ao balcão que recebeu sucesso. Para verificar a sensibilidade do ensaio, troque as duas alternativas da expressão que atribui `winner` e repita. Desfaça a troca. No [capítulo 9](../pt-br/09%20-%20O%20extrato%20que%20cabe%20em%20uma%20p%C3%A1gina.md) o cliente confere a identidade das três operações e a ausência de continuação quando o limite coincide com o número de linhas restantes. [Fonte da figura](diagramas/pagina.mmd).

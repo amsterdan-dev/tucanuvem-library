@@ -173,4 +173,10 @@ Um pedido sem estoque recebe `409`. Depois da reposição, o cliente reapresenta
 
 **Resposta comentada.** Sim. Nosso comprovante representa uma retirada aceita. O sistema não gravou a recusa. Um contrato que conserve também falhas precisaria persistir a intenção, o estado e a resposta, com regras de expiração. Em um sistema com vários clientes, a chave deve ter escopo e o acesso ao comprovante precisa de autorização. Também não demonstramos entrega física única nem impressão única. A [discussão sobre confirmação incerta no EF Core](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#transaction-commit-failure-and-the-idempotency-issue) ajuda a separar o que se consegue verificar no banco dos efeitos fora dele.
 
+## O comprovante antigo depois de outra baixa
+
+O pedido A foi confirmado, mas a resposta se perdeu. O pedido B retirou outra unidade. A repetição de A pode usar o saldo atual para deduzir o que ocorreu?
+
+**Resposta comentada.** O saldo de agora já contém o efeito de B. Procure a operação A e compare peça e quantidade. Recupere o comprovante de A e volte a consultar o extrato. Devem existir A e B, uma vez cada. Um saldo isolado não consegue identificar qual pedido foi aceito.
+
 **A seguir** · [Uma prateleira para cada peça](13%20-%20Uma%20prateleira%20para%20cada%20pe%C3%A7a.md)

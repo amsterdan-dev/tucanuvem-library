@@ -106,6 +106,17 @@ for stage in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
         dotnet "$dll" --Experimento=preencher | grep -x 'Preenchidas=0 pendentes de conversão=0'
         bash scripts/convivencia.sh "$tmp/anterior/Estoque.dll"
     fi
+    if [[ $stage == 05 ]]; then
+        # A cópia da etapa não alimenta a seguinte. Só as migrations são herdadas.
+        sed -i 's/? lia : mauro;/? mauro : lia;/' src/Estoque/Race.cs
+        dotnet build src/Estoque --no-restore -warnaserror -v:q
+        if (ulimit -c 0; dotnet "$dll" --Experimento=disputa) >inversao.log 2>&1; then
+            echo 'O teste aceitou a operação perdedora.' >&2
+            exit 1
+        fi
+        grep -Fq 'O comprovante não pertence à operação aceita.' inversao.log
+        echo 'Inversão do vencedor detectada.'
+    fi
     echo "Capítulo $stage OK"
 done
 

@@ -41,16 +41,27 @@ call 400 '/pecas?limit=101'
 
 history="$base/pecas/$id/historico"
 call 400 "/pecas/$id/historico?limit=0"
+call 400 "/pecas/$id/historico?after=-1"
+initial=$op
 for i in 1 2; do
     op=$(cat /proc/sys/kernel/random/uuid)
     call 204 "$route" --json "$(jq -nc --arg x "$op" '{operation:$x,quantity:1}')"
+    if [[ $i == 1 ]]; then
+        middle=$op
+        curl -fsS "$history?limit=2" | jq -e --arg a "$initial" --arg b "$middle" \
+            'has("next") and .next==null and [.items[].operation]==[$a,$b]' >/dev/null
+    fi
 done
 first=$(curl -fsS "$history?limit=2")
+jq -e --arg a "$initial" --arg b "$middle" \
+    '[.items[].operation]==[$a,$b] and [.items[].quantity]==[1,1]' <<<"$first" >/dev/null
 next=$(jq -er '.next' <<<"$first")
 jq -e '(.items|length)==2 and .items[0].id<.items[1].id and .next==.items[1].id' \
     <<<"$first" >/dev/null
 curl -fsS "$history?after=$next&limit=2" | jq -e --arg op "$op" --argjson n "$next" \
     '(.items|length)==1 and .items[0].id>$n and .items[0].operation==$op and .next==null' >/dev/null
+curl -fsS "$history?after=$next&limit=1" | jq -e --arg op "$op" \
+    'has("next") and .next==null and [.items[].operation]==[$op]' >/dev/null
 echo 'OK — três movimentos em duas páginas'
 
 new=$(cat /proc/sys/kernel/random/uuid)

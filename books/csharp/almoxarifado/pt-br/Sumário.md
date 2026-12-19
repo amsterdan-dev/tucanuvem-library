@@ -1,11 +1,14 @@
 # EF Core e PostgreSQL
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-Lia e Mauro atendem em balcões diferentes. Só resta um anel de vedação. O sistema confirma as duas retiradas e mostra zero no estoque. No fim do turno, há dois comprovantes para uma única peça. O saldo parece certo. Quem olharia o histórico?
+O **Almoxarifado** é o sistema que vamos construir para uma oficina. Quando uma pessoa leva uma peça, o atendente precisa dar baixa no estoque e guardar um comprovante da retirada.
 
-Vamos construir o **Almoxarifado**, uma API em ASP.NET Core que registra peças e retiradas em PostgreSQL. Em cada decisão, tente responder a duas perguntas. Onde está a garantia que impede um erro? Quanto trabalho o banco precisou fazer?
+Resta um único anel de vedação. Lia e Mauro trabalham em balcões diferentes e consultam a ficha ao mesmo tempo. Os dois veem uma unidade, os dois confirmam a entrega e os dois anotam zero. Ao fechar a oficina, o saldo parece correto. O que os dois comprovantes revelam?
+
+Vamos reproduzir o erro, conferir qual atendente pode entregar a peça e identificar o comprovante que precisa ficar guardado. Ao ligar o código em C# ao PostgreSQL com o EF Core, você vai aprender a observar quais instruções chegam ao banco e quanto trabalho elas exigem.
 
 ## Como estudar
 

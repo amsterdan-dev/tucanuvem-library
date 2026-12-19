@@ -165,6 +165,8 @@ A segunda resposta sacrifica precisão. Uma leitura adicional pode explicar o es
 **Por**
 
 ```csharp
+        var lia = new Order(Guid.NewGuid(), 1);
+        var mauro = new Order(Guid.NewGuid(), 1);
         bool[] accepted;
         if (direct)
         {
@@ -172,21 +174,46 @@ A segunda resposta sacrifica precisão. Uma leitura adicional pode explicar o es
             var first = left.ServiceProvider.GetRequiredService<StockLedger>();
             var second = right.ServiceProvider.GetRequiredService<StockLedger>();
             accepted = await Task.WhenAll(
-                first.Withdraw(part.Id, new Order(Guid.NewGuid(), 1), CancellationToken.None),
-                second.Withdraw(part.Id, new Order(Guid.NewGuid(), 1), CancellationToken.None));
+                first.Withdraw(part.Id, lia, CancellationToken.None),
+                second.Withdraw(part.Id, mauro, CancellationToken.None));
             var tracked = await a.Parts.FindAsync(part.Id);
             Console.WriteLine($"Saldo rastreado={tracked!.Balance}");
         }
         else
         {
             Console.WriteLine("Versão original");
-            Debits.Prepare(a, reads[0], new Order(Guid.NewGuid(), 1));
-            Debits.Prepare(b, reads[1], new Order(Guid.NewGuid(), 1));
+            Debits.Prepare(a, reads[0], lia);
+            Debits.Prepare(b, reads[1], mauro);
             accepted = await Task.WhenAll(
                 Debits.Save(a, CancellationToken.None),
                 Debits.Save(b, CancellationToken.None));
         }
 ```
+
+## A quem pertence o comprovante?
+
+Faça uma previsão que o saldo sozinho não permite conferir. Lia e Mauro pediram uma unidade cada. Lia ouviu “sim”. Se o histórico trouxer a operação de Mauro, quantas unidades sobraram? Quantas retiradas o banco vai contar?
+
+`Task.WhenAll` devolve os resultados na ordem dos pedidos que passamos para ele. Assim, a posição zero corresponde a Lia mesmo se Mauro terminar primeiro. Guardamos os dois números de operação antes de começar. Agora compare a única saída persistida com a operação que recebeu o aceite. A contagem de aceites continua indispensável. Se ambos ou nenhum recebessem um sim, escolher um vencedor pela primeira posição seria enganoso.
+
+**Em `src/Estoque/Race.cs`, substitua**
+
+```csharp
+        var ok = accepted.Count(v => v);
+```
+
+**Por**
+
+```csharp
+        var ok = accepted.Count(v => v);
+        var stored = await seed.Withdrawals.Where(w => w.PartId == part.Id)
+            .Select(w => w.Operation).SingleAsync();
+        var winner = accepted[0] ? lia : mauro;
+        if (stored != winner.Operation)
+            throw new Exception("O comprovante não pertence à operação aceita.");
+```
+
+**Prova contrária.** Inverta `lia` e `mauro` só na linha que escolhe o vencedor esperado. Os dois pedidos ainda disputam a última unidade, mas o teste passa a exigir o número da operação recusada. Execute a disputa com a mudança depois da rodada normal. Procure a mensagem sobre o comprovante, restaure a linha e rode outra vez. A inversão permite ver um erro que a soma e a contagem aceitariam.
 
 Cada passagem cria uma peça nova com uma unidade. Na segunda, as leituras continuam servindo de barreira. O repositório executa a operação sem depender dos objetos lidos. Antes de rodar, preveja o resultado de `FindAsync` no contexto de Lia.
 
