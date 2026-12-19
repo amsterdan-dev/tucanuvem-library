@@ -51,6 +51,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Sistemas distribuídos e microsserviços com .NET](../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | [Viagem](../books/csharp/viagem/project/README.md) | Uma reserva vale quando a resposta se perde? | [Andorinha](../books/csharp/viagem/pt-br/imagens/capa.webp) | Lavanda de altitude `#CAB3FD` |
 | [Comunicação em tempo real com SignalR, WebSockets e SSE](../books/csharp/central/pt-br/Sum%C3%A1rio.md) | [Central](../books/csharp/central/project/README.md) | O que chegou à tela quando o sinal voltou? | [Golfinho](../books/csharp/central/pt-br/imagens/capa.webp) | Amora ao entardecer `#A10265` |
 | [Redis avançado e sistemas de cache distribuído](../books/csharp/placar/pt-br/Sum%C3%A1rio.md) | [Placar](../books/csharp/placar/project/README.md) | Quem leva a primeira posição depois da correção? | [Lebre](../books/csharp/placar/pt-br/imagens/capa.webp) | Menta de primavera `#B8F5DC` |
+| [Busca e indexação com OpenSearch](../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | [Acervo](../books/csharp/acervo/project/README.md) | Como encontrar a foto com outra grafia? | [Panda-vermelho](../books/csharp/acervo/pt-br/imagens/capa.webp) | Violeta de montanha `#8A23DE` |
 
 <!-- capas:fim -->
 

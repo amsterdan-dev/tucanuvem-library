@@ -1,4 +1,39 @@
 {
+  "books/csharp/acervo/pt-br": {
+    "projeto": "Acervo",
+    "paginas": 15,
+    "referencias": [
+      "creativecommons.org",
+      "docs.opensearch.org",
+      "tucanuvem.vercel.app"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Panda-vermelho",
+        "sha256": "354d5dd0b0e41c56626db0b657ab9631a776a985fc67ec6e5c851d8114b367c2"
+      },
+      "imagens/faceta.png": {
+        "origem": "project/diagramas/faceta.mmd",
+        "sha256": "2f5525d3128b15ea8f4ebcc49b9c4a19ad4bdd85912ecb454b16ae0475b978e8"
+      },
+      "imagens/paginas.png": {
+        "origem": "project/diagramas/paginas.mmd",
+        "sha256": "40cdadbc4b36bca2c8e63773e2f713db8ad7b7f673aa145cbeffa7368dd82720"
+      },
+      "imagens/pistas.png": {
+        "origem": "project/diagramas/pistas.mmd",
+        "sha256": "446f89c6c83ce127b327c047187423d284de422c509a66838d79c699f31561ef"
+      },
+      "imagens/retorno.png": {
+        "origem": "project/diagramas/retorno.mmd",
+        "sha256": "ffac220e61a6593b1ca3c1bc8c9e6d13ea1b2a494662c284198d8bd03b11ea23"
+      },
+      "arquivos/acervo.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "26a87fb312636233eeed75a855e4330fc3e0b677f1cfff242ee27e071516eb2e"
+      }
+    }
+  },
   "books/csharp/almoxarifado/pt-br": {
     "projeto": "Almoxarifado",
     "paginas": 17,

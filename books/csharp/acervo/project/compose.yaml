@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: fichas
+    volumes:
+      - banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d fichas -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  busca:
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms384m -Xmx384m -XX:ActiveProcessorCount=2"
+      node.store.allow_mmap: "false"
+    mem_limit: 1100m
+    cpus: 2
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200/_cluster/health | grep -Eq 'yellow|green'"]
+      interval: 4s
+      timeout: 6s
+      retries: 45
+  dev:
+    build: .
+    user: app
+    working_dir: /livro
+    init: true
+    volumes:
+      - .:/livro:ro
+      - dados:/home/app/dados
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2
+    environment:
+      DOTNET_PROCESSOR_COUNT: 2
+      DOTNET_USE_POLLING_FILE_WATCHER: 1
+      PG: Host=db;Database=fichas;Username=postgres;Maximum Pool Size=6;Include Error Detail=false
+    depends_on:
+      busca:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+networks:
+  default:
+    internal: true
+volumes:
+  banco:
+  dados:

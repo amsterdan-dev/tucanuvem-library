@@ -1,0 +1,9 @@
+flowchart TD
+  A["Diário · versões 1 a 4"] --> B["Copiar para a geração nova"]
+  B --> C["Aplicar a correção 5 e comparar"]
+  C --> D["Mudar consulta para a nova"]
+  D --> E["Chega a correção 6"]
+  E --> F{"A antiga já confere?"}
+  F -->|Ainda não| G["Manter a nova e atualizar a antiga"]
+  G --> F
+  F -->|Sim| H["Permitir o retorno"]

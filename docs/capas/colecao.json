@@ -382,5 +382,17 @@
       173
     ],
     "fundo": "#B8F5DC"
+  },
+  "acervo": {
+    "titulo": "Busca e indexação com OpenSearch",
+    "projeto": "Acervo",
+    "situacao": "Como encontrar a foto com outra grafia?",
+    "animal": "Panda-vermelho",
+    "paleta": "Violeta de montanha",
+    "amostra": [
+      166,
+      130
+    ],
+    "fundo": "#8A23DE"
   }
 }

@@ -11,8 +11,8 @@ Use o [roteiro](memoria.md#como-acompanhar-cada-ciclo). START confirma o escopo.
 | 16 | Condomínio | Restaurar uma empresa sem expor ou parar as demais | END · produção conferida |
 | 17 | Viagem | Recuperar uma confirmação parcial e uma compensação interrompida | END · produção conferida |
 | 18 | Central | Recuperar a conversa em outra réplica | END · produção conferida |
-| 19 | Placar | Recompor o ranking sob escrita concorrente | C · 15 etapas. Aguardando ativação |
-| 20 | Acervo | Trocar e reverter o índice mantendo atualizações | START autorizado |
+| 19 | Placar | Recompor o ranking sob escrita concorrente | END · produção conferida |
+| 20 | Acervo | Trocar e reverter o índice mantendo atualizações | C · 14 etapas. Aguardando ativação |
 | 21 | Galeria | Proteger o custo da consulta sem quebrar o cliente anterior | START autorizado |
 | 22 | Frota | Reverter uma entrega ruim sob tráfego | START autorizado |
 | 23 | Razão | Conciliar lançamentos concorrentes e repetidos | START autorizado |
@@ -31,3 +31,5 @@ Registre abaixo o commit, a execução e o endereço de cada edição após abri
 **Viagem · 4 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/sistemas-distribuidos-e-microsservicos-com-net-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 3975bd5](https://github.com/caranguejo-mg/books/actions/runs/50541390478) · [Acervo b6e55f0](https://github.com/caranguejo-mg/margem-library/actions/runs/50541675932). Catálogo `934bb39eb815fbd627c737ec6fcff8f86147f8ef571805be07b4d4d5a5dd0208`. 24 objetos enviados, 17 páginas indexadas e 24 livros reaproveitados. Conferidos 17 artigos, seis recursos, duas rotas 404 e dispensa dos estudos de caso. [Provas do projeto e do livro](../../books/csharp/viagem/project/README.md).
 
 **Central · 5 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/comunicacao-em-tempo-real-com-signalr-websockets-e-sse-1-edicao-2026-12-19/pt-br/sumario) · [Leitor a233388](https://github.com/caranguejo-mg/books/actions/runs/50543255251) · [Acervo 4c1c570](https://github.com/caranguejo-mg/margem-library/actions/runs/50543495159). Catálogo `d8e210b7712542a15566e885ca21915689e00c6b559c6f42000127788521816a`. 22 objetos enviados, 15 páginas indexadas e 25 livros reaproveitados. Conferidos os 15 artigos e os seis recursos, duas rotas 404 e dispensa dos casos de referência. [Provas da Central](../../books/csharp/central/project/README.md).
+
+**Placar · 6 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/redis-avancado-e-sistemas-de-cache-distribuido-1-edicao-2026-12-19/pt-br/sumario) · [Leitor f64b25f](https://github.com/caranguejo-mg/books/actions/runs/50544870703) · [Acervo 7c31311](https://github.com/caranguejo-mg/margem-library/actions/runs/50545260928). Catálogo `8bf3d52c4f0a1dbc8617217c62941120f3e28309ea4a8909d2ab0c5c5b08556b`. 23 objetos enviados, 16 páginas indexadas, 26 livros reutilizados. Conferência das 16 páginas, dos seis recursos, de duas rotas 404 e dispensa dos estudos de caso. [Provas](../../books/csharp/placar/project/README.md).

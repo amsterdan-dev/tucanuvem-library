@@ -1,0 +1,11 @@
+try
+{
+    await Acervo.AulaETAPA(args[0] == "erro", args[1..]);
+    Console.WriteLine("OK  ETAPA");
+    return 0;
+}
+catch (Prova e)
+{
+    Console.Error.WriteLine($"FALHA ETAPA {e.Message}");
+    return 42;
+}
