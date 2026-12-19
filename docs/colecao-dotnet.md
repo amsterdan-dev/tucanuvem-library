@@ -5,7 +5,7 @@
 ## Como retomar
 
 1. Consulte o pedido mais recente, o [padrão editorial](didatica.md), o [inventário de títulos e projetos](titulos-e-capas.md), o [modelo de capas](capas/README.md) e o catálogo real. Confirme pasta, título, edição e projeto antes de criar algo. Atualize a situação aqui ao iniciar, concluir localmente ou publicar um livro. Registre o caminho e a evidência da entrega quando disponíveis.
-2. **Já publicados nesta trilha**, em ordem de criação, Pauta, Almoxarifado, Expedição, Arquivo, Tarifa, Cotador, Oficina, Reembolsos, Avisos, Vitrine e Ingressos. Circula é a introdução. Balcão (eShopOnWeb) e Encontros (MyMeetings) são estudos de caso à parte. A numeração organiza o trabalho editorial, sem determinar a ordenação do leitor.
+2. **Volumes 1 a 11.** Em ordem de criação temos Pauta, Almoxarifado, Expedição, Arquivo, Tarifa, Cotador, Oficina, Reembolsos, Avisos, Vitrine e Ingressos. Circula é a introdução. Os volumes 12 a 24 também estão publicados. A segunda e a terceira fase abaixo preservam as propostas originais. Para os resultados, consulte os projetos e o [fechamento dos volumes 14 a 24](metodologia/volumes-14-24.md). Balcão (eShopOnWeb) e Encontros (MyMeetings) são estudos de caso à parte. A numeração organiza o trabalho editorial, sem determinar a ordenação do leitor.
 3. Defina o conflito inicial, a sequência de decisões e a prova de cada capítulo antes de escrever. Construa e valide uma etapa de cada vez. Cada título tem aplicação independente. Reaproveite ideias das leituras anteriores, sem exigir que o estudante deixe outro projeto ligado. Adote o [roteiro de validação](validacao.md).
 4. A referência da primeira série é .NET 10, ASP.NET Core 10 e PostgreSQL 18 quando necessário. Confira suporte, patches e mudanças de comportamento nas fontes oficiais a cada nova edição. Registre os ambientes efetivamente validados. A introdução de uma tecnologia exige uma justificativa e uma prova.
 
@@ -36,11 +36,11 @@ A trilha usa uma feira de livros como cenário comum. Cada projeto funciona sozi
 
 ## Segunda fase · fila aprovada
 
-Virada e Cofre foram publicados. Em 19/12/2026 o autor aprovou do Esteira ao Legado em sequência, incluindo a publicação de cada obra. Consulte o [andamento do lote](metodologia/volumes-14-24.md). Consulte a [memória](metodologia/memoria.md). Os nomes de projeto são os nomes de trabalho acordados.
+Os volumes 12 a 17 estão em produção. Os requisitos a seguir documentam o planejamento. Os cadernos de engenharia registram os testes executados e os limites de cada laboratório. Veja a [memória](metodologia/memoria.md).
 
 ### 12. Virada — Publicação, CI/CD e infraestrutura de APIs .NET
 
-[Edição pública de 18 de dezembro de 2026](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario) · [Sumário e 15 capítulos](../books/csharp/virada/pt-br/Sum%C3%A1rio.md) · [Projeto e recuperação das etapas](../books/csharp/virada/project/README.md) · [Validação](validacao.md). A oficina de bicicletas usa uma API, duas versões atrás de um proxy HTTPS, PostgreSQL e um registro local. A decisão de recuar ou promover é exercitada com carga e conferência de recibos. Capa `#755067`. O próximo volume da fila aprovada é Cofre. Confirme as prioridades com o pedido mais recente antes de iniciar outro projeto.
+[Edição pública de 18 de dezembro de 2026](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario) · [Sumário e 15 capítulos](../books/csharp/virada/pt-br/Sum%C3%A1rio.md) · [Projeto e recuperação das etapas](../books/csharp/virada/project/README.md) · [Validação](validacao.md). A oficina de bicicletas usa uma API, duas versões atrás de um proxy HTTPS, PostgreSQL e um registro local. A decisão de recuar ou promover é exercitada com carga e conferência de recibos. Capa `#755067`.
 
 **Escopo editorial original.** Uma API de agendamentos recebe solicitações durante uma atualização. Parta dos limites do recuo no Vitrine e do staging dos dois estudos de caso. Cubra Linux, redes, DNS, TLS, Kestrel, cabeçalhos encaminhados, proxy reverso, configuração, segredos, imagens em múltiplos estágios e verificação de dependências. Conduza o artefato por CI, registro, infraestrutura como código, balanceamento, migração compatível, blue-green, canário, feature flags e parada com requisições em andamento.
 
@@ -88,7 +88,7 @@ Uma viagem depende de hospedagem, transporte e pagamento simulado. Comece com um
 
 ## Terceira fase · fila aprovada
 
-As provas abaixo detalham as propostas iniciais. Ajuste-as com o autor quando o domínio exigir.
+Os volumes 18 a 24 estão em produção. Cada linha liga o plano inicial ao sumário entregue e ao registro de testes da edição.
 
 | Volume e título | Projeto próprio | Decisão e evidência esperada |
 | --- | --- | --- |

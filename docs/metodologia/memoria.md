@@ -4,9 +4,9 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Legado · 11 de 11 · C validada em Docker.** Autorização de 19/12/2026 para construir, validar em Docker e publicar os volumes 14 a 24, um de cada vez. [Quadro do lote e retomada](volumes-14-24.md). O ciclo anterior da marca terminou na [Vercel](https://github.com/caranguejo-mg/books/actions/runs/50525895063) e no [R2](https://github.com/caranguejo-mg/margem-library/actions/runs/50526011640).
+**Volumes 14 a 24 · 11 de 11 · END.** A autorização de 19/12/2026 foi cumprida. Os onze livros, de Esteira a Legado, estão em produção. As [edições e provas do lote](volumes-14-24.md) registram os commits do leitor e do acervo, as execuções e a conferência no domínio público. Os volumes 12 e 13 já estavam publicados. Aguarde nova definição de escopo do autor para continuar a coleção.
 
-**Tucanuvem · entrega autorizada em 19/12/2026.** O responsável aprovou o endereço [tucanuvem.vercel.app](https://tucanuvem.vercel.app), a identificação pública, o contato e as licenças do [inventário](../direitos/README.md). A assinatura editorial é Tucanuvem. Preserve avisos e créditos de terceiros. O registro de marca e a compra de domínio próprio ficam fora da entrega.
+**Tucanuvem · entrega autorizada em 19/12/2026.** O responsável aprovou o endereço [tucanuvem.vercel.app](https://tucanuvem.vercel.app), a identificação pública, o contato e as licenças do [inventário](../direitos/README.md). A assinatura editorial é Tucanuvem. Preserve avisos e créditos de terceiros. O registro de marca e a compra de domínio próprio ficam fora da entrega. A entrega da marca foi confirmada na [Vercel](https://github.com/caranguejo-mg/books/actions/runs/50525895063) e no [R2](https://github.com/caranguejo-mg/margem-library/actions/runs/50526011640).
 
 ## Ciclos anteriores
 

@@ -4,23 +4,25 @@ Em 19/12/2026, Amsterdan aprovou a produção e a publicação dos onze livros n
 
 Use o [roteiro](memoria.md#como-acompanhar-cada-ciclo). START confirma o escopo. A define o plano, as fontes e o incidente. Alterne B (projeto) e C (texto e provas com o material público) a cada etapa. END exige confirmar a edição no domínio de produção. Registre separadamente teste de falha, recuperação, limites da experiência e parecer. Use apenas o conteúdo aprovado e mantenha os históricos privados.
 
-| Volume | Projeto | Caso que encerra o percurso | Situação |
-| --- | --- | --- | --- |
-| 14 | Esteira | Importar dez milhões de linhas com memória limitada e explicar um incidente | END · produção conferida |
-| 15 | Conector | Evoluir um contrato com dois clientes em produção | END · produção conferida |
-| 16 | Condomínio | Restaurar uma empresa sem expor ou parar as demais | END · produção conferida |
-| 17 | Viagem | Recuperar uma confirmação parcial e uma compensação interrompida | END · produção conferida |
-| 18 | Central | Recuperar a conversa em outra réplica | END · produção conferida |
-| 19 | Placar | Recompor o ranking sob escrita concorrente | END · produção conferida |
-| 20 | Acervo | Trocar e reverter o índice mantendo atualizações | END · produção conferida |
-| 21 | Galeria | Proteger o custo da consulta sem quebrar o cliente anterior | END · produção conferida |
-| 22 | Frota | Reverter uma entrega ruim sob tráfego | END · produção conferida |
-| 23 | Razão | Conciliar lançamentos concorrentes e repetidos | END · produção conferida |
-| 24 | Legado | Substituir uma parte do sistema herdado com reversão | C · 16 etapas. Aguardando ativação |
+| Volume | Edição pública | Capítulos | Caso que encerra o percurso | Situação |
+| --- | --- | --- | --- | --- |
+| 14 | [Esteira](https://tucanuvem.vercel.app/livros/programacao-assincrona-concorrencia-e-internals-do-net-1-edicao-2026-12-19/pt-br/sumario) | 20 | Importar dez milhões de linhas com memória limitada e explicar um incidente | END · produção conferida |
+| 15 | [Conector](https://tucanuvem.vercel.app/livros/design-avancado-de-apis-e-integracoes-publicas-1-edicao-2026-12-19/pt-br/sumario) | 16 | Evoluir um contrato com dois clientes em produção | END · produção conferida |
+| 16 | [Condomínio](https://tucanuvem.vercel.app/livros/aplicacoes-saas-e-multi-tenancy-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) | 16 | Restaurar uma empresa sem expor ou parar as demais | END · produção conferida |
+| 17 | [Viagem](https://tucanuvem.vercel.app/livros/sistemas-distribuidos-e-microsservicos-com-net-1-edicao-2026-12-19/pt-br/sumario) | 16 | Recuperar uma confirmação parcial e uma compensação interrompida | END · produção conferida |
+| 18 | [Central](https://tucanuvem.vercel.app/livros/comunicacao-em-tempo-real-com-signalr-websockets-e-sse-1-edicao-2026-12-19/pt-br/sumario) | 14 | Recuperar a conversa em outra réplica | END · produção conferida |
+| 19 | [Placar](https://tucanuvem.vercel.app/livros/redis-avancado-e-sistemas-de-cache-distribuido-1-edicao-2026-12-19/pt-br/sumario) | 15 | Recompor o ranking sob escrita concorrente | END · produção conferida |
+| 20 | [Acervo](https://tucanuvem.vercel.app/livros/busca-e-indexacao-com-opensearch-1-edicao-2026-12-19/pt-br/sumario) | 14 | Trocar e reverter o índice mantendo atualizações | END · produção conferida |
+| 21 | [Galeria](https://tucanuvem.vercel.app/livros/graphql-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) | 14 | Proteger o custo da consulta sem quebrar o cliente anterior | END · produção conferida |
+| 22 | [Frota](https://tucanuvem.vercel.app/livros/kubernetes-para-aplicacoes-net-1-edicao-2026-12-19/pt-br/sumario) | 14 | Reverter uma entrega ruim sob tráfego | END · produção conferida |
+| 23 | [Razão](https://tucanuvem.vercel.app/livros/processamento-financeiro-e-consistencia-de-dados-1-edicao-2026-12-19/pt-br/sumario) | 15 | Conciliar lançamentos concorrentes e repetidos | END · produção conferida |
+| 24 | [Legado](https://tucanuvem.vercel.app/livros/arquitetura-evolutiva-e-modernizacao-de-sistemas-legados-1-edicao-2026-12-19/pt-br/sumario) | 16 | Substituir uma parte do sistema herdado com reversão | END · produção conferida |
 
 ## Entregas verificadas
 
-Registre abaixo o commit, a execução e o endereço de cada edição após abrir o resultado público.
+O lote encerrou com 170 capítulos, 11 sumários, 11 pacotes, 11 capas e 44 diagramas originais. Os testes em Docker verificaram funcionamento, falha prevista e recuperação nas 170 etapas. Em cada configuração de tela, o Chromium conferiu 458 blocos de código, 1.016 destinos internos contando repetições e uma cópia por teclado em cada capítulo. Em produção, foram comparados os artigos das 181 páginas e os 66 recursos com a prévia de cada entrega. Ao fim do lote, conferimos novamente os onze sumários, capas e pacotes pela estante pública. O catálogo completo reúne 32 livros e 518 páginas, incluindo sumários.
+
+Os ensaios usam dados fictícios. As diferenças em relação ao planejamento inicial e as limitações constam dos cadernos de engenharia. A revisão com IA não incluiu leitura-piloto humana. Frota requer máquina de estudo isolada para executar o nó K3s privilegiado.
 
 **Esteira · 1 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/programacao-assincrona-concorrencia-e-internals-do-net-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 0fded39](https://github.com/caranguejo-mg/books/actions/runs/50532290288) · [Acervo 09befae](https://github.com/caranguejo-mg/margem-library/actions/runs/50532701103). Catálogo `128bb33e0b805f8815739fdca1e27ef93d3e8beddd373a00ae94364336cb6cb1`. 28 objetos enviados, 21 páginas indexadas e 21 livros reaproveitados. Conferidos HTML das 21 páginas, seis recursos e duas respostas 404 no domínio. eShopOnWeb e MyMeetings fora da seleção. [Resultados](../../books/csharp/esteira/project/README.md).
 
@@ -41,3 +43,5 @@ Registre abaixo o commit, a execução e o endereço de cada edição após abri
 **Frota · 9 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/kubernetes-para-aplicacoes-net-1-edicao-2026-12-19/pt-br/sumario) · [Leitor c767f7d](https://github.com/caranguejo-mg/books/actions/runs/50550335643) · [Acervo 8582416](https://github.com/caranguejo-mg/margem-library/actions/runs/50551505405). Catálogo `64ad875e34e5379e98c142841450041d7cca450d32f71647984b6cd8f0da4c0a`. 22 objetos enviados, 15 páginas indexadas, 29 livros reutilizados. Conferência das 15 páginas, dos seis recursos, de duas rotas 404 e dispensa dos estudos de caso. [Primeira execução](https://github.com/caranguejo-mg/margem-library/actions/runs/50550623583) sem ativação por limite de CPU. [Provas](../../books/csharp/frota/project/README.md).
 
 **Razão · 10 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/processamento-financeiro-e-consistencia-de-dados-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 16ed14a](https://github.com/caranguejo-mg/books/actions/runs/50552139445) · [Acervo f0275a2](https://github.com/caranguejo-mg/margem-library/actions/runs/50552423905). Catálogo `e5591e2e34e176477bb5bf1ccf6ef229c82fa77b6d72362ddedab008181f678d`. 23 objetos enviados, 16 páginas indexadas, 30 livros reutilizados. Conferência das 16 páginas, dos seis recursos e de duas rotas 404. Estudos de caso dispensados. [Provas](../../books/csharp/razao/project/README.md).
+
+**Legado · 11 de 11 · END.** [Edição pública](https://tucanuvem.vercel.app/livros/arquitetura-evolutiva-e-modernizacao-de-sistemas-legados-1-edicao-2026-12-19/pt-br/sumario) · [Leitor 224f8b0](https://github.com/caranguejo-mg/books/actions/runs/50554805844) · [Acervo 4901940](https://github.com/caranguejo-mg/margem-library/actions/runs/50555062159). Catálogo `e63b0da852d55663f4679015f1f0213efb43d7805092a6de05f1b48d90afd9df`. 24 objetos enviados, 17 páginas indexadas, 31 livros reutilizados. Conferência das 17 páginas, dos seis recursos e de duas rotas 404. Estudos de caso dispensados. [Provas](../../books/csharp/legado/project/README.md).
