@@ -1,0 +1,7 @@
+flowchart TD
+ A["Endereço no cartaz"] --> B["Chega a página da feira"]
+ B --> C["Aparece o nome da feira"]
+ C --> D["O navegador pede a ficha 42"]
+ D --> E{"Chegou a ficha esperada?"}
+ E -->|Sim| F["Mostrar o título"]
+ E -->|Não| G["Mostrar a falha"]

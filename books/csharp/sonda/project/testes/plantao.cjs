@@ -38,25 +38,40 @@ async function ver(url) {
     } finally { await navegador.close() }
 }
 
+function explica(campo, trilha) {
+    const origem = "http://feira:8080"
+    if (campo === "livro")
+        return trilha.some(([s, u]) => s === 404 && u === origem + "/api/livros/43")
+    if (campo === "rota") {
+        const inicio = trilha.findIndex(([s, u]) => s === 302 && u === origem + "/atalho")
+        return inicio >= 0 && trilha.slice(inicio + 1).some(([s, u, t]) =>
+            s === 200 && u === origem + "/livros/42" && t?.startsWith("text/html"))
+    }
+    return campo === "porta" && trilha.some(([s, u]) =>
+        s === "bloqueio ou falha" && u === "http://feira:8082/api/livros/42")
+}
+
 async function prova() {
+    const ruido = [[404, "http://feira:8080/favicon.ico"]]
+    assert.equal(explica("livro", ruido), false)
+    assert.equal(explica("rota", [[302, "http://feira:8080/atalho"]]), false)
+    assert.equal(explica("porta", [[200, "http://feira:8082/api/livros/42"]]), false)
     for (const [i, campo] of campos.entries()) {
         const url = await novo(campo)
         try {
             const antes = await ver(url)
             assert.equal(antes.texto, "Sem ficha")
-            if (campo === "livro")
-                assert.ok(antes.trilha.some(([s]) => s === 404))
-            if (campo === "rota")
-                assert.ok(antes.trilha.some(([s]) => s === 302))
-            if (campo === "porta")
-                assert.ok(antes.trilha.some(([, u]) => u.includes(":8082/")))
+            assert.ok(explica(campo, antes.trilha), campo)
             await operar(url + "/" + campos[(i + 1) % 3], "PUT", 204)
-            assert.equal((await ver(url)).texto, "Sem ficha")
+            const controle = await ver(url)
+            assert.equal(controle.texto, "Sem ficha")
+            assert.ok(explica(campo, controle.trilha), campo)
             await operar(url + "/" + campo, "PUT", 204)
             const depois = await ver(url)
             assert.equal(depois.texto, "A terceira margem")
             assert.ok(depois.trilha.some(([s, u, t]) =>
                 s === 200 && u.endsWith(":8080/api/livros/42") && t?.startsWith("application/json")))
+            assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }
     }

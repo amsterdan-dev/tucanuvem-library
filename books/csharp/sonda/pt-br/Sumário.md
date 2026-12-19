@@ -1,11 +1,12 @@
 # Redes de computadores e HTTP para quem desenvolve APIs
 
+- **Autora:** Margem
 - **Edição:** 1ª edição, 17 de dezembro de 2026
 - **Idioma:** Português do Brasil
 
-O cartaz promete uma ficha de livro. Na tela aparece só o nome da feira. O servidor diz que entregou a página. Que evidência faria você mudar de ideia sobre a causa?
+Lia aponta a câmera do celular para o cartaz de uma feira de livros. O nome da feira aparece na tela. O título do livro, que ela queria mostrar a uma amiga, fica em branco. Como a página pôde abrir pela metade?
 
-Em **Sonda**, você constrói uma aplicação ASP.NET Core, observa o que o Chromium recebe e desenvolve uma ferramenta em C# para investigar o caminho de uma chamada. Acompanhe a mesma ficha, de número 42, mesmo quando a forma de encontrá-la muda.
+Vamos acompanhar duas viagens. A primeira traz a página. A segunda busca a ficha do livro 42. Em **Sonda**, você vai construir a feira e uma ferramenta em C# para observar o caminho entre o navegador e o programa que responde. No fim, precisará mostrar a Lia que o cartaz voltou a funcionar.
 
 ## Como estudar
 

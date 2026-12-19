@@ -164,3 +164,7 @@ Cada linha descreve o que se pode observar naquela etapa do livro. Para os resul
 | 13 · duas origens | Quem pode ler o corpo? | Script, preflight e curl | Origem não permitida | Investigar um painel incorporado |
 | 14 · cliente .NET | Onde o tempo passou? | Eventos e lacunas por requisição | Omitir eventos de resolução e examinar a lacuna | Comparar primeira e segunda navegação |
 | 15 · plantão | Como provar a recuperação? | Hipótese, incidente oculto e contraprova | Ajustar primeiro o campo errado | Investigar o portal escolar |
+
+## O endereço faz parte da evidência
+
+Siga [as duas viagens](diagramas/cartaz.mmd). No plantão, a regra deve rejeitar o ícone ausente, o redirecionamento sem desfecho e o sucesso sem falha observada na porta alternativa. A mensagem da tela continua igual no controle. Compare também a trilha antes de concluir que o defeito se manteve.

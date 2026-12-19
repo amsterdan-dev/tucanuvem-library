@@ -1,8 +1,10 @@
 # 1. A página abriu. Cadê o livro?
 
-Às 8h, o painel da equipe diz que a feira está no ar. Às 8h02, Lia aponta a câmera para o cartaz da entrada, vê o título da feira e uma mensagem de erro no lugar do livro. A atendente lê o mesmo título no celular e conclui que o problema é o aparelho de Lia.
+Às 8h, o painel da equipe diz que a feira está no ar. Às 8h02, Lia aponta a câmera para o cartaz da entrada, vê o título da feira e uma mensagem de erro no lugar do livro. A atendente abre o endereço no próprio celular. Assim que vê o nome da feira, conclui que o problema é o aparelho de Lia.
 
 Anote sua aposta. Se o servidor responder **200 OK** ao endereço do cartaz, qual dessas duas pessoas terá razão? Guarde a resposta até ver as duas linhas que o navegador vai produzir.
+
+![O cartaz leva à página da feira. O navegador lê a página e pede a ficha. Só depois o título pode aparecer.](imagens/cartaz.png)
 
 ## Antes de digitar código, risque o endereço no papel
 

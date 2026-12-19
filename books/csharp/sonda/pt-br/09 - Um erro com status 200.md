@@ -184,4 +184,10 @@ Um 303 permite orientar a leitura de outro recurso, como um recibo. Num redireci
 
 Na API de notas, uma sessão inválida pode resultar em 401 com o desafio de autenticação apropriado. Ao abrir a página de notas no navegador, o aluno pode continuar sendo redirecionado ao login. Teste os dois clientes separadamente e confira o tipo e a estrutura das respostas de erro e sucesso. Mas antes de cobrar a mudança da equipe da API, confirme se foi ela que gerou a resposta.
 
+## O erro que pertence ao ícone
+
+O navegador recebeu 404 ao buscar o ícone da feira. A chamada da ficha recebeu 200 com uma página de entrada em HTML. Qual evidência você levaria para investigar o título ausente?
+
+**Resposta comentada.** Circule o endereço do pedido que devia trazer a ficha. Siga as mudanças de endereço e confira o tipo da resposta final. Mesmo com o ícone ausente, uma ficha correta poderia mostrar o título. Uma página em HTML não serve à função que espera os dados do livro. A próxima pergunta é quem encaminhou aquela chamada para a página de entrada.
+
 [Voltar ao sumário](Sum%C3%A1rio.md)

@@ -157,25 +157,40 @@ async function ver(url) {
     } finally { await navegador.close() }
 }
 
+function explica(campo, trilha) {
+    const origem = "http://feira:8080"
+    if (campo === "livro")
+        return trilha.some(([s, u]) => s === 404 && u === origem + "/api/livros/43")
+    if (campo === "rota") {
+        const inicio = trilha.findIndex(([s, u]) => s === 302 && u === origem + "/atalho")
+        return inicio >= 0 && trilha.slice(inicio + 1).some(([s, u, t]) =>
+            s === 200 && u === origem + "/livros/42" && t?.startsWith("text/html"))
+    }
+    return campo === "porta" && trilha.some(([s, u]) =>
+        s === "bloqueio ou falha" && u === "http://feira:8082/api/livros/42")
+}
+
 async function prova() {
+    const ruido = [[404, "http://feira:8080/favicon.ico"]]
+    assert.equal(explica("livro", ruido), false)
+    assert.equal(explica("rota", [[302, "http://feira:8080/atalho"]]), false)
+    assert.equal(explica("porta", [[200, "http://feira:8082/api/livros/42"]]), false)
     for (const [i, campo] of campos.entries()) {
         const url = await novo(campo)
         try {
             const antes = await ver(url)
             assert.equal(antes.texto, "Sem ficha")
-            if (campo === "livro")
-                assert.ok(antes.trilha.some(([s]) => s === 404))
-            if (campo === "rota")
-                assert.ok(antes.trilha.some(([s]) => s === 302))
-            if (campo === "porta")
-                assert.ok(antes.trilha.some(([, u]) => u.includes(":8082/")))
+            assert.ok(explica(campo, antes.trilha), campo)
             await operar(url + "/" + campos[(i + 1) % 3], "PUT", 204)
-            assert.equal((await ver(url)).texto, "Sem ficha")
+            const controle = await ver(url)
+            assert.equal(controle.texto, "Sem ficha")
+            assert.ok(explica(campo, controle.trilha), campo)
             await operar(url + "/" + campo, "PUT", 204)
             const depois = await ver(url)
             assert.equal(depois.texto, "A terceira margem")
             assert.ok(depois.trilha.some(([s, u, t]) =>
                 s === 200 && u.endsWith(":8080/api/livros/42") && t?.startsWith("application/json")))
+            assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }
     }
@@ -196,6 +211,12 @@ main(process.argv.slice(2)).catch(e => { console.error(e); process.exitCode = 1 
 ```
 
 `novo` cria o caso e escreve a URL na saída padrão. `ver` registra a trilha e devolve 25 enquanto a ficha estiver ausente. `ajustar` solicita a mudança de um campo. `encerrar` remove o caso. A prova em lote escolhe os três casos, registra o defeito, aplica uma intervenção que não deveria resolver e só então aplica a intervenção correta. O segundo passo serve para descobrir uma solução que, por engano, simplesmente restaure todas as configurações.
+
+## Antes de confiar no teste
+
+Experimente contar qualquer 404 como falha na busca do livro. O primeiro exemplo de `prova` inventa uma visita em que falta apenas o ícone da aba. Se essa visita condenar o endereço do livro, a regra ficou ampla demais. Restaure a condição que exige o caminho do 43.
+
+Nas três investigações, registre **a frase visível e a sequência de pedidos**. A tentativa de controle mexe num campo que já estava correto. Se a tela continuar vazia e a causa mudar, precisamos recomeçar. Por isso `explica` examina também a segunda visita. Na terceira, exigimos que o sinal anterior desapareça, a ficha 42 venha como JSON e o título apareça. No caso da porta, a falha observada pelo navegador ainda precisa da comparação com a resposta fora dele para distinguir as explicações.
 
 ## Assuma o plantão
 
@@ -313,6 +334,12 @@ O portal de uma escola recebe visitantes de duas redes. Em uma, o nome da escola
 - Se a origem recebeu o pedido, examine status, redirecionamentos, tipo e identidade da representação. Um curl autenticado em condições diferentes tem poder de comparação limitado.
 - Para a cópia antiga, examine a política de armazenamento, a chave de seleção e a mudança de versão. Um 304 pode ser consequência de um validador defeituoso. Se um aluno receber dados de outro, suspenda a reprodução com contas reais e trate a exposição como incidente.
 - Defina uma correção pequena, um risco, uma alternativa e a evidência que o faria mudar de hipótese. Repita a visita original e um caso de controle que deveria permanecer inalterado.
+
+### Uma resposta possível com dados fictícios
+
+Num ensaio com a conta de teste, o cabeçalho da escola chegou nas duas redes. Na primeira, o pedido de notas terminou numa página de entrada. Na segunda, o pedido certo trouxe a cópia de ontem. Qual mudança eu faria primeiro? Conferiria a entrada com essa conta na primeira rede. Mexer no tempo de armazenamento ali ainda não explicaria o desvio.
+
+Na outra rede, compararia a versão de uma nota fictícia na origem e na tela, antes e depois de uma única mudança. Manteria uma segunda turma fictícia como controle. Uma divergência de identidade encerra o ensaio. A equipe precisa conter a exposição antes de continuar a medir desempenho. Esse exemplo escolheu duas causas possíveis. O relato inicial, sozinho, não as demonstrava.
 
 Feche o livro explicando o caminho entre apertar Enter e ver o título. Retire do desenho as etapas que uma segunda visita pode dispensar. Depois diga qual observação faria você recolocá-las. Se ainda restar uma caixa chamada apenas “a rede”, escolha uma das provas anteriores e nomeie exatamente o que mediu.
 
