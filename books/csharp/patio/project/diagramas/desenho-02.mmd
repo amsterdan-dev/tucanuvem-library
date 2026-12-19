@@ -1,0 +1,8 @@
+flowchart TD
+  A[Chave pessoal] --> S[OpenSSH]
+  D[Chave de entrega] --> S
+  S --> O[operador com sudo]
+  S --> E[entrega com comando limitado]
+  P[Conta protegida da provedora] --> R[Resgate fora do SSH]
+  R --> F[Disco do Ubuntu]
+  O --> F

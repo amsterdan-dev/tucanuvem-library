@@ -45,4 +45,13 @@ done
 subir_apps
 sondar verificar
 permissoes
+# Só no destino recém-criado, depois da comparação com a origem.
+sondar retorno
+sondar verificar
+for app in tarefas catalogo; do
+  if [[ $(sinal "$app") == "$(cat "$origem/$app.hash")" ]]; then
+    echo "A nova escrita não apareceu no banco recuperado de $app" >&2
+    exit 1
+  fi
+done
 echo "recuperação=$((SECONDS-inicio))s"

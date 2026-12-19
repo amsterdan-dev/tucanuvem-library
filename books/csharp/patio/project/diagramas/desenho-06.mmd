@@ -1,0 +1,9 @@
+flowchart TD
+  F[Código e versões fixadas] --> B[Build em A ou CI]
+  B --> T[Teste das imagens]
+  T --> S[Arquivo ou GHCR]
+  S --> V[VPS]
+  V --> M[Migração aditiva]
+  M --> U[Recriar Tarefas]
+  U --> C[Conferir os dois]
+  C -->|falha| A[Imagem anterior de Tarefas]

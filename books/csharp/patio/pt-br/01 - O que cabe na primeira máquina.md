@@ -1,10 +1,10 @@
 # 1. O que cabe na primeira máquina
 
-A oficina vai queimar um lote amanhã. Precisa da lista de tarefas no celular e de um catálogo que duas pessoas possam atualizar. Se o computador da bancada for desligado à noite, os dois endereços precisam continuar respondendo. Antes de comparar planos, abra `infra/inventario.md` no Zed. Escreva quem pode ficar sem acesso, por quanto tempo e quem tem autorização para recuperar as peças cadastradas. Guarde sua cópia fora do repositório.
+A oficina vai queimar um lote amanhã. Precisa da lista de tarefas no celular e de um catálogo que duas pessoas possam atualizar. Se o computador da bancada for desligado à noite, os dois endereços precisam continuar respondendo. Antes de comparar planos, anote quem pode ficar sem acesso, por quanto tempo e quem tem autorização para recuperar as peças cadastradas.
 
 ## O primeiro arquivo da oficina
 
-Extraia o [pacote de exemplos](arquivos/patio.tar.gz) em um diretório novo. Abra `patio/` no Zed. Vamos guardar uma ferramenta pequena de viagem junto da folha de inventário. O pacote já contém `m` pronto na raiz para seguir as aulas. Construa sua versão em `caderno/m`. Assim é possível comparar uma decisão de cada vez sem perder o caminho de volta.
+Extraia o [pacote de exemplos](arquivos/patio.tar.gz) em um diretório novo. Abra `patio/` no seu editor. Passe suas respostas para uma cópia de `infra/inventario.md` e guarde-a fora do repositório. Vamos guardar uma ferramenta pequena de viagem junto da folha de inventário. O pacote já contém `m` pronto na raiz para seguir as aulas. Construa sua versão em `caderno/m`. Assim é possível comparar uma decisão de cada vez sem perder o caminho de volta.
 
 ```bash
 # A, usuário comum na pasta patio extraída
@@ -43,17 +43,7 @@ cd ..
 
 VPS vem de *virtual private server*, servidor virtual privado. Há um computador físico num centro de dados. Um hipervisor divide seus recursos. KVM é a tecnologia de virtualização do Linux usada aqui. Sua máquina virtual, ou VM, inicializa seu próprio kernel, a parte do sistema que administra processos, memória e dispositivos. Você recebe controle administrativo dentro dela. Dois contêineres Docker na VM compartilham esse kernel. Uma falha na atualização dele pode tirar os dois produtos do ar.
 
-```mermaid
-flowchart TD
-  H[Hardware da provedora] --> V[KVM]
-  V --> U[Ubuntu do Patio]
-  V --> O[Outras maquinas]
-  U --> D[Docker]
-  D --> T[Tarefas]
-  D --> C[Catalogo]
-  D --> P[PostgreSQL]
-  D --> E[Caddy]
-```
+![A provedora divide o equipamento entre máquinas virtuais. Na do Pátio, o Docker reúne os dois aplicativos, o PostgreSQL e o Caddy.](imagens/desenho-01.png)
 
 Leia de baixo para cima. O processo que entrega a página pode ser substituído sozinho. A máquina da qual dependem as quatro caixas inferiores continua sendo uma só. Separar os bancos reduz o dano de um erro de permissão. Perder o disco continua atingindo os dois. É daí que vem a exigência de uma cópia fora da VPS.
 

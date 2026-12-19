@@ -36,15 +36,7 @@ O curl solicita a senha na segunda consulta. Os tempos em segundos são acumulad
 
 ## Escolha o que vai guardar
 
-```mermaid
-flowchart LR
-  T[API Tarefas] -->|metricas| P[Prometheus]
-  C[API Catalogo] -->|metricas| P
-  N[Node Exporter] --> P
-  P --> G[Grafana]
-  P --> A[Regras locais]
-  E[Observador externo] -->|HTTPS| X[Caddy]
-```
+![O Prometheus coleta os dados locais. Um observador externo testa o caminho público até o Caddy.](imagens/desenho-08.png)
 
 O desenho mostra a direção dos dados. Prometheus inicia as leituras periódicas, *scrapes*. Cada amostra tem instante, valor e rótulos. O Node Exporter expõe informações da máquina Linux, apesar do nome não mede especificamente Node.js. Grafana consulta a série guardada pelo Prometheus. O observador externo tem outra tarefa, perceber a ausência da máquina inteira.
 

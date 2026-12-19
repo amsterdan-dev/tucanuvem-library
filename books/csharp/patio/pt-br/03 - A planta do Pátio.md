@@ -8,19 +8,7 @@ Uma **imagem** contém os arquivos e instruções para iniciar um processo. Um *
 
 Docker Compose descreve serviços, volumes e redes em YAML. Um *projeto* é um conjunto nomeado desses recursos. A escolha do nome afeta o que um comando vai atingir e até qual volume o banco encontrará na inicialização.
 
-```mermaid
-flowchart TD
-  X[Internet] --> P[porta]
-  P --> WA[web-tarefas]
-  P --> WB[web-catalogo]
-  P --> AA[api-tarefas]
-  P --> AB[api-catalogo]
-  WA --> AA
-  WB --> AB
-  AA --> D[db]
-  AB --> D
-  D --> V[dados]
-```
+![O Caddy recebe os pedidos dos dois sites. Cada página consulta sua API e as duas APIs usam o servidor de banco com dados persistentes.](imagens/desenho-03.png)
 
 O desenho é do servidor. `compose.yaml` dá o nome `patio-base` ao conjunto `porta` e `db`. O arquivo `apps/compose.yaml` será lido duas vezes, com `-p patio-tarefas` e `-p patio-catalogo`. Cada aplicação contém os serviços `web` e `api`. Os nomes longos do desenho são apelidos na rede. A base cria as redes. Para cada aplicação elas são `external`, já existem e pertencem a outro projeto. Essa palavra não significa que a internet consegue alcançá-las.
 

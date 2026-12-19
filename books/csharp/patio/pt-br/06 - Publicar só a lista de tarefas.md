@@ -8,17 +8,7 @@ Em `api/Dockerfile` o SDK restaura o grafo fixado por `packages.lock.json` com `
 
 Copiar os manifestos primeiro permite reutilizar a instalação quando só o código mudou. `.dockerignore` reduz o que entra no contexto de construção. Os arquivos de dependências fixam o grafo, mas uma etiqueta de imagem base ainda pode ser republicada. Para exigir a mesma base, registre e fixe também os digests aprovados e programe sua atualização.
 
-```mermaid
-flowchart LR
-  F[Codigo e locks] --> B[Build em A ou CI]
-  B --> T[Teste das imagens]
-  T --> S[Arquivo ou GHCR]
-  S --> V[VPS]
-  V --> M[Migracao aditiva]
-  M --> U[Recriar Tarefas]
-  U --> C[Conferir os dois]
-  C -->|falha| A[Imagem anterior de Tarefas]
-```
+![Após testar as imagens, atualizar só Tarefas e conferir as duas aplicações. Em caso de falha, retornar à imagem anterior de Tarefas.](imagens/desenho-06.png)
 
 Nesta primeira entrega, use a mesma arquitetura de CPU de destino. Compare `uname -m` em A e B. Se diferirem, construa em uma máquina compatível ou prepare Buildx para a plataforma do servidor e valide nela. O laboratório do capítulo 3 já executou estes builds. Em diretório novo, a forma explícita é a seguinte.
 

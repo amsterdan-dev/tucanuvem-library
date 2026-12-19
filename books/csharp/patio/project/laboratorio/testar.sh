@@ -23,6 +23,19 @@ case "$1" in
     http "$b/" | grep -q 'Jarra azul'
     test "$(http "$b/api/itens/1/arquivo")" = foto-sintetica-17
     echo 'SSR, API e anexo conferidos' ;;
+  retorno)
+    for alvo in "$a" "$b"; do
+      if [[ $alvo == "$a" ]]; then marca=Retorno-Tarefas; else marca=Retorno-Catalogo; fi
+      arquivo=$(mktemp)
+      status=$(http -o "$arquivo" -w '%{http_code}' -H 'Content-Type: application/json' \
+        -d "{\"nome\":\"$marca\",\"categoria\":\"Barro\"}" "$alvo/api/itens")
+      test "$status" = 201
+      id=$(sed -nE 's/^\{"id":([1-9][0-9]*)\}$/\1/p' "$arquivo")
+      test -n "$id"
+      test "$id" -gt 1
+      http "$alvo/api/itens" | grep -F "\"id\":$id,\"nome\":\"$marca\"" >/dev/null
+      echo "$marca: 201 e leitura do item $id"
+    done ;;
   avaria)
     test "$(curl --netrc-file /lab/login -so /dev/null -w '%{http_code}' "$a/api/pronta")" = 502
     http "$b/" | grep -q 'Jarra azul'

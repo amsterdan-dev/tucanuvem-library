@@ -1,0 +1,9 @@
+flowchart TD
+  Q[Cliente falhou] --> N{Resolve o nome}
+  N -->|não| D[Zona e cache]
+  N -->|sim| T{Conecta com TLS}
+  T -->|não| H[Rota ou certificado]
+  T -->|sim| P{Prontidão pública}
+  P -->|502| A[Proxy e destino]
+  P -->|503| B[Banco e pool]
+  P -->|200| W[HTML e escrita]

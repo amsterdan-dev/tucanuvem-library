@@ -8,18 +8,7 @@ RPO, *recovery point objective*, é a perda tolerável de dados medida em tempo.
 
 Uma cópia lógica iniciada às 02h15 reflete um ponto consistente do banco próximo do início da leitura. Um cadastro posterior pode ficar de fora mesmo que o envio termine depois dele. Uma execução diária usa praticamente toda a folga de 24 horas. Uma única falha estoura a meta. Adiante o alerta e aumente a frequência conforme a margem exigida. Para minutos de perda, estude cópia física de base com arquivamento contínuo de WAL, o registro das alterações, e restauração até um instante escolhido. Esse caminho exige outro ensaio e verificação de continuidade.
 
-```mermaid
-flowchart LR
-  A[(tarefas)] --> DA[dump A]
-  B[(catalogo)] --> DB[dump B]
-  DA --> R[restic local]
-  DB --> R
-  F[Configuracao e segredos] --> R
-  R -->|SFTP cifrado| C[Cofre separado]
-  C --> V[Servidor limpo]
-  K[Chave guardada fora] --> V
-  V --> T[Consulta e escrita pelos apps]
-```
+![Os dois bancos e a configuração seguem ao cofre. A recuperação exige a chave separada, uma máquina limpa e testes de leitura e escrita.](imagens/desenho-07.png)
 
 Cada `pg_dump` observa seu próprio banco. A e B não formam um instante atômico comum. Aqui não há transação de negócio dividida entre as duas bases. Se uma tarefa passasse a depender de um item recém-inserido no outro banco, teríamos de coordenar uma pausa de escritas ou desenvolver reconciliação.
 
@@ -39,7 +28,15 @@ bash laboratorio/lab restaurar
 
 O servidor novo inicializa em outro espaço de rede. Primeiro recriamos os papéis. `pg_dump` de um banco não inclui os papéis globais. `pg_restore --role=dono_catalogo --no-owner --no-acl` deixa a criação com o dono correto sem importar concessões antigas. `--single-transaction` reverte aquele arquivo inteiro em caso de erro. Depois `01.sql` reaplica permissões. Restaurar uma fonte desconhecida como administrador pode executar código perigoso. Só use arquivos de origem confirmada.
 
-O teste compara o SHA-256 de duas exportações ordenadas por ID de `db/conferir.sql`. A primeira inclui as categorias, a segunda nomes, referência à categoria e bytes do anexo em hexadecimal. A ordem estável evita confundir ordem de leitura com alteração do conteúdo. O teste não cobre automaticamente colunas futuras como `origem`. Confira-a e valide ainda a sequência de IDs com uma escrita descartável no destino.
+O teste compara o SHA-256 de duas exportações ordenadas por ID de `db/conferir.sql`. A primeira inclui as categorias, a segunda nomes, referência à categoria e bytes do anexo em hexadecimal. A ordem estável evita confundir ordem de leitura com alteração do conteúdo. A expansão do capítulo 6 acrescentou `origem` a Tarefas. O Catálogo ainda pode estar na versão anterior. Por isso a consulta também converte a linha com `to_jsonb(i)`, registra se o campo existe e lê seu valor com `->>`. Uma [chave ausente](https://www.postgresql.org/docs/18/functions-json.html) produz nulo na extração. A marca de presença separa essa situação de um valor nulo em uma coluna existente. O teste compara os dados disponíveis. Tabela vazia exige conferir a estrutura separadamente.
+
+### A jarra voltou. Já dá para receber a próxima?
+
+Preveja o resultado se todas as linhas voltarem mas o contador de identificadores recomeçar em 1. A consulta da jarra pode passar. A próxima gravação pode tentar ocupar justamente o número dela. A comparação anterior também passaria, pois a sequência não faz parte das linhas exportadas.
+
+Depois de conferir os dados e as permissões, a bancada envia um cadastro novo a **cada aplicação recuperada**. Procure `Retorno-Tarefas` e `Retorno-Catalogo`. Para cada um, o programa exige 201, extrai o número e procura o mesmo par de número e nome em outra leitura. A seguir confirma que a jarra e o anexo antigos continuam disponíveis. As exportações do destino devem agora diferir das originais. Se essa divergência aparecesse antes das escritas, interromperíamos o ensaio.
+
+Faça uma escrita adicional por conta própria. O número depende de quantas peças havia quando a cópia começou. Mantenha a bancada de origem intocada.
 
 ```bash
 # A, somente na cópia com sufixo novo
@@ -51,7 +48,7 @@ docker run --rm --network container:patio-estudo-novo-db \
 bash laboratorio/lab parar-novo
 ```
 
-Espere 201 com ID novo. O roteiro já exige conteúdo dos dois HTMLs, leitura da API, anexo e recusas de acesso cruzado e DDL. Em uma execução editorial a restauração levou **9 segundos**, da leitura do cofre local à conferência dos serviços e permissões. Eram dados diminutos e as imagens estavam disponíveis. Numa segunda passagem cronometrada foram 12 segundos e, em seguida, os dois apps aceitaram uma nova escrita em bancos com dois itens cada, devolvendo ID 3. O relógio do seu RTO inclui detecção, acesso, provisionamento, download, validação e troca de tráfego. O diretório local do ensaio desapareceria com o computador.
+Espere 201 com ID novo. O roteiro já exige conteúdo dos dois HTMLs, leitura da API, anexo e recusas de acesso cruzado e DDL. Antes de acrescentarmos as escritas automáticas, em uma execução editorial a restauração levou **9 segundos**, da leitura do cofre local à conferência dos serviços e permissões. Eram dados diminutos e as imagens estavam disponíveis. Numa segunda passagem cronometrada foram 12 segundos e, em seguida, os dois apps aceitaram uma nova escrita em bancos com dois itens cada, devolvendo ID 3. O relógio do seu RTO inclui detecção, acesso, provisionamento, download, validação e troca de tráfego. O diretório local do ensaio desapareceria com o computador.
 
 ## Dê à cópia um destino independente
 
@@ -117,6 +114,12 @@ Atualize a ajuda do caderno com `lab copiar|restaurar|parar-novo`. O despacho `l
 ## Fontes e versões
 
 Consulta em 18/12/2026. PostgreSQL 18.7 e restic 0.18.0 na bancada. [pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html), [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html), [cópia](https://restic.readthedocs.io/en/stable/040_backup.html), [verificação](https://restic.readthedocs.io/en/stable/045_working_with_repos.html), [retenção](https://restic.readthedocs.io/en/stable/060_forget.html), [restauração](https://restic.readthedocs.io/en/stable/050_restore.html), [timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html) e [recuperação da Hostinger](https://www.hostinger.com/support/1583232-how-to-back-up-or-restore-a-vps-at-hostinger/). SFTP, systemd e webhook reais dependem do seu ambiente.
+
+## Duas provas com a mesma jarra
+
+Na cópia de teste, a foto voltou inteira. A equipe consegue ler tarefas, mas o primeiro cadastro novo devolve erro. Você apontaria a sequência como culpada? Escolha um controle que permita separar falta de permissão e colisão de número.
+
+**Resposta comentada.** Procure o erro da operação no banco de teste. Uma recusa de privilégio e uma violação de unicidade pedem correções diferentes. Confira o papel usado pela aplicação e a restrição citada. Uma gravação bem-sucedida como administrador não prova que o programa consegue cadastrar. Repita pelo mesmo endereço e releia o novo item antes de liberar o acesso.
 
 ## Sua vez
 

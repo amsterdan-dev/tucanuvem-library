@@ -1,0 +1,11 @@
+flowchart TD
+  X[Internet] --> P[porta]
+  P --> WA[web-tarefas]
+  P --> WB[web-catalogo]
+  P --> AA[api-tarefas]
+  P --> AB[api-catalogo]
+  WA --> AA
+  WB --> AB
+  AA --> D[db]
+  AB --> D
+  D --> V[dados]

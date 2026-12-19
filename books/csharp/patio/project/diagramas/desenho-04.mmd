@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant N as Navegador
+  participant P as Caddy
+  participant W as Node
+  participant A as API
+  participant D as Banco
+  N->>P: GET /
+  P->>W: GET /
+  W->>A: GET /api/itens
+  A->>D: SELECT
+  D-->>A: Jarra azul
+  A-->>W: JSON
+  W-->>P: HTML com a jarra
+  P-->>N: HTML
+  N->>P: POST /api/itens
+  P->>A: POST /api/itens
+  A->>D: INSERT
+  A-->>P: 201
+  P-->>N: 201

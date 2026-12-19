@@ -1,16 +1,20 @@
 # Minha primeira VPS em produção
 
-**Projeto Pátio · 1ª edição · 18 de dezembro de 2026**
+- **Autora:** Margem
+- **Edição:** 1ª edição, 18 de dezembro de 2026
+- **Idioma:** Português do Brasil
 
-Como publicar e manter dois projetos fullstack na Hostinger com Linux, Docker, ASP.NET Core, Node.js e PostgreSQL.
+Amanhã é dia de queimar um lote de cerâmica. A equipe precisa abrir no celular a lista de tarefas e os clientes querem consultar o catálogo. Quem vai manter os dois funcionando quando o computador da oficina for desligado?
 
-Uma ceramista chega de manhã e abre a lista de tarefas. A lista não carrega. Na vitrine, um cliente ainda vê a jarra azul. Uma única máquina atende os dois endereços. Antes de reiniciar qualquer coisa, você precisa saber o que ainda funciona e como evitar transformar uma falha parcial em uma queda completa.
+No **Pátio**, os dois programas vão dividir uma máquina alugada. Primeiro vamos reproduzir a oficina no seu computador. Depois vamos publicar uma mudança na lista de tarefas, recuperar uma jarra e a foto dela depois de uma falha e medir o que ficou fora da cópia.
+
+A máquina alugada é um servidor virtual privado, ou **VPS**. Vamos usar a Hostinger como exemplo e trabalhar com Linux, Docker, ASP.NET Core, Node.js e PostgreSQL.
 
 [Baixar o Pátio completo, com código, configurações e roteiros de ensaio](arquivos/patio.tar.gz)
 
 ## Escolha seu ambiente
 
-**Sem comprar nada.** Faça o inventário, pratique o acesso em uma máquina virtual e use a bancada Docker para observar as aplicações. É possível fazer a parte de software só com editor, Bash e Docker local para Linux. A primeira construção requer internet para imagens e pacotes. A bancada não abre portas, não instala agentes no host e não precisa de uma conta na Hostinger. A prática de administração do sistema exige uma VM ou servidor isolado.
+**Sem comprar nada.** Faça o inventário, pratique o acesso em uma máquina virtual e use a bancada Docker para observar as aplicações. É possível fazer a parte de software só com editor, Bash e Docker local para Linux. A primeira construção requer internet para imagens e pacotes. A bancada local não publica portas no computador, não instala agentes no host e não precisa de uma conta na Hostinger. A prática de administração do sistema exige uma VM ou servidor isolado.
 
 **Com uma VPS própria.** Os trechos marcados como servidor são instruções para quando você possuir a máquina e o domínio. Leia o capítulo inteiro e confirme acesso de recuperação antes de alterar a configuração. Dados, nomes e cenários do livro são fictícios. Não transfira dados reais para o ensaio.
 

@@ -91,3 +91,7 @@ Aplique o mesmo padrão a `./m dotnet restore --locked-mode` e `./m dotnet build
 - Caddy 2.11.9, restic 0.18.0, Prometheus 3.17.0, Node Exporter 1.9.1, Grafana 13.4.0 e Playwright 1.66.0. Validação de build e tipos, navegação, operações SQL, permissão recusada, restauração, recuo, espera, três alvos, oito consultas, pane parcial e recuperação na bancada.
 - O host de referência é Ubuntu Server 24.04 LTS. A execução local não cria VM, endereço público, rede de produção, certificado ACME, runner do Actions ou cofre SFTP. A validação estática de configuração não substitui essas operações. Registre as suas evidências de leitura e escrita, segurança e duração antes de oferecer um serviço a terceiros.
 - O exemplo tem uma única conta HTTP Basic de estudo, sem gestão de usuários finais, alta disponibilidade ou promessa de zero interrupções. Para produção, reveja autorização, privacidade, proteção contra abuso, integridade da cadeia de imagens, restauração independente e atualização de componentes.
+
+## O primeiro cadastro depois da perda
+
+Veja [a recuperação](diagramas/desenho-07.mmd). A comparação é feita antes das novas escritas. Depois dos testes de permissões, `laboratorio/testar.sh retorno` exige os dois cadastros na cópia, sem presumir o próximo ID exato. A restauração do laboratório agora deixa um registro de teste adicional em cada destino. Os desenhos editáveis estão em `diagramas/`. O verificador do acervo compara o conjunto e o conteúdo dos arquivos.

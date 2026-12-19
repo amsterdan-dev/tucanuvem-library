@@ -1,0 +1,10 @@
+flowchart TD
+  A[(tarefas)] --> DA[dump A]
+  B[(catalogo)] --> DB[dump B]
+  DA --> R[restic local]
+  DB --> R
+  F[Configuração e segredos] --> R
+  R -->|SFTP cifrado| C[Cofre separado]
+  C --> V[Servidor limpo]
+  K[Chave guardada fora] --> V
+  V --> T[Consulta e escrita pelos apps]

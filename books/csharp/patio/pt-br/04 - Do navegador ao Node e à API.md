@@ -4,26 +4,7 @@ A jarra aparece no HTML mesmo com JavaScript desativado. Ao clicar em Adicionar,
 
 ## Siga a jarra por dois caminhos
 
-```mermaid
-sequenceDiagram
-  participant N as Navegador
-  participant P as Caddy
-  participant W as Node
-  participant A as API
-  participant D as Banco
-  N->>P: GET /
-  P->>W: GET /
-  W->>A: GET /api/itens
-  A->>D: SELECT
-  D-->>A: Jarra azul
-  A-->>W: JSON
-  W-->>P: HTML com a jarra
-  P-->>N: HTML
-  N->>P: POST /api/itens
-  P->>A: POST /api/itens
-  A->>D: INSERT
-  A-->>N: 201 via Caddy
-```
+![A página pede o catálogo à API via Node. Para cadastrar, o navegador envia o pedido ao Caddy e a API grava no banco.](imagens/desenho-04.png)
 
 O Caddy é um proxy reverso. Recebe a conexão em nome do site e escolhe um servidor de destino, o *upstream*. No primeiro caminho o TanStack Start chama o `loader` da rota. A função criada por `createServerFn` executa no Node. Sua URL é `http://api-catalogo:8080/api/itens` no servidor. O endereço vem de `API_INTERNA` e a resposta inclui `app`. Mesmo uma resposta HTTP 200 é descartada se vier do app errado. O Node produz HTML com os dados. Essa renderização no servidor é SSR, *server-side rendering*.
 

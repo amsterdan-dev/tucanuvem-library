@@ -6,14 +6,7 @@ O catálogo abre rápido. O painel novo também. Uma semana depois, as duas apli
 
 Um limite de memória é um teto para um grupo de processos. O kernel os organiza em *cgroups* para contabilizar e controlar recursos. Um teto não reserva espaço livre para quando o processo precisar crescer. Se todos os limites somarem mais que a memória utilizável, estamos apostando que os picos não ocorrerão juntos.
 
-```mermaid
-flowchart LR
-  M[Memoria visivel no Linux] --> S[Sistema e Docker]
-  M --> A[Servicos essenciais]
-  M --> O[Observacao opcional]
-  M --> C[Cache e folga]
-  C --> P[Picos de dump e troca]
-```
+![A memória da máquina atende o sistema, os serviços e a observação. É preciso deixar espaço para picos de cópia e troca de versão.](imagens/desenho-09.png)
 
 Use `free -m` em B e substitua o total abaixo pelo que o sistema realmente vê. Trabalhe em MiB. O exemplo usa um teto de planejamento conservador de **7.500 MiB**, que você deve reduzir se a medição for menor. As linhas de cache, sistema e picos são hipóteses de trabalho. O kernel distribui a memória dinamicamente.
 

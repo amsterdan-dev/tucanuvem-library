@@ -8,15 +8,7 @@ Uma instância de PostgreSQL administra um conjunto de bancos chamado *cluster* 
 
 Um *role* é uma identidade que pode receber privilégios. `LOGIN` permite autenticação. Um proprietário pode alterar e remover o objeto mesmo que a aplicação nunca precise dessas capacidades. Os quatro papéis abaixo são nossos. `postgres` continua sendo a conta administrativa e fica fora do código da API.
 
-```mermaid
-flowchart LR
-  M[Administrador de migracao] -->|SET ROLE| T[dono_tarefas]
-  M -->|SET ROLE| C[dono_catalogo]
-  T --> BT[(tarefas)]
-  C --> BC[(catalogo)]
-  A[app_tarefas] -->|uso restrito| BT
-  B[app_catalogo] -->|uso restrito| BC
-```
+![Cada aplicação usa só seu banco. A migração assume o papel de dono do banco correspondente.](imagens/desenho-05.png)
 
 Acompanhe `db/papeis.sql`. Os donos têm `NOLOGIN`. O administrador cria bancos em nome deles. `PUBLIC` representa todos os papéis, inclusive os criados depois. Conceder `CONNECT` só à conta certa não basta se a conta errada já o herda de `PUBLIC`. Por isso o script retira os privilégios gerais e devolve o acesso explicitamente. Ele também restringe bancos administrativos. Use apenas numa instância nova e dedicada.
 

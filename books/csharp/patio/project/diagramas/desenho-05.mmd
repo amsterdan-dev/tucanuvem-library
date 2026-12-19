@@ -1,0 +1,7 @@
+flowchart TD
+  M[Administrador de migração] -->|SET ROLE| T[dono_tarefas]
+  M -->|SET ROLE| C[dono_catalogo]
+  T --> BT[(tarefas)]
+  C --> BC[(catalogo)]
+  A[app_tarefas] -->|uso restrito| BT
+  B[app_catalogo] -->|uso restrito| BC

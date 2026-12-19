@@ -1,0 +1,7 @@
+flowchart TD
+  T[API Tarefas] -->|métricas| P[Prometheus]
+  C[API Catálogo] -->|métricas| P
+  N[Node Exporter] --> P
+  P --> G[Grafana]
+  P --> A[Regras locais]
+  E[Observador externo] -->|HTTPS| X[Caddy]

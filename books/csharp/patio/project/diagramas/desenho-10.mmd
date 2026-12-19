@@ -1,0 +1,9 @@
+flowchart TD
+  B[Navegador] --> P[Caddy 18081]
+  P -->|página| W[Node 3001]
+  W --> X[8081 sem ouvinte]
+  P -->|API| X
+  S[Sonda da própria API] --> Y[8099 respondendo]
+  Y --> D[(tarefas)]
+  B --> C[Caddy 18082]
+  C --> U[Catálogo em operação]

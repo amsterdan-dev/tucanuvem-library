@@ -51,17 +51,7 @@ docker run --rm --network container:patio-estudo-db mcr.microsoft.com/dotnet/sdk
   curl -si http://127.0.0.1:8099/api/pronta
 ```
 
-```mermaid
-flowchart LR
-  B[Navegador] --> P[Caddy 18081]
-  P -->|pagina| W[Node 3001]
-  W --> X[8081 sem ouvinte]
-  P -->|API| X
-  S[Sonda da propria API] --> Y[8099 respondendo]
-  Y --> D[(tarefas)]
-  B --> C[Caddy 18082]
-  C --> U[Catalogo em operacao]
-```
+![O Caddy procura Tarefas em 8081 e a API responde em 8099. O Catálogo continua disponível em 18082.](imagens/desenho-10.png)
 
 A publicação defeituosa mudou a porta da API para 8099. Seu teste interno consulta a porta configurada no próprio processo. Passa mesmo quando todos os consumidores continuam na 8081. O Caddy falha ao conectar diretamente. O Node recebe a página, tenta carregar dados na porta antiga e falha durante o SSR. São dois códigos de erro e uma causa. Um diagnóstico restrito ao estado do contêiner concluiria que está tudo bem.
 

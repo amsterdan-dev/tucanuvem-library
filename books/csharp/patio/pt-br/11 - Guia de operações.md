@@ -2,17 +2,7 @@
 
 Chegou uma notificação de indisponibilidade. Antes de executar qualquer correção, guarde quatro fatos na ficha de `infra/inventario.md`. Hora UTC, nomes afetados, última mudança e última resposta boa. Defina quem coordena a intervenção. Pause novas entregas. Se apenas um site falha, proteja o outro de reinicializações e mudanças de estado.
 
-```mermaid
-flowchart TD
-  Q[Cliente falhou] --> N{Resolve o nome}
-  N -->|nao| D[Zona e cache]
-  N -->|sim| T{Conecta com TLS}
-  T -->|nao| H[Rota ou certificado]
-  T -->|sim| P{Prontidao publica}
-  P -->|502| A[Proxy e destino]
-  P -->|503| B[Banco e pool]
-  P -->|200| W[HTML e escrita]
-```
+![Diante da falha, confira o nome, a conexão e a prontidão antes de testar página e gravação.](imagens/desenho-11.png)
 
 Use a árvore para escolher a primeira hipótese. O código de resposta pertence ao componente que o emitiu. Confirme o corpo e os logs antes de atribuir a causa. Os cabeçalhos A, B, C e R seguem o sumário. Os comandos R partem de `/srv/patio` no servidor, como root. Substitua `tarefas` por `catalogo` apenas quando o diagnóstico o indicar.
 

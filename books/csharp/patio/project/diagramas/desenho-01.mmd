@@ -1,0 +1,9 @@
+flowchart TD
+  H[Hardware da provedora] --> V[KVM]
+  V --> U[Ubuntu do Pátio]
+  V --> O[Outras máquinas]
+  U --> D[Docker]
+  D --> T[Tarefas]
+  D --> C[Catálogo]
+  D --> P[PostgreSQL]
+  D --> E[Caddy]

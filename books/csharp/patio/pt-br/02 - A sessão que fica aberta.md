@@ -6,16 +6,7 @@
 
 SSH (*Secure Shell*) autentica as duas pontas. A chave do **host** responde se chegamos à máquina certa. Sua chave pessoal responde quem está pedindo acesso. A chave de entrega terá outro dono, outra política e uma única função no capítulo 6. A senha da interface web da oficina também será independente.
 
-```mermaid
-flowchart LR
-  A[Chave pessoal] --> S[OpenSSH]
-  D[Chave de entrega] --> S
-  S --> O[operador com sudo]
-  S --> E[entrega com comando limitado]
-  P[Conta protegida da provedora] --> R[Resgate fora do SSH]
-  R --> F[Disco do Ubuntu]
-  O --> F
-```
+![As contas de operação e entrega têm funções distintas. O resgate da provedora oferece outra entrada para o disco.](imagens/desenho-02.png)
 
 Antes da primeira mudança, abra o console da VM e confirme que consegue entrar e executar `sudo -v`. Na VPS confira previamente o acesso pelo painel e o procedimento de emergência. Um terminal web que também dependa de SSH não cobre uma configuração quebrada do servidor SSH. Ensaiar o modo de recuperação exige uma janela em máquina vazia. Ele pode reiniciar em outro sistema e montar o disco em `/mnt`. Confirme com `lsblk` e `findmnt /mnt` antes de editar. Filesystem significa sistema de arquivos. O `/etc` desse ambiente pertence ao resgate. O seu pode estar em `/mnt/etc`. Se não tem um caminho testado para voltar, mantenha a configuração de acesso inicial.
 
