@@ -189,3 +189,7 @@ A restauração dos pacotes e os builds passaram. O SDK mostrou um aviso ao veri
 ## De quem é a retirada?
 
 A partir do capítulo 5, `./m race` exige que a operação persistida pertença ao balcão que recebeu sucesso. Para verificar a sensibilidade do ensaio, troque as duas alternativas da expressão que atribui `winner` e repita. Desfaça a troca. No [capítulo 9](../pt-br/09%20-%20O%20extrato%20que%20cabe%20em%20uma%20p%C3%A1gina.md) o cliente confere a identidade das três operações e a ausência de continuação quando o limite coincide com o número de linhas restantes. [Fonte da figura](diagramas/pagina.mmd).
+
+### Revisão de 20/12/2026 · EF Core 10 e PostgreSQL 18
+
+O cliente da etapa 12 exige a recusa de identificador vazio e quantidade zero com saldo e histórico intactos. Na 16, `./m recover` exige também que o segundo lançamento do mesmo UUID na cópia falhe por `ux_operation`. Verifique a [exceção do PostgreSQL](https://www.postgresql.org/docs/18/plpgsql-control-structures.html#PLPGSQL-ERROR-TRAPPING) antes de conferir o saldo. Alterar o UUID da segunda inserção deve interromper o roteiro. O ensaio de restauração é distinto da reconstrução de capítulos.

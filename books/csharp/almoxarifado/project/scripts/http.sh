@@ -96,6 +96,12 @@ target=$(jq -er .id "$dir/body")
 key=$(cat /proc/sys/kernel/random/uuid)
 request=$(jq -nc --arg op "$key" '{operation:$op,quantity:1}')
 path="/pecas/$target/pedidos"
+call 400 "$path" --json "$(jq '.operation="00000000-0000-0000-0000-000000000000"' <<<"$request")"
+call 400 "$path" --json "$(jq '.quantity=0' <<<"$request")"
+call 200 "/pecas/$target"
+jq -e '.balance==2' "$dir/body" >/dev/null
+call 200 "/pecas/$target/historico"
+jq -e '.items==[] and .next==null' "$dir/body" >/dev/null
 send() {
     curl --max-time 15 -sS -o "$dir/$1" -w '%{http_code}' "$base$path" \
         --json "$request" > "$dir/$1.code"

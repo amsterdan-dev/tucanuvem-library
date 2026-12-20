@@ -39,7 +39,20 @@ VALUES (currval(pg_get_serial_sequence('parts','id')),1,gen_random_uuid());
 UPDATE parts SET balance=balance-1
 WHERE id=currval(pg_get_serial_sequence('parts','id'));
 DO \$prova\$
+DECLARE
+    violated text;
 BEGIN
+    BEGIN
+        INSERT INTO withdrawals(part_id,quantity,operation)
+        SELECT part_id,quantity,operation FROM withdrawals
+        WHERE part_id=currval(pg_get_serial_sequence('parts','id'));
+        RAISE EXCEPTION 'A cópia não recusou a operação repetida.';
+    EXCEPTION WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+        IF violated IS DISTINCT FROM 'ux_operation' THEN
+            RAISE;
+        END IF;
+    END;
     IF NOT EXISTS (
         SELECT 1 FROM parts p JOIN withdrawals w ON w.part_id=p.id
         WHERE p.id=currval(pg_get_serial_sequence('parts','id'))

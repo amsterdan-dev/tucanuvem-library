@@ -70,7 +70,20 @@ VALUES (currval(pg_get_serial_sequence('parts','id')),1,gen_random_uuid());
 UPDATE parts SET balance=balance-1
 WHERE id=currval(pg_get_serial_sequence('parts','id'));
 DO \$prova\$
+DECLARE
+    violated text;
 BEGIN
+    BEGIN
+        INSERT INTO withdrawals(part_id,quantity,operation)
+        SELECT part_id,quantity,operation FROM withdrawals
+        WHERE part_id=currval(pg_get_serial_sequence('parts','id'));
+        RAISE EXCEPTION 'A cópia não recusou a operação repetida.';
+    EXCEPTION WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+        IF violated IS DISTINCT FROM 'ux_operation' THEN
+            RAISE;
+        END IF;
+    END;
     IF NOT EXISTS (
         SELECT 1 FROM parts p JOIN withdrawals w ON w.part_id=p.id
         WHERE p.id=currval(pg_get_serial_sequence('parts','id'))
@@ -87,6 +100,12 @@ cmp "$dir/original.p" "$dir/depois.p"
 cmp "$dir/original.w" "$dir/depois.w"
 echo 'OK — cópia restaurada, linhas, migrations e escrita conferidas'
 ```
+
+### A cópia que aceitou o mesmo recibo
+
+Imagine uma restauração que recuperou as tabelas e seus dados, mas perdeu o índice `ux_operation`. Cada comprovante antigo continua lá. A primeira nova baixa funciona. Só ao repetir uma operação descobrimos que a garantia do capítulo 12 desapareceu. Conferir o histórico de migrations não detecta uma alteração feita diretamente no banco depois da última migration.
+
+Por isso a segunda inserção copia peça, quantidade e UUID e deixa o banco gerar outro ID. Se copiássemos o ID também, uma colisão na chave primária poderia nos convencer de que a operação está protegida. O [código 23505 do PostgreSQL 18](https://www.postgresql.org/docs/18/errcodes-appendix.html) indica uma violação de unicidade. O [tratador de exceções](https://www.postgresql.org/docs/18/plpgsql-control-structures.html#PLPGSQL-ERROR-TRAPPING) consulta o nome que acompanha o erro e relança qualquer colisão inesperada com `RAISE`. O bloco interno desfaz sua tentativa. A primeira saída continua visível para a conferência que vem logo depois.
 
 Antes de executar, localize no roteiro os limites que protegem a origem.
 
@@ -106,6 +125,8 @@ docker compose exec -T db sh -s < scripts/restaurar.sh
 `sh -s` recebe o programa pela entrada padrão. Ao contrário da prova de plano, aqui precisamos de vários clientes no mesmo container. Você verá dois pares de valores separados por uma barra vertical. Compare-os com as contagens e somas anteriores. Uma tabela vazia terá soma zero no roteiro por causa do `coalesce`. A mensagem final confirma a comparação e a tentativa de escrita. Na nossa bancada isolada a consulta de limpeza não encontrou bases de ensaio.
 
 **O que a comparação final deixaria escapar?** Em uma cópia do roteiro, retire as duas linhas do `UPDATE` antes de `DO`. Qual resultado você esperaria se comparássemos apenas os dados anteriores ao `BEGIN` e posteriores ao `ROLLBACK`? Execute na bancada descartável. A mensagem que pede a conferência do saldo deve aparecer quando ainda é possível observar a peça. Sem essa leitura intermediária, ambas as extrações coincidiriam mesmo sem o débito. Restaure as duas linhas, repita e exija a mensagem final de sucesso.
+
+**Agora teste a prova de unicidade.** Em uma cópia descartável do roteiro, troque apenas a segunda ocorrência de `part_id,quantity,operation` **dentro de** `DO`, a do `SELECT`, por `part_id,quantity,gen_random_uuid()`. O banco deve aceitar essa operação diferente. A prova, que esperava uma colisão, deve interromper o ensaio com “A cópia não recusou a operação repetida”. Aqui você alterou a entrada de propósito. Em um incidente real, confira tanto o UUID enviado quanto o índice no destino. Restaure o `SELECT` e repita. Esse ensaio verifica a regra da operação e deixa outras restrições para provas próprias.
 
 Consulte a referência do [dump lógico](https://www.postgresql.org/docs/18/backup-dump.html) e as opções de [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html) ao adaptar o procedimento. Restaure apenas arquivos de origem confiável. Um arquivo de restauração pode executar comandos no destino.
 
