@@ -44,6 +44,14 @@ Aguarde a inicialização. Repita a leitura se o servidor ainda estiver criando 
 ```bash
 # A, só após confirmar a base
 docker compose -p "travessa-$LAB" --env-file "$D/versoes" -f compose.yaml up -d api01 web01 lb01
+# Só avance quando aparecerem api app01 UP e web app01 UP. Repita esta leitura.
+docker exec -i "travessa-$LAB-controle-1" node /lb/controle.mjs show stat
+```
+
+O comando de subida terminou, mas a aplicação pode estar abrindo a primeira conexão com o banco. Se o controle ainda não responder, aguarde um instante. Observe a terceira coluna das duas linhas de `app01`. Durante a partida, `DOWN` significa que o destino ainda não está liberado. `app02` fica desligado até o capítulo seguinte. Se `app01` continuar indisponível, confira os logs de `api01`, `web01` e `lb01` antes de seguir.
+
+```bash
+# A, com os dois destinos de app01 liberados
 docker exec -i "travessa-$LAB-cliente-1" curl -fi --cacert /ca.crt \
   --resolve travessa.test:8443:127.0.0.1 https://travessa.test:8443/api/pronta
 ```

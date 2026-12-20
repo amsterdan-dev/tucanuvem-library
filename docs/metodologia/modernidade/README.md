@@ -71,4 +71,4 @@ A leitura inicial usou texto e materiais do aluno. Alguns volumes ensinam a edit
 | [Balcão](eshop-on-web.md) | Do catálogo ao checkout com ASP.NET Core | 06 |
 | [Encontros](mymeetings.md) | MyMeetings — Arquitetura de um monólito modular com DDD | 04 |
 | [Pátio](patio.md) | Minha primeira VPS em produção | 06 |
-| [Travessa](travessa.md) | Infraestrutura distribuída no meu Linux | 06 |
+| [Travessa](travessa.md) | Infraestrutura distribuída no meu Linux | 03, 04, 06 |
