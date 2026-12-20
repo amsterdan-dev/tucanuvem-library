@@ -1,18 +1,18 @@
 # 11. O trabalhador que não voltou
 
-Um funcionário pega o relatório, registra metade do trabalho e desaparece. Trinta e um segundos depois a colega assume o turno. Só então ele volta com o arquivo pronto. Se as duas pessoas puderem dizer que terminaram, qual versão vence?
+Um funcionário pega o relatório, registra metade do trabalho e desaparece. No instante em que o prazo de trinta segundos termina, duas colegas tentam assumir o turno. Só então ele volta com o arquivo pronto. Se as duas pessoas puderem dizer que terminaram, qual versão vence?
 
 ## Tempo para tentar, número para decidir
 
 Uma concessão temporária, ou *lease*, atribui um trabalho por um período e permite que outro participante o recupere depois. O prazo resolve o abandono. Ele sozinho não recolhe uma cópia do pedido que o primeiro trabalhador já carregou para a memória.
 
-Faça um desenho com duas linhas de tempo. A primeira pessoa recebe o número 1. Antes de trinta segundos ninguém pode assumir. Depois, outra pessoa solicita o trabalho e ganha o número 2. O primeiro processo ainda conhece o número 1. Podemos exigir que o número apresentado a cada escrita coincida com o último número concedido pelo banco.
+Faça um desenho com duas linhas de tempo. A primeira pessoa recebe o número 1. Antes de trinta segundos ninguém pode assumir. Ao completar trinta segundos, duas pessoas solicitam o trabalho e só uma ganha o número 2. O primeiro processo ainda conhece o número 1. Podemos exigir que o número apresentado a cada escrita coincida com o último número concedido pelo banco.
 
 | Relógio do ensaio | Tentativa | Resultado correto |
 | --- | --- | --- |
 | 12h00min00s | A assume | Geração 1 |
 | 12h00min29s | B tenta assumir | Sem alteração |
-| 12h00min31s | B assume | Geração 2 |
+| 12h00min30s | Duas conexões disputam a vaga | Uma recebe a geração 2 e a outra não recebe nenhuma |
 | Depois | A tenta concluir | Nenhuma linha alterada |
 | Depois | B conclui | Arquivo publicado |
 
@@ -26,6 +26,11 @@ static partial class Conector
     static async Task<int?> Assumir(int id, DateTime agora)
     {
         await using var db = await Abrir();
+        return await AssumirNaConexao(db, id, agora);
+    }
+
+    static async Task<int?> AssumirNaConexao(NpgsqlConnection db, int id, DateTime agora)
+    {
         const string sql = """
             UPDATE pedidos SET geracao=geracao+1, ate=$2::timestamptz + interval '30 seconds'
             WHERE id=$1 AND progresso < 100 AND (ate IS NULL OR ate <= $2)
@@ -45,12 +50,25 @@ static partial class Conector
         int a = (await Assumir(id, inicio))!.Value;
         if (!await Avancar(id, 50, a) || await Assumir(id, inicio.AddSeconds(29)) != null)
             throw new Exception("exclusão");
-        int b = (await Assumir(id, inicio.AddSeconds(31)))!.Value;
+        await using var esquerda = await Abrir();
+        await using var direita = await Abrir();
+        var limite = inicio.AddSeconds(30);
+        var disputa = await Task.WhenAll(AssumirNaConexao(esquerda, id, limite),
+                                         AssumirNaConexao(direita, id, limite));
+        int b = disputa.Single(valor => valor.HasValue)!.Value;
+        if (b != a + 1) throw new Exception("salto de geração");
         bool atrasado = await Avancar(id, 100, a, erro);
         Console.WriteLine($"antigo={a} novo={b} aceitouAntigo={atrasado}");
         Exigir(!atrasado && await Andamento(id) == 50, "trabalhador vencido");
         if (!await Avancar(id, 100, b) || await Andamento(id) != 100)
             throw new Exception("sucessor");
+
+        int semSucessor = (await Guardar("padaria", "B", 7))!.Value;
+        int unico = (await Assumir(semSucessor, inicio))!.Value;
+        // O mesmo relógio da aula já chegou a 12h00min30s, mas ninguém assumiu B.
+        if (!await Avancar(semSucessor, 100, unico) ||
+            await Assumir(semSucessor, inicio.AddSeconds(31)) != null)
+            throw new Exception("escrita sem sucessor");
     }
 }
 ```
@@ -67,6 +85,12 @@ docker compose run --rm -T dev bash validar 11
 ```
 
 Na falha, `aceitouAntigo=True`. O problema passa despercebido se o teste só conferir o estado final. Os dois programas poderiam deixar cem escrito no banco. Precisamos observar o instante entre as duas tentativas. O progresso deve continuar em cinquenta depois que A tenta escrever. Só depois B pode concluir.
+
+## Por que testar o segundo 30
+
+Uma consulta no segundo 29 e outra no 31 deixariam passar tanto `ate < $2` quanto `ate <= $2`. Qual das duas permite começar exatamente às 12h00min30s? Passe a mesma hora para duas conexões já abertas. O teste exige um único número novo e aceita qualquer uma das vencedoras. A ordem em que o banco agenda os dois comandos pode variar. Os instantes são dados do ensaio, sem esperar trinta segundos na máquina.
+
+Agora separe o pedido de chave B. Mantemos a geração inicial e tentamos escrever depois da disputa do primeiro pedido. A escrita não consulta o relógio. Verifica se ainda tem a geração certa. Ao simular outra tentativa no segundo 31, o banco já encontra o trabalho terminado.
 
 ## O que realmente encerra a autoridade
 

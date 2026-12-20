@@ -39,12 +39,15 @@ declare const process: {argv: string[]}
 async function fechar() {
     const cliente = new DefaultApi(new Configuration({basePath:process.argv[2]}))
     const dados = await cliente.consultarExtrato({id:7}, {signal:AbortSignal.timeout(5000)})
-    if (dados.id !== 7 || dados.valor.moeda !== "BRL" || !/^[0-9]+$/.test(dados.valor.unidadesMenores))
+    if (dados.id !== 7 || dados.valor.moeda !== "BRL" ||
+        typeof dados.valor.unidadesMenores !== "string" || !/^[0-9]+$/.test(dados.valor.unidadesMenores))
         throw new Error("extrato inválido")
     console.log(dados.valor.moeda + " " + BigInt(dados.valor.unidadesMenores))
 }
 fechar().catch(erro => { throw erro })
 ```
+
+Se o servidor enviar `790` em vez de `"790"`, o teste da expressão regular sozinho aprova os dois. O JavaScript converte o número em texto antes de procurar os dígitos. A anotação do TypeScript desaparece ao compilar. Por isso o painel verifica primeiro o tipo que de fato chegou. Com um valor acima do limite seguro, a conversão tardia já pode ter perdido centavos.
 
 ## Teste a interseção e depois a diferença
 

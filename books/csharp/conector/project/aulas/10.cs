@@ -60,21 +60,35 @@ static partial class Conector
         using var r = await http.PostAsJsonAsync("/exportacoes", new Pedido(7));
         var url = r.Headers.Location!;
         int id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        if (r.StatusCode != HttpStatusCode.Accepted || url?.OriginalString != $"/operacoes/{id}")
+            throw new Exception("endereço de acompanhamento");
         foreach (int n in new[] { 0, 50, 100 })
         {
             if (n > 0 && !await Avancar(id, n, 0)) throw new Exception("transição");
             using var leitura = await http.GetAsync(url);
+            if (leitura.StatusCode != HttpStatusCode.OK ||
+                (n < 100 ? leitura.Headers.RetryAfter?.Delta != TimeSpan.FromSeconds(2)
+                         : leitura.Headers.Contains("Retry-After")))
+                throw new Exception("contrato da consulta");
             var estado = await leitura.Content.ReadFromJsonAsync<JsonElement>();
             Console.WriteLine(estado);
             using var arquivo = await http.GetAsync($"/resultados/{id}");
             Console.WriteLine($"estado do arquivo={(int)arquivo.StatusCode}");
-            if (n == 100 ? await arquivo.Content.ReadAsStringAsync() != "1,500\n3,210\n4,80"
+            if (n == 100 ? arquivo.StatusCode != HttpStatusCode.OK ||
+                           arquivo.Content.Headers.ContentType?.MediaType != "text/csv" ||
+                           await arquivo.Content.ReadAsStringAsync() != "1,500\n3,210\n4,80"
                          : arquivo.StatusCode != HttpStatusCode.NotFound) throw new Exception("arquivo");
             Exigir(estado.GetProperty("pronto").GetBoolean() == (n == 100) &&
-                   estado.GetProperty("percentual").GetInt32() == n &&
-                   leitura.Headers.Contains("Retry-After") == (n < 100), "conclusão antecipada");
+                   estado.GetProperty("percentual").GetInt32() == n, "conclusão antecipada");
         }
         if (await Avancar(id, 50, 0) || await Andamento(id, "outra") != null)
             throw new Exception("recuo ou exposição");
+        int alheio = (await Guardar("outra", "manha", 7))!.Value;
+        if (!await Avancar(alheio, 100, 0)) throw new Exception("preparação");
+        foreach (var rota in new[] { "operacoes", "resultados" })
+        {
+            using var alheia = await http.GetAsync($"/{rota}/{alheio}");
+            if (alheia.StatusCode != HttpStatusCode.NotFound) throw new Exception("outra loja");
+        }
     }
 }

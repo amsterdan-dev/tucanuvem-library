@@ -85,6 +85,15 @@ static partial class Conector
         }
         catch (HttpRequestException) when (visitas == 1) {}
         if (await Totais() != (1, 1)) throw new Exception("primeiro efeito");
+        async Task ConferirVinculo()
+        {
+            await using var db = await Abrir();
+            const string sql = "SELECT e.corpo FROM entradas e JOIN alertas a USING(evento) WHERE evento='evento7'";
+            await using var cmd = new NpgsqlCommand(sql, db);
+            if (await cmd.ExecuteScalarAsync() is not byte[] gravado || !gravado.SequenceEqual(aviso))
+                throw new Exception("alerta sem o evento original");
+        }
+        await ConferirVinculo();
         await Task.Delay(100);
         using var segunda = await http.SendAsync(Tentar(aviso));
         using var trocada = await http.SendAsync(Tentar("{}"u8.ToArray()));
@@ -93,6 +102,7 @@ static partial class Conector
         if ((int)segunda.StatusCode != 204 || (int)trocada.StatusCode != 409 || visitas != 2)
             throw new Exception("confirmação");
         Exigir(totais == (1, 1), "aviso aplicado duas vezes");
+        await ConferirVinculo();
     }
 
     public static Task Aula13(bool erro, string[] args) => Reentregar(erro);
@@ -102,6 +112,8 @@ static partial class Conector
 `ON CONFLICT DO NOTHING` deixa a restrição decidir quem chegou primeiro. Uma inserção devolve um registro afetado. Uma repetição não insere nada. No segundo caso, compare o conteúdo recebido com o que foi armazenado. Uma mensagem com identificador repetido e outro conteúdo não deve receber a confirmação de um efeito que nunca executamos.
 
 Pense nas duas falhas possíveis se separarmos a confirmação. Com a entrada confirmada primeiro, uma parada pode deixar o evento registrado e o painel vazio para sempre. Com o alerta primeiro, uma parada antes de registrar a entrada permite mostrar o mesmo aviso duas vezes. A transação conserva os dois efeitos locais ou nenhum deles.
+
+Uma entrada e um alerta também podem pertencer a eventos diferentes. Antes da repetição e depois dela, una as tabelas pela identidade do evento e compare os bytes recebidos com o aviso original. Se quiser testar essa conferência, grave temporariamente `"evento8"` no alerta. A contagem continua em um de cada e o vínculo falha. Desfaça a troca antes de prosseguir.
 
 ## Confirme o que a conexão não conseguiu dizer
 

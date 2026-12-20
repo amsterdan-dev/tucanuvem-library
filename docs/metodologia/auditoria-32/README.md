@@ -29,8 +29,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](escala.md) · [c40b936](https://github.com/caranguejo-mg/margem-library/actions/runs/50577373014) · [Ler](https://tucanuvem.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) |
 | 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](virada.md) · [0cfd7cc](https://github.com/caranguejo-mg/margem-library/actions/runs/50578167883) · [Ler](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario) |
 | 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](cofre.md) · [4ff19c7](https://github.com/caranguejo-mg/margem-library/actions/runs/50578728489) · [Ler](https://tucanuvem.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario) |
-| 18 | [Esteira](../../../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](esteira.md) |
-| 19 | [Conector](../../../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 18 | [Esteira](../../../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](esteira.md) · [0092545](https://github.com/caranguejo-mg/margem-library/actions/runs/50579392084) · [Ler](https://tucanuvem.vercel.app/livros/programacao-assincrona-concorrencia-e-internals-do-net-1-edicao-2026-12-19/pt-br/sumario) |
+| 19 | [Conector](../../../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](conector.md) |
 | 20 | [Condomínio](../../../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 21 | [Viagem](../../../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 22 | [Central](../../../books/csharp/central/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

@@ -70,6 +70,15 @@ static partial class Conector
         }
         catch (HttpRequestException) when (visitas == 1) {}
         if (await Totais() != (1, 1)) throw new Exception("primeiro efeito");
+        async Task ConferirVinculo()
+        {
+            await using var db = await Abrir();
+            const string sql = "SELECT e.corpo FROM entradas e JOIN alertas a USING(evento) WHERE evento='evento7'";
+            await using var cmd = new NpgsqlCommand(sql, db);
+            if (await cmd.ExecuteScalarAsync() is not byte[] gravado || !gravado.SequenceEqual(aviso))
+                throw new Exception("alerta sem o evento original");
+        }
+        await ConferirVinculo();
         await Task.Delay(100);
         using var segunda = await http.SendAsync(Tentar(aviso));
         using var trocada = await http.SendAsync(Tentar("{}"u8.ToArray()));
@@ -78,6 +87,7 @@ static partial class Conector
         if ((int)segunda.StatusCode != 204 || (int)trocada.StatusCode != 409 || visitas != 2)
             throw new Exception("confirmação");
         Exigir(totais == (1, 1), "aviso aplicado duas vezes");
+        await ConferirVinculo();
     }
 
     public static Task Aula13(bool erro, string[] args) => Reentregar(erro);

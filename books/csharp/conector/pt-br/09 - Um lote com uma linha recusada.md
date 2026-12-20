@@ -57,15 +57,32 @@ static partial class Conector
         async Task<Destino[]> Enviar()
         {
             using var r = await http.PostAsJsonAsync("/lotes", lote);
-            r.EnsureSuccessStatusCode();
+            if (r.StatusCode != HttpStatusCode.OK) throw new Exception("envelope");
             return (await r.Content.ReadFromJsonAsync<Destino[]>())!;
         }
         var recibos = await Enviar();
         Console.WriteLine(string.Join(" ", recibos.Select(r => $"{r.Posicao}={r.Status}")));
         Exigir(recibos.Select(r => r.Status).SequenceEqual([202, 422, 409, 202]) &&
                recibos.Select(r => r.Posicao).SequenceEqual([0, 1, 2, 3]), "recusa escondida");
+        if (recibos[0].Operacao is not int primeira || recibos[3].Operacao is not int ultima ||
+            primeira == ultima || recibos[1].Operacao != null || recibos[2].Operacao != null)
+            throw new Exception("identidade da operação");
+        async Task ConferirBanco()
+        {
+            await using var db = await Abrir();
+            await using var cmd = new NpgsqlCommand(
+                "SELECT id, parceiro, chave, caixa FROM pedidos ORDER BY chave", db);
+            await using var leitor = await cmd.ExecuteReaderAsync();
+            foreach (var (id, chave, caixa) in new[] { (primeira, "A", 7), (ultima, "C", 9) })
+                if (!await leitor.ReadAsync() || leitor.GetInt32(0) != id ||
+                    leitor.GetString(1) != "padaria" || leitor.GetString(2) != chave ||
+                    leitor.GetInt32(3) != caixa) throw new Exception("pedido trocado");
+            if (await leitor.ReadAsync()) throw new Exception("pedido extra");
+        }
+        await ConferirBanco();
         var repetidos = await Enviar();
         if (!recibos.SequenceEqual(repetidos)) throw new Exception("efeito repetido");
+        await ConferirBanco();
     }
 }
 ```
@@ -82,6 +99,8 @@ docker compose run --rm -T dev bash validar 09
 ```
 
 O defeito produz `0=202 2=409 3=202`. O resultado pode parecer útil. Ele até identifica o conflito na posição 2. Falta dizer à loja que o caixa da posição 1 é inválido. Se o cliente associar pela ordem do vetor em vez do campo de posição, atribuirá as decisões seguintes aos pedidos errados.
+
+Cubra com a mão todos os identificadores das operações. Dois papéis sem esses números ainda pareceriam iguais. Como a padaria acompanharia os pedidos? Para A e C, exigimos dois números distintos e procuramos os dois registros no banco antes de repetir a chamada. As recusas precisam vir sem número. Na segunda consulta ao banco, até uma terceira linha com o mesmo caixa denunciaria trabalho novo.
 
 A segunda chamada usa as mesmas chaves e confronta os objetos completos, inclusive os identificadores. Os registros em C# oferecem igualdade por valor para esses campos. Guardamos o resultado do segundo `await` em uma variável antes da comparação. Isso também evita manter uma janela temporária sobre o primeiro vetor atravessando a espera.
 

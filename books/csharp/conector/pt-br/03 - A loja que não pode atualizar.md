@@ -120,9 +120,11 @@ docker compose run --rm -T dev bash validar 03
 
 O cliente gerado acusou falta da propriedade obrigatória `totalCentavos`. Ele nem chegou a calcular um total. Um cliente mais tolerante poderia preencher o campo com zero. A forma de quebrar depende tanto do documento quanto da biblioteca que o interpreta.
 
-**Oficina.** Acrescente à resposta original um campo opcional chamado `loja`, mantendo os anteriores. Refaça o ensaio sem reconstruir o binário. Depois simule um leitor que recusa campos desconhecidos. É seguro declarar toda adição compatível?
+**Oficina.** Volte à última resposta de `VersaoUm` em `aulas/02.cs`. Acrescente `loja = "Centro"` ao objeto que já tem `id` e `totalCentavos`. Preserve o contrato e o binário Go. Antes de rodar `./m aula 02` e `./m aula 03`, preveja se os dois leitores ainda conseguem informar o mesmo valor.
 
-**Comentário.** Observe os leitores que você sustenta e as regras de extensibilidade que foram combinadas. Um cliente permissivo pode continuar funcionando e outro recusar. Mesmo que ambos aceitem, ainda há uma mudança que o nome e o tipo de um campo não detectam.
+**Comentário.** A prova de C# da aula 2 procura `totalCentavos` no documento e ainda encontra 790. Já o caixa desta imagem recusou a resposta com `json: unknown field "loja"`. Quem encerra o processo com `panic` é o nosso programa Go ao receber o erro do cliente gerado. Um segundo leitor já estava na sua bancada.
+
+Restaure a resposta original e rode as duas aulas de novo. Antes de classificar uma adição como compatível, examine os contratos e os leitores que ainda estão em uso. Mesmo quando ambos aceitam o JSON, o significado de um valor pode mudar. É a próxima prova.
 
 ---
 
