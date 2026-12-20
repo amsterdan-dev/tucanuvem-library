@@ -42,3 +42,9 @@ Você vai operar a **Frota**, uma pequena API escrita em ASP.NET Core. Vamos tro
 12. [Uma réplica desaparece durante a viagem](12%20-%20Uma%20r%C3%A9plica%20desaparece%20durante%20a%20viagem.md)
 13. [A versão que não consegue entrar](13%20-%20A%20vers%C3%A3o%20que%20n%C3%A3o%20consegue%20entrar.md)
 14. [Reverter sob tráfego](14%20-%20Reverter%20sob%20tr%C3%A1fego.md)
+
+## Montagem sem o pacote
+
+Monte a estação sem o pacote. A tabela localiza os manifestos nas próprias aulas. A primeira conferência é estática e dispensa privilégios.
+
+- [A · Antes de ligar a placa](Montagem%20A%20-%20Antes%20de%20ligar%20a%20placa.md)

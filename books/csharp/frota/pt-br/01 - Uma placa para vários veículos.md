@@ -10,6 +10,8 @@ Use uma máquina descartável com Docker para contêineres Linux, Compose v2, Ba
 
 **Leia antes de subir.** O projeto executa uma distribuição de Kubernetes chamada [K3s](https://docs.k3s.io/advanced) dentro de um contêiner em [modo privilegiado](https://docs.docker.com/reference/cli/docker/container/run/). Essa permissão amplia o acesso do nó ao kernel e aos dispositivos do computador. Use um ambiente exclusivo que possa descartar. Não use um computador compartilhado, servidor de produção ou máquina com informações sensíveis. Pare aqui se o seu ambiente não permite esse privilégio. Não desative proteções para contornar a restrição.
 
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Antes%20de%20ligar%20a%20placa.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
+
 Guarde o [pacote do Frota](arquivos/frota.tar.gz) em uma pasta vazia. Confira o contexto do Docker antes de usar a sua máquina de estudo local.
 
 ```bash
@@ -19,12 +21,17 @@ docker compose version
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/estudo" -w /estudo mcr.microsoft.com/dotnet/sdk:10.0.405 \
   tar xzf frota.tar.gz
+```
+
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+
+```bash
 export COMPOSE_PROJECT_NAME=frota_estudo
 ```
 
-A imagem é obtida antes da extração. Somente a pasta de trabalho fica montada nesse contêiner de extração. O processo recebe seus identificadores de usuário e grupo para que você possa editar os arquivos. Em outro diretório faça uma segunda extração para consulta. Repita o `export` no início de cada terminal. Escolha um nome exclusivo se mantiver dois laboratórios.
+A imagem é obtida antes da extração. Somente a pasta de trabalho fica montada nesse contêiner de extração. O processo recebe seus identificadores de usuário e grupo para que você possa editar os arquivos. Se baixou o pacote, faça uma segunda extração em outra pasta para consulta. Repita o `export` no início de cada terminal. Escolha um nome exclusivo se mantiver dois laboratórios.
 
-Começamos com uma bancada já montada. Preserve os arquivos extraídos. Mesmo antes de estudar `compose.yaml` na segunda aula, precisamos dele para o primeiro ensaio. O executor `ensaio` e os manifestos em `k8s` também vêm prontos. A cada aula, refaça o arquivo indicado dentro dessa estrutura. A aula 6 abre as funções de verificação que já usamos e a aula 7 explica a origem do valor `Praia`.
+Preserve uma cópia dos arquivos que você montou ou extraiu. Mesmo antes de estudar `compose.yaml` na segunda aula, precisamos dele para o primeiro ensaio. O executor `ensaio` e os manifestos em `k8s` também vêm prontos. A cada aula, refaça o arquivo indicado dentro dessa estrutura. A aula 6 abre as funções de verificação que já usamos e a aula 7 explica a origem do valor `Praia`.
 
 ## Defina o que a placa conta
 
