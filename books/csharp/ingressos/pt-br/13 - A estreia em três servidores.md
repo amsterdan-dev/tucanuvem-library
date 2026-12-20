@@ -6,6 +6,14 @@ Você está ao lado de Lia quando o segundo guichê abre. Há duas APIs com mem�
 
 Um cliente novo enviou lugar e operação, mas esqueceu `esperada`. Um inteiro assume zero por padrão. Para uma sessão vazia, o pedido incompleto poderia funcionar como uma decisão consciente de aceitar a versão inicial. Aplique ao contrato HTTP a mesma opção de [desserialização](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties) usada no leitor de eventos.
 
+### Uma operação, duas cadeiras no mesmo campo
+
+E se o guichê mandar `"lugar":2,"lugar":3` na mesma compra? Ambas as cadeiras estão disponíveis. Uma regra que só exige a presença do campo pode deixar o último valor lido substituir o primeiro. A versão e o identificador da operação podem até bater com o recibo. Ainda assim, como você explicaria à cliente por que a cadeira 2 ficou livre?
+
+No .NET 10, [`AllowDuplicateProperties`](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) aceita duplicatas por padrão. Vamos recusar esse pedido na leitura HTTP. A configuração abaixo vale para os corpos JSON consumidos por estas Minimal APIs. A decisão precisa vir cedo. Ao receber um `Pedido`, a bilheteria já tem um único inteiro. E mesmo que alguém enviasse o documento original direto ao PostgreSQL, [`jsonb` preservaria só o último valor da chave](https://www.postgresql.org/docs/18/datatype-json.html). Neste projeto, o banco recebe o fato produzido pela bilheteria.
+
+O teste vai construir a primeira mensagem como texto. Serializar um `Pedido` correto desde o início perderia o defeito que queremos observar. Depois do 400, onde procurar uma venda indevida? A projeção ainda pode mostrar quatro cadeiras livres mesmo depois de uma venda. Consulte os eventos, corrija o corpo e tente a mesma operação na mesma sessão.
+
 **Em `src/Api/Program.cs`, substitua**
 
 ```csharp
@@ -18,7 +26,11 @@ builder.Services.AddSingleton<Banco>();
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.RespectRequiredConstructorParameters = true);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.RespectRequiredConstructorParameters = true;
+    o.SerializerOptions.AllowDuplicateProperties = false;
+});
 builder.Services.AddSingleton(_ => Banco.Abrir(builder.Configuration["Dados"] ?? "ingressos"));
 builder.Services.AddSingleton<Banco>();
 ```
@@ -32,6 +44,30 @@ using Xunit;
 
 public class ContratoTests
 {
+    [Fact]
+    public async Task LugarDuplicadoNaoReserva()
+    {
+        await using var app = new Ensaio();
+        using var http = app.CreateClient();
+        await using var fonte = Banco.Abrir("provas");
+        var banco = new Banco(fonte);
+        var ct = TestContext.Current.CancellationToken;
+        var sessao = Guid.NewGuid();
+        var op = Guid.NewGuid();
+        var rota = $"/sessoes/{sessao}/comandos";
+        var json = $$"""{"operacao":"{{op}}","esperada":0,"lugar":2,"lugar":3}""";
+        using var corpo = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        using var duvida = await http.PostAsync(rota, corpo, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, duvida.StatusCode);
+        Assert.Empty(await banco.Listar(sessao, ct));
+
+        var pedido = new Pedido(op, 2, 0);
+        using var certo = await http.PostAsJsonAsync(rota, pedido, ct);
+        Assert.Equal(HttpStatusCode.OK, certo.StatusCode);
+        Assert.Equal(new Recibo(op, 1), await certo.Content.ReadFromJsonAsync<Recibo>(ct));
+        Assert.Equal(new Fato(1, op, 2, null), Assert.Single(await banco.Listar(sessao, ct)));
+    }
+
     [Theory]
     [InlineData("""{"operacao":"625c3f6c-0a34-42d2-b568-96f8adb35e22","lugar":3}""")]
     [InlineData("""{"lugar":3,"esperada":0}""")]
@@ -52,10 +88,12 @@ public class ContratoTests
 # Máquina
 ./m build -warnaserror
 ./m only ContratoTests
-./m test --no-build --minimum-expected-tests 49
+./m test --no-build --minimum-expected-tests 50
 ```
 
-Os três campos obrigatórios precisam aparecer. `Cancelar` tem valor padrão e continua opcional. Desative temporariamente a opção em `Program.cs`. A omissão da versão em `CamposObrigatorios` revela o problema. Restaure, compile e confirme as 49 aprovações.
+Os três campos obrigatórios precisam aparecer. `Cancelar` tem valor padrão e continua opcional. Desative temporariamente `RespectRequiredConstructorParameters` em `Program.cs` e repita `./m only ContratoTests`. A omissão da versão em `CamposObrigatorios` revela o problema. Restaure a opção.
+
+Agora troque apenas `AllowDuplicateProperties` para `true` e repita o filtro. `LugarDuplicadoNaoReserva` deve receber 200 onde esperava 400. Volte para `false`, compile e confirme as 50 aprovações. Com a proteção restaurada, o histórico permanece vazio até a correção e só então contém o fato da cadeira 2 na versão 1. A regra trata a ambiguidade dentro do documento. Dois documentos válidos com a mesma operação e escolhas diferentes continuam dependendo da comparação com o fato anterior.
 
 ## O processo que atende de verdade
 

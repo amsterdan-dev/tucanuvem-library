@@ -1,5 +1,9 @@
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.RespectRequiredConstructorParameters = true);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.RespectRequiredConstructorParameters = true;
+    o.SerializerOptions.AllowDuplicateProperties = false;
+});
 builder.Services.AddSingleton(_ => Banco.Abrir(builder.Configuration["Dados"] ?? "ingressos"));
 builder.Services.AddSingleton<Banco>();
 builder.Services.AddSingleton<Bilheteria>();

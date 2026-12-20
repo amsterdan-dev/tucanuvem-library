@@ -14,11 +14,11 @@ export COMPOSE_PROJECT_NAME=ingressos-estudo INGRESSOS_PORT=5600
 ./m dotnet --version
 ./m dotnet restore Ingressos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 49
+./m test --no-build --minimum-expected-tests 50
 ./m watch
 ```
 
-Espere o SDK 10.0.405, 49 casos e o anúncio da porta de escuta. O serviço `dev` monta `src` e `tests` para edição e os dois arquivos da raiz usados pelo SDK para leitura. O `.env` permanece fora de `/work`. `perfil` guarda os pacotes e `dados` guarda o cluster PostgreSQL com os bancos `ingressos` e `provas`. A API usa `caixa`. Os testes usam o segundo banco e identificadores novos. Os testes que fabricam lacunas não devem rodar com dados reais. A validação editorial mais abaixo ainda separa o cluster, as chaves, os volumes e a rede da bancada de estudo.
+Espere o SDK 10.0.405, 50 casos e o anúncio da porta de escuta. O serviço `dev` monta `src` e `tests` para edição e os dois arquivos da raiz usados pelo SDK para leitura. O `.env` permanece fora de `/work`. `perfil` guarda os pacotes e `dados` guarda o cluster PostgreSQL com os bancos `ingressos` e `provas`. A API usa `caixa`. Os testes usam o segundo banco e identificadores novos. Os testes que fabricam lacunas não devem rodar com dados reais. A validação editorial mais abaixo ainda separa o cluster, as chaves, os volumes e a rede da bancada de estudo.
 
 ```bash
 # Máquina B
@@ -98,7 +98,7 @@ Use `./m only Classe` na etapa indicada, com o nome que antecede o ponto. Cada d
 | 10 | 38 | A versão mínima inclui a igualdade. | `ReciboTests.Aguarda` | Exigir versão superior |
 | 11 | 42 | O pico de ocupação sobrevive aos cancelamentos. | `TempoTests.MesmoMapaOutraSessaoDeVendas` | Guardar só o saldo final |
 | 12 | 46 | Uma recuperação inválida reverte a linha inicial. | `ReparoTests.DesfazPrimeiraLinha` | Pular a verificação de identidade |
-| 13 | 49 | Zero precisa ser informado mesmo para uma sessão nova. | `ContratoTests.CamposObrigatorios` | Aceitar a omissão da versão esperada |
+| 13 | 50 | Zero precisa ser informado mesmo para uma sessão nova. | `ContratoTests.CamposObrigatorios` | Aceitar a omissão da versão esperada |
 
 ## Conferência editorial completa
 
@@ -143,3 +143,7 @@ Procure as mensagens “200 + 409, recibo repetido, cancelamento e nova reserva�
 ## A cadeira depois da revenda
 
 Na [decisão do capítulo 7](diagramas/segunda-via.mmd), confira o alvo do cancelamento. O validador também o ignora em uma cópia e exige falha no caso da revenda. No capítulo 10 o cliente pede uma segunda via, troca a cadeira indevidamente e consulta o mapa antes e depois da atualização.
+
+## Revisão de 20/12/2026
+
+Aula 13. `LugarDuplicadoNaoReserva` distingue um corpo com duas escolhas do reenvio corrigido e inspeciona os eventos. A contraprova ativa [`AllowDuplicateProperties` do .NET 10](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). A regra da API não inspeciona gravações externas em [`jsonb` do PostgreSQL 18](https://www.postgresql.org/docs/18/datatype-json.html).

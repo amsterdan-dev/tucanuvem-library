@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 7 12 18 22 26 30 32 35 38 42 46 49)
+counts=(0 4 7 12 18 22 26 30 32 35 38 42 46 50)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -85,6 +85,10 @@ for key in {01..13}; do
             sed -i 's/if (refazer) Escrita.Repor(fila);/if (refazer) { }/' src/Api/Projetor.cs
             negative ReparoTests.DesfazPrimeiraLinha 'Assert.Throws() Failure' ;;
         13)
+            cp src/Api/Program.cs "$work/api.cs"
+            sed -i 's/AllowDuplicateProperties = false/AllowDuplicateProperties = true/' src/Api/Program.cs
+            negative ContratoTests.LugarDuplicadoNaoReserva 'Expected: BadRequest'
+            cp "$work/api.cs" src/Api/Program.cs
             sed -i 's/RespectRequiredConstructorParameters = true/RespectRequiredConstructorParameters = false/' src/Api/Program.cs
             negative ContratoTests.CamposObrigatorios 'Expected: BadRequest' ;;
     esac
