@@ -26,7 +26,7 @@ O último comando injeta a falha, solicita a sonda e registra um vaso no outro s
 bash laboratorio/navegador falha
 ```
 
-No modo `falha` o navegador espera erro em Tarefas e usa o formulário do Catálogo. Em nossa execução, a primeira página devolveu 500 e a criação de “Caneca âmbar” passou no outro site. Registre primeiro o que o usuário percebe. Depois meça em qual salto a lista falhou.
+No modo `falha` o navegador espera erro em Tarefas e usa o formulário do Catálogo. Em nossa execução, a primeira página devolveu 500 e o outro site aceitou uma criação com o prefixo “Caneca âmbar”. Cada execução acrescenta um identificador novo e procura uma ocorrência na página e na leitura da API. Registre primeiro o que o usuário percebe. Depois meça em qual salto a lista falhou.
 
 ```bash
 # A
@@ -68,7 +68,7 @@ date -u
 bash laboratorio/navegador
 ```
 
-`./m lab recuperar` recria só a API de Tarefas na porta contratada. Compare o identificador da API vizinha com o inicial e procure “Vaso durante a falha”. Verifique a criação em ambas e o anexo da jarra. Um 200 com HTML de erro ou dados de outro aplicativo reprovaria a recuperação. Registre o intervalo entre o primeiro sintoma confirmado e a volta verificada. Se o seu navegador retomou antes da última verificação, registre os dois momentos.
+`./m lab recuperar` recria só a API de Tarefas na porta contratada. Compare o identificador da API vizinha com o inicial e procure o par de número e nome `Vaso-…` que a sonda registrou durante a falha. Ela exige 201 e relê o par enquanto Tarefas ainda responde 502. Depois do reparo lê o mesmo par de novo. Encontrar o vaso de um plantão anterior não serve como prova. O roteiro abre um comprovante vazio antes da injeção e só grava o par depois da leitura. Se o comprovante faltar, a API volta primeiro e a conferência termina com erro. Registre a lacuna antes de repetir o ensaio. Verifique a criação em ambas e o anexo da jarra. Um 200 com HTML de erro ou dados de outro aplicativo reprovaria a recuperação. Registre o intervalo entre o primeiro sintoma confirmado e a volta verificada. Se o seu navegador retomou antes da última verificação, registre os dois momentos.
 
 ### Relato curto do ensaio editorial
 
@@ -103,6 +103,8 @@ destino=$(mktemp -d /var/tmp/retorno.XXXXXXXX)
 restic restore "$PONTO" --target "$destino"
 find "$destino" -type f -name SHA256SUMS
 ```
+
+O roteiro atualizado confere as marcas dos dois estados e dos dois bancos. Se o ponto foi criado com a versão antiga, as marcas cobrem apenas os bancos. Antes de prosseguir, confira cada revisão e o campo `APP` de ambos os estados com o inventário externo da entrega.
 
 O diretório que contém `SHA256SUMS` é a origem para o próximo bloco. Examine nomes, integridade e correspondência com o inventário. Os arquivos `tarefas.env` e `catalogo.env` foram copiados para a raiz da cópia. Eles voltam para `.estado`. Separe a configuração de teste da de produção **antes** de iniciar a entrada.
 

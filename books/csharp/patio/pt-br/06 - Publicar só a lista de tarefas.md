@@ -85,6 +85,10 @@ test "$antes" = "$(docker inspect -f '{{.Id}}' patio-estudo-catalogo)"
 
 Em `caderno/m` acrescente `app) exec bash scripts/app "$@" ;;`. Atualize a ajuda com `app tarefas|catalogo` e `lab publicar v1|v2`. O comando longo de publicação do servidor é o `docker compose --env-file ...` que praticamos acima. As duas identidades de projeto fazem parte da proteção contra erros.
 
+Observe a mensagem `Web v1 · API v2` e, depois da volta, `Web v1 · API v1`. A sonda lê tanto a revisão de Tarefas pela entrada quanto o rodapé entregue pela web. Se o script repetir v1 nas duas etapas, a consulta a `origem` pode passar porque a coluna já existe. Para provar a troca, precisamos identificar o programa em execução.
+
+Se o processo saiu, por que esperar antes de recriá-lo? A remoção automática do contêiner pode terminar depois da parada. `parar` consulta o nome exato por até dois minutos. Se o nome continuar ocupado, interrompa e confira `docker ps -a` antes de repetir. Esse prazo limita a espera da bancada, sem definir uma meta para clientes reais.
+
 O laboratório migra só Tarefas e troca apenas aquela API. `origem` permanece acessível após o recuo. Voltar a imagem só troca o programa. Se ele tivesse removido uma coluna e perdido dados, precisaríamos de outra estratégia, possivelmente restaurar numa base paralela e reconciliar as escritas posteriores. Compose pode parar a instância antiga antes de a nova responder. Registre a interrupção e mantenha uma janela. O catálogo preservou a identidade do processo neste ensaio, mas os dois ainda disputam CPU e disco.
 
 ## Automatize o procedimento que você já consegue explicar
@@ -158,6 +162,8 @@ No ambiente do GitHub cadastre a chave privada de entrega em `CHAVE_DEPLOY` e as
 ### Quando a entrega falha
 
 Dispare manualmente o workflow para `tarefas`. `concurrency` agrupa por aplicação e evita cancelar uma execução em progresso. Uma pendente pode ser substituída. No servidor `flock -n` impede duas trocas simultâneas da mesma aplicação. O script baixa as imagens, aplica a migração compatível, guarda `.anterior` e troca o arquivo de estado. Se o teste falhar, tenta reinstalar e conferir a revisão anterior e sinaliza erro mesmo quando o recuo funciona. Uma desconexão abrupta exige conferir o estado real.
+
+Imagine iniciar a volta enquanto outra entrega troca o arquivo anterior. Se lermos o código da revisão antes da troca e os endereços das imagens depois dela, montamos uma versão que nunca foi publicada. Agora `scripts/voltar` repassa só o nome ao comando local `patio-entregar --voltar`. Ele adquire a trava do site antes de abrir o arquivo e mantém a posse até a verificação. Se o recurso estiver ocupado, o código 3 pede que você confira a entrega em curso antes de escolher de novo. O acesso remoto continua restrito à entrada sem argumentos. Reinstale o comando após uma atualização do roteiro.
 
 Em R, `bash scripts/voltar tarefas` repete o processo com a revisão anterior **quando os dois endereços anteriores têm digest e o SHA é um commit**. Se a anterior ainda for a v1 manual, suspenda entregas concorrentes, confirme que as imagens continuam locais e copie `cp .estado/tarefas.anterior .estado/tarefas.env`. Rode `./m app tarefas up -d --wait` e `bash scripts/conferir tarefas v1`. Preserve a revisão defeituosa para diagnóstico. Repita a folha de verificação do guia em ambos os sites.
 

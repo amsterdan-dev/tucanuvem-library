@@ -10,14 +10,23 @@ exec 7>.estado/tarefas.lock
 exec 8>.estado/catalogo.lock
 flock -w 60 7
 flock -w 60 8
+for app in tarefas catalogo; do
+  estado=".estado/$app.env"
+  [[ -s $estado && ! -L $estado ]] || exit 2
+  [[ $(sed -n 's/^APP=//p' "$estado") == "$app" ]] || exit 2
+  for campo in APP API WEB SHA PROXY; do
+    [[ $(grep -c "^$campo=" "$estado") == 1 ]] && grep -q "^$campo=[^[:space:]]" "$estado" || exit 2
+  done
+  bash scripts/app "$app" config --quiet
+done
 d=$(mktemp -d /var/backups/patio.XXXXXXXX)
 trap 'rm -rf -- "$d"' EXIT
 for app in tarefas catalogo; do
   docker compose exec -T db pg_dump -U postgres -Fc -x "$app" > "$d/$app.dump"
   docker compose exec -T db pg_restore --list < "$d/$app.dump" > /dev/null
 done
-cp -a .env .segredos .estado/*.env infra compose.yaml apps db scripts "$d/"
-(cd "$d"; sha256sum *.dump > SHA256SUMS
+cp -a .env .segredos .estado/tarefas.env .estado/catalogo.env infra compose.yaml apps db scripts "$d/"
+(cd "$d"; sha256sum tarefas.dump catalogo.dump tarefas.env catalogo.env > SHA256SUMS
  restic backup --host patio --tag patio .)
 restic check
 restic forget --host patio --tag patio --group-by host,tags --keep-daily 7 --keep-weekly 4 --keep-monthly 6

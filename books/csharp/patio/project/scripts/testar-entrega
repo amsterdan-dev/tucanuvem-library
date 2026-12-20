@@ -57,7 +57,40 @@ echo 'OK, retorno por digest e estado do vizinho'
 (
   flock -n 8
   if enviar tarefas f;then exit 1;else test "$?" = 3;fi
+  mv .estado/tarefas.anterior .estado/oculta
+  if bash scripts/voltar tarefas;then exit 1;else test "$?" = 3;fi
+  mv .estado/oculta .estado/tarefas.anterior
 ) 8>.estado/tarefas.lock
 conferir b
-echo 'OK, recusa de entrega concorrente'
+echo 'OK, trava antes da leitura da revisão anterior'
+cp -r /exemplos/{compose.yaml,apps,infra} .
+mkdir -p /var/backups .segredos
+export RESTIC_REPOSITORY=sftp:local:/exemplo RESTIC_PASSWORD_FILE=/tmp/nao-usada
+cat >/tmp/simulados/restic <<'SIM'
+#!/usr/bin/env bash
+set -eu
+echo "$1" >>/tmp/restic
+if [[ $1 == backup ]]; then
+  test -s tarefas.env && test -s catalogo.env && test ! -e sobra.env
+  sha256sum -c SHA256SUMS
+fi
+SIM
+chmod +x /tmp/simulados/restic
+echo antes >.estado/ultima-copia
+recusar(){
+  if bash scripts/copia; then exit 1; else test "$?" = 2; fi
+  test ! -e /tmp/restic
+  test "$(cat .estado/ultima-copia)" = antes
+}
+recusar
+: >.estado/catalogo.env
+recusar
+cp .estado/tarefas.env .estado/catalogo.env
+recusar
+sed 's/^APP=tarefas/APP=catalogo/;s/\.10\.2$/.20.2/' .estado/tarefas.env >.estado/catalogo.env
+touch .estado/sobra.env
+bash scripts/copia
+test "$(paste -sd, /tmp/restic)" = backup,check,forget
+test "$(cat .estado/ultima-copia)" != antes
+echo 'OK, destino ausente, vazio e trocado recusados antes da retenção'
 TEST

@@ -11,7 +11,7 @@ web=${WEB_LAB:-$nome-web:v1}
 sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
 pg=postgres:18.7-alpine
 rede() { docker run --rm --network "container:$nome-db" "$@"; }
-sondar() { rede -v "$l:/lab:ro" -v "$PWD/laboratorio:/prova:ro" "$sdk" bash /prova/testar.sh "$1"; }
+sondar() { rede -v "$l:/lab:ro" -v "$PWD/laboratorio:/prova:ro" "$sdk" bash /prova/testar.sh "$@"; }
 banco() { docker exec -i "$nome-db" psql -X -v ON_ERROR_STOP=1 -U postgres "$@"; }
 sql() {
   banco -d "$1" -v dono="dono_$1" -v usuario="app_$1" < "db/$2.sql"
@@ -30,10 +30,14 @@ parar() {
     test "$(docker inspect -f '{{index .Config.Labels "margem.patio"}}' "$1")" = "$lab"
     docker stop "$1"
   fi
-  for _ in {1..50}; do
-    if ! docker container inspect "$1" >/dev/null 2>&1; then return 0;fi
-    sleep 0.2
+  # O processo já saiu. O Docker ainda pode estar removendo o contêiner de --rm.
+  local limite=$((SECONDS + 120)) lista
+  while (( SECONDS < limite )); do
+    lista=$(docker ps -aq --filter "name=^/$1$") || return 1
+    if [[ -z $lista ]]; then return 0;fi
+    sleep 1
   done
+  echo "O Docker ainda não liberou o nome $1. Confira a bancada antes de repetir." >&2
   return 1
 }
 subir_api() {
@@ -102,15 +106,26 @@ case "${1:-}" in
     parar "$nome-tarefas"
     subir_api tarefas 8081 "$nome-api:$2"
     test "$antes" = "$(docker inspect -f '{{.Id}}' "$nome-catalogo")"
-    sondar verificar ;;
+    sondar verificar
+    sondar revisao "$2" ;;
   quebrar)
+    : > "$l/avaria"
     parar "$nome-tarefas"
     subir_api tarefas 8099 "$api"
-    sondar avaria ;;
+    comprovante=$(sondar avaria)
+    printf '%s\n' "$comprovante" > "$l/avaria"
+    echo "A 502, B leu e gravou $comprovante" ;;
   recuperar)
     parar "$nome-tarefas"
     subir_api tarefas 8081 "$api"
-    sondar verificar ;;
+    sondar verificar
+    if [[ -s $l/avaria ]]; then
+      read -r id marca < "$l/avaria"
+      sondar conferir-avaria "$id" "$marca"
+    else
+      echo 'Tarefas voltou, mas falta o comprovante da escrita durante a pane.' >&2
+      exit 1
+    fi ;;
   medir)
     sondar amostra
     mapfile -t ids < <(docker ps -q --filter "label=margem.patio=$lab")

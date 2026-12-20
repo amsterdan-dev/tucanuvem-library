@@ -56,7 +56,7 @@ docker exec -i patio-estudo-db psql -X -v ON_ERROR_STOP=1 -U postgres -d tarefas
 bash laboratorio/bloqueio
 ```
 
-Leia o script antes de rodar. Somente na bancada ele abre uma transação que adquire `ACCESS EXCLUSIVE` sobre `patio.itens`, espera 14 segundos e executa `ROLLBACK`. Em paralelo solicita prontidão e lista `pg_blocking_pids`. Na revisão observamos uma espera `Lock`, um PID bloqueador, 503 durante a espera e 200 depois. Os números dos processos mudam. `./m bloqueio` repete a experiência.
+Leia o script antes de rodar. Somente na bancada ele abre uma transação que adquire `ACCESS EXCLUSIVE` sobre `patio.itens`, espera 14 segundos e executa `ROLLBACK`. Em paralelo solicita prontidão. Um segundo depois, o contêiner do cliente talvez ainda esteja iniciando. Uma consulta única poderia trazer uma lista vazia mesmo com o 503 logo em seguida. Por isso o fiscal repete a leitura por até cem tentativas dentro do contêiner do banco. Ele exige uma sessão de Tarefas em espera e confirma por `pg_blocking_pids` e `pg_locks` que o responsável tem a trava exclusiva daquela tabela. A linha da prova traz o PID da vítima, `Lock` e o PID do responsável. Na revisão observamos uma espera `Lock`, um PID bloqueador, 503 durante a espera e 200 depois. Os números dos processos mudam. `./m bloqueio` repete a experiência.
 
 Acrescente ao `case` de estudo `bloqueio) exec bash laboratorio/bloqueio "$@" ;;` e `migrar) exec bash scripts/migrar "$@" ;;`. Atualize o `help` com `bloqueio`, `migrar` e `lab sql`. Para ver o SQL administrativo de diagnóstico, `./caderno/m lab sql -d tarefas < db/diagnostico.sql` preserva tanto os argumentos quanto a entrada redirecionada.
 

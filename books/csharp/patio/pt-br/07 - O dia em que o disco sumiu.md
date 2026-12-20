@@ -14,6 +14,8 @@ Cada `pg_dump` observa seu próprio banco. A e B não formam um instante atômic
 
 ## Qual parte da jarra vai para a cópia?
 
+Na bancada suspenda as escritas desde antes de `copiar` até o comando terminar. O laboratório gera a cópia e depois consulta as linhas para calcular a marca. Uma inclusão entre esses dois momentos mudaria apenas a marca e faria uma cópia íntegra parecer defeituosa. Registre a jarra antes da cópia, crie uma segunda peça só na origem depois do término e uma terceira apenas no destino restaurado. Antes de aceitar a terceira, espere encontrar a primeira sem a segunda. A pausa aqui é um acordo com quem usa a bancada. As travas do roteiro estabilizam as configurações de entrega e deixam os formulários livres.
+
 Abra `laboratorio/testar.sh`. Ele envia bytes sintéticos para `PUT /api/itens/1/arquivo` em Catálogo, usando `application/octet-stream`. O corpo tem tamanho conhecido, entre 1 e 65.536 bytes. O dado fica em `bytea` junto da linha. Esse limite permite usar o mesmo mecanismo de consistência do banco. No caso de fotos grandes em armazenamento de objetos, seria preciso preservar as versões referenciadas e conferir cada chave e hash no mesmo exercício. Um dump com nomes de arquivos não recupera seus bytes.
 
 ```bash
@@ -21,8 +23,20 @@ Abra `laboratorio/testar.sh`. Ele envia bytes sintéticos para `PUT /api/itens/1
 docker exec patio-estudo-db pg_dump -U postgres -Fc -x catalogo > .estado/estudo/amostra.dump
 docker exec -i patio-estudo-db pg_restore --list < .estado/estudo/amostra.dump
 bash laboratorio/lab copiar
+# Só na origem e depois do fim da cópia
+docker run --rm --network container:patio-estudo-db \
+  -v "$PWD/.estado/estudo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+  curl -fsSi --netrc-file /login -H 'Content-Type: application/json' \
+  -d '{"nome":"Prato posterior","categoria":"Barro"}' http://127.0.0.1:18082/api/itens
 bash laboratorio/lab restaurar
+for banco in patio-estudo-db patio-estudo-novo-db; do
+  echo "$banco"
+  docker exec "$banco" psql -X -U postgres -d catalogo \
+    -c 'SELECT id,nome FROM patio.itens ORDER BY id'
+done
 ```
+
+Confira o 201 do prato e procure os nomes nas duas listas. A jarra está nas duas, o Prato posterior só na origem e Retorno-Catalogo só na cópia. O número do prato pode ser igual ao do retorno. São escritas em bancos que seguiram caminhos separados.
 
 `-Fc` escolhe o formato de arquivo customizado do PostgreSQL. `-x` omite concessões de privilégios. `--list` confirma que o índice é legível. Ainda precisamos ler o conteúdo. Na bancada, `laboratorio/cofre` embala ambos os dumps e as configurações, executa `restic check --read-data`, simula retenção e recupera tudo em uma pasta vazia. `./m lab copiar` e `./m lab restaurar` são os atalhos. Cada operação cria sua pasta uma vez. Para repetir, comece outro laboratório.
 
@@ -102,6 +116,8 @@ restic snapshots --tag patio
 systemctl enable --now patio-copia.timer
 systemctl list-timers patio-copia.timer
 ```
+
+Se o Catálogo perder a configuração, os dois bancos ainda podem responder. Onde o operador encontraria a revisão do segundo site para restaurar? Antes de enviar, o roteiro exige os dois arquivos de estado, confere a oficina de cada um e valida a configuração no Compose. Só esses dois estados acompanham os dados. As marcas de integridade incluem os dois arquivos e os dois bancos. Se faltar um estado, a tentativa termina antes da retenção e preserva a hora da última cópia concluída.
 
 A unidade é `oneshot`, pode estar inativa após terminar com sucesso. O timer agenda 02h15 UTC e `Persistent=true` recupera uma ativação perdida. `scripts/copia` serializa cópias e disputa os mesmos arquivos de trava da entrega. Cria uma pasta temporária restrita, confere os dumps e inclui parâmetros, segredos e estados de revisão. Planeje espaço para os dois dumps em claro. O registro de sucesso `.estado/ultima-copia` só muda no final.
 
