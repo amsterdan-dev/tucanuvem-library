@@ -66,9 +66,14 @@ jobs:
         working-directory: acervo
         run: |
           node .github/editorial.mjs
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo node:26.14.0-alpine node .github/modernidade.mjs
           docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo python:3.13-slim python -B .github/casos/avisos.py
           docker build -f docs/capas/Dockerfile -t margem-capas:local docs/capas
           docker run --rm --init --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" margem-capas:local conferir
+      - name: Comparar os contratos das duas versões
+        if: steps.changes.outputs.shop == 'true' || steps.changes.outputs.meetings == 'true'
+        working-directory: acervo
+        run: bash .github/contratos.sh
       - working-directory: leitor
         run: npm ci && npm run check
 
@@ -80,7 +85,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix:
         livro: ${{ fromJSON(needs.validar.outputs.livros) }}
     steps:
@@ -91,6 +96,13 @@ jobs:
         env:
           LIVRO: ${{ matrix.livro }}
         run: bash .github/validar-livro.sh "$LIVRO"
+      - name: Conferir descoberta do emissor sobre TLS
+        if: matrix.livro == 'circula'
+        run: bash .github/oidc.sh
+      - name: Exercitar repetições no k6
+        if: matrix.livro == 'expedicao'
+        working-directory: books/csharp/expedicao/project
+        run: bash scripts/load.sh
 
   loja:
     name: eShopOnWeb em Release

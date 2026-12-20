@@ -18,6 +18,8 @@ Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](doc
 
 Para C# e .NET, consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
+Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skills/margem-modernidade/SKILL.md) e confira a [matriz de suporte e decisões](docs/metodologia/modernidade/README.md).
+
 ## Ciclo de cada livro
 
 1. Proponha um título por vez e pergunte ao autor se pode fazê-lo. Aguarde o sim antes de começar. Se o próprio autor já pediu aquele livro, siga com o pedido. A fila editorial ajuda a escolher a próxima proposta.

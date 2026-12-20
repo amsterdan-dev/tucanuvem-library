@@ -1,0 +1,27 @@
+name: Rever suporte do .NET e contratos HTTP
+on:
+  schedule:
+    - cron: '17 10 * * 3'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/modernidade.mjs
+      - .github/contratos.sh
+      - .github/workflows/modernidade.yml
+permissions:
+  contents: read
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Executar os contratos com os dois SDKs
+        run: bash .github/contratos.sh
+      - name: Conferir patches e avisar com 90 dias de antecedência
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo \
+            node:26.14.0-alpine node .github/modernidade.mjs --consultar

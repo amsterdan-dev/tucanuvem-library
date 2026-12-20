@@ -57,6 +57,8 @@ Asserções estruturais não medem clareza da explicação, força do contraexem
 
 ## Seleção no GitHub Actions
 
+Use a [matriz de modernidade](metodologia/modernidade/README.md) para conferir suporte, SDK, runtime e contratos. A matriz de livros admite até seis executores simultâneos. A seleção dos estudos de caso também executa a comparação em .NET 10 e 11. Circula confere o emissor OIDC por TLS e Expedição exercita o cenário de carga com a identidade da etiqueta. A consulta semanal de suporte só lê dados públicos e não altera o catálogo.
+
 O [workflow](../.github/workflows/acervo.yml) chama o [seletor](../.github/selecionar-livros.sh) usando o estado do Git. Em PR ele compara a base com o merge proposto. Em push ele compara o início com o fim do envio, inclusive exclusões e as duas pontas de renomeações. Se a base se perdeu, testa todos. A seleção considera qualquer arquivo em `books/csharp/<pasta>/` que tenha `project/`, inclusive `book.json`, texto em qualquer idioma, imagens, anexos e código.
 
 - O [teste do seletor](../.github/testar-selecao.sh) trabalha em um Git temporário. Rode `bash .github/testar-selecao.sh`. Para prever uma comparação **de commits**, execute `bash .github/selecionar-livros.sh HEAD^ HEAD`. Para listar todos, `bash .github/selecionar-livros.sh manual HEAD true`. Esses comandos não disparam o Actions.

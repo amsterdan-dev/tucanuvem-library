@@ -20,10 +20,10 @@ function links(file) {
     }
   }
 }
-for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/marca.md', ...['plano','memoria','exemplos','ensaios','auditoria-32/README'].map(p => 'docs/metodologia/' + p + '.md')])
+for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/marca.md', ...['plano','memoria','exemplos','ensaios','auditoria-32/README','modernidade/README'].map(p => 'docs/metodologia/' + p + '.md')])
   links(file)
 
-const skills = 'book plan research writing naming project cover review audit publish'.split(' ')
+const skills = 'book plan research writing naming project cover review audit modernidade publish'.split(' ')
 for (const nome of skills) {
   const id = 'margem-' + nome
   const file = '.agents/skills/' + id + '/SKILL.md'
