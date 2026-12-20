@@ -16,10 +16,17 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
         create or replace trigger lembrar after insert on diario
           for each row execute function lembrar()
         """;
+    public static bool CargaValida(string? carga) =>
+        carga is { Length: >= 1 and <= 64 } &&
+        carga.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    public static bool InstanteValido(DateTimeOffset instante) =>
+        instante != default && instante.Ticks % TimeSpan.TicksPerMicrosecond == 0;
+
     public static async Task<int> Gravar(Banco db,Leitura l)
     {
-        if (string.IsNullOrWhiteSpace(l.Id) || string.IsNullOrWhiteSpace(l.Carga) ||
-            string.IsNullOrWhiteSpace(l.Ponto) || l.Ponto=="-" || l.Instante==default ||
+        if (string.IsNullOrWhiteSpace(l.Id) || !CargaValida(l.Carga) ||
+            string.IsNullOrWhiteSpace(l.Ponto) || l.Ponto is "-" or "saiu" || !InstanteValido(l.Instante) ||
             l.Decimos is < -800 or > 800) return 400;
         try
         {
@@ -49,6 +56,12 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var x=Relogio.Marco("d1","R2",840,"patio");
+        var sem = new { id="zero",carga="Z2",ponto="via",instante=x.Instante };
+        Mesa.Exigir(await mesa.Post("/leituras",sem)==400,"temperatura ausente virou zero");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Id="zero",Carga="Z2",Decimos=0})==201,
+            "zero explícito é válido");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Carga="A/B"})==400,"carga fora do contrato");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Ponto="saiu"})==400,"saída sem portão");
         var a=await mesa.Post("/leituras",x);
         var b=await mesa.Post("/leituras",x with { Id="d2",Decimos=risco?50:5000 });
         return $"{a},{b}";

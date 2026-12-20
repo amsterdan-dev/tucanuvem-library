@@ -10,6 +10,10 @@ A nova observação muda o boletim. A repetição da publicação sem outra obse
 
 O ensaio processa 40 décimos e gera revisão 1. A segunda observação chega depois e tem instante cinco minutos anterior. Passa pelo mesmo consumidor e a visão recalcula a soma da hora. A gravação proposta compara o par quantidade e soma. Só em caso de diferença atualiza o resultado, arredondando a média ao décimo de grau.
 
+Por que comparar a soma e a quantidade, se o leitor recebe uma média? Imagine uma única medição de 40 e depois duas de 40. A média continua 40, mas a base que sustenta o boletim dobrou. Aqui isso merece uma revisão. Se a autoria de cada leitura também importar, dois grupos com os mesmos totais ainda poderão ser diferentes.
+
+Neste ensaio, um único publicador faz as chamadas em sequência. Dois publicadores podem ler versões diferentes do resumo e tentar gravá-las na ordem inversa. Para aceitar escritores concorrentes, seria preciso, por exemplo, serializar a preparação do boletim por carga antes de consultar o resumo. O número da revisão, sozinho, não indica a atualidade dos dados usados para calculá-la.
+
 ### Arquivo `aulas/31Correcao.cs`
 
 ```csharp

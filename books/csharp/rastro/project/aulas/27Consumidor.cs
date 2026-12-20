@@ -1,3 +1,6 @@
+public sealed class ConflitoDeLote(Exception causa)
+    : InvalidOperationException("há efeito anterior para uma tarefa pendente",causa) { }
+
 public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
 {
     public override string Sql => """
@@ -16,21 +19,43 @@ public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
               delete from pendente where id in (select id from lote) returning id
             )
             insert into processado select id,carga,instante,decimos
-            from retirados join diario using(id) on conflict do nothing
+            from retirados join diario using(id)
             """,carga);
-        int n=await cmd.ExecuteNonQueryAsync();
+        int n;
+        try { n=await cmd.ExecuteNonQueryAsync(); }
+        catch (PostgresException e) when (e.SqlState==PostgresErrorCodes.UniqueViolation
+            && e.ConstraintName=="processado_pkey")
+        {
+            throw new ConflitoDeLote(e);
+        }
         if (interromper) return 0;
         await tx.CommitAsync();
         return n;
     }
     public override void Mapear(WebApplication app,Banco db)
     {
-        app.MapPost("/processar/{carga}",(string carga) => Avancar(db,carga));
+        app.MapPost("/processar/{carga}",async Task<IResult> (string carga) =>
+        {
+            try { return Results.Ok(await Avancar(db,carga)); }
+            catch (ConflitoDeLote) { return Results.Conflict(); }
+        });
     }
 
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db=mesa.Db;
+        await Diario.Gravar(db,Relogio.Marco("dif","D27",835,"via",95));
+        await db.Mudar("""
+            insert into processado select id,carga,instante,45 from diario where id='dif'
+            """);
+        Mesa.Exigir(await mesa.Post("/processar/D27",new {})==409,"conflito oculto no lote");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from pendente join processado using(id)
+            where id='dif' and decimos=45
+            """)=="1","conflito consumiu a pendência");
+        await db.Mudar("delete from processado where id='dif'");
+        Mesa.Exigir(await Avancar(db,"D27")==1,"recuperação da tarefa");
+
         await Diario.Gravar(db,Relogio.Marco("q27","T27",835,"via",95));
         await using (var c=await db.Abrir())
         {

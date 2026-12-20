@@ -9,7 +9,10 @@ O contrato contém `tipo`, `id`, `carga` e `instante`. A versão `saida.v1` exig
 ### Arquivo `aulas/37Cais.cs`
 
 ```csharp
-public record Portao(string Id,string Carga,string Tipo,DateTimeOffset Instante);
+using System.Text.Json.Serialization;
+
+public record Portao(string Id,string Carga,string Tipo,
+    [property: JsonConverter(typeof(RelogioJson))] DateTimeOffset Instante);
 
 public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
 {
@@ -19,7 +22,7 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
         """;
     public static async Task<int> Importar(Banco db,Portao p)
     {
-        if (p.Tipo!="saida.v1" || p.Instante==default || string.IsNullOrWhiteSpace(p.Carga)
+        if (p.Tipo!="saida.v1" || !Diario.InstanteValido(p.Instante) || !Diario.CargaValida(p.Carga)
             || string.IsNullOrWhiteSpace(p.Id)) return 400;
         var n=await db.Mudar("""
             insert into baixas values($1,$2,$3) on conflict do nothing
@@ -37,7 +40,14 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
     {
         var p=new Portao("CX9:3","CX9","saida.v1",Relogio.Marco("x","CX9",900,"via").Instante);
         var a=await mesa.Post("/doca",p);
-        var b=await mesa.Post("/doca",p);
+        var b=await mesa.Post("/doca",p with { Instante=p.Instante.ToOffset(TimeSpan.FromHours(-3)) });
+        var semFuso=new { p.Id,p.Carga,p.Tipo,instante="2026-12-20T15:00:00" };
+        Mesa.Exigir(await mesa.Post("/doca",semFuso)==400,"portão sem fuso");
+        Mesa.Exigir(await mesa.Post("/doca",p with {Carga="A/B"})==400,"código fora do contrato");
+        Mesa.Exigir(await mesa.Post("/doca",p with {Instante=p.Instante.AddTicks(1)})==400,
+            "precisão do portão");
+        Mesa.Exigir(await mesa.Post("/doca",p with {Instante=p.Instante.AddSeconds(1)})==409,
+            "mesma identidade, outro instante");
         var c=await mesa.Post("/doca",p with {Tipo=risco?"saida.v1":"saida.v2",Carga="outra"});
         return $"{a},{b},{c}";
     }
@@ -46,11 +56,11 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
 
 ## Confira o relógio no fio
 
-Compare `2026-12-20T15:00:00Z` e `2026-12-20T12:00:00-03:00`. Os dois horários identificam o mesmo instante. Para `2026-12-20T12:00:00` sem indicação de deslocamento, um conversor pode assumir o fuso da máquina. Se a origem for externa, receba a representação original, valide a presença de Z ou do deslocamento permitido e só então converta para a forma canônica. O laboratório usa o tipo temporal já convertido e pressupõe um emissor que segue o acordo, como o Doca.
+Compare `2026-12-20T15:00:00Z` e `2026-12-20T12:00:00-03:00`. Os dois textos representam o mesmo instante. Já `2026-12-20T15:00:00` deixa a origem do relógio em aberto. Um conversor comum poderia assumir o fuso da máquina. Aplicamos ao campo `Instante` de `Portao` o mesmo `RelogioJson` usado no sensor. O teste envia o texto sem sufixo e exige 400. Também recusa precisão maior que a do diário e códigos de carga que dividiriam o caminho da consulta.
 
 ## Antes de conferir
 
-A primeira entrega produz 201. A seguinte reconhece o mesmo conteúdo com 200. O terceiro pedido muda a carga e a versão do contrato. O tipo desconhecido é rejeitado com 400 antes da escrita. Na contraprova, mantemos o tipo válido e a troca de carga revela um 409. São dois diagnósticos que pedem ações distintas.
+A primeira entrega produz 201. A repetição com outro fuso reconhece o mesmo instante e produz 200. Se somarmos um segundo, o mesmo identificador passará a representar outro fato e precisa haver conflito. Esse controle adicional recebe 409. Na última chamada da sequência impressa, mudamos a carga e a versão do contrato. O tipo desconhecido é rejeitado com 400 antes da escrita. Na contraprova mantemos o tipo válido e a troca de carga revela um 409.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 37
@@ -72,7 +82,7 @@ Quais limites ainda precisa documentar para receber dados de dois portos indepen
 
 ## Uma forma de conferir
 
-Se ambos puderem emitir CX9:3, guarde também a origem verificada na chave. Defina como os dois sistemas identificam uma mesma viagem. A assinatura de tipo identifica um contrato, sem autenticar o remetente. Nossa rota é aberta na bancada. Antes de operar, proteja o transporte e identifique e autorize a fonte. Valide também o formato de hora na entrada se a ausência do deslocamento precisar ser rejeitada.
+Se ambos puderem emitir CX9:3, guarde também a origem verificada na chave. Defina como os dois sistemas identificam uma mesma viagem. A assinatura de tipo identifica um contrato, sem autenticar o remetente. Nossa rota é aberta na bancada. Antes de operar, proteja o transporte e identifique e autorize a fonte.
 
 [Onde traduzir entre dois modelos](https://learn.microsoft.com/pt-br/azure/architecture/patterns/anti-corruption-layer) · [Como evitar o efeito duplicado de uma mensagem](https://learn.microsoft.com/pt-br/dotnet/architecture/microservices/multi-container-microservice-net-applications/subscribe-events) · [Representação de datas em JSON no .NET](https://learn.microsoft.com/pt-br/dotnet/standard/datetime/system-text-json-support)
 

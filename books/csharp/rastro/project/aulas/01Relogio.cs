@@ -1,4 +1,28 @@
-public record Leitura(string Id,string Carga,DateTimeOffset Instante,string Ponto,int Decimos);
+using System.Text.Json.Serialization;
+
+public sealed class RelogioJson : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type tipo, JsonSerializerOptions opcoes)
+    {
+        if (reader.TokenType!=JsonTokenType.String || !reader.TryGetDateTimeOffset(out var valor))
+            throw new JsonException("instante inválido");
+        var texto=reader.GetString()!;
+        var zona=texto.EndsWith('Z') ? 1 :
+            texto.Length>=6 && (texto[^6] is '+' or '-') && texto[^3]==':' ? 6 : 0;
+        if (zona==0 || !texto.Contains('T')) throw new JsonException("falta o deslocamento");
+        var ponto=texto.IndexOf('.');
+        if (ponto>=0 && texto.Length-zona-ponto-1>6)
+            throw new JsonException("use até seis casas de segundo");
+        return valor;
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset valor, JsonSerializerOptions opcoes) =>
+        writer.WriteStringValue(valor);
+}
+
+public record Leitura(string Id,string Carga,
+    [property: JsonConverter(typeof(RelogioJson))] DateTimeOffset Instante,string Ponto,
+    [property: JsonRequired] int Decimos);
 
 public sealed class Relogio() : Etapa(1, "estrada", "fila")
 {

@@ -36,7 +36,7 @@ for fonte in /livro/aulas/*.cs; do
 done
 if [[ $modo == api || $modo == validar ]]; then
   compilar
-  rodar "$modo"
+  exec dotnet bin/Debug/net10.0/Terminal.dll "$modo"
 else
   echo "Falta o arquivo da aula $limite" >&2
   exit 3

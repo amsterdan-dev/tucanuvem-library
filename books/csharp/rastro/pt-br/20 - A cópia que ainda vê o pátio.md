@@ -24,12 +24,18 @@ public sealed class Replica() : Etapa(20, "via,via", "via,patio")
         await Replicar(db,"T20");
         await Diario.Gravar(db,Relogio.Marco("cp2","T20",900,"via"));
         if (!risco) await Replicar(db,"T20");
+        var atual=await db.Ler("select id from atual where carga='T20'");
+        var espelho=await db.Ler("select id from copia where carga='T20'");
+        Console.WriteLine($"origem={atual}, cópia={espelho}");
+        Mesa.Exigir(atual=="cp2" && espelho==(risco?"cp1":"cp2"),"a cópia tem a versão errada");
         return $"{await Posicao.Atual(db,"T20")},{await db.Ler("select ponto from copia where carga='T20'")}";
     }
 }
 ```
 
 ## Na bancada
+
+Observe a linha de versões. No controle, o identificador `cp2` aparece dos dois lados. No ensaio atrasado, a origem tem `cp2`, mas a cópia ainda tem `cp1`. Seria possível obter dois textos iguais para o local e ainda ter versões diferentes, por exemplo se duas medições sucessivas ocorrerem no pátio. Comparar a identidade permite ver esse atraso.
 
 Copiamos o pátio, registramos a estrada e decidimos se a segunda transferência ocorre. O par via e pátio mostra visões diferentes. Compare os ids antes de usar relógios de máquinas diferentes para medir atraso. Uma implementação concorrente precisaria impedir que uma transferência antiga sobrescrevesse outra mais nova.
 

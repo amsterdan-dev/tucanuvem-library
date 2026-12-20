@@ -20,7 +20,7 @@ mkdir -p aulas
 
 O primeiro comando precisa mostrar também o servidor. Se aparecer só o cliente, inicie o Docker. Se você já usa o Compose em outro projeto, entre numa pasta própria e confira que não exportou `COMPOSE_PROJECT_NAME` para outro ambiente. Cada ensaio precisa de um banco só dele.
 
-O arquivo do projeto escolhe o SDK da Web e a versão de .NET. O Npgsql é o motorista entre o C# e o PostgreSQL. Vamos ver o SQL que ele recebe. O segundo arquivo fixa o resultado da resolução de pacotes. O modo travado interrompe a preparação se a lista de dependências mudar sem revisão.
+O arquivo do projeto escolhe o SDK da Web e a versão do .NET. O Npgsql é o componente que envia comandos SQL ao PostgreSQL e traz o resultado para o C#. Chamamos esse componente de provedor de dados. A trava registra as versões resolvidas. O modo travado interrompe a preparação se a lista de dependências mudar sem revisão.
 
 ### Arquivo `Terminal.csproj`
 
@@ -130,6 +130,8 @@ docker compose run --rm -T dev dotnet --version
 ```
 
 Espere `10.0.405`. O primeiro comando restaura pela rede durante a construção. O segundo roda com a rede de estudo, abre mão de um terminal interativo com `-T` e remove o contêiner temporário no fim. Uma falha no download pede verificação da conexão e nova construção. Preserve a trava. Veja [quais opções pertencem a compose run](https://docs.docker.com/reference/cli/docker/compose/run/).
+
+Antes de escrever a aplicação, localize as duas áreas de trabalho. Em `/livro` aparecem os arquivos do computador, montados somente para leitura. A compilação usa cópias em `/home/app`. O contêiner `db` guarda o banco em um volume separado. Isso permite descartar o ambiente de compilação sem apagar o diário.
 
 ## Como a prova observa o programa
 
@@ -303,7 +305,7 @@ for fonte in /livro/aulas/*.cs; do
 done
 if [[ $modo == api || $modo == validar ]]; then
   compilar
-  rodar "$modo"
+  exec dotnet bin/Debug/net10.0/Terminal.dll "$modo"
 else
   echo "Falta o arquivo da aula $limite" >&2
   exit 3
@@ -314,10 +316,40 @@ fi
 
 `Marco` transforma minutos contados desde a meia-noite em instantes de um dia fictício com deslocamento zero. O minuto 840 representa 14h e 810 representa 13h30. A leitura carrega uma identidade de mensagem, uma identidade de carga, a posição e uma temperatura em décimos de grau Celsius. O tipo `DateTimeOffset` guarda um instante com deslocamento em relação ao UTC. Por enquanto assumimos que os relógios são confiáveis e que os instantes não empatam.
 
+No termo `Decimos` vamos guardar décimos de grau. O número 45 representa 4,5 °C e zero representa uma medição real. A marca `[property: JsonRequired]` exige a presença do campo no JSON. No próximo capítulo vamos enviar um pedido incompleto e descobrir por que o tipo `int`, sozinho, não expressa esse compromisso.
+
+Há outra informação que o aparelho precisa mandar. Se ele registrar 12h e o porto registrar 15h, precisamos saber de qual relógio cada um está falando. `RelogioJson` olha o texto antes que ele vire uma data do .NET. Primeiro confere se o leitor reconhece uma data. Depois exige a indicação de UTC (`Z`) ou uma diferença como `-03:00`, além do horário. Por fim conta as casas depois do ponto, descontando o sufixo do fuso. Vamos testar o motivo do limite de seis no capítulo 3.
+
+O atributo `JsonConverter` aplica a regra à propriedade `Instante`. Na leitura, uma representação inválida lança `JsonException`. Na escrita, o cliente de testes deixa o .NET formatar a data. Os três registros da experiência inicial são criados diretamente no código. A passagem por JSON começa quando fizermos os pedidos HTTP.
+
 ### Arquivo `aulas/01Relogio.cs`
 
 ```csharp
-public record Leitura(string Id,string Carga,DateTimeOffset Instante,string Ponto,int Decimos);
+using System.Text.Json.Serialization;
+
+public sealed class RelogioJson : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type tipo, JsonSerializerOptions opcoes)
+    {
+        if (reader.TokenType!=JsonTokenType.String || !reader.TryGetDateTimeOffset(out var valor))
+            throw new JsonException("instante inválido");
+        var texto=reader.GetString()!;
+        var zona=texto.EndsWith('Z') ? 1 :
+            texto.Length>=6 && (texto[^6] is '+' or '-') && texto[^3]==':' ? 6 : 0;
+        if (zona==0 || !texto.Contains('T')) throw new JsonException("falta o deslocamento");
+        var ponto=texto.IndexOf('.');
+        if (ponto>=0 && texto.Length-zona-ponto-1>6)
+            throw new JsonException("use até seis casas de segundo");
+        return valor;
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset valor, JsonSerializerOptions opcoes) =>
+        writer.WriteStringValue(valor);
+}
+
+public record Leitura(string Id,string Carga,
+    [property: JsonConverter(typeof(RelogioJson))] DateTimeOffset Instante,string Ponto,
+    [property: JsonRequired] int Decimos);
 
 public sealed class Relogio() : Etapa(1, "estrada", "fila")
 {
@@ -363,7 +395,11 @@ docker compose exec -T db psql -U postgres -d rastro -v ON_ERROR_STOP=1 -c 'sele
 docker compose down
 ```
 
-`validar` refaz o caminho disponível, provoca cada divergência e repete a prova saudável. Por fim roda o conjunto atual. A consulta deve mostrar `rastro`. `down` para e remove os serviços, preservando o volume. Na próxima aula `run` iniciará o banco novamente. O modo persistente usa `docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api`. Ele ocupa o terminal até Ctrl+C. Use-o só para estudo local com dados fictícios. As rotas são intencionalmente abertas para experimentação. Há uma prática guiada no fim.
+`validar` refaz o caminho disponível, provoca cada divergência e repete a prova saudável. Por fim roda o conjunto atual. A consulta deve mostrar `rastro`. `down` remove os serviços e preserva o volume. Na próxima aula `run` iniciará o banco novamente.
+
+O modo persistente é opcional. Se quiser acessar a API pelo computador, use `docker compose run --rm -T --name rastro-estudo -p 127.0.0.1:5080:5080 dev bash montar api`. O servidor ocupa o terminal. Em outro terminal, use `docker stop rastro-estudo` para encerrá-lo e depois `docker compose down` na pasta do projeto. O script usa `exec` depois de compilar para que o processo .NET receba o sinal de parada. Interromper o cliente do Compose com Ctrl+C pode deixar o serviço ativo.
+
+Abra uma única bancada interativa por vez. Se o nome já estiver em uso, identifique a execução com `docker ps` antes de começar. Encerre apenas a sua. Os ensaios automáticos usam portas internas e nomes próprios. As rotas da prática são abertas, destinadas a dados fictícios. No capítulo final vamos fazer as requisições dentro do Docker, sem publicar a porta.
 
 Agora economize digitação. O script só encaminha argumentos. A forma `"$@"` preserva inclusive um argumento com espaços. Você ainda pode usar a CLI completa e abrir um shell.
 
@@ -377,7 +413,7 @@ acao=${1:-ajuda}
 if (($#)); then shift; fi
 case "$acao" in
   aula|erro|validar) docker compose run --rm -T dev bash montar "$acao" "$@" ;;
-  api) docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api ;;
+  api) docker compose run --rm -T --name rastro-estudo -p 127.0.0.1:5080:5080 dev bash montar api ;;
   dotnet) docker compose run --rm -T dev dotnet "$@" ;;
   shell) docker compose run --rm dev bash "$@" ;;
   sql) docker compose exec -T db psql -U postgres -d rastro -v ON_ERROR_STOP=1 "$@" ;;
@@ -393,6 +429,8 @@ chmod +x m
 ./m sql -c 'select current_database()'
 ./m down
 ```
+
+O nome `erro` indica que a observação deve divergir da previsão inicial. Às vezes mudamos um algoritmo, outras vezes apenas os dados. Trocar um valor inválido por um válido pode mudar 400 para 201 e continuar sendo um comportamento correto. O sinal 42 só confirma a variação descrita naquela aula. Leia sempre o que mudou entre os dois ensaios.
 
 As outras formas curtas são `./m erro 01`, `./m validar`, `./m shell` e `./m api`. Se o sistema de arquivos não conservar o bit de execução, chame `bash m aula 01`. Não misture os arquivos deste percurso com os do pacote de conferência.
 

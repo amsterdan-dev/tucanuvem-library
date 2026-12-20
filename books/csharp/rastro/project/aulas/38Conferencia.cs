@@ -22,6 +22,11 @@ public sealed class Conferencia() : Etapa(38, "saiu,via", "saiu,fila")
         var t=Relogio.Marco("c38","T38",900,"via").Instante;
         await Cais.Importar(db,new Portao("T38:3","T38","saida.v1",t));
         await Diario.Gravar(db,Relogio.Marco("ir","T38",810,"fila"));
+        var empate=Relogio.Marco("emp","EMP",900,"fila");
+        await Diario.Gravar(db,empate);
+        await Cais.Importar(db,new Portao("EMP:3","EMP","saida.v1",t));
+        Mesa.Exigir(await Mapa(db,"EMP")=="saiu" && await Posicao.Atual(db,"EMP")=="fila",
+            "a cancela perdeu o empate");
         var a=await mesa.Http.GetStringAsync("/mapa/T38");
         await Diario.Gravar(db,Relogio.Marco("voltar","T38",901,risco?"fila":"via"));
         var b=await mesa.Http.GetStringAsync("/mapa/T38");

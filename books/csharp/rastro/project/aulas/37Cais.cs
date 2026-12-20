@@ -1,4 +1,7 @@
-public record Portao(string Id,string Carga,string Tipo,DateTimeOffset Instante);
+using System.Text.Json.Serialization;
+
+public record Portao(string Id,string Carga,string Tipo,
+    [property: JsonConverter(typeof(RelogioJson))] DateTimeOffset Instante);
 
 public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
 {
@@ -8,7 +11,7 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
         """;
     public static async Task<int> Importar(Banco db,Portao p)
     {
-        if (p.Tipo!="saida.v1" || p.Instante==default || string.IsNullOrWhiteSpace(p.Carga)
+        if (p.Tipo!="saida.v1" || !Diario.InstanteValido(p.Instante) || !Diario.CargaValida(p.Carga)
             || string.IsNullOrWhiteSpace(p.Id)) return 400;
         var n=await db.Mudar("""
             insert into baixas values($1,$2,$3) on conflict do nothing
@@ -26,7 +29,14 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
     {
         var p=new Portao("CX9:3","CX9","saida.v1",Relogio.Marco("x","CX9",900,"via").Instante);
         var a=await mesa.Post("/doca",p);
-        var b=await mesa.Post("/doca",p);
+        var b=await mesa.Post("/doca",p with { Instante=p.Instante.ToOffset(TimeSpan.FromHours(-3)) });
+        var semFuso=new { p.Id,p.Carga,p.Tipo,instante="2026-12-20T15:00:00" };
+        Mesa.Exigir(await mesa.Post("/doca",semFuso)==400,"portão sem fuso");
+        Mesa.Exigir(await mesa.Post("/doca",p with {Carga="A/B"})==400,"código fora do contrato");
+        Mesa.Exigir(await mesa.Post("/doca",p with {Instante=p.Instante.AddTicks(1)})==400,
+            "precisão do portão");
+        Mesa.Exigir(await mesa.Post("/doca",p with {Instante=p.Instante.AddSeconds(1)})==409,
+            "mesma identidade, outro instante");
         var c=await mesa.Post("/doca",p with {Tipo=risco?"saida.v1":"saida.v2",Carga="outra"});
         return $"{a},{b},{c}";
     }

@@ -15,8 +15,8 @@ public sealed class Pendencia() : Etapa(26, "1", "0")
     {
         var db=mesa.Db;
         var evento=Relogio.Marco("p26","T26",15,"ponte");
-        await Diario.Gravar(db,evento);
-        await Diario.Gravar(db,evento);
+        Mesa.Exigir(await Diario.Gravar(db,evento)==201,"leitura não aceita");
+        Mesa.Exigir(await Diario.Gravar(db,evento)==200,"reenvio não reconhecido");
         if(risco) await db.Mudar("delete from pendente where id='p26'");
         return await db.Ler("select count(*) from pendente where id='p26'");
     }

@@ -10,9 +10,20 @@ O trabalhador só termina quando a retirada e o efeito estão confirmados. A rev
 
 Siga as partes da instrução. `lote` escolhe até cem pendências para a carga e ignora as que outra transação segura. `retirados` apaga as escolhidas e devolve seus ids. O comando final liga os ids aos dados originais e grava uma cópia com as colunas que o analista precisa. As ligações usam as saídas explícitas de cada operação. Não contamos com uma ordem implícita entre consultas irmãs.
 
+## Quando já existe um resultado
+
+Uma tentativa repetida, depois de uma confirmação bem-sucedida, não encontra mais a tarefa. Agora imagine outro cenário. A tarefa ainda está na fila e, no lugar onde vamos gravar 95 décimos, alguém já escreveu 45 com a mesma chave. O que significaria encerrar a tarefa com sucesso?
+
+Ignorar a colisão durante a inserção confirmaria a remoção da fila e conservaria o resultado errado. A prova cria precisamente essa situação na carga D27. Ao encontrar a chave repetida em `processado`, o banco interrompe a escrita. O cliente recebe 409 e o descarte da transação desfaz a retirada. Conferimos a pendência ao lado da linha de 45. Removemos apenas o resultado falso que a prova plantou e processamos de novo. Uma operação real teria de investigar a origem dos dois valores antes de decidir qual substituir.
+
+Esta política interrompe o lote inteiro quando encontra a inconsistência. Uma tarefa ruim pode atrasar outras. Se esse custo for inaceitável, uma alternativa é separar a tarefa em conflito para investigação, conservar a prova da colisão e registrar a decisão na mesma transação. O exemplo não tenta consertar uma leitura ambígua sozinho.
+
 ### Arquivo `aulas/27Consumidor.cs`
 
 ```csharp
+public sealed class ConflitoDeLote(Exception causa)
+    : InvalidOperationException("há efeito anterior para uma tarefa pendente",causa) { }
+
 public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
 {
     public override string Sql => """
@@ -31,21 +42,43 @@ public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
               delete from pendente where id in (select id from lote) returning id
             )
             insert into processado select id,carga,instante,decimos
-            from retirados join diario using(id) on conflict do nothing
+            from retirados join diario using(id)
             """,carga);
-        int n=await cmd.ExecuteNonQueryAsync();
+        int n;
+        try { n=await cmd.ExecuteNonQueryAsync(); }
+        catch (PostgresException e) when (e.SqlState==PostgresErrorCodes.UniqueViolation
+            && e.ConstraintName=="processado_pkey")
+        {
+            throw new ConflitoDeLote(e);
+        }
         if (interromper) return 0;
         await tx.CommitAsync();
         return n;
     }
     public override void Mapear(WebApplication app,Banco db)
     {
-        app.MapPost("/processar/{carga}",(string carga) => Avancar(db,carga));
+        app.MapPost("/processar/{carga}",async Task<IResult> (string carga) =>
+        {
+            try { return Results.Ok(await Avancar(db,carga)); }
+            catch (ConflitoDeLote) { return Results.Conflict(); }
+        });
     }
 
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db=mesa.Db;
+        await Diario.Gravar(db,Relogio.Marco("dif","D27",835,"via",95));
+        await db.Mudar("""
+            insert into processado select id,carga,instante,45 from diario where id='dif'
+            """);
+        Mesa.Exigir(await mesa.Post("/processar/D27",new {})==409,"conflito oculto no lote");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from pendente join processado using(id)
+            where id='dif' and decimos=45
+            """)=="1","conflito consumiu a pendência");
+        await db.Mudar("delete from processado where id='dif'");
+        Mesa.Exigir(await Avancar(db,"D27")==1,"recuperação da tarefa");
+
         await Diario.Gravar(db,Relogio.Marco("q27","T27",835,"via",95));
         await using (var c=await db.Abrir())
         {

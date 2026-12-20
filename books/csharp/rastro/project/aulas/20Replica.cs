@@ -13,6 +13,10 @@ public sealed class Replica() : Etapa(20, "via,via", "via,patio")
         await Replicar(db,"T20");
         await Diario.Gravar(db,Relogio.Marco("cp2","T20",900,"via"));
         if (!risco) await Replicar(db,"T20");
+        var atual=await db.Ler("select id from atual where carga='T20'");
+        var espelho=await db.Ler("select id from copia where carga='T20'");
+        Console.WriteLine($"origem={atual}, cópia={espelho}");
+        Mesa.Exigir(atual=="cp2" && espelho==(risco?"cp1":"cp2"),"a cópia tem a versão errada");
         return $"{await Posicao.Atual(db,"T20")},{await db.Ler("select ponto from copia where carga='T20'")}";
     }
 }

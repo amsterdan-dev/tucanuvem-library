@@ -8,7 +8,7 @@ Uma sequência entrega números. O banco decide visibilidade por transação. Co
 
 A sequência numérica não acompanha as confirmações. A linha 1 se torna visível quando o leitor já passou por sua posição.
 
-A primeira conexão inclui A numa transação aberta. O auxiliar `Banco` obtém outra conexão para incluir B e confirmar. No esquema novo, o maior número visível é 2. Marcamos B como visto e só então confirmamos A. As duas consultas finais observam os mesmos registros confirmados com condições diferentes.
+A primeira conexão inclui A numa transação aberta. O auxiliar `Banco` obtém outra conexão para incluir B e confirmar. No esquema novo, o maior número visível é 2. Marcamos B como visto e só então confirmamos A. Em cada execução o programa escolhe uma única pergunta para fechar a conta. No controle, quantas mensagens ainda estão por ler? Na variação, quantas têm número maior que 2? Compare o segundo número de cada saída. As duas execuções começam em esquemas novos e repetem a mesma ordem de confirmações.
 
 ### Arquivo `aulas/24Lacuna.cs`
 
@@ -41,7 +41,9 @@ public sealed class Lacuna() : Etapa(24, "2,1", "2,0")
 
 ## Na bancada
 
-Buscar pendências encontra A. Buscar apenas números maiores que 2 encontra zero. Uma lacuna também pode vir de uma transação revertida e jamais ser preenchida. Esperar sempre pelo número seguinte poderia congelar a fila. Este ensaio usa a tabela correio somente para isolar a ordem das confirmações.
+O 2 à esquerda mostra até onde o leitor avançou quando A ainda estava invisível. À direita, o 1 do controle representa A. O zero da variação só diz que nenhum registro passou do número 2. Ninguém apagou A. Foi a pergunta que a deixou de fora.
+
+Por que não esperar até que todos os números menores apareçam? Uma transação pode obter um número e depois desistir da gravação. A lacuna poderia durar para sempre, paralisando o leitor. Usamos a tabela `correio` para isolar essa ordem das confirmações. Na fila do projeto, procure o trabalho que ainda precisa ser feito.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 24

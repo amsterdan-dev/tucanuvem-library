@@ -6,6 +6,8 @@ O mapa tem uma regra de composição explícita. Ele mostra a observação mais 
 
 As notícias do portão entram como saiu com prioridade 1. Da visão de sensores trazemos apenas a posição vencedora com prioridade 0. `union all` conserva os candidatos e a ordenação escolhe primeiro tempo, depois prioridade. A fonte que perdeu continua disponível. A rota de posição vê apenas o aparelho. A rota do mapa vê as duas fontes.
 
+A carga EMP é o controle do empate. As duas fontes registram o mesmo instante. A posição do sensor deve continuar `fila`, mas o mapa deve escolher `saiu`. Assim, inverter a prioridade quebra o teste mesmo quando as medições de T38 chegam em instantes diferentes.
+
 ### Arquivo `aulas/38Conferencia.cs`
 
 ```csharp
@@ -33,6 +35,11 @@ public sealed class Conferencia() : Etapa(38, "saiu,via", "saiu,fila")
         var t=Relogio.Marco("c38","T38",900,"via").Instante;
         await Cais.Importar(db,new Portao("T38:3","T38","saida.v1",t));
         await Diario.Gravar(db,Relogio.Marco("ir","T38",810,"fila"));
+        var empate=Relogio.Marco("emp","EMP",900,"fila");
+        await Diario.Gravar(db,empate);
+        await Cais.Importar(db,new Portao("EMP:3","EMP","saida.v1",t));
+        Mesa.Exigir(await Mapa(db,"EMP")=="saiu" && await Posicao.Atual(db,"EMP")=="fila",
+            "a cancela perdeu o empate");
         var a=await mesa.Http.GetStringAsync("/mapa/T38");
         await Diario.Gravar(db,Relogio.Marco("voltar","T38",901,risco?"fila":"via"));
         var b=await mesa.Http.GetStringAsync("/mapa/T38");

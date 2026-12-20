@@ -6,6 +6,8 @@ Uma fila durável pode guardar o trabalho pendente no mesmo banco que guarda o f
 
 O gatilho roda após uma inserção efetiva. A pendência contém só o id. O valor de temperatura e a hora continuam no diário. Repetir uma mensagem aceita anteriormente não cria linha nova no diário nem dispara o gatilho de inserção para aquela linha. Quando o lote de importação entrar com esse esquema, também passará pela regra.
 
+Uma tarefa na fila, sozinha, não prova que o servidor reconheceu o segundo envio. Talvez tenha gravado o primeiro e recusado o seguinte. Antes de contar a pendência, confira os dois resultados de `Gravar`. Queremos 201 na primeira chamada e 200 na segunda. Só depois faz sentido perguntar se há trabalho repetido.
+
 ### Arquivo `aulas/26Pendencia.cs`
 
 ```csharp
@@ -26,8 +28,8 @@ public sealed class Pendencia() : Etapa(26, "1", "0")
     {
         var db=mesa.Db;
         var evento=Relogio.Marco("p26","T26",15,"ponte");
-        await Diario.Gravar(db,evento);
-        await Diario.Gravar(db,evento);
+        Mesa.Exigir(await Diario.Gravar(db,evento)==201,"leitura não aceita");
+        Mesa.Exigir(await Diario.Gravar(db,evento)==200,"reenvio não reconhecido");
         if(risco) await db.Mudar("delete from pendente where id='p26'");
         return await db.Ler("select count(*) from pendente where id='p26'");
     }

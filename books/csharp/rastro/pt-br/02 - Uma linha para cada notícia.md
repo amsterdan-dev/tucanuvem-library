@@ -1,10 +1,20 @@
 # 2. Uma linha para cada notícia
 
-Uma passageira telefona e informa que a caixa esteve quente no caminho. O quadro agora diz quatro graus e meio. Qual evidência sobrevive se guardarmos somente o último número?
+Nara telefona e conta que a caixa aqueceu no caminho. O quadro agora mostra 4,5 °C. Se guardarmos só o número mais recente, o que sobrará para investigar a viagem?
 
 O diário representa observações recebidas. Uma linha não substitui a anterior. Essa escolha conserva dados para novas perguntas e custa espaço, manutenção de índices e uma política de retenção. O modelo do exercício permite de menos 80 a mais 80 graus por escolha da faixa fictícia do equipamento. É um limite de entrada, sem recomendação sobre transporte real.
 
 O endereço de escrita recebe uma leitura. O banco gera uma sequência e registra o instante de chegada com `clock_timestamp()`. A sequência é um número atribuído no momento de inserir, sem promessa de ordem de confirmação entre sessões. O identificador externo é a chave de repetição. Gravar tempos em UTC facilita a comparação. Reservamos a palavra vazia e o sinal de ausência do laboratório fora do vocabulário de posições.
+
+## Quando falta a temperatura
+
+Um sensor envia uma leitura `zero` às 14h. O horário e a posição chegaram, mas o campo `decimos` ficou de fora. Se o programa preencher o inteiro com zero, teremos inventado uma medição de 0 °C. Há uma segunda consequência. Quando o sensor reenviar a temperatura real, a primeira versão já terá ocupado o identificador.
+
+Vamos exigir que o primeiro pedido receba 400. Depois, usando o mesmo identificador, enviamos o valor zero explicitamente e esperamos 201. O segundo resultado demonstra que o erro inicial não consumiu a chave. A faixa de temperaturas é outra decisão. Um valor presente ainda pode estar fora do intervalo aceito pelo aparelho.
+
+O código da carga será parte de uma URL. Para que uma carga aceita também possa ser encontrada, admitimos entre 1 e 64 letras latinas sem acento, dígitos, hífen ou sublinhado. O identificador da observação tem outra função e pode conter uma barra. Reservamos `saiu` para a informação do portão e `-` para a ausência de resultado.
+
+`InstanteValido` recusa o instante padrão e dados mais precisos que um microssegundo. A razão ficará visível quando repetirmos uma leitura. Use horários com `Z` ou deslocamento explícito nos exemplos para que computadores em fusos diferentes interpretem a mesma hora.
 
 ### Arquivo `aulas/02Diario.cs`
 
@@ -27,10 +37,17 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
         create or replace trigger lembrar after insert on diario
           for each row execute function lembrar()
         """;
+    public static bool CargaValida(string? carga) =>
+        carga is { Length: >= 1 and <= 64 } &&
+        carga.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    public static bool InstanteValido(DateTimeOffset instante) =>
+        instante != default && instante.Ticks % TimeSpan.TicksPerMicrosecond == 0;
+
     public static async Task<int> Gravar(Banco db,Leitura l)
     {
-        if (string.IsNullOrWhiteSpace(l.Id) || string.IsNullOrWhiteSpace(l.Carga) ||
-            string.IsNullOrWhiteSpace(l.Ponto) || l.Ponto=="-" || l.Instante==default ||
+        if (string.IsNullOrWhiteSpace(l.Id) || !CargaValida(l.Carga) ||
+            string.IsNullOrWhiteSpace(l.Ponto) || l.Ponto is "-" or "saiu" || !InstanteValido(l.Instante) ||
             l.Decimos is < -800 or > 800) return 400;
         try
         {
@@ -60,6 +77,12 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var x=Relogio.Marco("d1","R2",840,"patio");
+        var sem = new { id="zero",carga="Z2",ponto="via",instante=x.Instante };
+        Mesa.Exigir(await mesa.Post("/leituras",sem)==400,"temperatura ausente virou zero");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Id="zero",Carga="Z2",Decimos=0})==201,
+            "zero explícito é válido");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Carga="A/B"})==400,"carga fora do contrato");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Ponto="saiu"})==400,"saída sem portão");
         var a=await mesa.Post("/leituras",x);
         var b=await mesa.Post("/leituras",x with { Id="d2",Decimos=risco?50:5000 });
         return $"{a},{b}";
@@ -102,6 +125,8 @@ Se um aparelho trocar a escala e mandar 45 querendo dizer quarenta e cinco graus
 Não. O número é plausível nas duas escalas. Um contrato com versão, unidade e testes de calibração reduz a ambiguidade. No diário atual a unidade está no acordo chamado `Decimos`. Uma origem com outra escala precisa de um tradutor antes da gravação.
 
 [Comandos, conexões e parâmetros no Npgsql](https://www.npgsql.org/doc/basic-usage.html) · [Instantes, datas e fusos no PostgreSQL](https://www.postgresql.org/docs/18/datatype-datetime.html)
+
+[Propriedades obrigatórias no System.Text.Json](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties)
 
 ---
 

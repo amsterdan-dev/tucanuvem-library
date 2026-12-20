@@ -28,6 +28,10 @@ public sealed class Plano() : Etapa(7, "6", "12")
         var consulta="select id from diario where "+filtro+" order by instante desc";
         var json=await db.Ler("explain (analyze,buffers,format json) "+consulta);
         Console.WriteLine(json);
+        var ids=await db.Ler("select string_agg(id,',' order by instante desc) from diario where "+filtro);
+        Console.WriteLine($"do mais novo ao mais antigo: {ids}");
+        if(!risco)
+            Mesa.Exigir(ids=="pl/10009,pl/8009,pl/6009,pl/4009,pl/2009,pl/9","ordem de PL9");
         using var doc=JsonDocument.Parse(json);
         return doc.RootElement[0].GetProperty("Plan").GetProperty("Actual Rows").GetDecimal().ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -35,6 +39,8 @@ public sealed class Plano() : Etapa(7, "6", "12")
 ```
 
 ## O que observar
+
+Compare também a linha `do mais novo ao mais antigo`. A carga PL9 aparece quando o resto da divisão de `i` por 2.000 é 9. Os seis números, do maior para o menor, são 10009, 8009, 6009, 4009, 2009 e 9. A consulta de conferência mantém o mesmo filtro e especifica a ordem dentro da agregação. Ela imprime os identificadores separadamente do plano. Se a leitura ficar mais rápida depois de mudar o índice, mas as chaves não forem as previstas, ainda não demonstramos uma melhoria.
 
 O topo deve devolver seis linhas e, para duas cargas, doze. A versão do PostgreSQL usada pode imprimir `6.00` no JSON. O código lê decimal e formata o resultado sem zeros supérfluos. Não há asserção sobre o nome do nó. Uma tabela pequena ou uma chave frequente pode favorecer uma varredura. O filtro é escolhido entre dois textos fixos de laboratório. Não concatene filtros vindos do usuário.
 

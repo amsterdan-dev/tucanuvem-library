@@ -13,7 +13,7 @@ O teste envia a leitura inicial e a saída. Repete a saída e exige reconhecimen
 ### Arquivo `aulas/40Plantao.cs`
 
 ```csharp
-public sealed class Plantao() : Etapa(40, "saiu,alarme,0,0", "saiu,normal,1,0")
+public sealed class Plantao() : Etapa(40, "saiu,alarme,0,0", "saiu,pendente,1,0")
 {
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
@@ -24,21 +24,27 @@ public sealed class Plantao() : Etapa(40, "saiu,alarme,0,0", "saiu,normal,1,0")
         Mesa.Exigir(await mesa.Post("/leituras",entrada)==201,"chegada");
         Mesa.Exigir(await mesa.Post("/doca",fim)==201,"saída");
         Mesa.Exigir(await mesa.Post("/doca",fim)==200,"repetição");
-        Mesa.Exigir(await mesa.Post("/processar/"+carga,new {})==200,"processamento");
+        async Task<int> RodarLote()
+        {
+            using var r=await mesa.Http.PostAsJsonAsync("/processar/"+carga,new {});
+            r.EnsureSuccessStatusCode();
+            return await r.Content.ReadFromJsonAsync<int>();
+        }
+        Mesa.Exigir(await RodarLote()==1,"primeiro processamento");
+        Mesa.Exigir(await mesa.Http.GetStringAsync("/alertas/"+carga)=="normal","controle inicial");
         var antiga=Relogio.Marco("z0",carga,810,"fila",92);
         Mesa.Exigir(await mesa.Post("/leituras",antiga)==201,"atraso");
         Mesa.Exigir(await mesa.Post("/leituras",antiga)==200,"reenvio");
+        Mesa.Exigir(await mesa.Http.GetStringAsync("/alertas/"+carga)=="pendente",
+            "o alerta ignorou a fila");
         if(!risco)
         {
-            async Task<int> RodarLote()
-            {
-                using var r=await mesa.Http.PostAsJsonAsync("/processar/"+carga,new {});
-                r.EnsureSuccessStatusCode();
-                return await r.Content.ReadFromJsonAsync<int>();
-            }
             var lotes=await Task.WhenAll(RodarLote(),RodarLote());
-            Mesa.Exigir(lotes.Sum()==1,"um efeito entre os dois trabalhadores");
+            Mesa.Exigir(lotes.Order().SequenceEqual(new[]{0,1}),"um efeito entre os dois trabalhadores");
         }
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from pendente join diario using(id) where carga=$1
+            """,carga)==(risco?"1":"0"),"confira a fila real");
         var mapa=await mesa.Http.GetStringAsync("/mapa/"+carga);
         var alerta=await mesa.Http.GetStringAsync("/alertas/"+carga);
         return $"{mapa},{alerta},{await Reconstrucao.Diferencas(db,carga)}";
@@ -48,7 +54,9 @@ public sealed class Plantao() : Etapa(40, "saiu,alarme,0,0", "saiu,normal,1,0")
 
 ## Na bancada
 
-O mapa informa saiu nas duas execuções. Sem a segunda rodada do consumidor, a tela analítica ainda mostra normal e falta uma leitura na cópia. Quando o processamento termina, o alarme aparece e as diferenças zeram. O mesmo atraso é irrelevante para a posição atual e decisivo para investigar a viagem.
+O caminhão já saiu, mas a central ainda deve uma resposta sobre a temperatura. Antes da notícia atrasada, a primeira medição já passou pela análise e o alerta diz `normal`. Assim que a segunda chega, o resultado muda para `pendente`. Que decisão Nara tomaria se visse a palavra anterior nesse intervalo?
+
+O mapa continua mostrando `saiu`. Os dois últimos números contam o que falta na análise e o que há de sobra nela, nessa ordem. Se interrompermos o trabalho, sobra uma tarefa na fila e falta uma linha na análise. Quando o processamento termina, a tela mostra `alarme` e as diferenças zeram. O mesmo atraso é irrelevante para a posição atual e decisivo para investigar a viagem.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 40
@@ -58,7 +66,7 @@ docker compose run --rm -T dev bash montar aula 40
 
 ```text
 40 OK | saiu,alarme,0,0 | alvo saiu,alarme,0,0
-40 DIVERGIU | saiu,normal,1,0 | alvo saiu,alarme,0,0
+40 DIVERGIU | saiu,pendente,1,0 | alvo saiu,alarme,0,0
 40 OK | saiu,alarme,0,0 | alvo saiu,alarme,0,0
 ```
 
@@ -76,25 +84,69 @@ A leitura atual deve usar o instante observado com uma política para empates e 
 
 ## Do outro lado do portão
 
-O ensaio da aula funciona somente com Docker. Se quiser conversar manualmente com o programa, rode `./m api`. A porta 5080 é compartilhada com a prática do Doca. Encerre a outra API primeiro. Use o banco de estudo vazio para esta conferência. Os testes anteriores usaram esquemas separados.
+Agora você faz o papel da central. Só tem a notícia do portão. Ela comprova que o caminhão saiu. Autoriza alguém a afirmar que a caixa viajou na temperatura certa?
 
-Se tiver um cliente HTTP como curl, abra um segundo terminal na pasta de trabalho. Salve só a resposta JSON de uma saída do Doca em `saida.json` ou use o exemplo a seguir. O arquivo é uma entrada opcional de experiência e fica fora da montagem do projeto. Se optar pela saída real, ajuste a carga e os instantes da leitura seguinte para que a medição aconteça antes da passagem e use a mesma carga nos caminhos. Confira se a empresa atribui o mesmo significado a esses códigos nos dois lados.
+Use dois terminais Bash na pasta do projeto. Comece com um banco de estudo vazio. Os ensaios numerados usaram esquemas separados. Para preservar uma sessão manual anterior, defina o mesmo nome novo nos dois terminais, por exemplo `export COMPOSE_PROJECT_NAME=rastroviagem1`. O servidor vai receber as chamadas por dentro do próprio contêiner. Não precisamos publicar uma porta no computador.
+
+No primeiro terminal, dê ao contêiner um nome pelo qual o segundo poderá encontrá-lo. Aguarde o aviso de que o servidor está ouvindo.
+
+```bash
+docker compose run --rm -T --name rastro-estudo dev bash montar api
+```
+
+No segundo, consulte o alerta antes de enviar qualquer medição. O `curl` está na imagem de desenvolvimento. O endereço local aqui é o do contêiner.
+
+```bash
+docker exec rastro-estudo curl -i http://127.0.0.1:5080/alertas/CX9
+```
+
+Espere `200` e `sem_dados`. Se já houver um resultado, confira o nome do projeto antes de seguir. Vamos abreviar a chamada. O `-i` do Docker mantém aberta a entrada do processo para receber um arquivo. O `-i` do curl pede que ele mostre também o status e os cabeçalhos. O Bash preserva cada argumento que você passar à função com `"$@"`.
+
+```bash
+rastro_http() { docker exec -i rastro-estudo curl "$@"; }
+```
+
+Salve apenas o corpo da resposta da aula 35 do Doca em `../saida.json`, fora da pasta do projeto. Se estiver estudando só o Rastro, crie esse arquivo com a linha a seguir.
 
 ```json
 {"id":"CX9:3","carga":"CX9","tipo":"saida.v1","instante":"2026-12-20T15:00:00Z"}
 ```
 
+Uma saída real terá outro horário. Escolha para a medição seguinte um horário anterior à saída, por exemplo o dia anterior. Se a carga tiver outro código, substitua `CX9` nos caminhos e na leitura. Não altere a mensagem original para acertar o resultado. Para que dois serviços conversem, as equipes precisam combinar o que identifica uma carga e o que significa a hora da saída.
+
+O Bash lê o arquivo na máquina e o `@-` diz ao curl para receber esses bytes pela entrada padrão. Repita a notícia como faria um emissor que perdeu a confirmação.
+
 ```bash
-curl -i -H 'Content-Type: application/json' --data-binary @saida.json http://127.0.0.1:5080/doca
-curl -i -H 'Content-Type: application/json' --data-binary @saida.json http://127.0.0.1:5080/doca
-curl -i -H 'Content-Type: application/json' -d '{"id":"anterior","carga":"CX9","instante":"2026-12-20T13:30:00Z","ponto":"fila","decimos":92}' http://127.0.0.1:5080/leituras
-curl -i http://127.0.0.1:5080/mapa/CX9
-curl -i -X POST http://127.0.0.1:5080/processar/CX9
-curl -i http://127.0.0.1:5080/alertas/CX9
-curl -i http://127.0.0.1:5080/horas/CX9
+rastro_http -i -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:5080/doca < ../saida.json
+rastro_http -i -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:5080/doca < ../saida.json
+rastro_http -i http://127.0.0.1:5080/alertas/CX9
 ```
 
-Espere 201, 200 e 201 nos três envios. O mapa informa saiu. O processamento devolve 1, o alerta informa alarme e o resumo mostra uma amostra com soma 92. Execute de novo. As escritas idênticas retornam 200 e o lote vazio retorna zero. Saia do servidor com Ctrl+C e rode `./m down`. O volume permanece. Para repetir a primeira rodada sem apagar seus dados, altere o nome de projeto do Compose em ambos os terminais.
+A primeira chamada cria o registro e recebe 201. A segunda reconhece o mesmo fato e recebe 200. O alerta continua em `sem_dados`. A cancela não mede temperatura. Envie a notícia atrasada e pare antes de chamar o processamento.
+
+```bash
+rastro_http -i -H 'Content-Type: application/json' -d '{"id":"anterior","carga":"CX9","instante":"2026-12-20T13:30:00Z","ponto":"fila","decimos":92}' http://127.0.0.1:5080/leituras
+rastro_http -i http://127.0.0.1:5080/mapa/CX9
+rastro_http -i http://127.0.0.1:5080/alertas/CX9
+```
+
+Espere 201, `saiu` e `pendente`. Aqui não houve a primeira medição do teste automático. Por isso passamos de `sem_dados` a `pendente` sem ver `normal`. Agora libere o trabalho.
+
+```bash
+rastro_http -i -X POST http://127.0.0.1:5080/processar/CX9
+rastro_http -i http://127.0.0.1:5080/alertas/CX9
+rastro_http -i http://127.0.0.1:5080/horas/CX9
+```
+
+O lote devolve 1 e a resposta sobre a viagem muda para `alarme`. O resumo chega como `application/json`. Procure uma hora com `n` igual a 1 e `soma` igual a 92. Reenvie a mesma leitura e processe de novo. Agora a gravação devolve 200, o lote devolve 0 e o alarme permanece. Se a contagem dobrar, a repetição terá alterado a história que a central conta a Nara.
+
+Encerre pelo segundo terminal. A primeira linha para o processo que atende às requisições, a segunda desmonta a bancada sem apagar o volume e a última deve mostrar apenas o cabeçalho.
+
+```bash
+docker stop rastro-estudo
+./m down
+docker ps -a --filter name=rastro-estudo
+```
 
 ## O parecer do plantão
 

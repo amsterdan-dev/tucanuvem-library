@@ -4,7 +4,15 @@ Uma hora teve três medições de dois graus. A hora seguinte teve uma de oito g
 
 Há duas perguntas corretas escondidas na palavra média. Dar o mesmo peso às horas e dar o mesmo peso às medições só produz o mesmo resultado em certos conjuntos. Uma média ponderada pelo tempo exigiria ainda conhecer a duração representada por cada leitura.
 
-A primeira hora traz soma 60 e quantidade 3 em décimos. A segunda traz 80 e 1. Para responder por amostra, some os numeradores e os denominadores antes de dividir. A expressão alternativa calcula a média por hora e depois dá um voto a cada hora. Os resultados deste exercício são inteiros em décimos.
+A central guarda a temperatura em décimos de grau. A quantidade conta leituras. Escreva as quatro medições em pedaços de papel. Para calcular a média das observações, cada papel deve ter o mesmo peso.
+
+| Intervalo | Leituras em décimos de grau | Soma em décimos de grau | Amostras |
+| --- | --- | --- | --- |
+| Primeira hora | 20, 20, 20 | 60 | 3 |
+| Segunda hora | 80 | 80 | 1 |
+| Duas horas juntas | 20, 20, 20, 80 | 140 | 4 |
+
+Junte as duas somas e as duas contagens. Dividir 140 por 4 dá 35 décimos, ou 3,5 °C. É a conta de `sum(soma)/sum(n)`. Agora substitua cada hora por um único papel com a média daquela hora. Sobram 20 e 80. A expressão `avg(soma::numeric/n)` tira a média desses dois números e chega a 50 décimos, ou 5 °C. Que peso ganhou a única leitura da segunda hora?
 
 ### Arquivo `aulas/32Media.cs`
 
@@ -26,7 +34,7 @@ public sealed class Media() : Etapa(32, "35", "50")
 
 ## Na bancada
 
-O número 35 equivale a 3,5 graus. O número 50 equivale a cinco. Esse contraste explica por que preservamos somas e contagens no resumo. Guardar só a média arredondada de cada grupo impossibilita certas recomposições e introduz outro erro de arredondamento.
+Na conta por observação, a leitura de 8 °C vale um quarto do resultado. Na conta por hora, vale metade. A aula marca 50 como divergência porque a pergunta era sobre as quatro medições. Se pedissem a média das médias horárias, 50 seria a resposta. Guardamos soma e contagem para que o mesmo resumo responda às duas perguntas sem arredondar cada hora antes de juntar os grupos.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 32

@@ -17,6 +17,10 @@ public sealed class Plano() : Etapa(7, "6", "12")
         var consulta="select id from diario where "+filtro+" order by instante desc";
         var json=await db.Ler("explain (analyze,buffers,format json) "+consulta);
         Console.WriteLine(json);
+        var ids=await db.Ler("select string_agg(id,',' order by instante desc) from diario where "+filtro);
+        Console.WriteLine($"do mais novo ao mais antigo: {ids}");
+        if(!risco)
+            Mesa.Exigir(ids=="pl/10009,pl/8009,pl/6009,pl/4009,pl/2009,pl/9","ordem de PL9");
         using var doc=JsonDocument.Parse(json);
         return doc.RootElement[0].GetProperty("Plan").GetProperty("Actual Rows").GetDecimal().ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
     }
