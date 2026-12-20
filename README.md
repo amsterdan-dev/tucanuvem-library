@@ -22,6 +22,8 @@ A leitura é livre, sem senha. Os repositórios e o bucket continuam privados. O
 
 ## Antes de editar
 
+Ao criar ou atualizar um livro ou seu projeto, siga a [regra de reconstrução independente](docs/metodologia/montagem.md#regra-permanente-de-reconstrução). Confira se a edição inteira pode ser refeita a partir das páginas, inclusive quando só `project/` mudou. Registre as duas rodadas ou justifique a dispensa para uma alteração sem efeito no percurso.
+
 **Só tem este repositório?** Você pode editar os originais e fazer a [conferência local da edição](AGENTS.md#conferência-local-sem-rede) com Node.js 26. Para a validação completa, o Actions usa a revisão do leitor definida em `READER_REVISION`. A [seção 4 do AGENTS.md](AGENTS.md#4-validar-mesmo-com-apenas-este-repositório) mostra como testar pelo pull request ou usar uma cópia temporária dessa revisão com acesso de leitura ao site.
 
 **Quer abrir o leitor no computador?** Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/books/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. A edição e a validação local dispensam chaves do R2.

@@ -1,5 +1,86 @@
 # Montagem a partir das páginas
 
+## Regra permanente de reconstrução
+
+Um projeto de referência pode passar em todos os testes mesmo quando o aluno não consegue criar o primeiro arquivo. Antes de liberar uma edição, precisamos ver alguém chegar ao resultado usando o que a página ensina.
+
+### Quando aplicar
+
+| Mudança | Decisão na etapa C |
+| --- | --- |
+| Livro novo com projeto ou laboratório, inclusive retomada de um rascunho | Complete as provas de cada capítulo durante a escrita. Com a edição inteira pronta, faça as duas rodadas abaixo. |
+| Atualização do livro ou projeto que possa alterar o percurso, mesmo em uma única página ou só em `project/` | Repita as duas rodadas do livro inteiro. Inclua explicações, ordem, exemplos, contratos, testes, respostas esperadas, dependências, migrações, comandos, anexos e versões do Docker. |
+| Alteração compartilhada entre obras | Identifique as obras afetadas e cubra cada uma nas duas rodadas. |
+| Só capa, metadado administrativo, guia interno ou correção tipográfica sem efeito sobre a aprendizagem e a execução | Registre por que o percurso não mudou e faça os testes da área. Uma letra em um comando, caminho ou valor esperado pode exigir a prova completa. Na dúvida, reconstrua. |
+
+Um livro sem projeto executável continua sujeito à revisão editorial e às provas do que ensina. Não crie um aplicativo artificial só para preencher a ficha.
+
+### Como organizar as duas rodadas
+
+O coordenador cuida da referência e das correções. Separe **seis agentes independentes em duas rodadas de três**, todos diferentes do coordenador e entre si. Use contextos novos sem histórico herdado. Se houver menos vagas simultâneas, execute as tentativas em sequência. A independência exige separar as informações, mesmo quando os agentes compartilham o computador.
+
+- **Um livro.** Os três agentes de cada rodada reconstruirão a obra inteira em pastas distintas. Peça atenção especial à sequência de instruções, às decisões que o texto deixa em aberto e à identificação de falhas e recuperação, respectivamente. Todos precisam tentar executar o percurso.
+- **Um lote.** Divida os títulos entre os três agentes de cada rodada. Para cada livro, registre quem o recebeu em cada passagem. Nenhuma obra fica sem a segunda leitura. A [rodada dos 14 projetos](#como-os-seis-leitores-trabalharam) exemplifica essa divisão.
+
+1. **Diagnóstico.** Fixe a edição e prepare uma entrada separada por leitor. Entregue só as páginas Markdown do idioma, um destino vazio e Docker com Compose. Mantenha fora do alcance do aluno o histórico, `project/`, o clone, anexos, soluções, validadores privados, relatórios e tentativas de outros agentes. O agente pode usar editor e Bash. Ferramentas de desenvolvimento rodam em Docker. Permita baixar imagens e dependências indicadas no livro. Não permita pesquisar soluções externas.
+2. **Preservação.** Cada leitor recomeça na primeira página, acrescenta os arquivos em ordem e registra a primeira lacuna antes de improvisar. Guarde a árvore produzida, as permissões, os comandos e os resultados em área de ensaio. Congele todas as tentativas da rodada antes de revelar diferenças ou orientar mudanças. Nunca complete o trabalho do aluno copiando a referência.
+3. **Confronto e correção.** O coordenador testa cópias das entregas em Docker e compara com o projeto de referência e o material distribuído. Corrija a origem de cada divergência. Se a referência estiver errada, corrija o projeto e os testes antes de alinhar livro e anexos. Se o problema for uma instrução ausente, ensine o passo e o motivo. Repita o controle, o erro específico e a recuperação.
+4. **Confirmação.** Outros três agentes recebem apenas as páginas candidatas à publicação, sem dicas ou resultados da primeira turma. Começam do zero, mesmo se a rodada inicial tiver passado. Preserve as entregas e repita o confronto. Se ainda for preciso adivinhar um passo essencial, corrija e repita a confirmação da obra afetada com novos leitores. Uma mudança posterior que invalide a prova exige nova confirmação antes da liberação.
+
+Use volumes, nomes de projeto e diretórios distintos. Não compartilhe serviços com dados de outra tentativa. Revise os comandos antes da execução, não monte o socket Docker nos laboratórios e não use contas reais. Se uma etapa pedir acesso privilegiado, reserve um ambiente descartável adequado. Registre o que o aluno rodou, o que o coordenador confirmou na entrega congelada e o que ficou para o executor do Actions.
+
+### Como preparar uma entrada
+
+Na raiz do acervo, ajuste o caminho de uma edição e execute este bloco uma vez por leitor. Guarde o diretório impresso para o ensaio. O preparador copia apenas páginas regulares do primeiro nível, incluindo o sumário. Recusa links simbólicos em vez de segui-los.
+
+```bash
+(
+  set -eu
+  idioma=books/csharp/cofre/pt-br
+  test -d "$idioma" && test ! -L "$idioma" || exit 1
+  rodada=$(mktemp -d)
+  mkdir "$rodada/paginas" "$rodada/entrega"
+  docker run --rm -i --network none --user "$(id -u):$(id -g)" \
+    -v "$PWD/$idioma:/origem:ro" -v "$rodada/paginas:/paginas" \
+    python:3.13-slim python - <<'PY'
+from pathlib import Path
+origem = Path("/origem")
+paginas = sorted(origem.glob("*.md"))
+if origem / "Sumário.md" not in paginas or len(paginas) < 2:
+    raise SystemExit("Confira o idioma, o sumário e os capítulos.")
+if any(p.is_symlink() or not p.is_file() for p in paginas):
+    raise SystemExit("Revise os caminhos da edição.")
+for pagina in paginas:
+    (Path("/paginas") / pagina.name).write_bytes(pagina.read_bytes())
+PY
+  printf '%s\n' "$rodada"
+)
+```
+
+Dê ao leitor acesso apenas a `paginas/` para leitura e `entrega/` para escrita. Confira esses limites no ambiente de delegação. A cópia acima separa os materiais, mas o próprio comando não restringe o acesso do agente ao sistema de arquivos. Preserve a entrada até a comparação.
+
+**Pedido ao agente estudante**
+
+> Você recebeu as páginas de uma obra e uma pasta vazia. Reconstrua o projeto capítulo por capítulo usando só essas páginas e Docker. Registre os comandos, o que esperava ver, o que aconteceu e a primeira instrução que exigiu adivinhação. Distinga o que escreveu, transcreveu, gerou e inferiu. Tente explicar por que o defeito previsto acontece, faça o teste e demonstre a recuperação. Se precisar de algo ausente, registre a dependência e continue apenas o que for possível. Não consulte anexos, repositórios, outras entregas ou soluções externas. Deixe o projeto e seu relato em locais separados dentro da entrega. Avise ao concluir e preserve os arquivos sem novas alterações.
+
+Nos estudos históricos que ensinam por incrementos, tente primeiro com as páginas. Registre o ponto em que um recurso é indispensável. Verifique em ensaio separado os incrementos públicos previstos, sem pacotes de retomada ou solução pronta. Identifique o resultado como **reprodução com anexos**. Em obra nova, ensine nas páginas como construir a base. O pacote completo pode continuar como conveniência.
+
+### Parecer que libera a entrega
+
+| Evidência por obra | O que registrar |
+| --- | --- |
+| Edição e alcance | Revisão ou identificação da cópia exata, idioma, motivo da revisão e capítulos cobertos. Se dispensada a reconstrução, descreva o motivo. |
+| Tentativas | Rodada, identificador do agente, insumos, etapa alcançada, primeira lacuna e escolhas inferidas. Separe transcrição automatizada, implementação própria e artefatos gerados. |
+| Comparação | Para arquivos prometidos como idênticos, confira caminhos, bytes e permissão de execução. Para soluções abertas, demonstre equivalência de contratos, dados, efeitos e erros. Justifique diferenças de geração. |
+| Provas | Comando em Docker, entrada, resultado esperado e observado, falha pelo motivo previsto e recuperação. Registre a correção, quem repetiu, limites de ambiente e pendências. |
+| Decisão | Identifique a edição aprovada e o caminho do parecer em `docs/metodologia/`. Atualize a [memória do ciclo](memoria.md#como-acompanhar-cada-ciclo). |
+
+Conclua C quando a confirmação demonstrar o percurso prometido sem ajuda externa e as divergências relevantes estiverem explicadas ou corrigidas. Se faltar agente independente, evidência ou ambiente indispensável, registre o bloqueio e mantenha a nova versão local. Respeite o escopo e a autorização de publicação. Não exponha credenciais, bancos ou cópias de trabalho no parecer.
+
+O [verificador automático](../../.github/montagem.mjs) compara arquivos em formatos conhecidos. Os agentes precisam ainda verificar a sequência, explicar decisões e resolver ao menos uma variação proposta pela obra. Uma transcrição idêntica é evidência de reprodução. Registre separadamente a leitura-piloto humana.
+
+---
+
 ## Qual pergunta estávamos testando
 
 Em 20 de dezembro de 2026, partimos de `04ee2ba` do acervo e do leitor `224f8b0`. A [auditoria das 32 obras](auditoria-32/README.md) e a [revisão de modernidade](modernidade/README.md) já verificavam a experiência com os materiais oferecidos. Faltava separar, em 14 projetos, o que o estudante montava do que a base pronta entregava.

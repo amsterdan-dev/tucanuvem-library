@@ -31,10 +31,10 @@ Em uma sequência de livros, avise o autor na conversa assim que concluir cada o
 | START · Escopo | Definir a obra ou mudança, o resultado esperado e os limites do pedido | O autor pediu ou aprovou o trabalho e sabemos o que conferir no app |
 | A · Diagnóstico ou plano | Em revisões, auditar primeiro o projeto e depois o livro. Em obras novas, planejar as aulas e as provas | Há um roteiro verificável com os problemas ou objetivos e critérios de aceite |
 | B · Projeto | Construir ou corrigir a implementação e testar em Docker | Os testes demonstram o comportamento esperado e acusam os defeitos relevantes |
-| C · Livro e validação local | Atualizar texto, exercícios e recursos. Reconstruir as aulas com o material do estudante e conferir no leitor | A revisão técnica e pedagógica e os testes locais foram registrados. A versão está pronta para entrega |
+| C · Livro e validação local | Atualizar texto e exercícios, executar a [reconstrução independente](montagem.md#regra-permanente-de-reconstrução) e conferir a edição no leitor | Registrar o parecer das duas rodadas ou a dispensa fundamentada, a revisão pedagógica e os testes locais |
 | END · Produção verificada | Fazer commit, enviar, acompanhar a execução do SHA e verificar o resultado no app público | A versão pedida está acessível na Tucanuvem e foi conferida sem login. Registrar commit, execução e link público |
 
-Em livros novos, repita B e C capítulo por capítulo. Para mudanças no site, B cobre a implementação e C inclui a validação da interface. Se o pedido limitar o trabalho à auditoria ou à cópia local, indique onde parou e respeite esse limite. Enquanto a publicação ou a conferência pública estiver pendente, mantenha END em aberto. Siga o [ciclo de cada livro](../../AGENTS.md#ciclo-de-cada-livro) e a [conferência da entrega](../../AGENTS.md#7-entrega-e-evidências).
+Em livros novos, alterne construção e testes por capítulo. Reserve as duas rodadas independentes para a edição completa antes de fechar C. Em atualizações, verifique o impacto mesmo quando só o projeto mudou. Para mudanças no site, B cobre a implementação e C inclui a validação da interface. Se o pedido limitar o trabalho à auditoria ou à cópia local, indique onde parou e respeite esse limite. Enquanto a publicação ou a conferência pública estiver pendente, mantenha END em aberto. Siga o [ciclo de cada livro](../../AGENTS.md#ciclo-de-cada-livro) e a [conferência da entrega](../../AGENTS.md#7-entrega-e-evidências).
 
 ## Escrita e revisão da Tucanuvem
 
@@ -89,7 +89,7 @@ Comece pelo pedido. Abra os arquivos mesmo que a ferramenta não faça descobert
 | Entender um título em curso | [margem-book](../../.agents/skills/margem-book/SKILL.md) | Última prova, restrição vigente e decisão que falta |
 | Propor ou planejar | [margem-plan](../../.agents/skills/margem-plan/SKILL.md) e [margem-naming](../../.agents/skills/margem-naming/SKILL.md) | Promessa, par título e projeto, cena e mapa |
 | Transformar uma dúvida em aula | [margem-research](../../.agents/skills/margem-research/SKILL.md) e [margem-writing](../../.agents/skills/margem-writing/SKILL.md) | Afirmação sustentada, exemplo e variação independente |
-| Reconstruir sem a referência | [margem-audit](../../.agents/skills/margem-audit/SKILL.md) | Tentativa isolada, comparação, correção e nova prova |
+| Criar ou atualizar uma obra ou seu projeto | [margem-audit](../../.agents/skills/margem-audit/SKILL.md) | [Parecer por obra](montagem.md#parecer-que-libera-a-entrega) com tentativas, comparação, correção e confirmação por novos agentes |
 | Ensaiar e revisar | [margem-project](../../.agents/skills/margem-project/SKILL.md) e [margem-review](../../.agents/skills/margem-review/SKILL.md) | Comando, dados, erro específico e passagem recuperada |
 | Criar a identidade | [margem-cover](../../.agents/skills/margem-cover/SKILL.md), `margem-design` e `margem-motion` | Registro, painel e gesto avaliados em repouso e em ação |
 | Separar prévia de publicação | [margem-publish](../../.agents/skills/margem-publish/SKILL.md) e `margem-deploy` | Provas locais ou, se autorizado, SHA e verificação real no destino |

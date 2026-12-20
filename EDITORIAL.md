@@ -24,7 +24,7 @@ A [fila](docs/colecao-dotnet.md) reúne propostas. O [ciclo](AGENTS.md#ciclo-de-
 2. Volte à primeira pequena vitória. Na pasta vazia, a pessoa deve conseguir observar um fenômeno e fazer uma previsão. Se a introdução pede três novas ferramentas para chegar até aí, ensine o papel de cada uma ou adie a integração.
 3. Construa um capítulo e seu estado executável juntos. Aplique o [percurso didático](docs/didatica.md). Identifique o ponto de partida, desenhe o caminho dos dados, introduza a mudança e volte ao incidente. Cada seção deve alterar uma previsão, uma escolha ou uma forma de medir.
 4. Dê autonomia aos poucos. Primeiro resolva em voz alta, depois ofereça uma pista, por fim mude o domínio. Coloque a resposta depois da tentativa. Admita soluções distintas e diga quais evidências tornariam cada uma aceitável.
-5. Refaça a passagem com os arquivos disponíveis ao estudante. Use a [auditoria independente](.agents/skills/margem-audit/SKILL.md) para separar o que a pessoa montou do que recebeu pronto. Se precisou espiar a solução privada, faltou uma ponte. Corrija a aula e repita a partir da etapa anterior. Guarde resultado, erro e recuperação no projeto. A [biblioteca comentada](docs/metodologia/exemplos.md) ajuda a calibrar a revisão.
+5. Ao criar ou atualizar a obra ou seu projeto, siga as [duas rodadas independentes](docs/metodologia/montagem.md#regra-permanente-de-reconstrução). Entregue aos agentes estudantes apenas o texto e Docker. Uma pessoa que copia um bloco inteiro ainda precisa saber por que ele funciona. Peça que preveja o efeito de uma mudança, teste a previsão e explique o resultado. A [biblioteca comentada](docs/metodologia/exemplos.md) ajuda a calibrar a revisão.
 
 ## O que significa aprofundar
 
@@ -60,7 +60,7 @@ O [guia de títulos](docs/titulos-e-capas.md) liga a promessa do título à cena
 
 | Pergunta de revisão | Evidência para seguir | Se faltar |
 | --- | --- | --- |
-| A aula se sustenta sozinha? | Reconstrução pelo texto e anexos, erro previsto e resposta comentada | Refazer a passagem afetada |
+| A aula se sustenta sozinha? | [Parecer da edição](docs/metodologia/montagem.md#parecer-que-libera-a-entrega) com a reconstrução independente, o erro previsto e a recuperação | Corrigir a lacuna e repetir a confirmação |
 | A prova mede a promessa? | Controle, caso discriminante, contagem dos efeitos, custo e limite | Mudar as entradas ou restringir a conclusão |
 | O material pode circular? | Autoria, permissões, créditos e inspeção de todas as línguas e recursos | Manter privado e substituir o que for duvidoso |
 | A edição funciona no leitor? | Links, mídia, navegação, celular e temas conferidos em prévia descartável | Corrigir e repetir com a revisão fixa |

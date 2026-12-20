@@ -20,10 +20,12 @@ Para C# e .NET, consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotn
 
 Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skills/margem-modernidade/SKILL.md) e confira a [matriz de suporte e decisões](docs/metodologia/modernidade/README.md).
 
+**Reconstrução independente obrigatória.** Para criar ou atualizar um livro ou projeto, aplique a [regra de reconstrução](docs/metodologia/montagem.md#regra-permanente-de-reconstrução) e a [skill de auditoria](.agents/skills/margem-audit/SKILL.md). Quando o percurso for afetado, delegue as duas rodadas a seis agentes estudantes, três por rodada, sem histórico compartilhado. Cada tentativa começa em pasta vazia com as páginas e Docker. Registre a confirmação ou a dispensa fundamentada antes da entrega.
+
 ## Ciclo de cada livro
 
 1. Proponha um título por vez e pergunte ao autor se pode fazê-lo. Aguarde o sim antes de começar. Se o próprio autor já pediu aquele livro, siga com o pedido. A fila editorial ajuda a escolher a próxima proposta.
-2. A aprovação do título autoriza o ciclo completo daquele livro. Escreva primeiro em `draft` local, construa e valide o projeto capítulo por capítulo, prepare capa e anexos e faça a revisão técnica e pedagógica.
+2. A aprovação do título autoriza o ciclo completo daquele livro. Escreva primeiro em `draft` local, construa e valide o projeto capítulo por capítulo, prepare capa e anexos e faça a revisão técnica e pedagógica. Antes de concluir a etapa C, confira o [parecer de reconstrução](docs/metodologia/montagem.md#parecer-que-libera-a-entrega) da edição inteira.
 3. Com a revisão e os testes concluídos, publique na Tucanuvem e confira o resultado em produção conforme a seção 7. Dispense uma segunda confirmação de publicação. Se o autor pedir para manter o trabalho local, pausar ou aguardar revisão, respeite essa condição até ele liberar a entrega.
 4. Informe o resultado verificado e pergunte se pode fazer o próximo título. Aguarde a resposta para começar o novo ciclo.
 

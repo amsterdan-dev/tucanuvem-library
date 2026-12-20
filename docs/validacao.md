@@ -2,6 +2,10 @@
 
 Uma alteração no capítulo 4 pode quebrar a montagem do capítulo 11, mesmo que o código de referência continue passando. Por isso a unidade de validação é o livro inteiro. A [revisão didática](didatica.md) também verifica explicações, alternativas e resultados observados pelo leitor. Os testes automatizados cobrem apenas parte dessa revisão.
 
+## Reconstrução independente
+
+Para cada criação ou atualização, aplique a [regra permanente](metodologia/montagem.md#regra-permanente-de-reconstrução). A primeira turma parte apenas das páginas e do Docker. Depois de preservar e comparar as entregas, corrija as lacunas e confirme com a segunda turma. Registre a edição testada e os limites. Os testes de referência e do Actions complementam essa prova.
+
 ## Abertura pública
 
 A versão pública lê apenas fichas com `access` igual a `public`. Confirme acesso anônimo aos livros próprios e a recusa de capítulos, imagens e anexos das obras arquivadas. Os relatos de leitura autenticada abaixo são históricos.
@@ -72,7 +76,7 @@ O [workflow](../.github/workflows/acervo.yml) chama o [seletor](../.github/selec
 
 1. Comece pelo [mapa de provas](didatica.md). Crie um projeto independente. Registre a receita de recuperação, os comandos completos e as versões no README. Mantenha o projeto alinhado ao último estado reproduzido pelo leitor.
 2. Ofereça `compose.editorial.yaml` com um serviço `livro` que execute a prova completa, ou `compose.yaml` com serviço `dev` e `scripts/validar.sh`. Neste segundo modelo, o executor monta `/work` e `/pt-br` para leitura. Gere os estados em uma pasta temporária. Acrescente ao executor a preparação de dependências se precisar de banco, broker, perfil ou migração. Defina senhas efêmeras. Não monte o socket Docker.
-3. Reconstrua cada capítulo pelo texto e pelos anexos. Compare arquivos com a referência, execute o comportamento e confirme a assinatura do erro proposto. Alterar um teste para aceitar qualquer falha invalida a prova. Confira também CLI, atalhos, ambiente de execução e reinício.
+3. Faça a [reconstrução independente](#reconstrução-independente) pelo texto. Confira à parte os anexos opcionais. Compare arquivos com a referência, execute o comportamento e confirme a assinatura do erro proposto. Alterar um teste para aceitar qualquer falha invalida a prova. Confira também CLI, atalhos, ambiente de execução e reinício.
 4. Rode a receita inteira. Em cópia descartável, introduza um defeito na aula mantendo o projeto intacto. O processo deve terminar com erro e dizer qual etapa falhou. Desfaça o defeito e prove a recuperação. Um livro de C# com projeto entra na descoberta automaticamente. Para outra categoria com código, estenda a seleção, a receita e os testes de roteamento.
 
 ## Alterar um dos dois estudos de caso
