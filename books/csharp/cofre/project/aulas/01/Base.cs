@@ -17,6 +17,8 @@ public sealed class Laboratorio : IDisposable
         pedido.CertificateExtensions.Add(san.Build());
         cert = pedido.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
         Config.Logging.ClearProviders();
+        Config.Services.ConfigureHttpJsonOptions(o =>
+            o.SerializerOptions.AllowDuplicateProperties = false);
         Config.WebHost.ConfigureKestrel(k => {
             k.Limits.MaxRequestBodySize = 16384;
             k.Listen(IPAddress.Loopback, 7443, p => p.UseHttps(cert));

@@ -191,7 +191,8 @@
       "learn.microsoft.com",
       "tucanuvem.vercel.app",
       "www.npgsql.org",
-      "www.postgresql.org"
+      "www.postgresql.org",
+      "www.rfc-editor.org"
     ],
     "recursos": {
       "imagens/capa.webp": {
@@ -204,7 +205,7 @@
       },
       "arquivos/cofre.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "b7a84b5e00fc1a6ceca4d7f9605149d8b51a756ad4d4c1299807082d1437db5e"
+        "sha256": "eb1490cce515664b036cf754c24fbaee0748ad7dd8c8ffefde3881780144a466"
       }
     }
   },

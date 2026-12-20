@@ -19,6 +19,33 @@ Outro pedido traz `url`. A cooperativa quer “facilitar” permitindo indicar u
 
 Se a importação virar requisito, desenhe outro fluxo, com conectores aprovados, destino determinado pela aplicação, política de saída, controle de redirecionamentos e limites de resposta. A [orientação da OWASP sobre SSRF](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) ajuda a distinguir esse produto daquele que estamos construindo.
 
+## Qual dos dois lotes chegou?
+
+Imagine que a tela de conferência leia a primeira ocorrência de cada nome. Um único recibo chega assim ao balcão.
+
+```json
+{"titulo":"via","texto":"lote 31","texto":"lote 32"}
+```
+
+A tela mostra o lote 31. Se a API escolher a última ocorrência, a pessoa vai conferir um lote e guardar outro. Os dois textos cabem no limite e o nome `texto` pertence ao contrato. Qual verificação ainda pode distinguir as entradas depois que sobra apenas uma string?
+
+A [seção 4 da RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html#section-4) recomenda nomes únicos e descreve diferenças entre leitores de JSON. No .NET 10, [`AllowDuplicateProperties`](https://learn.microsoft.com/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) permite repetições por padrão. Veja onde o construtor de `Laboratorio`, em `aulas/01/Base.cs`, escolhe a política da nossa API.
+
+```csharp
+Config.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.AllowDuplicateProperties = false);
+```
+
+Essa configuração vale para a [leitura de JSON nas APIs mínimas](https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis/parameter-binding?view=aspnetcore-10.0#configure-json-deserialization-options-globally). Ao encontrar os dois valores, o desserializador sinaliza um erro e a rota responde 400 antes de chamar `Aceitavel`. A regra alcança também a entrada de usuários. Outra chamada a `JsonSerializer.Deserialize` com opções próprias precisa tomar sua própria decisão.
+
+Em `aulas/04/Program.cs`, procure `duplo`. O teste envia o JSON escrito à mão. Se criássemos um `Recibo` e o serializássemos para testar, a repetição já teria desaparecido. Na sua cópia de estudo, troque somente o `false` dessa opção por `true` e execute no Bash da raiz dessa mesma cópia, onde fica `compose.yaml`.
+
+```bash
+docker compose run --rm -T dev bash montar 04 aula
+```
+
+Procure `regra texto duplo esperado 400 obtido 204` e saída 42. Esse 204 demonstra que o pedido passou. A prévia não devolve o texto, portanto o código sozinho não identifica qual valor venceu. Restaure `false` e repita. Quando abrirmos a rota de gravação, enviaremos os mesmos bytes com a ficha válida e contaremos os registros e objetos que restaram.
+
 ## Faça duas contas à mão
 
 `Aceitavel` rejeita texto vazio e caracteres de controle, exceto a quebra de linha LF no conteúdo. O limite do título usa `Length`, ou seja, unidades UTF-16. Um nome com emoji pode consumir mais de uma unidade por símbolo percebido. O limite do conteúdo usa `Encoding.UTF8.GetByteCount`. A letra `á` precomposta do teste ocupa dois bytes em UTF-8.

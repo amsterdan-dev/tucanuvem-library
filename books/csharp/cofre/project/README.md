@@ -72,3 +72,7 @@ docker compose run --rm -T -v "$PWD/../pt-br:/pt-br:ro" -v "$PWD/scripts:/editor
 No capítulo 4, o título com 58 letras e uma pegada cabe nas 60 unidades UTF-16. Outra letra ultrapassa o limite. A quebra de linha é permitida no texto e recusada no título. No capítulo 10, duas entregas com conteúdo diferente disputam uma vaga. O identificador vencedor deve recuperar a própria via. Uma conexão de guarda retém a trava de Ana enquanto Bia alcança a falha prevista.
 
 O plantão usa [o desenho da recuperação](diagramas/recibos.mmd) e duas leituras independentes. `Documentos` consulta os números no PostgreSQL e `Identificadores` lê o pequeno depósito do ensaio. A prova mantém a recusa por quantidade e verifica também a identidade dos dois recibos preservados e do terceiro criado.
+
+## Aula 04 · dois valores para o mesmo campo
+
+No .NET 10, a opção [AllowDuplicateProperties](https://learn.microsoft.com/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) permite exigir uma decisão no momento da leitura. O verificador editorial troca a opção em cópia isolada e exige 42 com `regra texto duplo esperado 400 obtido 204`. Na montagem normal, procure 400 na prévia e, desde a aula 08, 400 na gravação e contagens intactas. O ensaio cobre propriedades repetidas no objeto tipado, sem pressupor a política de outros consumidores.

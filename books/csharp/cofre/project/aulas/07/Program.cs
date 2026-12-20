@@ -70,6 +70,8 @@ try
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
+    var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
+    await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
     await Http(ana, "POST", "/validar", 400, "url", remoto, ta);
     await Http(ana, "POST", "/validar", 413, "transporte", Corpo(17000), ta);
     await Http(ana, "POST", "/validar", 204, "titulo literal", bom, ta);
