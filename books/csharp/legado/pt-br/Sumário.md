@@ -45,3 +45,9 @@ Mantenha um caderno de plantão. Para cada mudança, anote quem ainda usa a vers
 14. [Uma candidata que dispensa o texto](14%20-%20Uma%20candidata%20que%20dispensa%20o%20texto.md)
 15. [A última consulta da versão anterior](15%20-%20A%20%C3%BAltima%20consulta%20da%20vers%C3%A3o%20anterior.md)
 16. [O plantão da troca](16%20-%20O%20plant%C3%A3o%20da%20troca.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Uma ficha antes da mudança](Montagem%20A%20-%20Uma%20ficha%20antes%20da%20mudan%C3%A7a.md)
