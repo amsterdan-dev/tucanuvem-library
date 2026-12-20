@@ -17,11 +17,11 @@ export AVISOS_PORT=5580
 ./m dotnet --version
 ./m dotnet restore Avisos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 60
+./m test --no-build --minimum-expected-tests 62
 ./m provedor
 ```
 
-Espere SDK 10.0.405, 60 casos e o anúncio da porta interna 5580. O mapeamento da máquina fica no loopback. A primeira partida cria um `.env` com os IDs do usuário e do grupo e acrescenta uma chave de laboratório para o broker. Preserve o arquivo durante a vida do volume. Não o publique nem registre a configuração expandida nos logs.
+Espere SDK 10.0.405, 62 casos e o anúncio da porta interna 5580. O mapeamento da máquina fica no loopback. A primeira partida cria um `.env` com os IDs do usuário e do grupo e acrescenta uma chave de laboratório para o broker. Preserve o arquivo durante a vida do volume. Não o publique nem registre a configuração expandida nos logs.
 
 ## O envio interrompido
 
@@ -105,14 +105,14 @@ No exemplo, espere três casos. Para iniciar a prática do capítulo 8 em uma ba
 | 03 | 13 | Disjuntor | Permitir uma quarta chamada |
 | 04 | 17 | Capacidade da caixa | Descartar o item mais antigo |
 | 05 | 19 | Fim abrupto | Ocultar o código de falha |
-| 06 | 24 | Outbox | Omitir o commit |
-| 07 | 27 | Reentrega | Esconder a indicação do broker |
-| 08 | 30 | Saída vazia | Alegar uma publicação inexistente |
-| 09 | 36 | Reserva | Ignorar uma mudança no corpo |
-| 10 | 45 | Conciliação | Concluir sem recibo |
-| 11 | 54 | Contrato do evento | Trocar a versão aceita |
-| 12 | 58 | Métrica | Contar uma entrega duas vezes |
-| 13 | 60 | Saída e entrada juntas | Reenviar uma reserva concluída |
+| 06 | 25 | Outbox | Omitir o commit |
+| 07 | 28 | Reentrega | Esconder a indicação do broker |
+| 08 | 31 | Saída vazia | Alegar uma publicação inexistente |
+| 09 | 37 | Reserva | Ignorar uma mudança no corpo |
+| 10 | 46 | Conciliação | Concluir sem recibo |
+| 11 | 56 | Contrato do evento | Trocar a versão aceita ou permitir uma chave duplicada |
+| 12 | 60 | Métrica | Contar uma entrega duas vezes |
+| 13 | 62 | Saída e entrada juntas | Reenviar uma reserva concluída |
 
 ## Reconstrução editorial
 
@@ -169,3 +169,7 @@ A validação usou Linux amd64, Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.405
 ## Dois exemplares, uma intenção
 
 Compare a [confirmação do capítulo 7](diagramas/confirmacoes.mmd) com as primeiras entregas do capítulo 8. No 9, a rotina de validação também simula uma comparação restrita ao texto. O teste precisa acusar que o contrato mudou. No 13, instâncias diferentes compartilham o arquivo da entrada. Conte tentativas e efeitos no parceiro, inclusive no caso sem chave.
+
+## Revisão de 20/12/2026
+
+Aula 6, SQLite com .NET 10. Em `SaidaIgnoradaPermiteRetomarOMesmoPedido`, [`RAISE(IGNORE)`](https://www.sqlite.org/lang_createtrigger.html#the_raise_function) interrompe a inserção sem recuar o pedido. O código exige uma linha de saída, ou desfaz a transação. Confira a retomada com a mesma identidade e a contraprova sem a verificação da contagem. O ensaio não exige RabbitMQ nessa etapa.

@@ -64,7 +64,7 @@ public sealed partial class Banco(string arquivo)
 
         cmd.CommandText = "INSERT INTO saida(id,corpo) VALUES ($id,$corpo)";
         cmd.Parameters.AddWithValue("$corpo", JsonSerializer.Serialize(new Evento(1, aviso)));
-        cmd.ExecuteNonQuery();
+        if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Saída ausente.");
         tx.Commit();
         return true;
     }

@@ -11,6 +11,7 @@ public class TriagemTests
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("{\"Versao\":2}")]
+    [InlineData("""{"Versao":1,"Aviso":{"Id":"782102c3-f493-41eb-a047-37101f76b799","Texto":"Oi","ComChave":false,"ComChave":true}}""")]
     public async Task SeparaSemPerderCorpo(string corpo)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -24,6 +25,7 @@ public class TriagemTests
         Assert.Equal("vazio", await consumidor.Passo(ct));
         var erro = await fila.Obter(fila.Erros, ct);
         Assert.Equal(corpo, erro!.Corpo);
+        Assert.Null(lab.Banco.Consultar(Guid.Parse("782102c3-f493-41eb-a047-37101f76b799")));
         await fila.Confirmar(erro, ct);
     }
 

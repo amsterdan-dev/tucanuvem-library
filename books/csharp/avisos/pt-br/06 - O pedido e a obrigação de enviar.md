@@ -48,6 +48,14 @@ Instale o provedor SQLite no projeto que executa os comandos SQL. Aponte o arqui
 
 `Registrar` rejeita uma intenção inválida e tenta inserir pelo ID. Se a linha existe, o mesmo conteúdo significa repetição. Trocar o texto ou o contrato de envio é um erro. Para um novo pedido, congelamos em JSON a versão 1 do evento com os dados aceitos naquele instante. Uma alteração futura do cadastro não deve reescrever um aviso antigo.
 
+### O banco pode aceitar um comando sem inserir uma linha?
+
+Imagine Nina olhando a tela de pedidos. A consulta está lá e a fila de publicação está vazia. A chave estrangeira ajuda a explicar o que aconteceu? Ela exige que toda saída aponte para um pedido. Um pedido sozinho ainda satisfaz essa regra.
+
+Há dois zeros com sentidos diferentes na operação. Na primeira inserção, o próprio comando pede que o banco ignore uma chave repetida. Se houver uma linha igual, o trabalho já foi aceito. Na segunda inserção, acabamos de criar um pedido e precisamos criar exatamente uma obrigação de enviar. Confira a contagem que `ExecuteNonQuery` devolve antes de autorizar o `Commit`. Um zero aqui exige interromper o registro e desfazer o pedido ao sair da transação.
+
+Um teste vai provocar esse segundo zero sem derrubar o banco. No SQLite, um gatilho pode executar [`RAISE(IGNORE)`](https://www.sqlite.org/lang_createtrigger.html#the_raise_function) para abandonar a inserção sem desfazer o que veio antes. O outro gatilho usa `ABORT`, que avisa o programa com um erro. Essa diferença importa. Uma aplicação que só espera uma exceção do banco passaria pelo segundo teste e ainda poderia deixar Nina sem aviso no primeiro.
+
 **Arquivo `src/Fluxo/Banco.cs`**
 
 ```csharp
@@ -113,7 +121,7 @@ public sealed partial class Banco(string arquivo)
 
         cmd.CommandText = "INSERT INTO saida(id,corpo) VALUES ($id,$corpo)";
         cmd.Parameters.AddWithValue("$corpo", JsonSerializer.Serialize(new Evento(1, aviso)));
-        cmd.ExecuteNonQuery();
+        if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Saída ausente.");
         tx.Commit();
         return true;
     }
@@ -230,6 +238,31 @@ public class SaidaTests
     }
 
     [Fact]
+    public void SaidaIgnoradaPermiteRetomarOMesmoPedido()
+    {
+        using var lab = new Laboratorio();
+        var a = lab.Novo();
+        using var db = lab.Banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            CREATE TRIGGER ignorar BEFORE INSERT ON saida
+            BEGIN SELECT RAISE(IGNORE); END;
+            """;
+        cmd.ExecuteNonQuery();
+        var erro = Assert.Throws<InvalidOperationException>(() => lab.Banco.Registrar(a));
+        Assert.Equal("Saída ausente.", erro.Message);
+        cmd.CommandText = "SELECT count(*) FROM pedidos";
+        Assert.Equal(0L, cmd.ExecuteScalar());
+        Assert.Null(lab.Banco.Proximo());
+
+        cmd.CommandText = "DROP TRIGGER ignorar";
+        cmd.ExecuteNonQuery();
+        Assert.True(lab.Banco.Registrar(a));
+        Assert.False(lab.Banco.Registrar(a));
+        Assert.Equal(a.Id, lab.Banco.Proximo()!.Id);
+    }
+
+    [Fact]
     public void FalhaNaSaidaDesfazPedido()
     {
         using var lab = new Laboratorio();
@@ -273,7 +306,9 @@ id=10000000-0000-0000-0000-000000000001
 ./m central novo "$id" com "Consulta às nove"
 ```
 
-Espere 24 testes, `registrado`, o ID terminado em 1 e `repetido`. Se o pedido desapareceu, confira o nome do projeto Compose e o valor de `ArquivoAvisos` dentro de `./m shell`. Um banco em `/tmp` não acompanha a recriação do contêiner.
+Espere 25 testes, `registrado`, o ID terminado em 1 e `repetido`. Se o pedido desapareceu, confira o nome do projeto Compose e o valor de `ArquivoAvisos` dentro de `./m shell`. Um banco em `/tmp` não acompanha a recriação do contêiner.
+
+Na cópia de treino, troque a linha que lança “Saída ausente.” por `cmd.ExecuteNonQuery();` e rode `./m only SaidaTests`. Procure a falha de `Assert.Throws` em `SaidaIgnoradaPermiteRetomarOMesmoPedido`. O gatilho de `ABORT` continua produzindo a exceção esperada. Restaure a contagem e repita. Confira por que o teste reutiliza a mesma variável `a`. Se o pedido antigo tivesse sobrevivido sozinho, a primeira tentativa após retirar o gatilho seria considerada repetição. Com o recuo correto, ela cria a saída e só a seguinte é repetida. O ensaio termina na obrigação local. Nina ainda não tem um recibo do provedor.
 
 **Desafio.** Remova `tx.Commit()`, rode `./m only SaidaTests` e restaure. Por que o gatilho que simula falta de espaço, sozinho, não basta?
 

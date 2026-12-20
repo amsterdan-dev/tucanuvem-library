@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 7 13 17 19 24 27 30 36 45 54 58 60)
+counts=(0 4 7 13 17 19 25 28 31 37 46 56 60 62)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -56,6 +56,10 @@ for key in {01..13}; do
             sed -i 's/Environment.Exit(91)/Environment.Exit(0)/' src/Central/Comandos.cs
             negative PerdaTests.AceiteNaoSobreviveAoProcesso 'Assert.Equal() Failure' ;;
         06)
+            cp src/Fluxo/Banco.cs "$work/banco.cs"
+            sed -i '/Saída ausente/c\        cmd.ExecuteNonQuery();' src/Fluxo/Banco.cs
+            negative SaidaTests.SaidaIgnoradaPermiteRetomarOMesmoPedido 'Assert.Throws() Failure'
+            cp "$work/banco.cs" src/Fluxo/Banco.cs
             sed -i '/tx.Commit();/d' src/Fluxo/Banco.cs
             negative SaidaTests.NaoReabrePublicado 'Pedido ausente.' ;;
         07)
@@ -80,6 +84,9 @@ for key in {01..13}; do
             negative ConciliacaoTests.ConsultaSemReenviar 'Assert.Equal() Failure' ;;
         11)
             cp src/Fluxo/Contrato.cs "$work/contrato.cs"
+            sed -i 's/AllowDuplicateProperties = false/AllowDuplicateProperties = true/' src/Fluxo/Contrato.cs
+            negative TriagemTests.SeparaSemPerderCorpo 'Assert.Equal() Failure'
+            cp "$work/contrato.cs" src/Fluxo/Contrato.cs
             sed -i 's/aviso.Id != esperado || !aviso.ComChave/aviso.Id != esperado/' src/Fluxo/Contrato.cs
             negative TriagemTests.RecusaMantemOCorpoNaFilaDeErros 'Assert.Throws() Failure'
             cp "$work/contrato.cs" src/Fluxo/Contrato.cs

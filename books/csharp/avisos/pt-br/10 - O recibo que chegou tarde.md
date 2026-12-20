@@ -201,7 +201,7 @@ id=10000000-0000-0000-0000-000000000002
 ./m central conciliar "$id"
 ```
 
-Espere 45 testes. Em `LeituraExigeRespostaCompleta`, compare o corpo sem o campo com o corpo que declara `false`. O corpo `null` também não serve de recibo. Se aparecerem `true` e `false` para a mesma propriedade, escolher o último seria inventar uma certeza. Só avançamos com a indicação explícita e sem contradição. A primeira leitura termina com 92. Na reentrega, `incerto` aparece no consumidor e na consulta local. A cópia pode sair da fila porque a necessidade de investigar já está durável na entrada. As duas conciliações devolvem `concluido`. Se a leitura inicial voltar `vazio` imediatamente após a queda, aguarde o broker perceber o fechamento e repita apenas `consumir`.
+Espere 46 testes. Em `LeituraExigeRespostaCompleta`, compare o corpo sem o campo com o corpo que declara `false`. O corpo `null` também não serve de recibo. Se aparecerem `true` e `false` para a mesma propriedade, escolher o último seria inventar uma certeza. Só avançamos com a indicação explícita e sem contradição. A primeira leitura termina com 92. Na reentrega, `incerto` aparece no consumidor e na consulta local. A cópia pode sair da fila porque a necessidade de investigar já está durável na entrada. As duas conciliações devolvem `concluido`. Se a leitura inicial voltar `vazio` imediatamente após a queda, aguarde o broker perceber o fechamento e repita apenas `consumir`.
 
 ## E se o provedor esquecer
 

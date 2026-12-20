@@ -1,0 +1,5 @@
+# Avisos
+
+**Tentativa independente.** A ficha e as 13 aulas em português permitiram montar 43 arquivos em memória pelas instruções de criação e substituição. Acompanhei o pedido desde a gravação até a confirmação e a conciliação. A aula 6 prova o recuo diante de uma exceção. Restou uma hipótese entre as duas escritas. Se o SQLite aceitar o comando da saída, mas gravar zero linhas, o programa ainda poderá devolver sucesso?
+
+**Confronto e correção.** Os 43 arquivos conferiam com a referência. Na aula 6, o novo teste provoca uma saída ignorada, exige recuo do pedido e tenta de novo com o mesmo identificador após retirar o gatilho. A contraprova abandona a checagem de linhas afetadas. Ajustei também os totais das aulas e a ordem dos dois últimos totais no sumário. A garantia cobre a transação local, sem inferir entrega externa. Na segunda leitura, acrescentei na aula 11 um caso em que a mesma mensagem contém instruções opostas para o uso da chave. Ele exige a mensagem intacta na fila de erros e ausência de reserva no SQLite. A contraprova permite a duplicação apenas no leitor da fila.

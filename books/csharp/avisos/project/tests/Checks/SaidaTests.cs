@@ -32,6 +32,31 @@ public class SaidaTests
     }
 
     [Fact]
+    public void SaidaIgnoradaPermiteRetomarOMesmoPedido()
+    {
+        using var lab = new Laboratorio();
+        var a = lab.Novo();
+        using var db = lab.Banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            CREATE TRIGGER ignorar BEFORE INSERT ON saida
+            BEGIN SELECT RAISE(IGNORE); END;
+            """;
+        cmd.ExecuteNonQuery();
+        var erro = Assert.Throws<InvalidOperationException>(() => lab.Banco.Registrar(a));
+        Assert.Equal("Saída ausente.", erro.Message);
+        cmd.CommandText = "SELECT count(*) FROM pedidos";
+        Assert.Equal(0L, cmd.ExecuteScalar());
+        Assert.Null(lab.Banco.Proximo());
+
+        cmd.CommandText = "DROP TRIGGER ignorar";
+        cmd.ExecuteNonQuery();
+        Assert.True(lab.Banco.Registrar(a));
+        Assert.False(lab.Banco.Registrar(a));
+        Assert.Equal(a.Id, lab.Banco.Proximo()!.Id);
+    }
+
+    [Fact]
     public void FalhaNaSaidaDesfazPedido()
     {
         using var lab = new Laboratorio();

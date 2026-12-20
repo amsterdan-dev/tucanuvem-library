@@ -67,7 +67,7 @@ public class RoteiroTests
 ./m test
 ```
 
-Espere 60 testes. Se alguém resolver reenviar toda reserva repetida, a leitura da cópia das nove deixará de retornar `concluido`. A consulta ao provedor também expõe a diferença entre uma tentativa extra e um efeito extra.
+Espere 62 testes. Se alguém resolver reenviar toda reserva repetida, a leitura da cópia das nove deixará de retornar `concluido`. A consulta ao provedor também expõe a diferença entre uma tentativa extra e um efeito extra.
 
 ## Tire o SDK da execução
 

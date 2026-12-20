@@ -193,6 +193,10 @@ Uma fila vazia também devolveria zero mensagens se a proteção estivesse quebr
 
 Em cada tentativa, feche o canal sem confirmar a mensagem recusada. Reabra a fila e procure o corpo original. Em seguida, confirme essa leitura para limpar o ensaio. A fila de trabalho precisa ter ficado vazia. O teste que encontra `vazio` sem mensagem continua útil para outra pergunta, a de saber se havia algo a examinar.
 
+O produtor da fila pode ser outro serviço. As opções de JSON do provedor HTTP não acompanham os bytes publicados. Na última entrada de `SeparaSemPerderCorpo`, um aviso válido declara `ComChave` duas vezes com valores opostos. Qual é a autorização para repetir o envio? Sem uma resposta única, a triagem deve guardar o texto original, sem reservar o identificador no banco. Desserializar e gravar de novo apagaria a evidência.
+
+Na cópia de treino, mude apenas [`AllowDuplicateProperties`](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) para `true` em `Contrato.cs` depois de criar o teste. Rode `./m only TriagemTests` e procure `enviado` no lugar de `separado`. Restaure `false` e compare com `CampoNovoNaoMudaOContrato`. Aceitar um campo opcional desconhecido preserva a decisão sobre a chave. Aceitar duas respostas para a mesma pergunta muda essa decisão.
+
 **Arquivo `tests/Checks/TriagemTests.cs`**
 
 ```csharp
@@ -209,6 +213,7 @@ public class TriagemTests
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("{\"Versao\":2}")]
+    [InlineData("""{"Versao":1,"Aviso":{"Id":"782102c3-f493-41eb-a047-37101f76b799","Texto":"Oi","ComChave":false,"ComChave":true}}""")]
     public async Task SeparaSemPerderCorpo(string corpo)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -222,6 +227,7 @@ public class TriagemTests
         Assert.Equal("vazio", await consumidor.Passo(ct));
         var erro = await fila.Obter(fila.Erros, ct);
         Assert.Equal(corpo, erro!.Corpo);
+        Assert.Null(lab.Banco.Consultar(Guid.Parse("782102c3-f493-41eb-a047-37101f76b799")));
         await fila.Confirmar(erro, ct);
     }
 
@@ -297,7 +303,7 @@ public class TriagemTests
 ./m central repor 10000000-0000-0000-0000-000000000002
 ```
 
-Espere 54 testes. Na bancada das aulas, o último comando encontra `vazio`. O caso `ReporSoQuandoSeguro` exercita a reposição com um provedor que devolve 503, seguido da troca por um saudável. As filas desse caso são exclusivas do teste. Só a variante com chave chega à nova chamada.
+Espere 56 testes. Na bancada das aulas, o último comando encontra `vazio`. O caso `ReporSoQuandoSeguro` exercita a reposição com um provedor que devolve 503, seguido da troca por um saudável. As filas desse caso são exclusivas do teste. Só a variante com chave chega à nova chamada.
 
 **Limite da bancada.** Os produtores deste projeto enviam texto UTF-8 válido. A fila converte bytes em texto antes da triagem. Uma sequência inválida pode virar um caractere de substituição e ainda formar um JSON legível. A comparação acima comprova a preservação do texto recebido por esses produtores. Se o contrato exigir conservar qualquer sequência de bytes, preserve o corpo original antes de decodificar, recuse UTF-8 inválido e encaminhe os bytes originais para investigação.
 
