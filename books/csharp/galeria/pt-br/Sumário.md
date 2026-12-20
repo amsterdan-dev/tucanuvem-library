@@ -42,3 +42,9 @@ Traga prática em C# assíncrono, HTTP, JSON e SQL. Vamos aprender GraphQL desde
 12. [A troca de nome que quebrou o totem](12%20-%20A%20troca%20de%20nome%20que%20quebrou%20o%20totem.md)
 13. [Duas edições da mesma legenda](13%20-%20Duas%20edi%C3%A7%C3%B5es%20da%20mesma%20legenda.md)
 14. [A inauguração com dois clientes](14%20-%20A%20inaugura%C3%A7%C3%A3o%20com%20dois%20clientes.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Uma etiqueta sem o verso da ficha](Montagem%20A%20-%20Uma%20etiqueta%20sem%20o%20verso%20da%20ficha.md)

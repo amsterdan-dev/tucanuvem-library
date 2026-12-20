@@ -579,7 +579,7 @@
   },
   "books/csharp/galeria/pt-br": {
     "projeto": "Galeria",
-    "paginas": 15,
+    "paginas": 16,
     "referencias": [
       "creativecommons.org",
       "graphql-dotnet.github.io",
