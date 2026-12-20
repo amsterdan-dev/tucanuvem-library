@@ -13,3 +13,5 @@ Uma revisão chegou depois da comparação inicial. O exercício exige recusar a
 Cada estudante remontou as 14 aulas com a base fornecida. Os 26 arquivos coincidiram com a respectiva edição antes da inclusão da última sonda. O primeiro exercitou os 14 ciclos em compilação conjunta. O segundo repetiu 7, 8, 12, 13 e 14 com o código revisado. A rodada editorial final em Docker recompilou e recuperou as 14 etapas com PostgreSQL e OpenSearch.
 
 A conferência do inventário incluiu o pacote revisado. Os 32 testes do leitor passaram. O Chromium percorreu 15 páginas e 6 recursos. Em cada tema, claro a 360 px e escuro a 1280 px, foram 35 blocos, 83 links e 14 cópias pelo teclado.
+
+**Entrega confirmada.** [Acervo 026c6ef](https://github.com/caranguejo-mg/margem-library/actions/runs/50583551012) · [Leitura pública](https://tucanuvem.vercel.app/livros/busca-e-indexacao-com-opensearch-1-edicao-2026-12-19/pt-br/sumario). 15 páginas 6 recursos e 2 rotas 404 confirmados. Catálogo `004a68f1716296c7da3c6be2f3515fdd6ddf95ac295c0f01f7c383b2df9e84f0`. 7 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.

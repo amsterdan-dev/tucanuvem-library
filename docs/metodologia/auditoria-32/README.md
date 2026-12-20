@@ -35,8 +35,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 21 | [Viagem](../../../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](viagem.md) · [1b98e57](https://github.com/caranguejo-mg/margem-library/actions/runs/50581207848) · [Ler](https://tucanuvem.vercel.app/livros/sistemas-distribuidos-e-microsservicos-com-net-1-edicao-2026-12-19/pt-br/sumario) |
 | 22 | [Central](../../../books/csharp/central/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](central.md) · [691e163](https://github.com/caranguejo-mg/margem-library/actions/runs/50581799597) · [Ler](https://tucanuvem.vercel.app/livros/comunicacao-em-tempo-real-com-signalr-websockets-e-sse-1-edicao-2026-12-19/pt-br/sumario) |
 | 23 | [Placar](../../../books/csharp/placar/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](placar.md) · [409619e](https://github.com/caranguejo-mg/margem-library/actions/runs/50582347238) · [Ler](https://tucanuvem.vercel.app/livros/redis-avancado-e-sistemas-de-cache-distribuido-1-edicao-2026-12-19/pt-br/sumario) |
-| 24 | [Acervo](../../../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](acervo.md) |
-| 25 | [Galeria](../../../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 24 | [Acervo](../../../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](acervo.md) · [026c6ef](https://github.com/caranguejo-mg/margem-library/actions/runs/50583551012) · [Ler](https://tucanuvem.vercel.app/livros/busca-e-indexacao-com-opensearch-1-edicao-2026-12-19/pt-br/sumario) |
+| 25 | [Galeria](../../../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](galeria.md) |
 | 26 | [Frota](../../../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 27 | [Razão](../../../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 28 | [Legado](../../../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

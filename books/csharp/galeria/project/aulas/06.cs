@@ -17,9 +17,15 @@ static partial class Galeria
         const string q = "{ obras { id } reservada:obra(id:4){ titulo } }";
         using var publico = Exposicao(false, erro, Etiqueta());
         using var interno = Exposicao(true, false, Etiqueta());
-        var a = (await Executar(publico, q))["data"]!;
-        var b = (await Executar(interno, q))["data"]!;
-        Exigir(a["obras"]!.AsArray().Count == 3 && a["reservada"] == null
+        var fora = await Executar(publico, q);
+        var dentro = await Executar(interno, q);
+        var a = fora["data"]!.AsObject();
+        var b = dentro["data"]!.AsObject();
+        static int[] Ids(JsonObject dados) => dados["obras"]!.AsArray()
+            .Select(o => (int)o!["id"]!).Order().ToArray();
+        Exigir(fora["errors"] == null && dentro["errors"] == null &&
+            Ids(a).SequenceEqual([1, 2, 3]) && Ids(b).SequenceEqual([1, 2, 3, 4]) &&
+            a.ContainsKey("reservada") && a["reservada"] == null
             && (string)b["reservada"]!["titulo"]! == "Amanhã", "respeitar o embargo também pelo código");
     }
 }

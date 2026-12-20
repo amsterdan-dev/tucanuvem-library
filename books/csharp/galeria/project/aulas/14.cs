@@ -25,17 +25,24 @@ static partial class Galeria
         await using var db = await Abrir();
         await Alterar(db, "update artista set nome='Luz do Sul' where id=7");
         var outra = await Enviar(Guia);
+        int retorno = bd.Total;
+        bd.Total = 0;
+        string fim = (string)guia["data"]!["obras"]![2]!["cursor"]!;
+        var depois = await Enviar("{ obras(apos:" + JsonSerializer.Serialize(fim) + "){ nome } }");
+        var vazia = JsonNode.Parse("""{"data":{"obras":[]}}""");
+        if (!JsonNode.DeepEquals(depois, vazia) || bd.Total != 1)
+            throw new Exception("a próxima página deve estar vazia");
         var esperada = JsonNode.Parse("""
             {"data":{"obras":[{"titulo":"Vento"},{"titulo":"Pátio"}]}}
             """);
         static string[] Coluna(JsonNode r, string campo) => r["data"]!["obras"]!.AsArray()
             .Select(i => (string)i![campo]!).ToArray();
-        Console.WriteLine($"SQL totem={uma} guia={duas} larga={bloqueada} retorno={bd.Total}");
-        Exigir(JsonNode.DeepEquals(antigo, esperada) && guia["errors"] == null &&
+        Console.WriteLine($"SQL totem={uma} guia={duas} larga={bloqueada} retorno={retorno} fim={bd.Total}");
+        Exigir(JsonNode.DeepEquals(antigo, esperada) && Cursores(guia) && Cursores(outra) &&
             Coluna(guia,"nome").SequenceEqual(["Vento","Pátio","Riacho"]) &&
             Coluna(guia,"autoria").SequenceEqual(["Luz","Bia","Luz"]) &&
             (string?)abuso["errors"]?[0]?["extensions"]?["code"] == "COMPLEXITY" && uma == 1 && duas == 2 && bloqueada == 0 &&
-            bd.Total == 2 && Coluna(outra,"autoria").SequenceEqual(["Luz do Sul","Bia","Luz do Sul"]),
+            retorno == 2 && Coluna(outra,"autoria").SequenceEqual(["Luz do Sul","Bia","Luz do Sul"]),
             "inaugurar com dois clientes e orçamento");
     }
 }

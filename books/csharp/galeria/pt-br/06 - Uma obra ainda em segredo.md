@@ -34,9 +34,15 @@ static partial class Galeria
         const string q = "{ obras { id } reservada:obra(id:4){ titulo } }";
         using var publico = Exposicao(false, erro, Etiqueta());
         using var interno = Exposicao(true, false, Etiqueta());
-        var a = (await Executar(publico, q))["data"]!;
-        var b = (await Executar(interno, q))["data"]!;
-        Exigir(a["obras"]!.AsArray().Count == 3 && a["reservada"] == null
+        var fora = await Executar(publico, q);
+        var dentro = await Executar(interno, q);
+        var a = fora["data"]!.AsObject();
+        var b = dentro["data"]!.AsObject();
+        static int[] Ids(JsonObject dados) => dados["obras"]!.AsArray()
+            .Select(o => (int)o!["id"]!).Order().ToArray();
+        Exigir(fora["errors"] == null && dentro["errors"] == null &&
+            Ids(a).SequenceEqual([1, 2, 3]) && Ids(b).SequenceEqual([1, 2, 3, 4]) &&
+            a.ContainsKey("reservada") && a["reservada"] == null
             && (string)b["reservada"]!["titulo"]! == "Amanhã", "respeitar o embargo também pelo código");
     }
 }
@@ -56,6 +62,8 @@ docker compose run --rm -T dev bash validar 06
 Nosso programa constrói uma instância de teste para o público e outra para a equipe. O booleano `equipe` vem da preparação controlada pelo servidor. A tela não tem um argumento que a transforme em curadora. Um servidor compartilhado precisa derivar a autorização da identidade verificada de cada requisição, mantendo dados da pessoa fora de qualquer esquema compartilhado entre visitantes.
 
 A [orientação de autorização do GraphQL](https://graphql.org/learn/authorization/) ajuda a decidir onde manter a regra quando surgem outros caminhos, como uma aplicação interna ou uma exportação. Vamos usar uma condição de visibilidade também no SQL. Restringir o conjunto perto dos dados evita levar material desnecessário para a aplicação.
+
+A lista pública poderia trazer as obras 1, 2 e 4. Ela teria o tamanho esperado e mostraria a peça em embargo. Conferimos os códigos de cada lista. Para o detalhe público exigimos que a resposta traga o apelido `reservada` com valor nulo e nenhuma falha de execução. Um erro de servidor que apagasse o detalhe também seria um resultado ruim.
 
 ## Teste o que parece protegido
 

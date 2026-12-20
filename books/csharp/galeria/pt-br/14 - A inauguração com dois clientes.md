@@ -1,6 +1,6 @@
 # 14. A inauguração com dois clientes
 
-A porta abre em cinco minutos. A equipe já viu o guia funcionando. Antes de retirar a faixa da entrada, ela pede quatro provas. O que vê o totem antigo? O guia acerta os nomes? O pedido caro chega ao banco? E se uma artista mudar a assinatura durante a visita?
+A porta abre em cinco minutos. A equipe já viu o guia funcionando. Antes de retirar a faixa da entrada, ela pede cinco provas. O que vê o totem antigo? O guia acerta os nomes? O pedido caro chega ao banco? E se uma artista mudar a assinatura durante a visita? Depois da última gravura, alguém consegue ver a obra que ainda espera autorização?
 
 ## Prepare uma folha de conferência
 
@@ -10,6 +10,7 @@ A porta abre em cinco minutos. A equipe já viu o guia funcionando. Antes de ret
 | Guia | Três gravuras públicas com autorias | 2 |
 | Quatro listas | Erro de complexidade | 0 |
 | Guia após a mudança | Luz do Sul em duas posições | 2 |
+| Página seguinte | Lista vazia, sem erro | 1 |
 
 O catálogo inicia cada aula com os dados originais. A última alteração atinge uma artista com duas gravuras públicas. É uma maneira de detectar tanto uma associação pelo índice errado quanto a reutilização indevida dos nomes entre requisições.
 
@@ -47,17 +48,24 @@ static partial class Galeria
         await using var db = await Abrir();
         await Alterar(db, "update artista set nome='Luz do Sul' where id=7");
         var outra = await Enviar(Guia);
+        int retorno = bd.Total;
+        bd.Total = 0;
+        string fim = (string)guia["data"]!["obras"]![2]!["cursor"]!;
+        var depois = await Enviar("{ obras(apos:" + JsonSerializer.Serialize(fim) + "){ nome } }");
+        var vazia = JsonNode.Parse("""{"data":{"obras":[]}}""");
+        if (!JsonNode.DeepEquals(depois, vazia) || bd.Total != 1)
+            throw new Exception("a próxima página deve estar vazia");
         var esperada = JsonNode.Parse("""
             {"data":{"obras":[{"titulo":"Vento"},{"titulo":"Pátio"}]}}
             """);
         static string[] Coluna(JsonNode r, string campo) => r["data"]!["obras"]!.AsArray()
             .Select(i => (string)i![campo]!).ToArray();
-        Console.WriteLine($"SQL totem={uma} guia={duas} larga={bloqueada} retorno={bd.Total}");
-        Exigir(JsonNode.DeepEquals(antigo, esperada) && guia["errors"] == null &&
+        Console.WriteLine($"SQL totem={uma} guia={duas} larga={bloqueada} retorno={retorno} fim={bd.Total}");
+        Exigir(JsonNode.DeepEquals(antigo, esperada) && Cursores(guia) && Cursores(outra) &&
             Coluna(guia,"nome").SequenceEqual(["Vento","Pátio","Riacho"]) &&
             Coluna(guia,"autoria").SequenceEqual(["Luz","Bia","Luz"]) &&
             (string?)abuso["errors"]?[0]?["extensions"]?["code"] == "COMPLEXITY" && uma == 1 && duas == 2 && bloqueada == 0 &&
-            bd.Total == 2 && Coluna(outra,"autoria").SequenceEqual(["Luz do Sul","Bia","Luz do Sul"]),
+            retorno == 2 && Coluna(outra,"autoria").SequenceEqual(["Luz do Sul","Bia","Luz do Sul"]),
             "inaugurar com dois clientes e orçamento");
     }
 }
@@ -74,9 +82,11 @@ docker compose run --rm -T dev bash validar 14
 
 ## Diagnostique a parede em branco
 
-A execução corrigida imprime `SQL totem=1 guia=2 larga=0 retorno=2`. Na versão ruim o totem cai para zero. Parece uma economia até você ler o corpo da resposta. O documento deixou de passar na validação. Abra o erro, procure `titulo` e recoloque o nome anterior com a marca de descontinuação. Mantivemos o guia, o custo e a política de visibilidade inalterados.
+A execução corrigida imprime `SQL totem=1 guia=2 larga=0 retorno=2 fim=1`. Na versão ruim o totem cai para zero. Parece uma economia até você ler o corpo da resposta. O documento deixou de passar na validação. Abra o erro, procure `titulo` e recoloque o nome anterior com a marca de descontinuação. Mantivemos o guia, o custo e a política de visibilidade inalterados.
 
 O retorno do guia traz Luz do Sul, Bia e Luz do Sul. A prova complementa aquela do capítulo 9. Compartilhamos trabalho entre obras da mesma operação e deixamos a próxima operação buscar os dados atualizados.
+
+Há um detalhe fácil de perder. A quarta obra, Amanhã, está reservada. Mesmo sem a condição `publica` no SQL, a primeira página traria as três obras certas. Por isso usamos o último cursor recebido para virar a página. A resposta precisa ser uma lista vazia depois de uma leitura. Remova apenas `publica and` em `Listar` na aula 8, repita a aula 14 e observe a recusa. Restaure o filtro e repita.
 
 ## Leve o ensaio para outra equipe
 

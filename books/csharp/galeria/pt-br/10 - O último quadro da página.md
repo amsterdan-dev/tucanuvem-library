@@ -63,6 +63,20 @@ static partial class Galeria
         var ruim = await Executar(esquema, "{ obras(primeiras:500){ id } }");
         Exigir(ruim["errors"] != null && bd.Total == 2 && ids.SequenceEqual([3,5]),
             "continuar pelo último código visto");
+        bd.Total = 0;
+        var invalido = await Executar(esquema, """{ obras(apos:"!"){id} }""");
+        if ((string?)invalido["errors"]?[0]?["message"] != "Marcador inválido" || bd.Total != 0)
+            throw new Exception("cursor deveria falhar antes do banco");
+        string primeiro = (string)a["data"]!["obras"]![0]!["cursor"]!;
+        async Task<int[]> Depois(string marca)
+        {
+            var pagina = await Executar(esquema, "query($c:String!){obras(apos:$c){id}}",
+                new Inputs(new Dictionary<string, object?> { ["c"] = marca }));
+            if (pagina["errors"] != null) throw new Exception("consulta inesperada");
+            return pagina["data"]!["obras"]!.AsArray().Select(x => (int)x!["id"]!).ToArray();
+        }
+        if (!(await Depois(primeiro)).SequenceEqual([2, 3]) || (await Depois(Marca(5))).Length != 0 ||
+            bd.Total != 2) throw new Exception("fronteiras da página");
     }
 }
 ```
@@ -76,7 +90,7 @@ docker compose run --rm -T dev bash montar 10 erro
 docker compose run --rm -T dev bash validar 10
 ```
 
-Na falha o servidor aceita o cursor, mas volta ao começo. A prova espera 3 e 5. O pedido de quinhentas obras devolve um erro e o contador de leituras permanece em duas. Experimente fornecer `"!"` como marcador. A falha de formato também deve acontecer antes da consulta.
+Na falha o servidor aceita o cursor, mas volta ao começo. A prova espera 3 e 5. O pedido de quinhentas obras devolve um erro e o contador de leituras permanece em duas. Depois zeramos o contador. O marcador `"!"` deve devolver “Marcador inválido” sem consultar o banco. Recomeçamos após a obra 1 e vemos 2 e 3. A consulta após a última obra pública, 5, devolve uma lista vazia. A ausência de resultados também exigiu uma leitura. Por isso agora contamos duas novas consultas.
 
 ## O que essa página garante?
 
