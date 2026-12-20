@@ -35,10 +35,12 @@ Retome o projeto do capítulo 2. O primeiro arquivo cuida da pergunta do cliente
 
 ```csharp
 using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 
-record Oferta(string Loja, int Livro, int Frete)
+record Oferta(string Loja, [property: JsonRequired] int Livro,
+    [property: JsonRequired] int Frete)
 {
-    public int Total => Livro + Frete;
+    public int Total => checked(Livro + Frete);
 }
 
 static class Cotacao
@@ -75,6 +77,8 @@ static class Cotacao
 ```
 
 `Oferta` põe a regra de custo ao lado dos dados. A leitura espera status de sucesso, desserializa o JSON e confere a identidade da loja. Uma resposta válida para outro balcão seria perigosa. Os números pequenos são dados do nosso laboratório. Num contrato aberto, defina moeda, máximos, política de arredondamento e validação de cada campo obrigatório. Por exemplo, um campo numérico ausente pode aparecer com o valor padrão zero.
+
+Uma loja pode declarar frete zero e outra pode esquecer de informar o frete. Se o segundo caso também virasse zero, uma cotação incompleta ganharia a disputa. `JsonRequired` exige que as duas parcelas apareçam no JSON. O prefixo `property:` aplica a regra à propriedade que o registro cria para cada parâmetro. E se os dois valores couberem em `int`, mas a soma não couber? `checked` interrompe a soma em vez de deixar o preço dar a volta e aparecer negativo. No capítulo 14 vamos enviar esses casos por um cliente de teste.
 
 Em `EmFila`, o `foreach` chega a `Ler`, que inicia uma chamada. O valor necessário para `Add` só estará disponível quando a tarefa devolver uma oferta. O corpo do laço precisa terminar antes da próxima iteração. Mesmo que a thread aproveite o intervalo para fazer outra coisa, esse fluxo ainda não pediu Sul. O próximo capítulo vai tornar essa pausa observável.
 

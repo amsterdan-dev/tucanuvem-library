@@ -2,12 +2,14 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
     : IDisposable
 {
     readonly Portaria rede = new(2);
+    int consultas;
     readonly SemaphoreSlim cpu = new(calculos, calculos);
 
     async Task<Oferta> Consultar(string loja, CancellationToken ct)
     {
         Oferta? oferta = null;
         await rede.Usar(async () => oferta = await Cotacao.Ler(origem, loja, ct), ct);
+        Interlocked.Increment(ref consultas);
         return oferta!;
     }
 
@@ -52,6 +54,7 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
 
     public static Task<int> Provar(bool exceder) => ComLojas(async origem =>
     {
+        if (!await VitrinePausada.Medir()) return 33;
         var dentro = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var abrir = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task Pausa(CancellationToken ct) =>
@@ -74,7 +77,9 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
             int inicial = await primeiro;
             int depois = await Boletim.Pedir(cliente, "/painel");
             Console.WriteLine($"primeiro={inicial} segundo={segundo} depois={depois}");
-            if (!painel.Conferir() || inicial != 200 || depois != 200) return 33;
+            Console.WriteLine($"consultas concluídas={painel.consultas}");
+            if (!painel.Conferir() || inicial != 200 || depois != 200 || painel.consultas != 9)
+                return 33;
             return segundo switch { 503 => 0, 200 => 32, _ => 33 };
         });
     });
@@ -92,5 +97,62 @@ record Boletim(int Entregue, Resumo Lote)
                 throw new InvalidDataException("Boletim incorreto");
         }
         return (int)resposta.StatusCode;
+    }
+}
+
+sealed class VitrinePausada : HttpMessageHandler
+{
+    public readonly TaskCompletionSource Abrir =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public int Entraram;
+    public int Canceladas;
+    public string? Amostra;
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage pedido, CancellationToken ct)
+    {
+        Interlocked.Increment(ref Entraram);
+        using var aviso = ct.Register(() => Interlocked.Increment(ref Canceladas));
+        // Só a bancada abre o portão. A contagem vem antes de devolver as vagas.
+        await Abrir.Task;
+        ct.ThrowIfCancellationRequested();
+        var nome = pedido.RequestUri!.Segments[^1];
+        string json = Amostra ?? System.Text.Json.JsonSerializer.Serialize(
+            new { loja = nome, livro = 4100, frete = 0 });
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+        };
+    }
+
+    public static async Task<bool> Medir()
+    {
+        var loja = new VitrinePausada();
+        using var cliente = new HttpClient(loja) { BaseAddress = new Uri("http://bancada/") };
+        using var painel = new Painel(cliente, 1, _ => Task.CompletedTask);
+        using var saida = new CancellationTokenSource();
+        var a = painel.Atender(saida.Token);
+        var b = painel.Atender(saida.Token);
+        int durante = loja.Entraram;
+        saida.Cancel();
+        int avisos = loja.Canceladas;
+        loja.Abrir.TrySetResult();
+        var dupla = Task.WhenAll(a, b);
+        try { await dupla; }
+        catch (OperationCanceledException) when (dupla.IsCanceled) { }
+        Console.WriteLine($"em voo={durante} avisos={avisos} iniciadas={loja.Entraram}");
+        if (durante != 2 || avisos != 2 || loja.Entraram != 2 ||
+            !a.IsCanceled || !b.IsCanceled || !painel.Conferir()) return false;
+
+        async Task<Oferta> Ler() => await Cotacao.Ler(cliente, "Leste");
+        if ((await Ler()).Total != 4100) return false;
+        loja.Amostra = """{"loja":"Leste","livro":4100}""";
+        try { await Ler(); return false; }
+        catch (System.Text.Json.JsonException) { }
+        loja.Amostra = """{"loja":"Leste","livro":2147483647,"frete":1}""";
+        try { await Ler(); return false; }
+        catch (OverflowException) { }
+        Console.WriteLine("Frete zero aceito, ausência e estouro recusados");
+        return true;
     }
 }

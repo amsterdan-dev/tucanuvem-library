@@ -1,8 +1,10 @@
 using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 
-record Oferta(string Loja, int Livro, int Frete)
+record Oferta(string Loja, [property: JsonRequired] int Livro,
+    [property: JsonRequired] int Frete)
 {
-    public int Total => Livro + Frete;
+    public int Total => checked(Livro + Frete);
 }
 
 static class Cotacao

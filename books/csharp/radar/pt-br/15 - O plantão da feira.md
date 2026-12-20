@@ -30,7 +30,15 @@ static class Plantao
     static TaskCompletionSource Sinal() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public static Task<int> Comparar(bool justo) => Painel.ComLojas(async origem =>
+    public static async Task<int> Comparar(bool justo)
+    {
+        int a = await Rodada(justo, "A", "B");
+        int b = await Rodada(justo, "B", "A");
+        return a == b ? a : 35;
+    }
+
+    static Task<int> Rodada(bool justo, string primeira, string outra) =>
+        Painel.ComLojas(async origem =>
     {
         using var painel = new Painel(origem, 1, _ => Task.CompletedTask);
         using var total = new SemaphoreSlim(2, 2);
@@ -51,7 +59,7 @@ static class Plantao
                 if (!await total.WaitAsync(0, ct)) return Results.StatusCode(503);
                 try
                 {
-                    if (escola == "A" && ordem <= 2)
+                    if (escola == primeira && ordem <= 2)
                     {
                         entrou[ordem - 1].TrySetResult();
                         await abrir[ordem - 1].Task.WaitAsync(ct);
@@ -70,40 +78,42 @@ static class Plantao
         {
             Task<int> Pedir(string pedido) => Boletim.Pedir(cliente, "/escolas/" + pedido);
             var prazo = TimeSpan.FromSeconds(5);
-            var a1 = Pedir("A/1");
-            Task<int>? a2 = null;
-            int b1;
+            var inicial = Pedir(primeira + "/1");
+            Task<int>? repetida = null;
+            int vizinha;
             try
             {
                 await entrou[0].Task.WaitAsync(prazo);
-                a2 = Pedir("A/2");
-                await Task.WhenAny(entrou[1].Task, a2).WaitAsync(prazo);
-                b1 = await Pedir("B/1");
-                Console.WriteLine($"B1={b1} vagas durante a pausa={total.CurrentCount}");
+                repetida = Pedir(primeira + "/2");
+                await Task.WhenAny(entrou[1].Task, repetida).WaitAsync(prazo);
+                vizinha = await Pedir(outra + "/1");
+                Console.WriteLine($"{outra}1={vizinha} vagas durante a pausa={total.CurrentCount}");
                 abrir[1].TrySetResult();
-                await a2;
+                await repetida;
             }
             finally
             {
                 foreach (var porta in abrir) porta.TrySetResult();
             }
 
-            int um = await a1, dois = await a2;
-            int volta = await Pedir("A/3");
-            int aceitos = new[] { um, dois, b1 }.Count(x => x == 200);
-            Console.WriteLine($"A1={um} A2={dois} aceitos={aceitos} volta={volta} livres={total.CurrentCount}");
+            int um = await inicial, dois = await repetida;
+            int volta = await Pedir(primeira + "/3");
+            int aceitos = new[] { um, dois, vizinha }.Count(x => x == 200);
+            Console.WriteLine($"{primeira}1={um} {primeira}2={dois} aceitos={aceitos} volta={volta} livres={total.CurrentCount}");
             if (!painel.Conferir() || total.CurrentCount != 2 || escolaA.CurrentCount != teto ||
                 escolaB.CurrentCount != teto || um != 200 || volta != 200 || aceitos != 2)
                 return 35;
-            return (dois, b1) switch { (200, 503) => 34, (429, 200) => 0, _ => 35 };
+            return (dois, vizinha) switch { (200, 503) => 34, (429, 200) => 0, _ => 35 };
         });
     });
 }
 ```
 
+Quem chegou primeiro nesta prova? A escola A. E se tivéssemos dado duas permissões só à escola B por engano? B nunca pediria a segunda vaga e o erro passaria despercebido. Por isso `Comparar` inverte os papéis na segunda rodada. Agora B mantém a primeira aba aberta e tenta abrir a segunda enquanto A aguarda sua vez. Cada rodada ganha um painel novo.
+
 Leia os dois `try` de dentro para fora. Se o serviço não tem mais vagas, o `return` ainda passa pela liberação da permissão da escola. Se foi a própria escola que chegou à cota, não há nada a liberar. O código 429 comunica o limite daquele cliente. O 503 comunica falta de capacidade compartilhada neste serviço. Os dois motivos são importantes para a operação e para quem decide quando tentar novamente.
 
-A segunda aba cria uma dificuldade no teste. Se for aceita, precisamos aguardar até ela entrar. Se for rejeitada, esse sinal nunca virá. `WhenAny` permite avançar diante do sinal **ou** do término do pedido. Ele apenas informa que um dos dois terminou. Ainda precisamos aguardar `a2` para observar falhas e o resultado HTTP. Aguardar uma tarefa mais de uma vez não repete o pedido.
+A segunda aba cria uma dificuldade no teste. Se for aceita, precisamos aguardar até ela entrar. Se for rejeitada, esse sinal nunca virá. `WhenAny` permite avançar diante do sinal **ou** do término do pedido. Ele apenas informa que um dos dois terminou. Ainda precisamos aguardar `repetida` para observar falhas e o resultado HTTP. Aguardar uma tarefa mais de uma vez não repete o pedido.
 
 Os portões abrem em ordem para que as operações aceitas não disputem por acaso a vaga de cálculo. O efeito dessa outra disputa foi isolado no capítulo 14. O `finally` abre ambos mesmo que a conferência estoure o prazo. No caminho normal, só começamos A3 quando as solicitações anteriores já terminaram.
 
@@ -138,14 +148,20 @@ Ignore a ordem dos relatos de chegada às livrarias. Recolha os marcos que ident
 B1=503 vagas durante a pausa=0
 A1=200 A2=200 aceitos=2 volta=200 livres=2
 rede=2 cálculo=1
+A1=503 vagas durante a pausa=0
+B1=200 B2=200 aceitos=2 volta=200 livres=2
+rede=2 cálculo=1
 34
 B1=200 vagas durante a pausa=1
 A1=200 A2=429 aceitos=2 volta=200 livres=2
 rede=2 cálculo=1
+A1=200 vagas durante a pausa=1
+B1=200 B2=429 aceitos=2 volta=200 livres=2
+rede=2 cálculo=1
 0
 ```
 
-Por que uma vaga livre na segunda foto se B acabou de conseguir entrar? O cliente já recebeu a resposta de B quando medimos. B devolveu a vaga e A1 continua parada. Uma amostra do contador de vagas não reconstrói sozinha o histórico de ocupação.
+Por que uma vaga livre na primeira rodada do modo `justo` se B acabou de conseguir entrar? O cliente já recebeu a resposta de B quando medimos. B devolveu a vaga e A1 continua parada. Uma amostra do contador de vagas não reconstrói sozinha o histórico de ocupação.
 
 O retorno 34 identifica o conflito com a meta das escolas. O 35 indica quebra das condições do ensaio. Interrompa a comparação se a recuperação, o número de sucessos ou as permissões finais divergirem. Um erro no corpo de uma resposta bem-sucedida também encerra a prova com erro.
 

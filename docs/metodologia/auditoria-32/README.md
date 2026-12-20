@@ -24,8 +24,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 10 | [Avisos](../../../books/csharp/avisos/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](avisos.md) · [79dcadd](https://github.com/caranguejo-mg/margem-library/actions/runs/50572660550) · [Ler](https://tucanuvem.vercel.app/livros/integracoes-filas-e-processamento-assincrono-1-edicao-2026-12-17/pt-br/sumario) |
 | 11 | [Vitrine](../../../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](vitrine.md) · [635780e](https://github.com/caranguejo-mg/margem-library/actions/runs/50573580968) · [Ler](https://tucanuvem.vercel.app/livros/desempenho-observabilidade-e-operacao-de-apis-1-edicao-2026-12-17/pt-br/sumario) |
 | 12 | [Ingressos](../../../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](ingressos.md) · [44c57bc](https://github.com/caranguejo-mg/margem-library/actions/runs/50574470236) · [Ler](https://tucanuvem.vercel.app/livros/cqrs-e-event-sourcing-com-c-e-postgresql-1-edicao-2026-12-17/pt-br/sumario) |
-| 13 | [Sonda](../../../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](sonda.md) |
-| 14 | [Radar](../../../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 13 | [Sonda](../../../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](sonda.md) · [4b653d9](https://github.com/caranguejo-mg/margem-library/actions/runs/50576160431) · [Ler](https://tucanuvem.vercel.app/livros/redes-de-computadores-e-http-para-quem-desenvolve-apis-1-edicao-2026-12-17/pt-br/sumario) |
+| 14 | [Radar](../../../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](radar.md) |
 | 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

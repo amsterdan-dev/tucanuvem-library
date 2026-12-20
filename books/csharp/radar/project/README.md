@@ -56,8 +56,8 @@ Rode os casos negativos em um Bash interativo e confira `echo "$?"` imediatament
 | 11 | `./m caixas ciclo` e `./m caixas ordem` | 26 e 0. Duas esperas circulares ou dois atendimentos. As duas permissões voltam. 27 indica quebra da prova. |
 | 12 | `./m pool bloquear` e `./m pool aguardar` | 28 e 0. No bloqueio, fila pendente e nenhum trabalhador livre. Nos dois casos o recibo chega até o fim. 29 exige rever a configuração ou a janela de observação. |
 | 13 | `./m canal perder` e `./m canal esperar` | 30 e 0. O leitor termina nos dois casos, mas recebe dois ou três identificadores. 31 sinaliza premissa violada. |
-| 14 | `./m painel exceder` e `./m painel limitar` | 32 e 0. Enquanto o primeiro ocupa uma vaga, o segundo recebe 200 ou 503. A repetição recebe 200 com conteúdo íntegro. 33 indica desvio da bancada. |
-| 15 | `./m plantao solto` e `./m plantao justo` | 34 e 0. Dois sucessos em cada rajada. B recebe 503 na primeira e 200 na segunda, quando A2 recebe 429. A3 confirma a recuperação. 35 indica falha de controle. |
+| 14 | `./m painel exceder` e `./m painel limitar` | 32 e 0. Duas consultas em voo recebem o cancelamento. O painel completa nove consultas. Enquanto o primeiro ocupa uma vaga, o segundo recebe 200 ou 503. A repetição recebe 200 com conteúdo íntegro. 33 indica desvio da bancada. |
+| 15 | `./m plantao solto` e `./m plantao justo` | 34 e 0. Dois sucessos em cada rajada. B recebe 503 na primeira e 200 na segunda, quando A2 recebe 429. A prova inverte os papéis e exige os mesmos resultados para A e B2. A3 confirma a recuperação. 35 indica falha de controle. |
 
 Argumentos inválidos devolvem 2. Evite transformar uma duração ou a ordem de chegada das requisições simultâneas em condição de aprovação.
 

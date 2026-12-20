@@ -294,14 +294,27 @@ static async Task Conferir(string[] args)
         if (etapa is 14 or 15)
         {
             await Cli("painel exceder", 32, sul, "primeiro=200 segundo=200 depois=200", "rede=2 cálculo=2");
-            await Cli("painel limitar", 0, sul, "primeiro=200 segundo=503 depois=200", "rede=2 cálculo=1");
+            await Cli("painel limitar", 0, sul, "primeiro=200 segundo=503 depois=200", "rede=2 cálculo=1",
+                "em voo=2 avisos=2 iniciadas=2", "consultas concluídas=9",
+                "Frete zero aceito, ausência e estouro recusados");
+            if (etapa == 14)
+            {
+                await Desvio("Painel.cs", "Portaria rede = new(2)", "Portaria rede = new(3)",
+                    "painel limitar", 33, "em voo=3 avisos=3", "em voo=2 avisos=2");
+                await Desvio("Painel.cs", "Cotacao.Ler(origem, loja, ct)", "Cotacao.Ler(origem, loja)",
+                    "painel limitar", 33, "em voo=2 avisos=0", "em voo=2 avisos=2");
+            }
         }
         if (etapa == 15)
         {
             await Cli("plantao solto", 34, "B1=503 vagas durante a pausa=0",
-                "A1=200 A2=200 aceitos=2 volta=200 livres=2", "rede=2 cálculo=1");
+                "A1=200 A2=200 aceitos=2 volta=200 livres=2", "rede=2 cálculo=1",
+                "A1=503 vagas durante a pausa=0", "B1=200 B2=200 aceitos=2 volta=200 livres=2");
             await Cli("plantao justo", 0, "B1=200 vagas durante a pausa=1",
-                "A1=200 A2=429 aceitos=2 volta=200 livres=2", "rede=2 cálculo=1");
+                "A1=200 A2=429 aceitos=2 volta=200 livres=2", "rede=2 cálculo=1",
+                "A1=200 vagas durante a pausa=1", "B1=200 B2=429 aceitos=2 volta=200 livres=2");
+            await Desvio("Plantao.cs", "escolaB = new SemaphoreSlim(teto, teto)",
+                "escolaB = new SemaphoreSlim(2, 2)", "plantao justo", 35, "B2=200", "B2=429");
             await Cli("plantao invalido", 2);
             Console.WriteLine("  regressão 07–15 e recuperação das duas escolas conferidas");
         }
