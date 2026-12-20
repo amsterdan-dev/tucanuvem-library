@@ -31,6 +31,10 @@ post "$path/aceites" 409 '{"versao":1}'
 ficha
 post "$path/aceites" 200 '{"versao":2}'
 jq -e '.aceita and (.coberta | not) and (.liberada | not)' /tmp/reply
+post "$path/revisoes" 400 '{"versao":2,"servico":"Correia\u0000 e tensor","centavos":18500}'
+ficha
+curl -fsS --max-time 8 "$base$path" |
+    jq -e '.aceita and (.coberta | not) and (.liberada | not)'
 post "$path/pareceres" 200 "$new"
 post "$path/pareceres" 200 "$new"
 jq -e '.liberada and .versao == 2' /tmp/reply

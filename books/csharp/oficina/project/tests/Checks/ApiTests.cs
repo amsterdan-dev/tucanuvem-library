@@ -73,7 +73,13 @@ public class ApiTests
         Assert.False(recusas.GetProperty("coberta").GetBoolean());
         if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
         else await Enviar("/pareceres", nova);
+        await Enviar("/revisoes", new { versao = 2, centavos = 18500 }, 400);
+        await Enviar("/revisoes", new { versao = 2, servico = (string?)null, centavos = 18500 }, 400);
+        await Enviar("/revisoes", new Revisao(2, "Correia\0 e tensor", 18500), 400);
+        await ConferirRevisao();
         var meio = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.Equal(clientePrimeiro, meio.GetProperty("aceita").GetBoolean());
+        Assert.Equal(!clientePrimeiro, meio.GetProperty("coberta").GetBoolean());
         Assert.False(meio.GetProperty("liberada").GetBoolean());
 
         await Enviar("/aceites", new Aceite(2));

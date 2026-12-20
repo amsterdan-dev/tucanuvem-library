@@ -169,6 +169,10 @@ post "$path/aceites" 409 '{"versao":1}'
 ficha
 post "$path/aceites" 200 '{"versao":2}'
 jq -e '.aceita and (.coberta | not) and (.liberada | not)' /tmp/reply
+post "$path/revisoes" 400 '{"versao":2,"servico":"Correia\u0000 e tensor","centavos":18500}'
+ficha
+curl -fsS --max-time 8 "$base$path" |
+    jq -e '.aceita and (.coberta | not) and (.liberada | not)'
 post "$path/pareceres" 200 "$new"
 post "$path/pareceres" 200 "$new"
 jq -e '.liberada and .versao == 2' /tmp/reply
@@ -183,6 +187,8 @@ curl -fsS --max-time 8 "$base/painel" |
     jq -e --arg id "$id" 'length == 1 and .[0].ordem == $id and .[0].versao == 2'
 echo 'Somente a versão 2 foi liberada, uma vez.'
 ```
+
+No pedido de revisão depois do aceite, as aspas simples conservam a sequência `\u0000` no texto enviado. Quem a transforma em um caractere é o leitor JSON no servidor. Antes de enviar a cobertura, o cliente confirma o serviço, o preço, a versão e a presença do aceite anterior.
 
 O cliente espera a prontidão porque iniciar o processo ainda não garante resposta HTTP. `post` captura também os erros esperados. Um 409 da edição antiga faz parte da história. O verificador confere o código e continua. As expressões `jq -e` encerram o ensaio se os dados contradisserem o combinado.
 

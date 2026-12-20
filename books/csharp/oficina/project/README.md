@@ -160,3 +160,7 @@ Linux amd64, Docker 29.10.2, Compose 5.8.1, SDK 10.0.405, ASP.NET Core e Microso
 ## Abrir a oficina de novo
 
 Na etapa 7, compare as quatro linhas do teste de retomada com [o caminho da consulta](diagramas/amanha.mmd). O validador também apaga a lembrança do aceite só na ordem em uma cópia descartável. A proposta ainda se lembra dele. O teste exige a liberação após a segunda chamada e detecta a diferença. Nas etapas 9 e 11 a conferência alcança o arquivo e o painel. A suíte mantém 60 casos.
+
+### Revisão de 20/12/2026 · descrição da proposta
+
+No .NET 10, o capítulo 12 separa campos obrigatórios de referências não anuláveis. `Escopo` rejeita [NUL no texto](https://www.sqlite.org/nulinstr.html) desde a etapa 02, inclusive fora da API. A mutação em `scripts/validar.sh` remove essa condição. Na etapa 12, verifique o estado da confirmação recebida antes dos pedidos inválidos nas duas ordens. A prova de rede faz a tentativa após o aceite e antes da cobertura. A regra trata esse caractere específico e não resolve equivalência geral de textos.

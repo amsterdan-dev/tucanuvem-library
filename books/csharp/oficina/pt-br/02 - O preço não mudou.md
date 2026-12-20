@@ -96,6 +96,8 @@ public sealed record Escopo
     public Escopo(string servico, int centavos)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(servico);
+        if (servico.Contains('\0'))
+            throw new ArgumentException("A descrição contém um caractere nulo.", nameof(servico));
         if (servico.Trim().Length > 120) throw new ArgumentOutOfRangeException(nameof(servico));
         if (centavos is < 1 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(centavos));
 
@@ -141,6 +143,7 @@ public class EscopoTests
     public void ExigeDescricaoUtil()
     {
         Assert.Throws<ArgumentException>(() => new Escopo("  ", 500));
+        Assert.Throws<ArgumentException>(() => new Escopo("Correia\0 e tensor", 500));
         var limite = new string('x', 120);
         Assert.Equal(limite, new Escopo(" " + limite + " ", 500).Servico);
         Assert.Throws<ArgumentOutOfRangeException>(() => new Escopo(new string('x', 121), 500));
@@ -157,6 +160,14 @@ public class EscopoTests
 Confira sete exemplos novos e onze no conjunto. Faça uma pausa em `ComparaConteudo`. A primeira comparação retira uma diferença de digitação. As outras duas preservam diferenças que precisam voltar ao cliente.
 
 Antes do exercício, compare os dois comprimentos em `ExigeDescricaoUtil`. Os espaços externos saem antes da contagem. Uma descrição com 120 letras `x` e um espaço de cada lado cabe. Com 121 letras, o construtor recusa o valor. O limite aqui acompanha `string.Length`, que conta unidades UTF-16. Alguns símbolos ocupam duas unidades. Se a equipe prometer ao cliente 120 símbolos visíveis, precisará combinar outro critério.
+
+### Uma descrição, duas leituras
+
+Imagine que o programa de Rui mostre “Correia” e a ficha de Bia diga “Correia e tensor”. Ambos abriram a mesma proposta. O caractere `\0` em C# representa um código de valor zero dentro do texto. A referência continua apontando para uma cadeia de caracteres. É diferente de receber `null`, que indica a ausência da cadeia.
+
+O [SQLite aceita esse caractere no texto](https://www.sqlite.org/nulinstr.html), mas a função `length` conta só até ele e `quote` mostra só a parte anterior. Em `"Correia\0 e tensor"`, a primeira veria sete caracteres. A aplicação poderia comparar uma descrição bem maior. Por isso a oficina pede que Rui corrija a entrada antes de apresentar um preço. Remover o trecho posterior transformaria uma instrução duvidosa em uma autorização para um serviço diferente.
+
+Em uma cópia, retire apenas a condição `if (servico.Contains(...))` e a linha de exceção logo abaixo. Rode `./m only EscopoTests` e procure a falta de uma exceção em `ExigeDescricaoUtil`. Restaure as duas linhas e repita. Esse teste protege uma regra do piloto. Ele não determina que dois textos visualmente parecidos são equivalentes.
 
 ## Exercício · O que o sistema deve esquecer
 

@@ -44,6 +44,10 @@ for key in {01..13}; do
             sed -i 's/clienteAceitou && garantiaAutorizou/clienteAceitou || garantiaAutorizou/' src/Execucao/Politica.cs
             negative LinguagemTests.ExigeAsDuasDecisoes 'Expected: False' ;;
         02)
+            cp src/Orcamentos/Escopo.cs "$work/escopo.cs"
+            sed -i '/if (servico.Contains/,+1d' src/Orcamentos/Escopo.cs
+            negative EscopoTests.ExigeDescricaoUtil 'Assert.Throws() Failure'
+            cp "$work/escopo.cs" src/Orcamentos/Escopo.cs
             sed -i 's/Servico = servico.Trim();/Servico = servico;/' src/Orcamentos/Escopo.cs
             negative EscopoTests.ComparaConteudo 'Assert.Equal() Failure' ;;
         03)

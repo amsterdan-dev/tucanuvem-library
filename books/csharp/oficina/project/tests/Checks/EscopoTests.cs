@@ -29,6 +29,7 @@ public class EscopoTests
     public void ExigeDescricaoUtil()
     {
         Assert.Throws<ArgumentException>(() => new Escopo("  ", 500));
+        Assert.Throws<ArgumentException>(() => new Escopo("Correia\0 e tensor", 500));
         var limite = new string('x', 120);
         Assert.Equal(limite, new Escopo(" " + limite + " ", 500).Servico);
         Assert.Throws<ArgumentOutOfRangeException>(() => new Escopo(new string('x', 121), 500));

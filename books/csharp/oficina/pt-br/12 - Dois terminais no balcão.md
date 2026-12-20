@@ -77,6 +77,12 @@ using Execucao;
 using Orcamentos;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.RespectRequiredConstructorParameters = true;
+    o.SerializerOptions.RespectNullableAnnotations = true;
+});
 builder.Services.AddSingleton(services =>
 {
     var config = services.GetRequiredService<IConfiguration>();
@@ -135,9 +141,19 @@ public partial class Program;
 
 O contêiner de injeção de dependência compartilha `Banco`, que guarda um caminho e abre uma conexão por operação. O repositório, a recepção e o painel vivem no escopo da requisição. `Executar` traduz os erros conhecidos. Uma entrada inválida recebe 400. Na revisão e no aceite, isso inclui omitir a versão ou escrever zero ou um número negativo. As versões começam em 1. Sem um número possível, Bia precisa corrigir o pedido. Agora imagine que ela entregou a ficha 1 e Rui já está na 2. O número 1 existe, mas usar o aceite antigo mudaria o combinado. Por isso devolvemos 409.
 
+### O que faltou no formulário de Bia?
+
+Compare três pedidos. O primeiro omite `servico`. O segundo envia `"servico":null`. O terceiro envia `"servico":"Correia\u0000 e tensor"`. Um único status `400` serve ao cliente, mas a causa muda o ponto do código que você precisa investigar.
+
+No .NET 10, habilitamos a [exigência dos parâmetros obrigatórios do construtor](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties) e o [respeito às anotações de nulabilidade](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/nullable-annotations). O conversor JSON espera os parâmetros de `Revisao` e o serviço é um texto que não admite `null`. A primeira regra cobre a omissão, a segunda cobre o valor explícito. Com `ThrowOnBadRequest = false`, o servidor responde ao erro de conversão sem deixar a exceção chegar ao teste no ambiente de desenvolvimento.
+
+O terceiro pedido contém texto. O conversor entrega ao programa o caractere nulo que a sequência JSON representa. A regra de `Escopo` do capítulo 2 barra a mudança. Mesmo que todas as telas enviassem formulários completos, essa regra continuaria necessária para chamadas diretas ao domínio. Já a mensagem externa `Parecer` admite campos de texto anuláveis. A tradução continua responsável por recusar referências ou códigos inválidos.
+
 Versão divergente, referência incompatível, gravação concorrente e revisão após liberação recebem 409. Para investigar um 409, releia o atendimento antes de decidir se o pedido ainda faz sentido.
 
 Esta API de estudo **não autentica** as partes. Quem alcança o serviço pode simular o cliente e a garantia. Trabalhe com exemplos fictícios na máquina local. Uma integração real precisa validar o remetente, limitar suas permissões e definir como identificar mensagens e aberturas repetidas.
+
+Depois da primeira confirmação válida, tente as três revisões com defeito e releia a ficha. A versão 2 e os 18.500 centavos devem sobreviver. Quando Rui ouviu o cliente primeiro, apenas `aceita` deve estar marcada. Quando Bia recebeu a garantia primeiro, apenas `coberta`. Conferir só `liberada == false` também aprovaria uma rotina que apagou a única confirmação válida. O teste a seguir percorre as duas ordens.
 
 ## Dê um endereço ao arquivo da bancada
 
@@ -240,7 +256,13 @@ public class ApiTests
         Assert.False(recusas.GetProperty("coberta").GetBoolean());
         if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
         else await Enviar("/pareceres", nova);
+        await Enviar("/revisoes", new { versao = 2, centavos = 18500 }, 400);
+        await Enviar("/revisoes", new { versao = 2, servico = (string?)null, centavos = 18500 }, 400);
+        await Enviar("/revisoes", new Revisao(2, "Correia\0 e tensor", 18500), 400);
+        await ConferirRevisao();
         var meio = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.Equal(clientePrimeiro, meio.GetProperty("aceita").GetBoolean());
+        Assert.Equal(!clientePrimeiro, meio.GetProperty("coberta").GetBoolean());
         Assert.False(meio.GetProperty("liberada").GetBoolean());
 
         await Enviar("/aceites", new Aceite(2));

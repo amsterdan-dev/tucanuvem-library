@@ -1,0 +1,5 @@
+# Oficina
+
+**Tentativa pela edição em português.** Recompus a diferença entre concordar com o preço e cobrir o reparo. Segui a revisão da proposta, os dois sentidos de chegada das confirmações, a retomada, o controle concorrente, a transação e a projeção. No escopo, as 120 unidades de texto e os espaços das pontas não resolvem um caso que atravessa as camadas. Se a ficha contiver “Correia”, o caractere nulo e depois “e tensor”, todos que leem o orçamento verão a mesma descrição? Registrei a hipótese de recusar o texto inteiro antes da revisão e exigir a conservação dos aceites anteriores.
+
+**Confronto e correção.** A referência conferia comprimento e valor. O SQLite admite caracteres nulos internos, mas funções de inspeção podem mostrar apenas o prefixo. Acrescentei a recusa em `Escopo` e o teste que retira a guarda em cópia. Na API do .NET 10 separei parâmetro ausente, referência nula e texto com caractere nulo. A prova HTTP relê a versão, o escopo e a confirmação que já existia. A de rede repete o último caso entre aceite e cobertura. A leitura dos contratos não comprova autorização das partes nem início físico de um reparo.
