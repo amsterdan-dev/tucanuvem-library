@@ -15,6 +15,13 @@ public class StrategyTests
     }
 
     [Fact]
+    public void ClubeNaCidadeNaoCobraSerra()
+    {
+        var club = Rates.For("clube");
+        Assert.Equal(1400, club.Quote(new Parcel(1001, Zone.City)));
+    }
+
+    [Fact]
     public void ErroDeCadastroNaoViraFreteGratis() =>
         Assert.Throws<ArgumentException>(() => Rates.For("clue"));
 }

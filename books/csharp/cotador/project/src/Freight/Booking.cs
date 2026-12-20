@@ -17,8 +17,14 @@ public sealed class Booking(Ledger db)
         var changed = accept ? quote.Accept() : quote.Decline();
         if (!changed) return quote.Status;
 
-        if (accept) db.Dispatches.Add(new Dispatch { QuoteId = id });
+        using var transaction = db.Database.BeginTransaction();
         db.SaveChanges();
+        if (accept)
+        {
+            db.Dispatches.Add(new Dispatch { QuoteId = id });
+            db.SaveChanges();
+        }
+        transaction.Commit();
         return quote.Status;
     }
 }

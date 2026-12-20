@@ -85,6 +85,20 @@ post() {
     echo "$path $code"
 }
 
+check_offer() {
+    local grams=$1 zone=$2 carrier=$3 cents=$4
+    post /cotacoes 201 "$(jq -nc --argjson g "$grams" --arg z "$zone" '{grams:$g,zone:$z}')"
+    jq -e --arg c "$carrier" --argjson price "$cents" \
+        '.carrier==$c and .cents==$price and .status=="Pending"' /tmp/reply
+    local id
+    id=$(jq -er .id /tmp/reply)
+    curl -fsS --max-time 8 "$base/cotacoes/$id" |
+        jq -e --slurpfile sent /tmp/reply '.==$sent[0]'
+}
+check_offer 10000 cidade norte 9420
+check_offer 10001 cidade sul 5850
+check_offer 19844 serra serra 3900
+post /cotacoes 422 '{"grams":19845,"zone":"serra"}'
 post /cotacoes 400 '{"grams":0,"zone":"cidade"}'
 post /cotacoes 422 '{"grams":30000,"zone":"serra"}'
 post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
@@ -121,6 +135,8 @@ docker compose -p cotador-ensaio -f compose.rede.yaml down --volumes --rmi local
 
 Reserve esse nome para o ensaio. O primeiro comando constrói os serviços, encerra o conjunto quando um deles sai e devolve o código do cliente. Observe 400, 422, 201, 200, 200 e 409, seguidos da confirmação do preço. Espere “Cotação confirmada na imagem Release.” e saída zero. O segundo comando remove os recursos e as imagens locais daquele ensaio. A base temporária desaparece com o servidor.
 
+A função `check_offer` confere o preço e a transportadora esperados na criação. Em seguida, `--slurpfile` lê a resposta guardada e põe o objeto na primeira posição de uma lista. O `GET` precisa devolver o mesmo objeto, mesmo que a ordem das propriedades mude. A comparação impede que um recibo correto na criação esconda uma leitura de outra cotação.
+
 ## Transforme a prova em uma rotina
 
 **Em `m`, substitua**
@@ -128,7 +144,7 @@ Reserve esse nome para o ensaio. O primeiro comando constrói os serviços, ence
 ```bash
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Desk run --no-launch-profile -- --urls http://0.0.0.0:5550 ;;
-    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4 ;;
+    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
     help|-h|--help)
 ```
 
@@ -141,7 +157,7 @@ Reserve esse nome para o ensaio. O primeiro comando constrói os serviços, ence
         lab() { docker compose -p "cotador-rede-$$" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
-    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4 ;;
+    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
     help|-h|--help)
 ```
 

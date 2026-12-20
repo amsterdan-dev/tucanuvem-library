@@ -57,6 +57,23 @@ public class QueryTests
     }
 
     [Fact]
+    public void MesmoPrecoSegueAChave()
+    {
+        using var lab = new Lab();
+        using var db = lab.Open();
+        var offers = new[] { "norte", "sul", "clube" }
+            .Select(name => new Quote(new Offer(name, 1321)))
+            .OrderBy(q => q.Id).ToArray();
+        foreach (var quote in offers.Reverse())
+        {
+            db.Quotes.Add(quote);
+            db.SaveChanges();
+        }
+        var shortlist = new Quotes(db).Shortlist(new(1400));
+        Assert.Equal(offers.Take(2).Select(q => new Offer(q.Carrier, 1321)).ToArray(), shortlist);
+    }
+
+    [Fact]
     public void IncluiALinhaDoLimite()
     {
         using var lab = new Lab();

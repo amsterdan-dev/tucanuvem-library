@@ -23,6 +23,7 @@ public class ApiTests
     [Theory]
     [InlineData(0, "cidade", 400)]
     [InlineData(800, "fora", 400)]
+    [InlineData(19845, "serra", 422)]
     [InlineData(30000, "serra", 422)]
     public async Task ExplicaRecusa(int grams, string zone, int expected)
     {
@@ -31,6 +32,31 @@ public class ApiTests
         using var reply = await client.PostAsJsonAsync("/cotacoes", new { grams, zone },
             TestContext.Current.CancellationToken);
         Assert.Equal(expected, (int)reply.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(10000, "cidade", "norte", 9420)]
+    [InlineData(10001, "cidade", "sul", 5850)]
+    [InlineData(19844, "serra", "serra", 3900)]
+    public async Task CaminhoDoPacote(int grams, string zone, string carrier, int cents)
+    {
+        using var host = new Host();
+        using var client = host.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        using var response = await client.PostAsJsonAsync("/cotacoes", new { grams, zone }, ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var id = created.GetProperty("id").GetGuid();
+        Assert.NotEqual(Guid.Empty, id);
+        Assert.Equal($"/cotacoes/{id}", response.Headers.Location?.ToString());
+        var stored = await client.GetFromJsonAsync<JsonElement>(response.Headers.Location, ct);
+        foreach (var item in new[] { created, stored })
+        {
+            Assert.Equal(id, item.GetProperty("id").GetGuid());
+            Assert.Equal(carrier, item.GetProperty("carrier").GetString());
+            Assert.Equal(cents, item.GetProperty("cents").GetInt32());
+            Assert.Equal("Pending", item.GetProperty("status").GetString());
+        }
     }
 
     [Fact]
@@ -56,5 +82,6 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.Conflict, reverse.StatusCode);
         var last = await client.GetFromJsonAsync<JsonElement>(path, ct);
         Assert.Equal("Accepted", last.GetProperty("status").GetString());
+        Assert.Equal(2859, last.GetProperty("cents").GetInt32());
     }
 }

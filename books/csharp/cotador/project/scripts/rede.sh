@@ -15,6 +15,20 @@ post() {
     echo "$path $code"
 }
 
+check_offer() {
+    local grams=$1 zone=$2 carrier=$3 cents=$4
+    post /cotacoes 201 "$(jq -nc --argjson g "$grams" --arg z "$zone" '{grams:$g,zone:$z}')"
+    jq -e --arg c "$carrier" --argjson price "$cents" \
+        '.carrier==$c and .cents==$price and .status=="Pending"' /tmp/reply
+    local id
+    id=$(jq -er .id /tmp/reply)
+    curl -fsS --max-time 8 "$base/cotacoes/$id" |
+        jq -e --slurpfile sent /tmp/reply '.==$sent[0]'
+}
+check_offer 10000 cidade norte 9420
+check_offer 10001 cidade sul 5850
+check_offer 19844 serra serra 3900
+post /cotacoes 422 '{"grams":19845,"zone":"serra"}'
 post /cotacoes 400 '{"grams":0,"zone":"cidade"}'
 post /cotacoes 422 '{"grams":30000,"zone":"serra"}'
 post /cotacoes 201 '{"grams":10001,"zone":"serra"}'

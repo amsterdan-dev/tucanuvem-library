@@ -6,7 +6,7 @@ Antes de ler o restante, escreva os nomes dos arquivos que espera alterar. Circu
 
 ## Comece pelas fronteiras que o parceiro enxerga
 
-A unidade de massa combinada é a onça avoirdupois, de 28,349523125 g, conforme o [quadro de equivalências do NIST](https://nvlpubs.nist.gov/nistpubs/hb/2026/NIST.HB.44-2026.pdf#page=536). O parceiro cobra pela fração iniciada. Faça duas previsões. Uma caixa de 28 g exige uma onça. Uma de 29 g exige duas. Em dezesseis onças cabem 453,59237 g. Esse segundo corte denuncia uma constante arredondada cedo demais.
+A unidade de massa combinada é a onça avoirdupois, de 28,349523125 g, conforme o [quadro de equivalências do NIST](https://nvlpubs.nist.gov/nistpubs/hb/2026/NIST.HB.44-2026.pdf#page=536). O parceiro cobra pela fração iniciada. Faça duas previsões. Uma caixa de 28 g exige uma onça. Uma de 29 g exige duas. Em dezesseis onças cabem 453,59237 g. Considere 453 e 454 g. A primeira caixa cabe nessas dezesseis onças. A segunda exige dezessete. Esses dois acertos ainda são possíveis usando 28,35 g por onça, pois o corte passaria a 453,6 g. No exercício final, procure uma fronteira em que a diferença alcance um grama inteiro na balança.
 
 **Arquivo `src/Freight/Ridge.cs`**
 
@@ -138,7 +138,7 @@ public class ExtensionTests
 ./m test
 ```
 
-Confirme os 55 exemplos. Para a caixa que aguardava no depósito, 352 onças ainda não bastam. São 353, que custam 1.800 + 1.059, totalizando 2.859 centavos. O pacote de 30 kg para a serra continua sem oferta. As duas rotas podem recusar, e essa igualdade também faz parte da comparação.
+Confirme os 58 exemplos. Para a caixa que aguardava no depósito, 352 onças ainda não bastam. São 353, que custam 1.800 + 1.059, totalizando 2.859 centavos. O pacote de 30 kg para a serra continua sem oferta. As duas rotas podem recusar, e essa igualdade também faz parte da comparação.
 
 ## Confira a lista que você escreveu
 

@@ -17,7 +17,7 @@ export COTADOR_PORT=5550
 ./m dotnet --version
 ./m dotnet restore Cotador.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 60
+./m test --no-build --minimum-expected-tests 67
 ./m sql
 ./m watch
 ```
@@ -53,7 +53,7 @@ Espere `serra`, 2.859 centavos e `Accepted` depois da decisão. A criação de o
 | `docker compose exec dev dotnet build tests/Checks -warnaserror` | `./m build -warnaserror` |
 | `docker compose exec dev dotnet test --project tests/Checks` | `./m test` |
 | `docker compose exec dev dotnet test --project tests/Checks --filter-class RouteTests --minimum-expected-tests 1` | `./m only RouteTests` |
-| `docker compose exec dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4` | `./m sql` |
+| `docker compose exec dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5` | `./m sql` |
 
 `./m dotnet` repassa argumentos à CLI. Para examinar as dependências use `./m dotnet list tests/Checks package --vulnerable --include-transitive`. Para investigar uma divergência, execute a classe isolada e observe a primeira comparação. Em `./m sql` compare as colunas, o filtro, a ordenação e o limite antes de olhar a duração do teste.
 
@@ -86,17 +86,17 @@ A extração usa `01` a `13` e recusa um destino já existente. Guarde o que qui
 | --- | ---: | --- |
 | 01 | 7 | Cobrar outro quilo no limite exato deve quebrar a tabela |
 | 02 | 10 | Retirar o adicional da serra altera uma das duas políticas |
-| 03 | 15 | O contrato do clube inclui os cinco quilos completos |
-| 04 | 21 | A divisão inteira perde o grama do cartão |
-| 05 | 24 | O arredondamento de meio centavo segue o contrato |
-| 06 | 30 | Inverter promoção e embalagem altera o total |
-| 07 | 32 | Uma ação repetida não deve anunciar uma nova decisão |
-| 08 | 34 | Outro contexto só vê a escrita confirmada |
-| 09 | 38 | As mesmas duas ofertas podem exigir volumes diferentes de dados |
-| 10 | 44 | Uma cópia antiga não deve sobrescrever uma decisão já tomada |
-| 11 | 55 | Compare a cadeia original e a estendida. Uma aproximação do peso ainda escapa |
-| 12 | 60 | A caixa de 567 g revela a aproximação. A API atravessa a decisão completa |
-| 13 | 60 | A troca pela cadeia antiga precisa quebrar o pedido da serra |
+| 03 | 16 | O contrato do clube inclui os cinco quilos completos |
+| 04 | 22 | A divisão inteira perde o grama do cartão |
+| 05 | 25 | O arredondamento de meio centavo segue o contrato |
+| 06 | 31 | Inverter promoção e embalagem altera o total |
+| 07 | 33 | Uma ação repetida não deve anunciar uma nova decisão |
+| 08 | 35 | Outro contexto só vê a escrita confirmada |
+| 09 | 40 | As mesmas duas ofertas podem exigir volumes diferentes de dados |
+| 10 | 47 | Uma cópia antiga não deve sobrescrever uma decisão já tomada |
+| 11 | 58 | Compare a cadeia original e a estendida. Uma aproximação do peso ainda escapa |
+| 12 | 67 | A caixa de 567 g revela a aproximação. A API atravessa a decisão completa |
+| 13 | 67 | A troca pela cadeia antiga precisa quebrar o pedido da serra |
 
 ## Conferência editorial
 
@@ -141,4 +141,4 @@ Ambiente Linux amd64, Docker 29.10.2, Compose 5.8.1, SDK 10.0.405, ASP.NET Core 
 
 ## Um envio interrompido
 
-Nos 60 testes finais, `FalhaNoEnvioMantemCotacaoPendente` exercita o serviço de verdade com SQLite. A reconstrução insere uma gravação antecipada na cópia descartável da [aula 10](../pt-br/10%20-%20A%20decis%C3%A3o%20que%20ficou%20pela%20metade.md) e exige a falha da leitura de estado. A imagem Release verifica duas propostas iguais, uma aceita e outra recusada. [Fonte da figura da aula 7](diagramas/decisao.mmd).
+Nos 67 testes finais, `FalhaNoEnvioMantemCotacaoPendente` exercita o serviço de verdade com SQLite. A primeira gravação verifica o estado antes de inserir o envio. O ensaio de dois aceites exige conflito de concorrência e um único envio depois da repetição. A reconstrução retira a transação externa na cópia descartável da [aula 10](../pt-br/10%20-%20A%20decis%C3%A3o%20que%20ficou%20pela%20metade.md) e exige a falha da leitura de estado. A imagem Release verifica duas propostas iguais, uma aceita e outra recusada. [Fonte da figura da aula 7](diagramas/decisao.mmd).

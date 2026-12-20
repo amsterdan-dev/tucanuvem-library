@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 7 10 15 21 24 30 32 34 38 44 55 60 60)
+counts=(0 7 10 16 22 25 31 33 35 40 47 58 67 67)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -65,11 +65,15 @@ for key in {01..13}; do
             sed -i '/Assert.Equal(1, write.SaveChanges());/d' tests/Checks/StorageTests.cs
             negative StorageTests.OutraSessaoEncontraOMesmoPreco 'Sequence contains no elements' ;;
         09)
+            cp src/Freight/Queries.cs "$work/queries.cs"
+            sed -i 's/ThenBy(q => q.Id)/ThenByDescending(q => q.Id)/' src/Freight/Queries.cs
+            negative QueryTests.MesmoPrecoSegueAChave 'Assert.Equal() Failure'
+            cp "$work/queries.cs" src/Freight/Queries.cs
             sed -i 's/q.Cents <= MaxCents/q.Cents < MaxCents/' src/Freight/Queries.cs
             negative QueryTests.IncluiALinhaDoLimite 'Assert.Single() Failure' ;;
         10)
             cp src/Freight/Booking.cs "$work/booking.cs"
-            sed -i '/if (accept) db.Dispatches/i\        db.SaveChanges();' src/Freight/Booking.cs
+            sed -i '/using var transaction = db.Database.BeginTransaction();/d; /transaction.Commit();/d' src/Freight/Booking.cs
             negative TransactionTests.FalhaNoEnvioMantemCotacaoPendente 'Expected: Pending'
             cp "$work/booking.cs" src/Freight/Booking.cs
 
@@ -82,6 +86,10 @@ for key in {01..13}; do
             sed -i 's/28.349523125m/28.35m/' src/Freight/Ridge.cs
             negative ExtensionTests.EnviaOncasIniciadas 'Expected: 21' ;;
         13)
+            cp src/Freight/Rates.cs "$work/rates.cs"
+            sed -i 's/oz > 700/oz >= 700/' src/Freight/Rates.cs
+            negative ApiTests.CaminhoDoPacote 'UnprocessableEntity'
+            cp "$work/rates.cs" src/Freight/Rates.cs
             sed -i 's/Route.Extended()/Route.Standard()/' src/Desk/Program.cs
             negative ApiTests.DoPrecoAEntrega 'UnprocessableEntity' ;;
     esac

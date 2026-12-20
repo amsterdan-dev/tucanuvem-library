@@ -112,6 +112,23 @@ public class QueryTests
     }
 
     [Fact]
+    public void MesmoPrecoSegueAChave()
+    {
+        using var lab = new Lab();
+        using var db = lab.Open();
+        var offers = new[] { "norte", "sul", "clube" }
+            .Select(name => new Quote(new Offer(name, 1321)))
+            .OrderBy(q => q.Id).ToArray();
+        foreach (var quote in offers.Reverse())
+        {
+            db.Quotes.Add(quote);
+            db.SaveChanges();
+        }
+        var shortlist = new Quotes(db).Shortlist(new(1400));
+        Assert.Equal(offers.Take(2).Select(q => new Offer(q.Carrier, 1321)).ToArray(), shortlist);
+    }
+
+    [Fact]
     public void IncluiALinhaDoLimite()
     {
         using var lab = new Lab();
@@ -127,7 +144,7 @@ public class QueryTests
 
 ```bash
 # Máquina
-docker compose exec dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4
+docker compose exec dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5
 ```
 
 `--output Detailed` mostra a saída capturada pelo xUnit. Agora acrescente uma entrada ao script. A classe de comparação continuará útil quando a estrutura mudar.
@@ -146,7 +163,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class QueryT
 ```bash
         [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
-    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4 ;;
+    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
     help|-h|--help)
         cat <<'HELP'
 ```
@@ -194,7 +211,9 @@ SELECT "q"."Id", "q"."Carrier", "q"."Cents", "q"."Status"
 FROM "Quotes" AS "q"
 ```
 
-Todos os caminhos devolvem 1.321 e 1.350. Todos fazem uma consulta de leitura. A primeira forma transfere duas linhas com duas colunas. A segunda traz cinco linhas com quatro colunas e continua no processo da aplicação. Não medimos tempo nem memória. Podemos sustentar a diferença no volume de dados deste cenário. Os 38 casos passam, inclusive o que registra a limitação da alternativa genérica.
+Há um detalhe que preços diferentes nunca revelam. Imagine três ofertas a 1.321 e só duas vagas. Em `MesmoPrecoSegueAChave` ordenamos as três chaves antes de gravar. Guardamos primeiro a maior e, por último, a menor. Assim, obedecer à ordem de chegada favoreceria o fornecedor errado. Troque `ThenBy` por `ThenByDescending` em `Quotes.Shortlist` para descobrir quem perde a vaga. Restaure a ordem crescente antes de continuar.
+
+Na comparação original, todos os caminhos devolvem 1.321 e 1.350. Todos fazem uma consulta de leitura. A primeira forma transfere duas linhas com duas colunas. A segunda traz cinco linhas com quatro colunas e continua no processo da aplicação. Não medimos tempo nem memória. Podemos sustentar a diferença no volume de dados deste cenário. Os 40 casos passam, inclusive o que registra a limitação da alternativa genérica.
 
 | Pergunta | Contexto direto | Genérico com All | Específico |
 | --- | --- | --- | --- |

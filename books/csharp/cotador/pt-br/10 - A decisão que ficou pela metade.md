@@ -114,18 +114,32 @@ public sealed class Booking(Ledger db)
         var changed = accept ? quote.Accept() : quote.Decline();
         if (!changed) return quote.Status;
 
-        if (accept) db.Dispatches.Add(new Dispatch { QuoteId = id });
+        using var transaction = db.Database.BeginTransaction();
         db.SaveChanges();
+        if (accept)
+        {
+            db.Dispatches.Add(new Dispatch { QuoteId = id });
+            db.SaveChanges();
+        }
+        transaction.Commit();
         return quote.Status;
     }
 }
 ```
 
-Leia `Decide` de cima para baixo. Ele carrega, pede a transição, retorna cedo se for repetição e prepara o envio apenas no aceite novo. Uma chamada a `SaveChanges` confirma as mudanças juntas no SQLite. O índice único reforça a regra de um envio por cotação e a chave estrangeira exige que a cotação exista.
+Leia `Decide` de cima para baixo. Se a cotação já foi aceita e pedimos outro aceite, a resposta vem do estado atual. Nada precisa ser gravado. Na primeira vez, o programa tem de confirmar dois fatos juntos. A cotação foi aceita e há um único pedido de envio para ela.
+
+Por que há dois `SaveChanges` se queremos uma decisão só? Pense em dois atendentes que leram a mesma cotação pendente. Cada um quer aceitar e cadastrar um envio. Na primeira versão preparamos as duas mudanças no contexto e chamamos `SaveChanges` uma única vez. A gravação era atômica. Restava uma surpresa na ordem das instruções.
+
+Nesta bancada, o SQLite recebeu primeiro o `INSERT` do envio. O segundo atendente esbarrou no índice único de `Dispatches.QuoteId` antes que o sistema verificasse se a cotação ainda estava pendente. O banco preservou o envio do vencedor, mas a exceção dizia que a chave estava repetida. Como distinguir uma decisão antiga de outro problema ao salvar?
+
+Agora a primeira chamada tenta mudar a cotação enquanto ela ainda está pendente. Só depois de conseguir isso preparamos o envio. A transação permanece aberta até `Commit`. Se o envio falhar, saímos sem confirmar e o descarte da transação reverte a mudança anterior. Descartamos também esse contexto. Vamos consultar o resultado em um novo contexto sobre a mesma conexão SQLite.
 
 A propriedade `Status` participa da condição da atualização. Quando dois contextos leram `Pending` e um já confirmou a mudança, a atualização da cópia antiga não encontra aquela linha pendente. O EF pode sinalizar [conflito de concorrência otimista](https://learn.microsoft.com/en-us/ef/core/saving/concurrency). A proteção cobre essa transição. Outras propriedades ou transições que voltassem ao mesmo valor exigiriam rever o marcador.
 
-## Produza uma falha depois da primeira escrita
+## Dois atendentes clicaram em aceitar
+
+Em `DoisAceitesComALeituraAntiga`, guarde uma cópia no primeiro contexto. Outro contexto conclui o aceite. A consulta seguinte no primeiro ainda encontra a entidade que ele já acompanhava. A referência guardada em `old` permite ver que o estado dela continua pendente. Ao tentar gravar, o segundo aceite recebe a exceção de concorrência. A nova tentativa começa com um contexto limpo, encontra `Accepted` e conserva o envio original.
 
 ## Pare a operação no meio
 
@@ -149,6 +163,38 @@ public class TransactionTests
         new Quotes(db).Add(quote);
         db.SaveChanges();
         return quote.Id;
+    }
+
+    [Fact]
+    public void DoisAceitesComALeituraAntiga()
+    {
+        using var lab = new Lab();
+        var id = Seed(lab);
+        using (var stale = lab.Open())
+        {
+            var old = stale.Quotes.Single();
+            Assert.Equal(Status.Pending, old.Status);
+            using (var first = lab.Open())
+                Assert.Equal(Status.Accepted, new Booking(first).Decide(id, true));
+            Assert.Equal(Status.Pending, old.Status);
+            lab.Sql.Commands.Clear();
+            try
+            {
+                Assert.Throws<DbUpdateConcurrencyException>(() =>
+                    new Booking(stale).Decide(id, true));
+            }
+            finally
+            {
+                foreach (var sql in lab.Sql.Commands)
+                    TestContext.Current.TestOutputHelper?.WriteLine(sql);
+            }
+        }
+
+        using (var retry = lab.Open())
+            Assert.Equal(Status.Accepted, new Booking(retry).Decide(id, true));
+        using var check = lab.Open();
+        Assert.Equal(Status.Accepted, check.Quotes.Single().Status);
+        Assert.Equal(id, Assert.Single(check.Dispatches.ToList()).QuoteId);
     }
 
     [Theory]
@@ -244,18 +290,22 @@ public class TransactionTests
 ./m test
 ```
 
-Os 44 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `SaveChanges` aceita. Depois tentamos inserir dois envios da mesma cotação. O índice único rejeita a segunda gravação. Conferimos a causa do erro e lemos de outro contexto.
+Os 47 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `SaveChanges` aceita. Depois tentamos inserir dois envios da mesma cotação. O índice único rejeita a segunda gravação. Conferimos a causa do erro e lemos de outro contexto.
 
 | Limite da transação | Situação lida | Envios |
 | --- | --- | ---: |
 | Cada gravação por conta própria | Aceita | 0 |
 | Transação externa com reversão | Pendente | 0 |
 
-A primeira linha é o defeito reproduzido. Na segunda, revertemos explicitamente a transação que envolve as duas chamadas. A [documentação sobre transações do EF Core](https://learn.microsoft.com/en-us/ef/core/saving/transactions) explica a garantia de uma gravação e o controle manual quando há mais de uma. Nosso serviço normal precisa de uma única gravação.
+A primeira linha é o defeito reproduzido. Na segunda, revertemos explicitamente a transação que envolve as duas chamadas. A [documentação sobre transações do EF Core](https://learn.microsoft.com/en-us/ef/core/saving/transactions) explica a garantia de uma gravação e o controle manual quando há mais de uma. No serviço, escolhemos uma única transação com duas gravações no aceite para controlar também a ordem.
+
+## Dois aceites com o desenho anterior
+
+Repita o teste com o primeiro desenho, se quiser observar a diferença. Em uma cópia, retire o início e o `Commit` da transação e deixe apenas o `SaveChanges` que vem depois de adicionar o envio. Mova essa chamada para fora do `if`, logo antes do retorno, para que recusas também sejam gravadas. Procure o `INSERT` na saída do teste e a restrição de unicidade na exceção interna. Restaure o código antes de seguir. Essa ordem foi observada com o provedor deste projeto e pode mudar com o mapeamento.
 
 ## A demonstração também protege o programa?
 
-A experiência com duas gravações ensina o efeito de uma transação. Se alguém dividisse `Booking.Decide` em duas gravações, aquele experimento isolado continuaria dando o mesmo resultado. Em uma cópia, acrescente `db.SaveChanges();` logo antes de `if (accept) db.Dispatches.Add(...)`. Rode `./m only TransactionTests` e restaure o arquivo.
+O último exemplo monta a situação diretamente no banco. Ele continuaria passando mesmo que alguém retirasse a transação de `Booking.Decide`. Para saber se a prova protege o serviço, faça essa mudança em uma cópia. Retire somente `using var transaction = db.Database.BeginTransaction();` e `transaction.Commit();`. Conserve os dois `SaveChanges`. Rode `./m only TransactionTests` e restaure o arquivo.
 
 **Conferência.** `FalhaNoEnvioMantemCotacaoPendente` encontra `Accepted` no lugar de `Pending`. A primeira gravação já confirmou o aceite. Com a versão original, a cotação continua pendente e a lista continua vazia. Depois de retirar o gatilho, uma nova tentativa confirma a mesma cotação e deixa exatamente um envio com o identificador dela. Essa última tentativa distingue recuperação de uma operação que simplesmente nunca consegue aceitar.
 

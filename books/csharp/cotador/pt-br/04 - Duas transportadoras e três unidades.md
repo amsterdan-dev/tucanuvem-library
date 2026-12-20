@@ -136,7 +136,7 @@ public class AdapterTests
 ./m test
 ```
 
-Os 21 exemplos passam. Compare o par de resultados para a cidade. O Norte calcula 3 + 1,001 × 10 e devolve 13,01 reais. O Sul calcula 800 + 11 × 50 e devolve 1.350 centavos. Agora podemos comparar 1.301 com 1.350. O exemplo em que as duas funções devolvem o equivalente a 1.234 centavos isola a conversão da tabela de preços.
+Os 22 exemplos passam. Compare o par de resultados para a cidade. O Norte calcula 3 + 1,001 × 10 e devolve 13,01 reais. O Sul calcula 800 + 11 × 50 e devolve 1.350 centavos. Agora podemos comparar 1.301 com 1.350. O exemplo em que as duas funções devolvem o equivalente a 1.234 centavos isola a conversão da tabela de preços.
 
 ## Exercício · Uma coincidência no balcão
 

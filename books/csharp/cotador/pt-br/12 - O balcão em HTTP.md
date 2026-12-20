@@ -280,6 +280,7 @@ public class ApiTests
     [Theory]
     [InlineData(0, "cidade", 400)]
     [InlineData(800, "fora", 400)]
+    [InlineData(19845, "serra", 422)]
     [InlineData(30000, "serra", 422)]
     public async Task ExplicaRecusa(int grams, string zone, int expected)
     {
@@ -288,6 +289,31 @@ public class ApiTests
         using var reply = await client.PostAsJsonAsync("/cotacoes", new { grams, zone },
             TestContext.Current.CancellationToken);
         Assert.Equal(expected, (int)reply.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(10000, "cidade", "norte", 9420)]
+    [InlineData(10001, "cidade", "sul", 5850)]
+    [InlineData(19844, "serra", "serra", 3900)]
+    public async Task CaminhoDoPacote(int grams, string zone, string carrier, int cents)
+    {
+        using var host = new Host();
+        using var client = host.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        using var response = await client.PostAsJsonAsync("/cotacoes", new { grams, zone }, ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var id = created.GetProperty("id").GetGuid();
+        Assert.NotEqual(Guid.Empty, id);
+        Assert.Equal($"/cotacoes/{id}", response.Headers.Location?.ToString());
+        var stored = await client.GetFromJsonAsync<JsonElement>(response.Headers.Location, ct);
+        foreach (var item in new[] { created, stored })
+        {
+            Assert.Equal(id, item.GetProperty("id").GetGuid());
+            Assert.Equal(carrier, item.GetProperty("carrier").GetString());
+            Assert.Equal(cents, item.GetProperty("cents").GetInt32());
+            Assert.Equal("Pending", item.GetProperty("status").GetString());
+        }
     }
 
     [Fact]
@@ -313,6 +339,7 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.Conflict, reverse.StatusCode);
         var last = await client.GetFromJsonAsync<JsonElement>(path, ct);
         Assert.Equal("Accepted", last.GetProperty("status").GetString());
+        Assert.Equal(2859, last.GetProperty("cents").GetInt32());
     }
 }
 ```
@@ -324,7 +351,11 @@ public class ApiTests
 ./m test
 ```
 
-Espere 60 casos. O teste segue o endereço devolvido em `Location` em vez de montar uma chave esperada. Leia os resultados que interessam a Joana.
+Espere 67 casos. Compare primeiro duas caixas da cidade. Com 10.000 g, o Norte calcula 10.300 centavos. Retire dez por cento e some 150 para chegar a 9.420. Um grama a mais transfere o atendimento ao Sul. Os 101 blocos de 100 g custam 800 + 101 × 50, ou 5.850 centavos. O frete ficou mais barato porque mudou o contrato.
+
+Na serra, 700 onças correspondem a 19.844,6661875 g. A caixa de 19.844 g cabe. A de 19.845 g precisaria da onça seguinte. Se o sistema aceitar a primeira com `201` mas devolver outro preço quando consultado, qual das duas respostas você usaria para autorizar o envio? Compare os dois recibos antes de aceitar a cotação.
+
+O teste segue o endereço devolvido em `Location` em vez de montar uma chave esperada. Leia os resultados que interessam a Joana.
 
 | Ação | Resultado combinado |
 | --- | --- |
@@ -362,6 +393,8 @@ curl -fsS "$base/cotacoes/$id" | jq .
 exit
 ```
 
+Em algumas execuções no Linux, `dotnet watch` registrou uma falha de leitura de `staticwebassets.development.json` e continuou iniciando a API. Aguarde a mensagem de escuta. O pedido a `/pronto` testa a inicialização. A troca de nome a seguir testa a recarga. Se a API parar ou o nome não mudar, examine o primeiro erro de compilação ou de inicialização no terminal A.
+
 O terminal B está dentro de `dev` e sempre usa 5550. O cliente falha em erros HTTP com `-f` e silencia a barra de progresso com `-sS`, preservando os erros. O `jq -er` extrai o identificador sem aspas e sinaliza um valor ausente. Confira `serra`, 2.859 centavos e a passagem de `Pending` para `Accepted`. Cada novo POST de criação gera outra identidade.
 
 Na máquina, abra `http://localhost:5550/pronto`, usando a porta externa que escolheu. Altere temporariamente `"cotador"` para `"cotador-teste"` nessa resposta, aguarde a recarga e confira a mudança. Desfaça a edição e observe a resposta original. Encerre o servidor com Ctrl+C no terminal A.
@@ -371,7 +404,7 @@ Na máquina, abra `http://localhost:5550/pronto`, usando a porta externa que esc
 ```bash
         [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
-    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4 ;;
+    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
     help|-h|--help)
 ```
 
@@ -381,7 +414,7 @@ Na máquina, abra `http://localhost:5550/pronto`, usando a porta externa que esc
         [ "$#" -eq 1 ] || { echo 'Informe uma classe de teste' >&2; exit 2; }
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Desk run --no-launch-profile -- --urls http://0.0.0.0:5550 ;;
-    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4 ;;
+    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
     help|-h|--help)
 ```
 

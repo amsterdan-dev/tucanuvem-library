@@ -13,6 +13,38 @@ public class TransactionTests
         return quote.Id;
     }
 
+    [Fact]
+    public void DoisAceitesComALeituraAntiga()
+    {
+        using var lab = new Lab();
+        var id = Seed(lab);
+        using (var stale = lab.Open())
+        {
+            var old = stale.Quotes.Single();
+            Assert.Equal(Status.Pending, old.Status);
+            using (var first = lab.Open())
+                Assert.Equal(Status.Accepted, new Booking(first).Decide(id, true));
+            Assert.Equal(Status.Pending, old.Status);
+            lab.Sql.Commands.Clear();
+            try
+            {
+                Assert.Throws<DbUpdateConcurrencyException>(() =>
+                    new Booking(stale).Decide(id, true));
+            }
+            finally
+            {
+                foreach (var sql in lab.Sql.Commands)
+                    TestContext.Current.TestOutputHelper?.WriteLine(sql);
+            }
+        }
+
+        using (var retry = lab.Open())
+            Assert.Equal(Status.Accepted, new Booking(retry).Decide(id, true));
+        using var check = lab.Open();
+        Assert.Equal(Status.Accepted, check.Quotes.Single().Status);
+        Assert.Equal(id, Assert.Single(check.Dispatches.ToList()).QuoteId);
+    }
+
     [Theory]
     [InlineData(true, Status.Accepted, 1)]
     [InlineData(false, Status.Declined, 0)]

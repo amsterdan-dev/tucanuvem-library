@@ -77,7 +77,7 @@ public class DecoratorTests
 ./m test
 ```
 
-São 24 testes. A caixa de Joana identifica a ordem correta. O caso de meio centavo acrescenta um contador. Uma implementação que chamasse o parceiro para verificar se há preço e depois repetisse a chamada para calcular o desconto poderia receber respostas diferentes ou pagar por duas consultas. Aqui contar chamadas protege um efeito observável para o parceiro.
+São 25 testes. A caixa de Joana identifica a ordem correta. O caso de meio centavo acrescenta um contador. Uma implementação que chamasse o parceiro para verificar se há preço e depois repetisse a chamada para calcular o desconto poderia receber respostas diferentes ou pagar por duas consultas. Aqui contar chamadas protege um efeito observável para o parceiro.
 
 Compare `North` e `Wrapped`. Os dois contêm outra operação. O primeiro traduz unidades e sinais de um protocolo diferente. O segundo recebe e oferece `IRate`. Na revisão, leia as assinaturas dos dois lados antes de escolher o nome do padrão.
 

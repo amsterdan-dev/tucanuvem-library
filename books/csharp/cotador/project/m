@@ -35,7 +35,7 @@ case "$command" in
         lab() { docker compose -p "cotador-rede-$$" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
-    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 4 ;;
+    sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
     help|-h|--help)
         cat <<'HELP'
 Uso: ./m comando [argumentos]
