@@ -1,10 +1,10 @@
-# 5. Cinquenta clientes de laboratório
+# 5. Cinquenta buscas no laboratório
 
 A implantação de sexta-feira acrescentou uma exigência à segunda loja. Cada produto precisa estar disponível em pelo menos um dos dois depósitos. O primeiro desenho consulta cada posição individualmente. Antes de corrigi-lo, vamos reproduzir a reclamação de Bia.
 
 ## Conte as viagens
 
-Cinco códigos, dois depósitos, uma espera por posição. `Simulador` devolve todas as posições depois de 120 ms por chamada. É uma latência artificial para tornar a regressão repetível. O teste usará outro estoque que não tem o item 3 e só fornece pelo segundo depósito. Um erro de lógica não pode desaparecer atrás de uma carga com tudo em estoque.
+Cinco códigos, dois depósitos, uma espera por posição. `Simulador` devolve todas as posições depois de 120 ms por chamada. É uma latência artificial para tornar a regressão repetível. O teste dará a cada produto uma situação diferente. O primeiro só existe no depósito 1 e o segundo só no 2. O terceiro existe nos dois, mas deve aparecer uma única vez. O quarto não existe em nenhum. O quinto está no depósito 1. Antes de rodar, escreva a lista de códigos esperada para a loja que depende do estoque. Um erro de lógica não pode desaparecer atrás de uma carga com tudo em estoque.
 
 **Arquivo `src/Api/Estoque.cs`**
 
@@ -79,7 +79,14 @@ public class OfertaTests
         public Task<Posicao[]> Disponiveis(Posicao[] pedido, CancellationToken ct)
         {
             Chamadas++;
-            return Task.FromResult(pedido.Where(p => p.Codigo != 3 && p.Deposito == 2).ToArray());
+            return Task.FromResult(pedido.Where(p => p.Codigo switch
+            {
+                1 => p.Deposito == 1,
+                2 => p.Deposito == 2,
+                3 => true,
+                4 => false,
+                _ => p.Deposito == 1
+            }).ToArray());
         }
     }
 
@@ -92,7 +99,7 @@ public class OfertaTests
         var oferta = new Oferta(new Amostra(), estoque);
         var itens = await oferta.Ler(loja, TestContext.Current.CancellationToken);
         Assert.Equal(esperado, estoque.Chamadas);
-        Assert.Equal(loja == 1 ? new[] { 1, 2, 3, 4, 5 } : new[] { 1, 2, 4, 5 },
+        Assert.Equal(loja == 1 ? new[] { 1, 2, 3, 4, 5 } : new[] { 1, 2, 3, 5 },
             itens.Select(i => i.Codigo));
     }
 

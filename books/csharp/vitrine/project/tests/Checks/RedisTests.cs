@@ -48,8 +48,14 @@ public class RedisTests
             await EsperarRedis();
             Assert.NotEqual(antigo, novo);
             Assert.Equal(antigo, (await b.Ler(loja, ct)).Single());
+            Assert.Equal(2, dados.Leituras);
+            await using var tres = Criar();
+            var c = Instancia(tres);
+            Assert.Equal(novo, (await c.Ler(loja, ct)).Single());
+            Assert.Equal(2, dados.Leituras);
             await b.Invalidar(loja, ct);
             Assert.Equal(novo, (await b.Ler(loja, ct)).Single());
+            Assert.Equal(3, dados.Leituras);
             await EsperarRedis();
         }
         finally { await a.Invalidar(loja, CancellationToken.None); }

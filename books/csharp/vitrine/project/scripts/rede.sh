@@ -38,16 +38,17 @@ formato() {
 }
 implantar true false
 sql <db/expandir.sql
-formato '.[0] | has("revisao") | not'
+sql -c 'UPDATE produto SET revisao=CASE codigo WHEN 2 THEN 4 ELSE 7 END WHERE loja=1 AND codigo IN (2,4)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i)}]'
 implantar false true
-formato 'all(.[]; .revisao==1)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i),revisao:([1,4,1,7,1][$i-1])}]'
 medir 99
 echo "Recuando com a coluna preservada"
 implantar true false
-formato '.[0] | has("revisao") | not'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i)}]'
 medir 0
 implantar true true
-formato 'all(.[]; .revisao==1)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i),revisao:([1,4,1,7,1][$i-1])}]'
 medir 0
 resumo() {
     lab exec -T db psql -X -v ON_ERROR_STOP=1 -U aluno -d "$1" \

@@ -235,8 +235,14 @@ public class RedisTests
             await EsperarRedis();
             Assert.NotEqual(antigo, novo);
             Assert.Equal(antigo, (await b.Ler(loja, ct)).Single());
+            Assert.Equal(2, dados.Leituras);
+            await using var tres = Criar();
+            var c = Instancia(tres);
+            Assert.Equal(novo, (await c.Ler(loja, ct)).Single());
+            Assert.Equal(2, dados.Leituras);
             await b.Invalidar(loja, ct);
             Assert.Equal(novo, (await b.Ler(loja, ct)).Single());
+            Assert.Equal(3, dados.Leituras);
             await EsperarRedis();
         }
         finally { await a.Invalidar(loja, CancellationToken.None); }
@@ -253,7 +259,9 @@ public class RedisTests
 
 Espere 32 testes. A primeira leitura em A alimenta o cache. Antes de alterar a origem, `EsperarRedis` confirma que a entrada ficou visível no segundo nível. Encontramos essa necessidade durante a construção do exemplo. Sem essa verificação, B às vezes consultava a origem já alterada e a experiência mudava de significado. Esperar por uma condição com prazo torna a prova reproduzível.
 
-Observe a sequência seguinte. A invalida, lê o preço novo e o publica. B ainda devolve sua cópia antiga. Depois de invalidar também em B, os resultados coincidem. No teste as memórias têm prazo de um minuto para expor a diferença. Na aplicação ele é de cinco segundos. Sem invalidação, uma memória expirada pode voltar a buscar uma cópia antiga no Redis.
+A invalida e lê o preço novo. Chegamos à segunda consulta à origem. B conserva o preço anterior na própria memória. Antes de invalidar B, ligue C, uma terceira instância sem memória local. Ela encontra o valor novo e o contador permanece em dois. A cópia compartilhada atendeu C.
+
+Agora B invalida. Esse comando também remove a chave do Redis. Na leitura seguinte, B mostra o mesmo preço que C e o contador chega a três. Preços iguais não revelam de onde vieram os dados. Qual das duas leituras exigiu trabalho da origem? O contador responde. As memórias desta experiência duram um minuto. O teste faz as leituras antes do vencimento e aguarda a publicação no Redis.
 
 **Desafio.** Reduzir o prazo local para um segundo garante que um preço antigo desapareça de todas as telas em um segundo?
 

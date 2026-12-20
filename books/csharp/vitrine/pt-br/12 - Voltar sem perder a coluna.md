@@ -265,6 +265,8 @@ A imagem contém os dois caminhos. `Nova` controla o contrato e `Lote` controla 
       Lote: ${LOTE:-true}
 ```
 
+Uma resposta com cinco valores iguais a 1 ainda seria compatível com um programa que ignorasse a coluna e escrevesse uma constante. Depois de expandir a tabela, marque apenas o produto 2 da loja 1 com revisão 4 e o produto 4 com revisão 7. São dados da prova. Os demais continuam na revisão 1. Na leitura nova, `jq` vai comparar os cinco objetos completos em ordem. No recuo, a primeira versão deve continuar sem o campo, mesmo com a coluna preenchida.
+
 **Em `scripts/rede.sh`, substitua**
 
 ```bash
@@ -308,19 +310,22 @@ formato() {
 }
 implantar true false
 sql <db/expandir.sql
-formato '.[0] | has("revisao") | not'
+sql -c 'UPDATE produto SET revisao=CASE codigo WHEN 2 THEN 4 ELSE 7 END WHERE loja=1 AND codigo IN (2,4)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i)}]'
 implantar false true
-formato 'all(.[]; .revisao==1)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i),revisao:([1,4,1,7,1][$i-1])}]'
 medir 99
 echo "Recuando com a coluna preservada"
 implantar true false
-formato '.[0] | has("revisao") | not'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i)}]'
 medir 0
 implantar true true
-formato 'all(.[]; .revisao==1)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i),revisao:([1,4,1,7,1][$i-1])}]'
 medir 0
 id=$(lab ps -q api)
 ```
+
+Se só o segundo produto vier com a revisão, basta olhar o primeiro? No recuo, comparamos os cinco objetos do contrato antigo com a resposta inteira. Um campo a mais no produto 2 já deve reprovar o recuo. Ao voltar à versão nova, a sequência das revisões também precisa ser a esperada. O valor 4 pertence ao segundo produto, o 7 ao quarto.
 
 Antes de executar, escreva em que ponto você esperaria que a coluna desaparecesse. Observe o papel do segundo argumento de `implantar`.
 
@@ -332,9 +337,9 @@ Antes de executar, escreva em que ponto você esperaria que a coluna desapareces
 | Etapa | Lote | Nova | Evidência |
 | --- | --- | --- | --- |
 | Aplicar a migração com a versão antiga ativa | Sim | Não | A resposta ainda omite a revisão |
-| Implantar a candidata lenta | Não | Sim | Revisão 1 e reprovação por latência |
+| Implantar a candidata lenta | Não | Sim | Revisões 1, 4, 1, 7 e 1 na loja 1 e reprovação por latência |
 | Voltar à configuração anterior | Sim | Não | Sem revisão no JSON e carga aprovada |
-| Implantar a configuração corrigida | Sim | Sim | Revisão 1 e carga aprovada |
+| Implantar a configuração corrigida | Sim | Sim | As mesmas cinco revisões na loja 1 e carga aprovada |
 
 A coluna permanece em todas as etapas depois da migração. O recuo altera quem lê os dados. O cenário é programado para exigir a falha conhecida. Se a falha for outra, o ensaio para e limpa o ambiente. Em operação real, mantenha uma versão estável disponível, compare uma pequena parcela do tráfego e defina condições para interromper a promoção. O [capítulo sobre canários do Google SRE](https://sre.google/workbook/canarying-releases/) detalha essa comparação.
 

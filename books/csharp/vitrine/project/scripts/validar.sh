@@ -44,6 +44,10 @@ for key in {01..13}; do
             sed -i 's/return Results.BadRequest()/return Results.Ok()/' src/Api/Program.cs
             negative BuscaTests.RecusaLoja 'Expected: BadRequest' ;;
         02)
+            cp src/Api/Janela.cs "$work/janela.cs"
+            sed -i 's/alvo\[posicao - 1\]/alvo[Math.Max(posicao, n) - 1]/' src/Api/Janela.cs
+            negative JanelaTests.MediaEscondeUmaLoja 'Expected: 20'
+            cp "$work/janela.cs" src/Api/Janela.cs
             sed -i 's/Ms < 250/Ms <= 250/' src/Api/Janela.cs
             negative JanelaTests.JulgaResposta 'Assert.Equal() Failure' ;;
         03)
@@ -56,6 +60,10 @@ for key in {01..13}; do
             sed -i 's/if (loja == 1)/if (loja == 2)/' src/Api/Estoque.cs
             negative OfertaTests.ContaViagens 'Assert.Equal() Failure' ;;
         06)
+            cp src/Api/Estoque.cs "$work/estoque.cs"
+            sed -i 's/Contains(new(i.Codigo, 1))/Contains(new(i.Codigo, 2))/' src/Api/Estoque.cs
+            negative LoteTests.MesmosItens 'Assert.Equal() Failure'
+            cp "$work/estoque.cs" src/Api/Estoque.cs
             sed -i 's/if (lote)/if (!lote)/' src/Api/Estoque.cs
             negative LoteTests.MesmosItens 'Assert.Equal() Failure' ;;
         07)

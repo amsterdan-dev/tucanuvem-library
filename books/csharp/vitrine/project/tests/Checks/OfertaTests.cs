@@ -8,7 +8,14 @@ public class OfertaTests
         public Task<Posicao[]> Disponiveis(Posicao[] pedido, CancellationToken ct)
         {
             Chamadas++;
-            return Task.FromResult(pedido.Where(p => p.Codigo != 3 && p.Deposito == 2).ToArray());
+            return Task.FromResult(pedido.Where(p => p.Codigo switch
+            {
+                1 => p.Deposito == 1,
+                2 => p.Deposito == 2,
+                3 => true,
+                4 => false,
+                _ => p.Deposito == 1
+            }).ToArray());
         }
     }
 
@@ -21,7 +28,7 @@ public class OfertaTests
         var oferta = new Oferta(new Amostra(), estoque);
         var itens = await oferta.Ler(loja, TestContext.Current.CancellationToken);
         Assert.Equal(esperado, estoque.Chamadas);
-        Assert.Equal(loja == 1 ? new[] { 1, 2, 3, 4, 5 } : new[] { 1, 2, 4, 5 },
+        Assert.Equal(loja == 1 ? new[] { 1, 2, 3, 4, 5 } : new[] { 1, 2, 3, 5 },
             itens.Select(i => i.Codigo));
     }
 

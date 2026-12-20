@@ -145,7 +145,7 @@ catalogo.buscar
                          ou 1 vez com 10 posições
 ```
 
-Além de contar chamadas, o teste verifica o número de posições distintas, a ordem dos intervalos do banco e os preços. O primeiro produto está indisponível nos dois depósitos. Os demais dependem do segundo.
+Além de contar chamadas, o teste verifica o número de posições distintas, a ordem dos intervalos do banco e os preços. Repita a distribuição do capítulo anterior. Se a versão em lote esquecer o depósito 1, perderemos os produtos 1 e 5. Se ela contar cada posição como um produto, o 3 aparecerá duas vezes. As dez consultas separadas e a consulta em lote devem devolver os mesmos quatro códigos, na mesma ordem.
 
 **Arquivo `tests/Checks/LoteTests.cs`**
 
@@ -162,7 +162,14 @@ public class LoteTests
         public Task<Posicao[]> Disponiveis(Posicao[] pedido, CancellationToken ct)
         {
             Recebidas.UnionWith(pedido);
-            return Task.FromResult(pedido.Where(p => p.Codigo != 1 && p.Deposito == 2).ToArray());
+            return Task.FromResult(pedido.Where(p => p.Codigo switch
+            {
+                1 => p.Deposito == 1,
+                2 => p.Deposito == 2,
+                3 => true,
+                4 => false,
+                _ => p.Deposito == 1
+            }).ToArray());
         }
     }
 
@@ -184,7 +191,8 @@ public class LoteTests
         var estoque = new Espiao();
         var oferta = new Oferta(new Catalogo(banco, sinais), estoque, lote, sinais);
         var itens = await sinais.Medir(oferta, 2, TestContext.Current.CancellationToken);
-        Assert.Equal(new[] { 2002, 2003, 2004, 2005 }, itens.Select(i => i.Centavos));
+        Assert.Equal(new[] { 1, 2, 3, 5 }, itens.Select(i => i.Codigo));
+        Assert.Equal(new[] { 2001, 2002, 2003, 2005 }, itens.Select(i => i.Centavos));
         Assert.Equal(10, estoque.Recebidas.Count);
         Assert.Equal("banco.abrir", etapas[0]);
         Assert.Equal("banco.ler", etapas[1]);

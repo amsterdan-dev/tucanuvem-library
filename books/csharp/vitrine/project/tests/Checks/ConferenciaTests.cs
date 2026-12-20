@@ -9,6 +9,12 @@ public class ConferenciaTests
     {
         var itens = (await new Amostra().Ler(loja, TestContext.Current.CancellationToken))
             .Select(p => p with { Revisao = 1 }).ToArray();
+        if (loja == 1)
+        {
+            Assert.False(Conferencia.Confere(loja, itens));
+            itens[1] = itens[1] with { Revisao = 4 };
+            itens[3] = itens[3] with { Revisao = 7 };
+        }
         Assert.True(Conferencia.Confere(loja, itens));
         Assert.False(Conferencia.Confere(loja, itens.Reverse().ToArray()));
         Assert.False(Conferencia.Confere(loja, itens[..4]));

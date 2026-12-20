@@ -40,6 +40,10 @@ public record Resumo(int Total, int Ruins, int Saldo, double Media, int P95)
 }
 ```
 
+Na fila das cem buscas, a posição 95 e a última têm o mesmo tempo. Um programa que sempre escolhesse o pior tempo também acertaria. Faça outra fila, agora com 21 tempos distintos, de 1 a 21 ms, entregues em ordem inversa. Depois de ordenar, 95% de 21 dá 19,95. Nosso critério escolhe a posição 20, que vale 20 ms. O máximo vale 21 ms.
+
+Agora compare 99 buscas e 100 buscas, cada conjunto com uma falha. O orçamento conta falhas inteiras. No primeiro, um por cento ainda não paga uma falha e o saldo é −1. No segundo, a mesma falha consome exatamente o orçamento e sobra zero.
+
 **Arquivo `tests/Checks/JanelaTests.cs`**
 
 ```csharp
@@ -65,6 +69,13 @@ public class JanelaTests
         var geral = Resumo.Calcular(fila);
         Assert.Equal(new Resumo(100, 10, -9, 138, 1200), geral);
         Assert.Equal(0, Resumo.Calcular(fila.Where(x => x.Loja == 1)).Ruins);
+
+        var distintos = Enumerable.Range(1, 21).Select(ms => new Observacao(1, 200, true, ms));
+        Assert.Equal(20, Resumo.Calcular(distintos.Reverse()).P95);
+        var falha = new Observacao(2, 503, false, 300);
+        var boas = Enumerable.Repeat(new Observacao(1, 200, true, 20), 99);
+        Assert.Equal(-1, Resumo.Calcular(boas.Take(98).Append(falha)).Saldo);
+        Assert.Equal(0, Resumo.Calcular(boas.Append(falha)).Saldo);
     }
 
     [Fact]

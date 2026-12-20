@@ -18,7 +18,10 @@ public static class Conferencia
     public static bool Confere(int loja, Item[]? itens) =>
         itens is { Length: 5 } &&
         itens.SequenceEqual(Enumerable.Range(1, 5)
-            .Select(i => new Item(i, loja * 1000 + i) { Revisao = 1 }));
+            .Select(i => new Item(i, loja * 1000 + i)
+            {
+                Revisao = (loja, i) switch { (1, 2) => 4, (1, 4) => 7, _ => 1 }
+            }));
 
     public static async Task<int> Executar()
     {
@@ -76,6 +79,12 @@ public class ConferenciaTests
     {
         var itens = (await new Amostra().Ler(loja, TestContext.Current.CancellationToken))
             .Select(p => p with { Revisao = 1 }).ToArray();
+        if (loja == 1)
+        {
+            Assert.False(Conferencia.Confere(loja, itens));
+            itens[1] = itens[1] with { Revisao = 4 };
+            itens[3] = itens[3] with { Revisao = 7 };
+        }
         Assert.True(Conferencia.Confere(loja, itens));
         Assert.False(Conferencia.Confere(loja, itens.Reverse().ToArray()));
         Assert.False(Conferencia.Confere(loja, itens[..4]));
@@ -98,7 +107,7 @@ public class ConferenciaTests
 ./m test
 ```
 
-Espere 44 casos. A sequência invertida, uma página curta, um valor trocado e o formato antigo devem ser recusados. Se você ordenar o vetor recebido antes de compará-lo, o caso de ordem incorreta deixa de ser detectado. Experimente e restaure.
+Espere 44 casos. A conferência da loja 1 depende das duas revisões distintas preparadas na bancada de rede do capítulo 12. A loja 2 ainda tem revisão 1 em todos os produtos. O teste entrega primeiro uma resposta com cinco revisões iguais para a loja 1. Confira por que a mesma sequência de revisões serve à loja 2 e precisa ser recusada na loja 1. A sequência invertida, uma página curta, um valor trocado e o formato antigo devem ser recusados. Se você ordenar o vetor recebido antes de compará-lo, o caso de ordem incorreta deixa de ser detectado. Experimente e restaure.
 
 ## Restaure ao lado do original
 
@@ -148,7 +157,7 @@ trap 'lab down --volumes --rmi local' EXIT
 **Em `scripts/rede.sh`, substitua**
 
 ```bash
-formato 'all(.[]; .revisao==1)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i),revisao:([1,4,1,7,1][$i-1])}]'
 medir 0
 id=$(lab ps -q api)
 lab stop api
@@ -157,7 +166,7 @@ lab stop api
 **Por**
 
 ```bash
-formato 'all(.[]; .revisao==1)'
+formato '. == [range(1;6) as $i | {codigo:$i,centavos:(1000+$i),revisao:([1,4,1,7,1][$i-1])}]'
 medir 0
 resumo() {
     lab exec -T db psql -X -v ON_ERROR_STOP=1 -U aluno -d "$1" \
@@ -197,7 +206,7 @@ Procure quatro linhas `VITRINE`. A primeira reproduz a candidata lenta. As demai
 
 ## A ficha do incidente
 
-Na execução de referência, usamos Linux amd64, Intel Core i5-1235U, Docker com 12 CPUs lógicas disponíveis e cerca de 7,5 GiB de memória. A API Release tinha uma CPU e 384 MiB. O PostgreSQL, a sonda e o k6 dividiam a máquina. Cada rodada recebeu duas buscas de aquecimento e 50 buscas medidas, cinco por segundo, com cache desligado.
+Na execução de referência, usamos Linux amd64, Intel Core i5-1235U, Docker com 12 CPUs lógicas disponíveis e cerca de 7,5 GiB de memória. A API Release tinha uma CPU e 384 MiB. O PostgreSQL, a sonda e o k6 dividiam a máquina. Cada rodada teve 50 buscas medidas, cinco por segundo, com o cache desligado. Antes de iniciar o k6, `implantar` aquece os dois caminhos com uma busca em cada loja. Nas três primeiras rodadas, `formato` ainda consulta a loja 1. Na última, `verificar` confere as duas lojas depois da restauração. São três, três, três e quatro buscas prévias. Nenhuma entra nas 50 amostras de sua rodada.
 
 | Estado | Média | p95 | Boas | Corretas |
 | --- | ---: | ---: | ---: | ---: |

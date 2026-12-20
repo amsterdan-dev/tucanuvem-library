@@ -289,4 +289,4 @@ Na bancada, `Index Scan using produto_pkey` entregou cinco linhas e `Limit` ence
 
 **Resposta comentada.** Há menos trabalho, mas falta um produto. `Recorte` compara a página inteira. Ainda não há evidência para duplicar o índice. Se o banco responde em uma fração de milissegundo e o usuário aguarda um segundo, o restante do caminho merece atenção.
 
-**A seguir** · [5. Cinquenta clientes de laboratório](05%20-%20Cinquenta%20clientes%20de%20laborat%C3%B3rio.md)
+**A seguir** · [5. Cinquenta buscas no laboratório](05%20-%20Cinquenta%20clientes%20de%20laborat%C3%B3rio.md)

@@ -32,7 +32,7 @@ Comece em uma pasta vazia com editor, Bash e Docker com Compose para contêinere
 ## Parte II · A busca que ficou lenta
 
 - [4. O que o banco realmente leu](04%20-%20O%20que%20o%20banco%20realmente%20leu.md) · Consulte vinte mil produtos no PostgreSQL e leia o plano de execução. **18 testes.**
-- [5. Cinquenta clientes de laboratório](05%20-%20Cinquenta%20clientes%20de%20laborat%C3%B3rio.md) · Reproduza uma regressão de latência com k6. **21 testes.**
+- [5. Cinquenta buscas no laboratório](05%20-%20Cinquenta%20clientes%20de%20laborat%C3%B3rio.md) · Reproduza uma regressão de latência com k6. **21 testes.**
 - [6. Dez viagens para buscar cinco produtos](06%20-%20Dez%20viagens%20para%20buscar%20cinco%20produtos.md) · Localize a espera e compare o processamento em lote. **23 testes.**
 - [7. Uma vaga no pool](07%20-%20Uma%20vaga%20no%20pool.md) · Investigue filas, cancelamento e alocações. **26 testes.**
 

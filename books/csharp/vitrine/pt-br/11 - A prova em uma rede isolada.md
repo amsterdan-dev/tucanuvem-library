@@ -189,6 +189,8 @@ bash scripts/rede.sh
 
 Procure as duas linhas `VITRINE`. A primeira deve mostrar 50 buscas, correção igual a 1 e p95 acima do limite. Na segunda, busque fração de boas igual a 1 e p95 abaixo de 250 ms. A mensagem de limite violado do primeiro cenário é intencional. O roteiro inteiro deve retornar zero e encerrar com “Ensaio concluído.” antes da limpeza.
 
+Uma rodada da revisão teve 50 respostas corretas e p95 de 144,6 ms depois do recuo. Mesmo assim o ensaio parou. Como isso é possível? Só 49 respostas cumpriram o prazo. Divida 49 por 50 e encontrará 98%, abaixo dos 99% combinados. Guarde a linha `VITRINE` da falha, confira os tempos e repita sem outras cargas concorrentes na máquina. Se a diferença persistir, investigue o serviço. A medição sozinha não aponta a causa.
+
 O [host genérico do .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/generic-host) recebe SIGTERM quando o Compose pede parada. Configuramos oito segundos para encerramento no host e doze no Compose. Esse intervalo deixa margem antes da interrupção forçada. O roteiro verifica a saída zero depois da carga. Não mede quanto trabalho em andamento conseguiria drenar sob saturação.
 
 ## Repita com um atalho
