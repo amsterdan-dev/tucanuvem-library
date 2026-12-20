@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Nova auditoria de Doca e Rastro · 1 de 2 em produção.** Em 20/12/2026, conferimos o Doca revisado no ar. O Rastro passou pela etapa C e está na `main` em `8f36deb`. O GitHub bloqueou o início da publicação. A edição anterior continua em produção. Veja as [provas e a retomada](porto.md#retomar-a-publicação-do-rastro). A entrega original abaixo é anterior à auditoria.
+
 **Doca e Rastro · END.** Em 20/12/2026, conferimos os [dois estudos do porto](porto.md) no domínio público. O catálogo chegou a 34 edições, 623 páginas e 226 recursos. A busca por animal e por trecho abriu as duas obras. O ciclo autorizado está concluído.
 
 **Montagem sem base pronta · END.** [Tentativas, pareceres e entrega](montagem.md#entrega-em-produção) dos 14 projetos que ainda partiam de um pacote montado. Em 20/12/2026, confirmamos na Tucanuvem a revisão `4d02de9959` com 26 novas páginas. O acervo contém 32 edições, 544 páginas e 204 recursos.
