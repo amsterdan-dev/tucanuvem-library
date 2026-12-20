@@ -19,7 +19,15 @@ static partial class Placar
 {
     const string Atualize = """
         local anterior = redis.call('HGET', KEYS[1], 'v')
-        if anterior and tonumber(anterior) >= tonumber(ARGV[1]) then return 0 end
+        local nova = ARGV[1]
+        local function valida(v)
+            return #v <= 19 and string.match(v, '^[1-9][0-9]*$')
+                and (#v < 19 or v <= '9223372036854775807')
+        end
+        if not valida(nova) or (anterior and not valida(anterior)) then return -1 end
+        if anterior and (#anterior > #nova or (#anterior == #nova and anterior >= nova)) then
+            return 0
+        end
         redis.call('HSET', KEYS[1], 'v', ARGV[1], 'total', ARGV[2])
         redis.call('EXPIRE', KEYS[1], 60)
         return 1
@@ -48,6 +56,30 @@ static partial class Placar
         Console.WriteLine($"após o atraso={total}");
         long versao = (long)await db.HashGetAsync(k, "v");
         Exigir(versao == 4 && total == 14, "versão antiga");
+
+        RedisKey prova = "{areia}:versao:limite";
+        await db.KeyDeleteAsync(prova);
+        const long marco = 9_007_199_254_740_992;
+        const string controle = "return tonumber(ARGV[1]) == tonumber(ARGV[2]) and 1 or 0";
+        long iguais = (long)await db.ScriptEvaluateAsync(controle, [], [marco, marco + 1]);
+        Exigir(iguais == 1, "controle de precisão");
+        async Task Testar(RedisValue v, int pontos, long esperado)
+        {
+            long obtido = (long)await db.ScriptEvaluateAsync(Atualize, [prova], [v, pontos]);
+            Exigir(obtido == esperado, "ordem das versões");
+        }
+        await Testar(9, 11, 1);
+        await Testar(10, 12, 1);
+        await Testar(9, 99, 0);
+        await Testar(marco, 13, 1);
+        await Testar(marco + 1, 14, 1);
+        await Testar(marco, 99, 0);
+        await Testar("09007199254740993", 99, -1);
+        await Testar("9223372036854775808", 99, -1);
+        long ultima = (long)await db.HashGetAsync(prova, "v");
+        int pontosFinais = (int)await db.HashGetAsync(prova, "total");
+        Console.WriteLine($"versão exata={ultima} total={pontosFinais}");
+        Exigir(ultima == marco + 1 && pontosFinais == 14, "versão arredondada");
     }
 }
 ```
@@ -67,11 +99,21 @@ A sequência de escritas é 3, 4, 3. Repare no primeiro passo. Um script que só
 
 Experimente uma cópia da versão 4 com total 99. Ainda que ela chegue antes do aviso atrasado da 3, o placar deve permanecer em 14. Troque temporariamente `>=` por `>` no script. A comparação das versões 3 e 4 continua protegida, mas agora duas cópias da 4 podem discordar. Restaure a condição.
 
+## Duas versões que viraram o mesmo número
+
+A mesa guarda a versão em um [`bigint` do PostgreSQL](https://www.postgresql.org/docs/18/datatype-numeric.html). Imagine importar o histórico de outro torneio usando os identificadores originais. As súmulas 9.007.199.254.740.992 e 9.007.199.254.740.993 chegam com totais 13 e 14. Ao passar de uma para a outra o número da versão ainda cabe em `long`. Será que o script reconhece o avanço?
+
+O [Redis usa Lua 5.1](https://redis.io/docs/latest/develop/programmability/lua-api/). O [manual da linguagem](https://www.lua.org/manual/5.1/manual.html#2.2) descreve a representação numérica usual em ponto flutuante de precisão dupla. A primeira versão é 2 elevado a 53. A partir desse ponto, o intervalo entre números representáveis já pode valer duas unidades. A experiência `controle` pede ao próprio Redis da bancada que compare os dois argumentos depois de `tonumber`. Esperamos 1, igualdade. Uma atualização legítima de 13 para 14 seria recusada como repetição.
+
+A solução aproveita os dígitos decimais que já chegam em `ARGV`. Com versões positivas sem zeros à esquerda, um número com mais dígitos é maior. Assim 10 sucede 9. Só quando o comprimento empata comparamos os dígitos da esquerda para a direita. A última casa separa as duas súmulas grandes. O teste de formato recusa também valores acima do maior `long`, antes de mudar o hash. Reservamos 1 para escrita, 0 para atraso ou repetição e −1 para uma representação inválida.
+
+Repita `./m aula 08`. Na chave separada de ensaio, procure `versão exata=9007199254740993 total=14`. Na cópia de estudo, substitua apenas a condição que começa por `if anterior and (#anterior` por `if anterior and tonumber(anterior) >= tonumber(nova) then`. As versões 3 e 4 ainda passam. A nova prova deve parar em `FALHA 08 ordem das versões`. Restaure o teste por comprimento e dígitos. Que entrada revelaria um erro se você mantivesse apenas a ordenação de texto? Compare os primeiros dígitos de 9 e 10.
+
 ## O que acontece depois de sessenta segundos?
 
 Imagine que a versão 4 expire antes da chegada da consulta lenta. A chave sumiu. O script não encontra nenhum número para comparar e aceita a versão 3. Esse é o limite preciso do desenho. Se a aplicação proíbe retrocessos mesmo depois de perder a chave, compare com uma versão mínima durável, use chaves por geração ou consulte a autoridade antes de servir uma resposta sensível.
 
-A comparação com `tonumber` é suficiente para as versões pequenas do teste. Em um diário de inteiros grandes, respeite a faixa exata da representação numérica do interpretador ou compare representações decimais de comprimento fixo. Mantenha scripts curtos. A mesma propriedade que evita intercalação também faz outras solicitações esperarem.
+Outra opção seria preencher todos os números com zeros até a mesma largura e mudar o contrato de todos os escritores ao mesmo tempo. Aqui preservamos o decimal sem preenchimento já enviado pela aplicação. Mantenha scripts curtos. A mesma propriedade que evita intercalação também faz outras solicitações esperarem.
 
 Um comércio recebeu o preço antigo depois de publicar uma promoção. É aceitável que uma página de busca mostre um dado defasado? Talvez por um período declarado. E na confirmação da compra? Valide a oferta aplicável com a fonte responsável. Não entregue essa decisão ao tempo de chegada de duas leituras de cache.
 

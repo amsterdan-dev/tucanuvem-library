@@ -1047,6 +1047,7 @@
       "redis.io",
       "stackexchange.github.io",
       "tucanuvem.vercel.app",
+      "www.lua.org",
       "www.postgresql.org"
     ],
     "recursos": {
@@ -1072,7 +1073,7 @@
       },
       "arquivos/placar.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "67b9e997ddfee18a833fe4876c99a7b9ac15ab4110770c3a98807f9d495d24e7"
+        "sha256": "9d197a64b51ec77e9c5b808291394ad74594f1f672e928d1247ac613f71120ef"
       }
     }
   },

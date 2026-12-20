@@ -4,7 +4,15 @@ static partial class Placar
 {
     const string Atualize = """
         local anterior = redis.call('HGET', KEYS[1], 'v')
-        if anterior and tonumber(anterior) >= tonumber(ARGV[1]) then return 0 end
+        local nova = ARGV[1]
+        local function valida(v)
+            return #v <= 19 and string.match(v, '^[1-9][0-9]*$')
+                and (#v < 19 or v <= '9223372036854775807')
+        end
+        if not valida(nova) or (anterior and not valida(anterior)) then return -1 end
+        if anterior and (#anterior > #nova or (#anterior == #nova and anterior >= nova)) then
+            return 0
+        end
         redis.call('HSET', KEYS[1], 'v', ARGV[1], 'total', ARGV[2])
         redis.call('EXPIRE', KEYS[1], 60)
         return 1
@@ -33,5 +41,29 @@ static partial class Placar
         Console.WriteLine($"após o atraso={total}");
         long versao = (long)await db.HashGetAsync(k, "v");
         Exigir(versao == 4 && total == 14, "versão antiga");
+
+        RedisKey prova = "{areia}:versao:limite";
+        await db.KeyDeleteAsync(prova);
+        const long marco = 9_007_199_254_740_992;
+        const string controle = "return tonumber(ARGV[1]) == tonumber(ARGV[2]) and 1 or 0";
+        long iguais = (long)await db.ScriptEvaluateAsync(controle, [], [marco, marco + 1]);
+        Exigir(iguais == 1, "controle de precisão");
+        async Task Testar(RedisValue v, int pontos, long esperado)
+        {
+            long obtido = (long)await db.ScriptEvaluateAsync(Atualize, [prova], [v, pontos]);
+            Exigir(obtido == esperado, "ordem das versões");
+        }
+        await Testar(9, 11, 1);
+        await Testar(10, 12, 1);
+        await Testar(9, 99, 0);
+        await Testar(marco, 13, 1);
+        await Testar(marco + 1, 14, 1);
+        await Testar(marco, 99, 0);
+        await Testar("09007199254740993", 99, -1);
+        await Testar("9223372036854775808", 99, -1);
+        long ultima = (long)await db.HashGetAsync(prova, "v");
+        int pontosFinais = (int)await db.HashGetAsync(prova, "total");
+        Console.WriteLine($"versão exata={ultima} total={pontosFinais}");
+        Exigir(ultima == marco + 1 && pontosFinais == 14, "versão arredondada");
     }
 }
