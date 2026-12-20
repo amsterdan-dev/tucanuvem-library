@@ -39,6 +39,10 @@ static partial class Legado
         var resultados = await Task.WhenAll(Pedir(tela,42),Pedir(tela,42));
         Array.Sort(resultados);
         Console.WriteLine($"retiradas={string.Join(",",resultados)}");
-        Exigir(resultados.SequenceEqual([204,409]) && await Par(42,false) == (Nao,Nao), "aceitar uma retirada por peça");
+        string atraso = await Codigo(() => Turno(42,"P "));
+        int terceira = await Pedir(tela,42);
+        Console.WriteLine($"atraso={atraso} terceira={terceira}");
+        Exigir(resultados.SequenceEqual([204,409]) && atraso == "23514" && terceira == 409 &&
+            await Par(42,false) == (Nao,Nao), "aceitar uma retirada por peça");
     }
 }

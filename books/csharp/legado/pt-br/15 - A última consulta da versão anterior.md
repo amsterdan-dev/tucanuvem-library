@@ -40,12 +40,23 @@ static partial class Legado
         await Migrar(db);
         await Inverter(db);
         await Contrair(db);
+        string fora = await Codigo(() => Alterar(db,"update ficha set estado='ok' where id=45"));
+        string nulo = await Codigo(() => Alterar(db,"update ficha set estado=null where id=45"));
+        if (fora != "23514" || nulo != "23502" || await Estado(db,45) != "pronta")
+            throw new Exception("as duas proteções de estado precisam continuar");
         string antigo = await Codigo(() => Anterior(42));
         await using var app = Servidor();
         Atual(app);
         using var tela = await Cliente(app);
         int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
+        if (await Ler(tela,44) != Nao || await Pedir(tela,44) != 409 || await Estado(db,44) != "lavando")
+            throw new Exception("a tela e a retirada discordam sobre a 44");
         int baixa = await Pedir(tela,42);
+        var disputa = await Task.WhenAll(Pedir(tela,45), Pedir(tela,45));
+        Array.Sort(disputa);
+        Console.WriteLine($"sem selo={string.Join(",",disputa)}");
+        Exigir(disputa.SequenceEqual([204,409]) && await Ler(tela,45) == Nao &&
+            await Estado(db,45) == "entregue","disputar depois de retirar a coluna");
         var uso = erro ? antigo : await Codigo(() => Nova(42));
         Console.WriteLine($"dependência antiga={antigo} uso={uso} baixa={baixa}");
         Exigir(antigo == "42703" && uso == "aceito" && n == 0 && baixa == 204 &&
@@ -64,6 +75,12 @@ docker compose run --rm -T dev bash validar 15
 ```
 
 A consulta anterior recebe `42703`, coluna inexistente. Essa falha foi provocada deliberadamente e é capturada pelo ensaio. A rota atual responde aos seis casos da caracterização e consegue realizar uma baixa. A segunda tentativa recebe conflito. No defeito simulamos a presença de um consumidor ainda dependente do caminho antigo. A mesma falha que servia como testemunha agora impede aprovar o corte.
+
+Antes da disputa, tente gravar `ok` e depois um valor nulo na ficha 45. A lista de estados continua recusando a primeira escrita com `23514`. A obrigatoriedade da coluna recusa a segunda com `23502`. Confira se a ficha permaneceu pronta. Se testássemos apenas as baixas corretas, a remoção acidental de uma dessas proteções passaria despercebida.
+
+Confira também a 44. A tela avisa que ainda não está pronta. Tente a retirada pelo endereço da API mesmo assim. A resposta deve ser `409` e o registro deve continuar na lavagem. A tela orienta a pessoa, enquanto o banco precisa recusar a mudança mesmo quando alguém envia o pedido diretamente.
+
+Repita a disputa da 45 pela rota real do laboratório. As chamadas podem chegar em qualquer ordem. Já sem a coluna e sem o gatilho, a resposta ordenada deve continuar em 204 e 409. A proteção agora depende de todos os gravadores respeitarem a condição no estado. Para aceitar outro programa com acesso direto à tabela, seria preciso verificar quais transições ele pode fazer.
 
 ## Quanto tempo podemos esperar
 

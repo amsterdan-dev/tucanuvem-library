@@ -13,3 +13,5 @@ Duas compras de 700 e 300 precisam consumir o vale por completo. A seguinte, de 
 Os estudantes recompuseram os 27 arquivos de cada versão a partir da base. O primeiro conferiu seis etapas e o fechamento por SQL. O segundo repetiu cinco etapas, incluindo o conflito da carga, e encontrou a lacuna do estorno antes do último ajuste. A validação editorial em Docker recompilou e recuperou os 15 cenários sobre PostgreSQL.
 
 A conferência do inventário incluiu o pacote revisado. Os 32 testes do leitor passaram. O Chromium percorreu 16 páginas e 6 recursos. Em cada tema, claro a 360 px e escuro a 1280 px, foram 39 blocos, 89 links e 15 cópias pelo teclado.
+
+**Entrega confirmada.** [Acervo c0874ab](https://github.com/caranguejo-mg/margem-library/actions/runs/50585635896) · [Leitura pública](https://tucanuvem.vercel.app/livros/processamento-financeiro-e-consistencia-de-dados-1-edicao-2026-12-19/pt-br/sumario). 16 páginas 6 recursos e 2 rotas 404 confirmados. Catálogo `bff96653c48ba73bbf248a9aa3e76ce7e039b6f2e8985ce3b94207b47c907ac1`. 7 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.

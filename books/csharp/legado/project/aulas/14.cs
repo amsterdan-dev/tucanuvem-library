@@ -20,9 +20,14 @@ static partial class Legado
             """);
     }
 
-    static async Task<int> Baixar(int id)
+    static async Task<int> Baixar(int id, Encontro? ponto = null)
     {
         await using var db = await Abrir();
+        if (ponto != null)
+        {
+            if (await Estado(db,id) != "pronta") return 409;
+            await ponto.Esperar();
+        }
         return await Alterar(db,"""
             update ficha set estado='entregue' where id=$1 and estado='pronta'
             """,id) == 1 ? 204 : 409;
@@ -39,5 +44,24 @@ static partial class Legado
         Console.WriteLine($"baixa={resposta} leitura antiga={visto.Corpo} turno={tardio}");
         Exigir(resposta == 204 && visto == Nao && tardio == "55000" &&
             await Estado(db,42) == "entregue" && await Baixar(42) == 409, "proteger a nova autoridade de escrita");
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            await Alterar(db,"insert into ficha(id,estado) values(46,'pronta')");
+            Exigir(await Valor(db,"select selo from ficha where id=46") as string == "P",
+                "traduzir a primeira gravação");
+            string antigo = await Codigo(() => Alterar(db,"insert into ficha(id,selo) values(47,'P')"));
+            Exigir(antigo == "55000","recusar inclusão com selo");
+            await tx.RollbackAsync();
+        }
+        if (await Baixar(41) != 409 || await Estado(db,41) != "lavando")
+            throw new Exception("a 41 ainda está na lavagem");
+        var junto = new Encontro();
+        var dueto = await Task.WhenAll(Baixar(45,junto), Baixar(45,junto));
+        Array.Sort(dueto);
+        Console.WriteLine($"gravador novo={string.Join(",",dueto)}");
+        Exigir(dueto.SequenceEqual([204,409]) && await Estado(db,45) == "entregue" &&
+            await Anterior(45) == Nao && (long)(await Valor(db,"select count(*) from ficha"))! == 5,
+            "dar baixa uma única vez pela nova coluna");
     }
 }

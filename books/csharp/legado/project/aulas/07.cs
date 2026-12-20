@@ -12,6 +12,11 @@ static partial class Legado
             language plpgsql as $$
             begin
               new.estado := decifrar(new.selo);
+              if tg_op = 'UPDATE' then
+                if decifrar(old.selo) = 'entregue' and new.estado is distinct from 'entregue' then
+                  raise exception 'peça já entregue' using errcode='23514';
+                end if;
+              end if;
               return new;
             end $$;
             create trigger manter before insert or update on ficha

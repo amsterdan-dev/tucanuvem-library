@@ -33,9 +33,14 @@ static partial class Legado
             """);
     }
 
-    static async Task<int> Baixar(int id)
+    static async Task<int> Baixar(int id, Encontro? ponto = null)
     {
         await using var db = await Abrir();
+        if (ponto != null)
+        {
+            if (await Estado(db,id) != "pronta") return 409;
+            await ponto.Esperar();
+        }
         return await Alterar(db,"""
             update ficha set estado='entregue' where id=$1 and estado='pronta'
             """,id) == 1 ? 204 : 409;
@@ -52,6 +57,25 @@ static partial class Legado
         Console.WriteLine($"baixa={resposta} leitura antiga={visto.Corpo} turno={tardio}");
         Exigir(resposta == 204 && visto == Nao && tardio == "55000" &&
             await Estado(db,42) == "entregue" && await Baixar(42) == 409, "proteger a nova autoridade de escrita");
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            await Alterar(db,"insert into ficha(id,estado) values(46,'pronta')");
+            Exigir(await Valor(db,"select selo from ficha where id=46") as string == "P",
+                "traduzir a primeira gravação");
+            string antigo = await Codigo(() => Alterar(db,"insert into ficha(id,selo) values(47,'P')"));
+            Exigir(antigo == "55000","recusar inclusão com selo");
+            await tx.RollbackAsync();
+        }
+        if (await Baixar(41) != 409 || await Estado(db,41) != "lavando")
+            throw new Exception("a 41 ainda está na lavagem");
+        var junto = new Encontro();
+        var dueto = await Task.WhenAll(Baixar(45,junto), Baixar(45,junto));
+        Array.Sort(dueto);
+        Console.WriteLine($"gravador novo={string.Join(",",dueto)}");
+        Exigir(dueto.SequenceEqual([204,409]) && await Estado(db,45) == "entregue" &&
+            await Anterior(45) == Nao && (long)(await Valor(db,"select count(*) from ficha"))! == 5,
+            "dar baixa uma única vez pela nova coluna");
     }
 }
 ```
@@ -66,6 +90,10 @@ docker compose run --rm -T dev bash validar 14
 ```
 
 Na ordem correta vemos `baixa=204 leitura antiga=NAO turno=55000`. Escolhemos explicitamente o código `55000` para a recusa pelo gatilho. No erro a baixa também retorna 204. A leitura antiga entrega a pista decisiva ao responder SIM. A escrita tardia ainda é aceita. Uma contagem de sucessos HTTP não revelaria a perda.
+
+Abra uma ficha nova usando apenas o estado. Antes de confirmar, procure o P que a ponte gerou na 46. A tentativa de criar a 47 pelo caminho antigo aborta a transação com `55000`. Ao desfazer o ensaio, a 46 também desaparece. Devem sobrar cinco fichas.
+
+Tente também a peça 41. Se a condição apenas excluísse as peças entregues, uma peça ainda na lavagem poderia sair do balcão antes de ficar pronta. Procure o conflito e releia `lavando`. Agora dispute a 45. Só o teste fornece `ponto` e reúne as duas conexões após ambas terem visto a peça pronta. Quando elas se soltam, onde o banco decide se ainda pode dar baixa? Retire a condição de estado do `update` uma vez e procure a segunda autorização indevida. Restaure-a antes de prosseguir.
 
 ## Qual compatibilidade ainda existe
 

@@ -11,12 +11,14 @@ static partial class Legado
             """);
     }
 
-    static async Task Conferir44(NpgsqlConnection db)
-    {
-        int n = await Alterar(db,"""
+    static Task<int> Corrigir44(NpgsqlConnection db) =>
+        Alterar(db,"""
             update ficha set selo='L' where id=44 and selo=' P' and estado is null
             """);
-        Exigir(n == 1,"conferir o registro original da 44");
+
+    static async Task Conferir44(NpgsqlConnection db)
+    {
+        Exigir(await Corrigir44(db) == 1,"conferir o registro original da 44");
     }
 
     static async Task Migrar(NpgsqlConnection db)
@@ -30,6 +32,14 @@ static partial class Legado
     public static async Task Aula09(bool erro, string[] args)
     {
         await using var db = await Abrir();
+        await Iniciar(db);
+        await Varrer(db);
+        await Turno(44,"P");
+        int corrigidas = await Corrigir44(db);
+        Console.WriteLine($"correção atrasada={corrigidas}");
+        Exigir(corrigidas == 0 && await Estado(db,44) == "pronta" && await Anterior(44) == Sim,
+            "preservar uma decisão posterior à varredura");
+
         await Iniciar(db);
         await Varrer(db);
         if (!erro) await Conferir44(db);

@@ -24,12 +24,14 @@ static partial class Legado
             """);
     }
 
-    static async Task Conferir44(NpgsqlConnection db)
-    {
-        int n = await Alterar(db,"""
+    static Task<int> Corrigir44(NpgsqlConnection db) =>
+        Alterar(db,"""
             update ficha set selo='L' where id=44 and selo=' P' and estado is null
             """);
-        Exigir(n == 1,"conferir o registro original da 44");
+
+    static async Task Conferir44(NpgsqlConnection db)
+    {
+        Exigir(await Corrigir44(db) == 1,"conferir o registro original da 44");
     }
 
     static async Task Migrar(NpgsqlConnection db)
@@ -43,6 +45,14 @@ static partial class Legado
     public static async Task Aula09(bool erro, string[] args)
     {
         await using var db = await Abrir();
+        await Iniciar(db);
+        await Varrer(db);
+        await Turno(44,"P");
+        int corrigidas = await Corrigir44(db);
+        Console.WriteLine($"correção atrasada={corrigidas}");
+        Exigir(corrigidas == 0 && await Estado(db,44) == "pronta" && await Anterior(44) == Sim,
+            "preservar uma decisão posterior à varredura");
+
         await Iniciar(db);
         await Varrer(db);
         if (!erro) await Conferir44(db);
@@ -63,6 +73,8 @@ docker compose run --rm -T dev bash montar 09 erro
 ./m erro 09
 docker compose run --rm -T dev bash validar 09
 ```
+
+Por que a tela diz `correção atrasada=0`? Na primeira rodada, o turno confirma em outra conexão que a 44 já está pronta. Tentar impor o parecer anterior apagaria uma notícia mais recente. Zero é uma boa razão para parar e investigar. A prova compara as duas leituras e recomeça com a ficha original. Só nessa segunda rodada esperamos corrigir uma linha.
 
 Com a correção, o fechamento passa. O turno tenta gravar X na ficha 41. O gatilho não consegue traduzir. O campo nulo resulta no código `23502` e a instrução é rejeitada inteira. Sem a correção, o fechamento é que devolve `23502`. A tentativa de gravar X passa. Não use a mera presença de um erro como critério. Identifique quem falhou e por quê.
 

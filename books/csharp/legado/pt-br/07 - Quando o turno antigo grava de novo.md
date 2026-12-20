@@ -27,6 +27,11 @@ static partial class Legado
             language plpgsql as $$
             begin
               new.estado := decifrar(new.selo);
+              if tg_op = 'UPDATE' then
+                if decifrar(old.selo) = 'entregue' and new.estado is distinct from 'entregue' then
+                  raise exception 'peça já entregue' using errcode='23514';
+                end if;
+              end if;
               return new;
             end $$;
             create trigger manter before insert or update on ficha
@@ -70,6 +75,8 @@ docker compose run --rm -T dev bash validar 07
 Leia a sequência em voz alta. A conexão do turno confirma P. Na conexão da aula mudamos a letra para E dentro de uma transação aberta. Essa conexão enxerga `entregue`. A consulta de fora ainda responde SIM. Depois do cancelamento o estado observado volta a `pronta`. O banco desfez as duas representações juntas.
 
 Sem a ponte, o texto muda sozinho. Observe os espaços vazios na impressão do estado nulo. A rota antiga ainda funciona. É por isso que o teste abre outra conexão e confere os dois campos antes de aceitar a instalação.
+
+E se a anotação de que uma peça ficou pronta chegar depois da entrega? Para esta lavanderia, uma ficha acompanha uma única passagem pela loja. Uma nova lavagem ganha outra ficha. Na atualização, olhe a letra que estava gravada. Mesmo antes de preencher todos os estados, um E já impede a volta para P ou L. Escolhemos o código `23514` para sinalizar a violação. Ainda é possível escrever E sobre E. No capítulo 12 você vai ver por que isso importa quando dois atendentes autorizam uma retirada.
 
 ## O preço da escolha
 
