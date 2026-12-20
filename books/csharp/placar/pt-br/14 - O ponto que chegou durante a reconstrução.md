@@ -27,21 +27,77 @@ static partial class Placar
             await db.SortedSetAddAsync(k, item.Equipe, -item.Total);
     }
 
-    static async Task<long> Reconstruir(IDatabase db, Func<Task> intervalo, bool saltar = false)
+    static async Task<long> Reconstruir(IDatabase db, Func<Task> intervalo, bool saltar = false,
+                                        Func<Task>? primeira = null, bool perder = false)
     {
-        var inicio = await Diario();
-        long corte = inicio[^1].Versao;
-        await db.KeyDeleteAsync(Nova);
-        await Projetar(db, Nova, inicio);
-        await intervalo();
-        await using var mesa = await Abrir();
-        await using var tx = await mesa.BeginTransactionAsync();
-        await Valor(mesa, "SELECT pg_advisory_xact_lock(19)");
-        var ultimos = await Diario(corte);
-        if (!saltar) await Projetar(db, Nova, ultimos);
-        await db.KeyRenameAsync(Nova, Ativa);
-        await tx.CommitAsync();
-        return ultimos.LastOrDefault()?.Versao ?? corte;
+        string chave = $"{Nova}:{Guid.NewGuid():N}";
+        try
+        {
+            var inicio = await Diario();
+            long corte = inicio[^1].Versao;
+            await Projetar(db, chave, inicio.Take(1));
+            if (primeira is not null) await primeira();
+            await Projetar(db, chave, inicio.Skip(1));
+            await intervalo();
+            if (perder) await db.KeyDeleteAsync(chave);
+            await using var mesa = await Abrir();
+            await using var tx = await mesa.BeginTransactionAsync();
+            await Valor(mesa, "SELECT pg_advisory_xact_lock(19)");
+            var ultimos = await Diario(corte);
+            if (!saltar) await Projetar(db, chave, ultimos);
+            await using var fiscal = await Abrir();
+            if (await Valor(fiscal, "SELECT pg_try_advisory_xact_lock(19)") is not false)
+                throw new Exception("janela aberta na publicação");
+            int equipes = inicio.Concat(ultimos).Select(l => l.Equipe).Distinct().Count();
+            const string trocar = """
+                if redis.call('ZCARD', KEYS[1]) ~= tonumber(ARGV[1]) then return 0 end
+                redis.call('RENAME', KEYS[1], KEYS[2])
+                return 1
+                """;
+            if ((long)await db.ScriptEvaluateAsync(trocar, [chave, Ativa], [equipes]) != 1)
+                throw new InvalidOperationException("rascunho incompleto");
+            if (await db.KeyExistsAsync(chave)) throw new Exception("troca omitida");
+            await tx.CommitAsync();
+            return ultimos.LastOrDefault()?.Versao ?? corte;
+        }
+        finally { await db.KeyDeleteAsync(chave); }
+    }
+
+    static async Task Disputar(IDatabase db, Linha[] oficial)
+    {
+        var prazo = TimeSpan.FromSeconds(15);
+        var completa = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var parcial = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liberarA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liberarB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var a = Reconstruir(db, () =>
+        {
+            completa.SetResult();
+            return liberarA.Task.WaitAsync(prazo);
+        });
+        await completa.Task.WaitAsync(prazo);
+        var b = Reconstruir(db, () => Task.CompletedTask, primeira: () =>
+        {
+            parcial.SetResult();
+            return liberarB.Task.WaitAsync(prazo);
+        });
+        try
+        {
+            await parcial.Task.WaitAsync(prazo);
+            if (!(await Quadro(db, Ativa)).SequenceEqual(oficial)) throw new Exception("durante B");
+            liberarA.SetResult();
+            if (await a != 4 || !(await Quadro(db, Ativa)).SequenceEqual(oficial))
+                throw new Exception("após A");
+        }
+        finally
+        {
+            liberarA.TrySetResult();
+            liberarB.TrySetResult();
+            await Task.WhenAll(a, b);
+        }
+        if (await b != 4 || !(await Quadro(db, Ativa)).SequenceEqual(oficial))
+            throw new Exception("após B");
+        Console.WriteLine("duas publicações completas");
     }
 
     public static async Task Aula14(bool erro, string[] args)
@@ -55,6 +111,19 @@ static partial class Placar
         var oficial = await Oficial();
         Exigir(v == 4 && linhas.SequenceEqual(oficial) && linhas.All(l => l.Lugar == 1),
                "correção ignorada");
+        await Disputar(db, oficial);
+        try
+        {
+            await Reconstruir(db, () => LanceNovo("quinta", "lago", 1), perder: true);
+            throw new Exception("rascunho perdido aceito");
+        }
+        catch (InvalidOperationException e) when (e.Message == "rascunho incompleto") { }
+        if (!(await Quadro(db, Ativa)).SequenceEqual(oficial))
+            throw new Exception("publicou uma equipe sozinha");
+        if (await Reconstruir(db, () => Task.CompletedTask) != 5 ||
+            !Enumerable.SequenceEqual(await Quadro(db, Ativa), await Oficial()))
+            throw new Exception("não reconstruiu após perda");
+        Console.WriteLine("rascunho perdido recusado, versão 5 reconstruída");
     }
 }
 ```
@@ -69,6 +138,20 @@ docker compose run --rm -T dev bash validar 14
 ```
 
 O resultado correto tem `versão=4 posições=1,1,1`. A contraprova ainda anuncia versão 4 porque encontrou a quarta linha no diário. Porém ela pulou a aplicação do resultado, e Lago continua em terceiro. O verificador compara as três linhas com a consulta oficial. A existência de um marcador atualizado não garante que os dados correspondentes tenham sido aplicados.
+
+## Duas equipes montam o mesmo placar
+
+A termina de montar e para antes da publicação. B grava só a primeira equipe e também para. Se as duas usassem a chave fixa da aula 13, apagar e preencher de novo o rascunho poderia fazer A publicar a lista parcial de B. A trava da mesa começa tarde demais para evitar essa interferência.
+
+Cada montagem ganha um identificador. Preservamos a etiqueta `{final}` nas chaves para trocar os nomes no mesmo grupo. O teste lê a classificação durante a pausa de B, logo depois de A publicar e depois de B publicar. Nas três leituras exigimos o quadro inteiro da versão 4. Procure `duas publicações completas`. Esses três instantes foram escolhidos para revelar a interferência, sem tentar observar todas as ordens possíveis.
+
+O `finally` tenta limpar apenas a chave criada por essa chamada. Depois de uma troca bem-sucedida o rascunho já mudou de nome. Uma queda do processo ainda pode deixar rascunhos sem dono. Reserve espaço e planeje a remoção de tentativas abandonadas antes de aceitar montagens simultâneas em produção.
+
+## E se o rascunho desaparecer?
+
+Apague só o rascunho por meio do argumento `perder`. A quinta súmula acrescenta um ponto para Lago. Aplicá-la a uma chave vazia recria o placar com uma equipe só. Por isso o script confere a quantidade de equipes e troca o nome numa única execução do Redis. A versão 4 permanece visível durante a recusa. Outra montagem do início publica a 5. O teste compara a classificação completa com a mesa. Só contar equipes não detectaria a troca de um nome por outro.
+
+A conexão fiscal também tenta adquirir a trava 19 entre a última leitura e a publicação. Ela deve receber `false`. O teste ainda procura a chave temporária antes da limpeza. Se o código pulasse a troca e exibisse o placar anterior, ele pareceria perfeito durante a disputa de duas cópias iguais. O rascunho que sobrou denunciaria a omissão.
 
 ## Quanto tempo a mesa espera?
 

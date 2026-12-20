@@ -28,16 +28,20 @@ static partial class Placar
         var recusada = await dois.ExecuteAsync("SET", k, y, "NX", "PX", 30000);
         await um.ExecuteAsync("PEXPIRE", k, 0);
         var segunda = await dois.ExecuteAsync("SET", k, y, "NX", "PX", 30000);
-        if (erro) await um.KeyDeleteAsync(k);
-        else await um.ScriptEvaluateAsync("""
+        const string liberar = """
             if redis.call('GET', KEYS[1]) == ARGV[1] then
                 return redis.call('DEL', KEYS[1])
             end
             return 0
-            """, [k], [x]);
+            """;
+        if (erro) await um.KeyDeleteAsync(k);
+        else await um.ScriptEvaluateAsync(liberar, [k], [x]);
         bool preservou = await dois.StringGetAsync(k) == y;
+        long removidas = (long)await dois.ScriptEvaluateAsync(liberar, [k], [y]);
+        var terceira = await um.ExecuteAsync("SET", k, x, "NX", "PX", 30000);
         Console.WriteLine($"concorrente esperou={recusada.IsNull} nova dona={preservou}");
-        Exigir(!primeira.IsNull && recusada.IsNull && !segunda.IsNull && preservou, "chave da vizinha");
+        Exigir(!primeira.IsNull && recusada.IsNull && !segunda.IsNull && preservou &&
+               removidas == 1 && !terceira.IsNull, "chave da vizinha");
     }
 }
 ```
@@ -54,6 +58,8 @@ docker compose run --rm -T dev bash validar 09
 `concorrente esperou=True` significa que a primeira aquisição de B foi negada. O exercício controla manualmente o instante da tentativa seguinte. Em uma aplicação, os leitores podem esperar um intervalo curto e consultar o resultado outra vez. Evite laços de espera sem prazo. Uma opção adicional é servir uma cópia anterior identificada como tal quando o produto permitir.
 
 A contraprova usa uma remoção incondicional. Ela retira o trabalho que B acabou de adquirir. Conferir a marca em C# e depois remover em outra chamada preservaria uma janela para o mesmo defeito. O script mantém as duas operações juntas. Veja a [discussão de propriedade e liberação de chaves no Redis](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/).
+
+Uma rotina que nunca apaga nada também protegeria a reserva de B contra A. Peça à própria B que libere a chave. Uma remoção e uma nova aquisição por A demonstram o caminho permitido.
 
 ## Limite a ambição dessa reserva
 

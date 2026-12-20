@@ -18,13 +18,20 @@ static partial class Placar
         RedisKey k = "{areia}:versao:lago";
         await db.KeyDeleteAsync(k);
         var lenta = (await Diario())[^1];
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]) != 1)
+            throw new Exception("primeira escrita");
         await LanceNovo("f", "lago", 2);
         var nova = (await Diario())[^1];
-        await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]);
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]) != 1)
+            throw new Exception("atualização recusada");
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, 99]) != 0)
+            throw new Exception("reescreveu a mesma versão");
         if (erro) await db.HashSetAsync(k, "total", lenta.Total);
-        else await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]);
+        else if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]) != 0)
+            throw new Exception("aceitou versão anterior");
         int total = (int)await db.HashGetAsync(k, "total");
         Console.WriteLine($"após o atraso={total}");
-        Exigir(total == 14, "versão antiga");
+        long versao = (long)await db.HashGetAsync(k, "v");
+        Exigir(versao == 4 && total == 14, "versão antiga");
     }
 }

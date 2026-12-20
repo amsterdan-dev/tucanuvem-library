@@ -33,14 +33,21 @@ static partial class Placar
         RedisKey k = "{areia}:versao:lago";
         await db.KeyDeleteAsync(k);
         var lenta = (await Diario())[^1];
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]) != 1)
+            throw new Exception("primeira escrita");
         await LanceNovo("f", "lago", 2);
         var nova = (await Diario())[^1];
-        await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]);
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]) != 1)
+            throw new Exception("atualização recusada");
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, 99]) != 0)
+            throw new Exception("reescreveu a mesma versão");
         if (erro) await db.HashSetAsync(k, "total", lenta.Total);
-        else await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]);
+        else if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]) != 0)
+            throw new Exception("aceitou versão anterior");
         int total = (int)await db.HashGetAsync(k, "total");
         Console.WriteLine($"após o atraso={total}");
-        Exigir(total == 14, "versão antiga");
+        long versao = (long)await db.HashGetAsync(k, "v");
+        Exigir(versao == 4 && total == 14, "versão antiga");
     }
 }
 ```
@@ -55,6 +62,10 @@ docker compose run --rm -T dev bash validar 08
 ```
 
 A consulta lenta conserva uma cópia do registro da versão 3. Depois de gravar a versão 4, fazemos a antiga tentar preencher o mesmo perfil. `após o atraso=14` confirma que a mais recente prevaleceu. A contraprova muda apenas o total. O hash agora pode anunciar versão 4 enquanto guarda os pontos da versão 3. Uma conferência limitada à versão também seria enganada.
+
+A sequência de escritas é 3, 4, 3. Repare no primeiro passo. Um script que só aceitasse preencher uma chave vazia pareceria correto se começássemos pela versão 4. Aqui exigimos que o perfil passe da 3 para a 4 e só então recuse a antiga. O par final é versão 4 e total 14. Manter apenas o número da versão também não basta.
+
+Experimente uma cópia da versão 4 com total 99. Ainda que ela chegue antes do aviso atrasado da 3, o placar deve permanecer em 14. Troque temporariamente `>=` por `>` no script. A comparação das versões 3 e 4 continua protegida, mas agora duas cópias da 4 podem discordar. Restaure a condição.
 
 ## O que acontece depois de sessenta segundos?
 

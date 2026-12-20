@@ -16,28 +16,52 @@ static partial class Placar
         return linhas.ToArray();
     }
 
+    static async Task<(Linha[] Linhas, string Fonte)> Consultar(Func<Task<Linha[]>> ler)
+    {
+        try
+        {
+            var linhas = await ler();
+            if (linhas.Length != 0) return (linhas, "painel");
+        }
+        catch (RedisConnectionException) { }
+        return (await Oficial(), "mesa");
+    }
+
     public static async Task Aula12(bool erro, string[] args)
     {
         await Preparar();
         await using var app = Servidor();
-        app.MapGet("/geral", async (HttpContext ctx) =>
+        using var rede = await Conexao();
+        var db = rede.GetDatabase();
+        const string chave = "{areia}:ensaio-ausente";
+        await db.KeyDeleteAsync(chave);
+        app.MapGet("/geral", async (HttpContext ctx, bool queda = true) =>
         {
-            try
+            var resultado = await Consultar(async () =>
             {
+                if (!queda) return await Quadro(db, chave);
                 using var inacessivel = await Conexao("127.0.0.1", 1);
-                return Results.Ok(await Quadro(inacessivel.GetDatabase(), "{areia}:geral"));
-            }
-            catch (RedisConnectionException)
-            {
-                if (erro) return Results.StatusCode(503);
-                ctx.Response.Headers["X-Fonte"] = "mesa";
-                return Results.Ok(await Oficial());
-            }
+                return await Quadro(inacessivel.GetDatabase(), chave);
+            });
+            if (queda && erro) return Results.StatusCode(503);
+            ctx.Response.Headers["X-Fonte"] = resultado.Fonte;
+            return Results.Ok(resultado.Linhas);
         });
         using var http = await Cliente(app);
+        async Task Conferir(string fonte)
+        {
+            using var consulta = await http.GetAsync("/geral?queda=false");
+            if (consulta.StatusCode != HttpStatusCode.OK ||
+                consulta.Headers.GetValues("X-Fonte").Single() != fonte ||
+                !(await consulta.Content.ReadFromJsonAsync<Linha[]>())!.SequenceEqual(Esperado))
+                throw new Exception("origem ou dados");
+        }
+        await Conferir("mesa");
+        await Montar(db, chave, Esperado);
+        await Conferir("painel");
         using var r = await http.GetAsync("/geral");
         Console.WriteLine($"HTTP={(int)r.StatusCode}");
-        Exigir(r.IsSuccessStatusCode && r.Headers.GetValues("X-Fonte").Single() == "mesa" &&
+        Exigir(r.StatusCode == HttpStatusCode.OK && r.Headers.GetValues("X-Fonte").Single() == "mesa" &&
             (await r.Content.ReadFromJsonAsync<Linha[]>())!.SequenceEqual(Esperado), "indisponibilidade total");
     }
 }

@@ -19,13 +19,16 @@ static partial class Placar
         var db = rede.GetDatabase();
         const string k = "{areia}:resumo";
         await db.ExecuteAsync("SET", k, "inicial", "EX", 60);
+        await db.ExecuteAsync("EXPIRE", k, 20);
+        long limite = (long)await db.ExecuteAsync("PEXPIRETIME", k);
         if (erro) await db.ExecuteAsync("SET", k, "corrigido");
         else await db.ExecuteAsync("SET", k, "corrigido", "KEEPTTL");
+        long apos = (long)await db.ExecuteAsync("PEXPIRETIME", k);
         long ttl = (long)await db.ExecuteAsync("TTL", k);
         await db.ExecuteAsync("EXPIRE", k, 0);
         long depois = (long)await db.ExecuteAsync("TTL", k);
         Console.WriteLine($"prazo={ttl} expirada={depois}");
-        Exigir(ttl is > 0 and <= 60 && depois == -2, "chave sem prazo");
+        Exigir(limite == apos && ttl is > 0 and <= 20 && depois == -2, "chave sem prazo");
     }
 }
 ```
@@ -39,7 +42,7 @@ docker compose run --rm -T dev bash montar 07 erro
 docker compose run --rm -T dev bash validar 07
 ```
 
-O primeiro número pode ser 60 ou um valor positivo menor. O teste permite a passagem do tempo. Na contraprova, a substituição comum retira a expiração e produz `prazo=-1`. A última observação continua sendo -2 nos dois casos. Se inspecionássemos apenas a remoção final, não encontraríamos o período sem limite.
+Simulamos a passagem de parte do minuto reduzindo a validade para vinte segundos antes da correção. O primeiro número pode ser 20 ou um valor positivo menor. Compare também o instante absoluto de expiração, em milissegundos, que `PEXPIRETIME` devolve antes e depois. Se alguém renovar por mais um minuto, a chave ainda terá prazo. O vencimento, porém, terá mudado. Na contraprova, a substituição comum retira a expiração e produz `prazo=-1`. A última observação continua sendo -2 nos dois casos. Se inspecionássemos apenas a remoção final, não encontraríamos o período sem limite.
 
 ```bash
 docker compose exec -T redis sh -c 'REDISCLI_AUTH="$(cat /chave/local)" redis-cli TTL "{areia}:resumo"'

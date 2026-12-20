@@ -8,7 +8,9 @@ static partial class Placar
         var db = painel.GetDatabase();
         var outro = leitor.GetDatabase();
         await Reconstruir(db, () => Task.CompletedTask);
-        await db.KeyDeleteAsync([Ativa,Nova]);
+        if (!(await Quadro(outro, Ativa)).SequenceEqual(Esperado)) throw new Exception("painel inicial");
+        await db.KeyDeleteAsync(Ativa);
+        if (await outro.KeyExistsAsync(Ativa)) throw new Exception("apagão ausente");
         var pausou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var retomar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<long> volta = Reconstruir(db, () =>
@@ -20,11 +22,11 @@ static partial class Placar
         bool disponivel;
         try
         {
-            var antes = await Quadro(outro, Ativa);
-            var mesa = antes.Length == 0 ? await Oficial() : antes;
+            var leitura = await Consultar(() => Quadro(outro, Ativa));
+            var mesa = leitura.Linhas;
             await Task.WhenAll(LanceNovo("f4", "lago", 8), LanceNovo("f4", "lago", 8));
             await LanceNovo("f5", "lago", -2);
-            disponivel = mesa.SequenceEqual(Esperado) && (await Oficial()).All(x => x.Pontos == 18);
+            disponivel = leitura.Fonte == "mesa" && mesa.SequenceEqual(Esperado) && (await Oficial()).All(x => x.Pontos == 18);
         }
         finally { retomar.TrySetResult(); }
         long corte = await volta;

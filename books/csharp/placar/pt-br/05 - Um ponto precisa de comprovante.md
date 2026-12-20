@@ -66,6 +66,15 @@ static partial class Placar
         var diario = await Diario();
         Console.WriteLine($"lançamentos={diario.Length} lago={diario[^1].Total}");
         Exigir(v[0] == v[1] && diario.Length == 4 && diario[^1].Total == 18, "súmula em dobro");
+        async Task Recusar(string recibo, string equipe, int delta, string codigo)
+        {
+            try { await LanceNovo(recibo, equipe, delta); throw new Exception("alteração aceita"); }
+            catch (PostgresException e) when (e.SqlState == codigo) { }
+            if (!(await Diario()).SequenceEqual(diario)) throw new Exception("alterou o diário");
+        }
+        await Recusar("f4", "duna", 6, "23505");
+        await Recusar("f4", "lago", 7, "23505");
+        await Recusar("negativo", "lago", -19, "23514");
     }
 }
 ```
@@ -85,6 +94,10 @@ A preparação registrou três resultados. Os dois envios de `f4` terminam com a
 docker compose exec -T db psql -U postgres -d pontos -v ON_ERROR_STOP=1 -c 'SELECT versao,recibo,equipe,delta,total FROM diario ORDER BY versao'
 ./m sql -c 'SELECT versao,recibo,equipe,delta,total FROM diario ORDER BY versao'
 ```
+
+Pegue o recibo `f4` e troque só a equipe. Depois restaure a equipe e troque só a quantidade de pontos. Nos dois casos queremos uma recusa por conflito (`23505`). Devolver a versão antiga para qualquer papel marcado `f4` esconderia que a intenção mudou. No terceiro ensaio o recibo é novo. Retirar 19 de quem tem 18 viola o limite de pontos (`23514`). A cada recusa comparamos a versão, a equipe e o total de cada linha. A consulta acima permite conferir também os recibos e as variações. Se você repetir `f4` com uma retirada de 19, esse pedido viola duas regras ao mesmo tempo. Para identificar o motivo da recusa, deixe apenas uma condição inválida em cada tentativa.
+
+Uma tentativa recusada pode consumir um número da sequência do PostgreSQL. Exigimos que o diário permaneça igual, sem prometer que a próxima versão será contígua.
 
 ## Por que o bloqueio vem antes da versão?
 

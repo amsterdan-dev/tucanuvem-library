@@ -6,7 +6,7 @@ Faça a conta antes de iniciar o programa. Lago começou com 12. O recebimento r
 
 ## Crie a sobreposição sem usar um cronômetro
 
-Em `aulas/15.cs` retire as duas chaves que representam a classificação deste exercício. O diário permanece intacto. Um cliente inicia a montagem e avisa quando o primeiro recorte já foi aplicado ao rascunho. Outro verifica a ausência da lista pública e confere a classificação na mesa. A seguir chegam as duas tentativas concorrentes e a correção. O reconstrutor só continua depois de receber autorização do teste.
+Em `aulas/15.cs` retire a chave pública da classificação. Cada reconstrução cria e limpa seu próprio rascunho. O diário permanece intacto. Um cliente inicia a montagem e avisa quando o primeiro recorte já foi aplicado ao rascunho. Outro usa a mesma decisão de leitura da aula 12. Ainda há conexão com o Redis, mas a chave pública está ausente. Exigimos a classificação correta e a indicação de que a mesa respondeu. A seguir chegam as duas tentativas concorrentes e a correção. O reconstrutor só continua depois de receber autorização do teste.
 
 O primeiro sinal garante que o corte já aconteceu. O segundo impede que a montagem termine antes das novas escritas. Os prazos evitam uma espera infinita em caso de defeito. Eles não determinam qual tarefa vence.
 
@@ -21,7 +21,9 @@ static partial class Placar
         var db = painel.GetDatabase();
         var outro = leitor.GetDatabase();
         await Reconstruir(db, () => Task.CompletedTask);
-        await db.KeyDeleteAsync([Ativa,Nova]);
+        if (!(await Quadro(outro, Ativa)).SequenceEqual(Esperado)) throw new Exception("painel inicial");
+        await db.KeyDeleteAsync(Ativa);
+        if (await outro.KeyExistsAsync(Ativa)) throw new Exception("apagão ausente");
         var pausou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var retomar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<long> volta = Reconstruir(db, () =>
@@ -33,11 +35,11 @@ static partial class Placar
         bool disponivel;
         try
         {
-            var antes = await Quadro(outro, Ativa);
-            var mesa = antes.Length == 0 ? await Oficial() : antes;
+            var leitura = await Consultar(() => Quadro(outro, Ativa));
+            var mesa = leitura.Linhas;
             await Task.WhenAll(LanceNovo("f4", "lago", 8), LanceNovo("f4", "lago", 8));
             await LanceNovo("f5", "lago", -2);
-            disponivel = mesa.SequenceEqual(Esperado) && (await Oficial()).All(x => x.Pontos == 18);
+            disponivel = leitura.Fonte == "mesa" && mesa.SequenceEqual(Esperado) && (await Oficial()).All(x => x.Pontos == 18);
         }
         finally { retomar.TrySetResult(); }
         long corte = await volta;
@@ -60,6 +62,8 @@ docker compose run --rm -T dev bash validar 15
 ```
 
 Na contraprova procure `lago 12 lugar=3`. O sistema devolve uma classificação completa e plausível, mas anterior à recuperação. O caminho corrigido deixa as três equipes com 18 pontos no primeiro lugar. O diário chega à versão 5. A soma dos lançamentos e a lista reconstruída precisam concordar em membros, ordem, pontuação e colocação.
+
+Antes do apagão, o segundo cliente precisa ver o placar inicial. Logo depois, confirme a ausência da chave e consulte a origem exibida na resposta. Sem essas duas observações, uma final que manteve o painel ligado poderia parecer uma recuperação bem-sucedida.
 
 ## Confronte as duas fontes
 

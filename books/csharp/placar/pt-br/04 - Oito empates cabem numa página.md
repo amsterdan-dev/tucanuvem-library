@@ -22,6 +22,9 @@ static partial class Placar
         const string chave = "{areia}:pontos";
         var oito = Enumerable.Range(1, 8).Select(i => new Linha($"t{i}", 20, 2));
         await Montar(db, chave, oito.Append(new("sol", 21, 1)).Append(new("lua", 10, 10)));
+        var topo = await db.SortedSetRangeByRankWithScoresAsync(chave, 0, 0);
+        var primeiros = await db.SortedSetRangeByScoreAsync(chave, double.NegativeInfinity, topo.Single().Score);
+        if (primeiros.Length != 1 || primeiros[0] != "sol") throw new Exception("primeiro lugar");
         var inicio = await db.SortedSetRangeByRankWithScoresAsync(chave, 0, 2);
         var ultima = inicio[^1].Score;
         var nomes = erro ? inicio.Select(x => x.Element).ToArray()
@@ -43,7 +46,7 @@ docker compose run --rm -T dev bash montar 04 erro
 docker compose run --rm -T dev bash validar 04
 ```
 
-A prova pede `registros=9 posição do empate=2`. A versão com três registros ainda calcula corretamente a posição. É a lista de premiados que fica incompleta. Repita com um corte no primeiro resultado. Como só Sol tem 21 pontos, a inclusão dos empatados não deve acrescentar nomes.
+A prova pede `registros=9 posição do empate=2`. A versão com três registros ainda calcula corretamente a posição. É a lista de premiados que fica incompleta. Compare a segunda consulta com o corte inicial de índices 0 a 0. Aquele corte pede um nome e a posição 1. Se quiser testar só ele na consulta principal, ajuste também a expectativa de nove para um e a de posição dois para um. Reponha o corte de 0 a 2 e os dois valores antes de provocar a falha. Como só Sol tem 21 pontos, a inclusão dos empatados não deve acrescentar nomes.
 
 ## O que acontece entre as duas consultas?
 

@@ -49,5 +49,14 @@ static partial class Placar
         var diario = await Diario();
         Console.WriteLine($"lançamentos={diario.Length} lago={diario[^1].Total}");
         Exigir(v[0] == v[1] && diario.Length == 4 && diario[^1].Total == 18, "súmula em dobro");
+        async Task Recusar(string recibo, string equipe, int delta, string codigo)
+        {
+            try { await LanceNovo(recibo, equipe, delta); throw new Exception("alteração aceita"); }
+            catch (PostgresException e) when (e.SqlState == codigo) { }
+            if (!(await Diario()).SequenceEqual(diario)) throw new Exception("alterou o diário");
+        }
+        await Recusar("f4", "duna", 6, "23505");
+        await Recusar("f4", "lago", 7, "23505");
+        await Recusar("negativo", "lago", -19, "23514");
     }
 }
