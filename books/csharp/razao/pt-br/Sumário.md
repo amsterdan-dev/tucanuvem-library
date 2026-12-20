@@ -48,3 +48,9 @@ Este é um laboratório de consistência de software com uma única moeda e uma 
 
 14. [O dia em que os totais coincidiram](14%20-%20O%20dia%20em%20que%20os%20totais%20coincidiram.md)
 15. [Fechar a feira depois da interrupção](15%20-%20Fechar%20a%20feira%20depois%20da%20interrup%C3%A7%C3%A3o.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Onde foram parar os centavos](Montagem%20A%20-%20Onde%20foram%20parar%20os%20centavos.md)
