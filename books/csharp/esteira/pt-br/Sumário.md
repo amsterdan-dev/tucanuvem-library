@@ -54,3 +54,9 @@ Quem veio do Radar já dividiu trabalho entre lojas. Agora vamos olhar por dentr
 18. [O retrato da memória](18%20-%20O%20retrato%20da%20mem%C3%B3ria.md)
 19. [A demora que a média esconde](19%20-%20A%20demora%20que%20a%20m%C3%A9dia%20esconde.md)
 20. [Dez milhões antes da abertura](20%20-%20Dez%20milh%C3%B5es%20antes%20da%20abertura.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Uma posição para cada linha](Montagem%20A%20-%20Uma%20posi%C3%A7%C3%A3o%20para%20cada%20linha.md)

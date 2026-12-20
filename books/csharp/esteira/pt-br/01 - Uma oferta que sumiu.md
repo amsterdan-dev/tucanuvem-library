@@ -16,7 +16,9 @@ O programa receberá cada linha como três números inteiros separados por ponto
 
 Guarde duas perguntas para o fim. Todas as posições receberam um destino? Cada posição recebeu o destino correto? Somar aceitas e rejeitadas responde só a parte da primeira. Uma duplicata pode esconder uma ausência. Hoje usaremos o papel como conferência independente.
 
-## Abra o pacote em uma pasta vazia
+## Prepare a bancada
+
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Uma%20posi%C3%A7%C3%A3o%20para%20cada%20linha.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
 
 Salve o [material de Esteira](arquivos/esteira.tar.gz) com o nome `esteira.tar.gz`. Abra o Bash nessa pasta. Use contêineres Linux, com integração do WSL se estiver no Windows. Na primeira execução você precisa de internet para obter as imagens, o driver do banco e as ferramentas de investigação. Confira as versões e extraia com seu usuário.
 
@@ -26,6 +28,11 @@ docker compose version
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/trabalho" -w /trabalho mcr.microsoft.com/dotnet/sdk:10.0.405 \
   tar xzf esteira.tar.gz
+```
+
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+
+```bash
 export COMPOSE_PROJECT_NAME=esteira_estudo
 docker compose build dev
 docker compose up -d --wait db
@@ -39,7 +46,7 @@ Em `compose.yaml` há duas máquinas de trabalho simuladas por contêineres. `de
 
 ## Construa antes de comparar
 
-O pacote traz as respostas. Mantenha esta pasta como bancada. Repita a extração em outra pasta vazia só para consulta, sem iniciar serviços ali. Volte à bancada e abra `aulas/01.cs` no editor, guarde a assinatura de `Aula01` e apague o corpo do método. Escreva um laço que classifica cada linha da tabela. Comece com a situação em que o funcionário deixa de marcar as recusas. Use `erro` para ligar esse defeito. O que deve mudar no recibo quando o desligarmos?
+Se usou o pacote, extraia uma segunda cópia só para consulta, sem iniciar serviços ali. Na bancada, abra `aulas/01.cs`, guarde a assinatura de `Aula01` e apague o corpo do método. Se partiu da montagem manual, crie esse arquivo usando a assinatura do bloco C# a seguir. Escreva um laço que classifica cada linha da tabela. Comece com a situação em que o funcionário deixa de marcar as recusas. Use `erro` para ligar esse defeito. O que deve mudar no recibo quando o desligarmos?
 
 `montar` copia para uma pasta temporária só as aulas até o número pedido. A classe `partial` permite reunir os trechos dos vários arquivos em um único tipo. `Entrada.txt` vira o ponto de partida `Program.cs`. Ele chama o método da vez. `Base.cs` oferece `Exigir`, que interrompe a prova com o motivo escolhido. O arquivo de dependências fixa as versões e a compilação usa Release. Cada execução começa limpa.
 

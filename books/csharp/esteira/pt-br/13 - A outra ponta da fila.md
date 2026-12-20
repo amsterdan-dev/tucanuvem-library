@@ -86,7 +86,7 @@ O relógio de dois segundos é uma saída de emergência do teste. No caminho de
 
 ## E se for a origem a falhar
 
-Inverta a prova. Faça a fonte escrever uma ficha e lançar `new FormatException("linha quebrada")`. Troque o consumidor por uma função que devolve `Task.CompletedTask`. Capture a nova exceção no ensaio e confira quantas fichas foram entregues. Restaure a versão do pacote antes de prosseguir.
+Inverta a prova. Faça a fonte escrever uma ficha e lançar `new FormatException("linha quebrada")`. Troque o consumidor por uma função que devolve `Task.CompletedTask`. Capture a nova exceção no ensaio e confira quantas fichas foram entregues. Restaure `aulas/13.cs` a partir do bloco C# desta aula antes de prosseguir.
 
 **Leitura do resultado.** `TryComplete(causa)` permite ao destino terminar de ler o que foi enviado e descobrir que a origem falhou. A primeira ficha pode já ter causado um efeito externo. O contrato de [canais assíncronos](https://devblogs.microsoft.com/dotnet/an-introduction-to-system-threading-channels/) ajuda a entender essa diferença entre conclusão e esvaziamento. Se várias operações falharem, guarde a tarefa do conjunto e examine suas exceções para investigação. Capturar uma exceção em `await` não enumera automaticamente todas as causas.
 
