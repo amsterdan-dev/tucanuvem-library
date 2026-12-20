@@ -21,6 +21,7 @@ Comece em uma pasta vazia. Tenha um editor de texto, um terminal Bash e Docker c
 - **Arquivo** indica o conteúdo completo de um arquivo novo. **Em …, substitua** e **Por** indicam uma troca exata. Crie as subpastas pelo editor e mantenha as mudanças das aulas anteriores.
 - **Máquina A** e **Máquina B** são terminais na raiz do projeto. **dev** é um terminal dentro do contêiner. Use a forma longa antes de construir o atalho. Depois escolha uma delas. `./m dotnet` e `./m shell` continuam disponíveis para exploração.
 - Faça sua previsão antes de rodar cada prova. Em uma cópia separada, provoque o defeito proposto, confira o motivo do erro, desfaça a mudança e repita. Feche cada investigação com uma evidência e algo que ainda não dá para concluir.
+- Guarde uma cópia dos arquivos de cada aula aprovada fora da bancada, sem credenciais nem certificados gerados. Ao retomar um teste, confira qual serviço recebeu o pedido. Restaurar um arquivo no editor pode deixar um processo antigo atendendo até a reinicialização indicada na aula.
 - Trabalhe apenas com a rede e os destinos fictícios do laboratório. Não exponha os serviços na internet nem forneça dados reais. O monitor, as rotas de inspeção e o servidor de nomes servem ao estudo local.
 
 ## Parte I · Antes de uma requisição existir

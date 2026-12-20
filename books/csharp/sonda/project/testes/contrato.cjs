@@ -39,8 +39,23 @@ async function prova() {
     assert.match(metodo.headers.get("allow"), /GET/)
     const xml = await pedir("/fichas/42", { headers: { Accept: "application/xml" } })
     assert.equal(xml.status, 406)
-    const enviar = tipo => pedir("/fichas/conferir", { method: "POST",
-        headers: { "Content-Type": tipo }, body: JSON.stringify({ id: 42 }) })
+    const fixa = await pedir("/api/livros/42", { headers: { Accept: "application/xml" } })
+    assert.equal((await lerFicha(fixa)).titulo, "A terceira margem")
+    const alternativa = await pedir("/fichas/42", {
+        headers: { Accept: "application/xml, application/json;q=0.5" }
+    })
+    assert.ok(alternativa.headers.get("vary")?.toLowerCase().split(/, */).includes("accept"))
+    assert.equal((await lerFicha(alternativa)).titulo, "A terceira margem")
+
+    const enviar = (tipo, body = JSON.stringify({ id: 42 })) =>
+        pedir("/fichas/conferir", { method: "POST", headers: { "Content-Type": tipo }, body })
+    for (const corpo of ["{}", '{"id":43,"id":42}']) {
+        const invalida = await enviar("application/json", corpo)
+        assert.equal(invalida.status, 400, "identificador ausente ou duplicado")
+        assert.equal((await invalida.json()).status, 400)
+    }
+    assert.equal((await enviar("application/json", '{"id":43}')).status, 404)
+    console.log("XML exclusivo 406, JSON alternativo 200, entrada ambígua 400")
     assert.equal((await enviar("text/plain")).status, 415)
     const certo = await lerFicha(await enviar("application/json"))
     assert.equal(certo.titulo, "A terceira margem")

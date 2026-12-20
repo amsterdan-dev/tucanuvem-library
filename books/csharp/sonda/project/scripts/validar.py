@@ -243,6 +243,22 @@ def provar(pasta, etapa):
         with servir(pasta):
             executar(pasta, *comando, sinal=recuperado)
         print(etapa, 'desvio detectado e versão original recuperada')
+    if etapa == '09':
+        host = pasta / 'Feira/Program.cs'
+        salvo = host.read_bytes()
+        try:
+            trocar(host, 'RespectRequiredConstructorParameters = true',
+                   'RespectRequiredConstructorParameters = false')
+            with servir(pasta):
+                erro = executar(pasta, 'node', 'testes/contrato.cjs', codigo=1,
+                                sinal='identificador ausente ou duplicado')
+                if not all(t in erro for t in ['404', '400', 'ERR_ASSERTION']):
+                    raise ValueError('09: falha inesperada ao omitir o identificador')
+        finally:
+            host.write_bytes(salvo)
+        with servir(pasta):
+            executar(pasta, 'node', 'testes/contrato.cjs', sinal='entrada ambígua 400')
+        print('09: omissão confundida com ficha ausente, depois recusada')
     if etapa == '01':
         programa = pasta / 'Feira/Program.cs'
         trocar(programa, 'fetch("/api/livros/{{id}}")', 'fetch("/api/livros/43")')

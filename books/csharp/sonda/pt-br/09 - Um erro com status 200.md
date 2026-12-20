@@ -18,6 +18,12 @@ Leia `Accept: application/json, text/plain;q=0.5` como uma preferência por JSON
 
 Mantenha as rotas anteriores. Para estudar seleção de formato, acrescente um controlador MVC. Ele usa os formatadores do ASP.NET Core para escrever objetos. A rota `/api/livros/42` continua como controle. Não extrapole para todas as Minimal APIs uma política ativada nos controladores.
 
+### Por que manter os dois caminhos?
+
+A Microsoft [recomenda começar APIs novas com Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/apis?view=aspnetcore-10.0). A primeira rota atende ao navegador de Lia e tem um formato combinado. O `Results.Ok` usado ali escreve o objeto como JSON. Se o cliente mandar `Accept: application/xml`, esse código continuará entregando JSON. O consumidor ainda precisa ler o tipo recebido.
+
+A gráfica quer uma recusa quando nenhum dos formatos oferecidos servir. Poderíamos examinar `Accept` manualmente em cada rota, mas seria preciso interpretar listas, preferências e alternativas. Aqui o custo de registrar MVC compra uma [seleção de formatadores compartilhada](https://learn.microsoft.com/en-us/aspnet/core/web-api/advanced/formatting?view=aspnetcore-10.0). O `Ok` de `ControllerBase` passa o objeto a esse mecanismo. Usar o mesmo nome de método em outro tipo não garante a mesma negociação. Se a gráfica passasse a exigir sempre JSON e dispensasse a recusa por formato, valeria reconsiderar a segunda rota.
+
 **Arquivo `Feira/FichasController.cs`**
 
 ```csharp
@@ -49,6 +55,8 @@ public class FichasController : ControllerBase
 
 Ao devolver um objeto, `Ok` permite que o formatador escolha a representação. `Vary: Accept` avisa a um cache que esse campo pode distinguir respostas para o mesmo caminho. Em um erro, `Problem` entrega um documento com significado estruturado. O identificador `type` representa uma categoria estável, enquanto o título é texto para pessoas. A [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) recomenda considerar o status efetivo da mensagem. Nunca use a frase traduzida do título como chave de uma regra.
 
+Há uma decisão separada no sentido de entrada. O que significa receber `{}`? Se usássemos o valor padrão zero, a busca devolveria 404 por um número que ninguém escolheu. E se chegarem dois números no campo `id`? Nas opções do formatador JSON de MVC, exija o argumento do construtor e [recuse propriedades repetidas no .NET 10](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). A convenção de [resposta automática de `ApiController`](https://learn.microsoft.com/en-us/aspnet/core/web-api/?view=aspnetcore-10.0#automatic-http-400-responses) encerra esses pedidos com 400 antes da consulta. Essa configuração afeta os controladores. As rotas mínimas têm opções de JSON próprias.
+
 **Em `Feira/Program.cs`, substitua**
 
 ```csharp
@@ -58,7 +66,12 @@ var app = builder.Build();
 **Por**
 
 ```csharp
-builder.Services.AddControllers(o => o.ReturnHttpNotAcceptable = true);
+builder.Services.AddControllers(o => o.ReturnHttpNotAcceptable = true)
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.RespectRequiredConstructorParameters = true;
+        o.JsonSerializerOptions.AllowDuplicateProperties = false;
+    });
 var app = builder.Build();
 app.MapControllers();
 app.MapGet("/atalho", () => Results.Redirect("/livros/42"));
@@ -71,9 +84,13 @@ Registre os serviços antes de construir a aplicação. Depois mapeie os control
 ./m up
 ./m curl -si http://feira:8080/atalho
 ./m curl -si -H 'Accept: application/xml' http://feira:8080/fichas/42
+./m curl -si -H 'Accept: application/xml' http://feira:8080/api/livros/42
+./m curl -si -H 'Accept: application/xml, application/json;q=0.5' http://feira:8080/fichas/42
 ```
 
 `-H` inclui o campo entre aspas. A primeira chamada mantém o comportamento usual do curl de não seguir o redirecionamento. Veja `302 Found` e `Location: /livros/42`. A segunda mostra `406 Not Acceptable` e `Vary: Accept`. Se receber uma página já no primeiro pedido, confira se o cliente seguiu o endereço automaticamente.
+
+A terceira chamada mantém o livro e o cabeçalho, muda o caminho e recebe 200 em JSON. A quarta volta à gráfica e oferece uma alternativa de peso menor. Confira 200, `Content-Type: application/json` e `Vary: Accept`. Se o controlador respondesse sempre 406 ao encontrar a palavra XML, acertaria a segunda chamada e erraria a quarta.
 
 ## Separe um erro de rota de um erro de representação
 
@@ -136,8 +153,23 @@ async function prova() {
     assert.match(metodo.headers.get("allow"), /GET/)
     const xml = await pedir("/fichas/42", { headers: { Accept: "application/xml" } })
     assert.equal(xml.status, 406)
-    const enviar = tipo => pedir("/fichas/conferir", { method: "POST",
-        headers: { "Content-Type": tipo }, body: JSON.stringify({ id: 42 }) })
+    const fixa = await pedir("/api/livros/42", { headers: { Accept: "application/xml" } })
+    assert.equal((await lerFicha(fixa)).titulo, "A terceira margem")
+    const alternativa = await pedir("/fichas/42", {
+        headers: { Accept: "application/xml, application/json;q=0.5" }
+    })
+    assert.ok(alternativa.headers.get("vary")?.toLowerCase().split(/, */).includes("accept"))
+    assert.equal((await lerFicha(alternativa)).titulo, "A terceira margem")
+
+    const enviar = (tipo, body = JSON.stringify({ id: 42 })) =>
+        pedir("/fichas/conferir", { method: "POST", headers: { "Content-Type": tipo }, body })
+    for (const corpo of ["{}", '{"id":43,"id":42}']) {
+        const invalida = await enviar("application/json", corpo)
+        assert.equal(invalida.status, 400, "identificador ausente ou duplicado")
+        assert.equal((await invalida.json()).status, 400)
+    }
+    assert.equal((await enviar("application/json", '{"id":43}')).status, 404)
+    console.log("XML exclusivo 406, JSON alternativo 200, entrada ambígua 400")
     assert.equal((await enviar("text/plain")).status, 415)
     const certo = await lerFicha(await enviar("application/json"))
     assert.equal(certo.titulo, "A terceira margem")
@@ -154,7 +186,9 @@ echo "$?"
 
 A linha `302 seguido de 200 HTML recusado` confirma que o segundo pedido teve sucesso e ainda assim entregou o documento errado para o programa. As três respostas criadas por `Response.json` são amostras locais. A primeira tem título e pertence ao livro errado. Na segunda falta o título. Na terceira ele só contém espaços. Se enviássemos o livro 43 sem título, o programa poderia recusar pelo título ausente e nunca conferir o número. Mude uma coisa por vez para enxergar qual regra protegeu a gráfica.
 
-Os quatro códigos seguintes vieram da API. Procure `404 405 406 415 conferidos, contrato recuperado` e saída zero.
+A linha `XML exclusivo 406, JSON alternativo 200, entrada ambígua 400` resume parte das respostas da API. O POST com o número 43 é o controle. Embora a ficha falte, há um único número para pesquisar e por isso esperamos 404. Troque apenas `RespectRequiredConstructorParameters` para `false` em uma cópia, recrie o servidor e repita o teste. O corpo vazio de campos também vai produzir 404. Reponha a exigência, recrie o servidor e confira o 400.
+
+Na linha final, procure `404 405 406 415 conferidos, contrato recuperado` e saída zero.
 
 Se quiser ver o teste proteger a decisão de negociação, numa cópia mude `ReturnHttpNotAcceptable` para `false` e recrie o servidor. A consulta que só aceita XML passa a receber 200 com a alternativa disponível. A asserção de 406 deve falhar. Restaure a configuração e execute de novo.
 

@@ -7,7 +7,12 @@ builder.WebHost.ConfigureKestrel(k =>
     k.Listen(System.Net.IPAddress.Any, 8082);
     k.Listen(System.Net.IPAddress.Any, 8443, ponta => ponta.UseHttps(certificado));
 });
-builder.Services.AddControllers(o => o.ReturnHttpNotAcceptable = true);
+builder.Services.AddControllers(o => o.ReturnHttpNotAcceptable = true)
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.RespectRequiredConstructorParameters = true;
+        o.JsonSerializerOptions.AllowDuplicateProperties = false;
+    });
 builder.Services.AddResponseCaching();
 Origens.Preparar(builder.Services);
 var app = builder.Build();

@@ -168,3 +168,7 @@ Cada linha descreve o que se pode observar naquela etapa do livro. Para os resul
 ## O endereço faz parte da evidência
 
 Siga [as duas viagens](diagramas/cartaz.mmd). No plantão, a regra deve rejeitar o ícone ausente, o redirecionamento sem desfecho e o sucesso sem falha observada na porta alternativa. A mensagem da tela continua igual no controle. Compare também a trilha antes de concluir que o defeito se manteve.
+
+## Revisão de 20/12/2026
+
+ASP.NET Core 10, aula 9. O teste `contrato.cjs` contrasta resposta JSON fixa e [formatação de objetos de MVC](https://learn.microsoft.com/en-us/aspnet/core/web-api/advanced/formatting?view=aspnetcore-10.0). No POST, o exercício desliga a exigência do identificador e deve encontrar 404 em vez de 400. A prova não adiciona um formatador XML.
