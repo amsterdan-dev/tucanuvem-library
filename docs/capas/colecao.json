@@ -442,5 +442,17 @@
       208
     ],
     "fundo": "#018745"
+  },
+  "doca": {
+    "titulo": "Arquitetura de software com ASP.NET Core",
+    "projeto": "Doca",
+    "situacao": "Agendamento e saída de cargas no cais",
+    "animal": "Pelicano-branco",
+    "paleta": "Azul-pervinca",
+    "amostra": [
+      256,
+      272
+    ],
+    "fundo": "#5669FE"
   }
 }

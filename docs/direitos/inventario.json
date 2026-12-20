@@ -312,6 +312,60 @@
       }
     }
   },
+  "books/csharp/doca/pt-br": {
+    "projeto": "Doca",
+    "paginas": 37,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "learn.microsoft.com",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/aula03.png": {
+        "origem": "project/diagramas/aula03.mmd",
+        "sha256": "6fa3922c6f3b3a1777afc4fd3a3e2727f625a35a18af153d9e1c38470a5526d8"
+      },
+      "imagens/aula04.png": {
+        "origem": "project/diagramas/aula04.mmd",
+        "sha256": "a383f3af5f771883f88c1c5b18ed4c4bfb4e6002bf5a9cc805606ece3ca2cf35"
+      },
+      "imagens/aula08.png": {
+        "origem": "project/diagramas/aula08.mmd",
+        "sha256": "0a5fe7fd25518b20bf57505cf2182aeaf916acf67c58aa33f28d6970e368ea9d"
+      },
+      "imagens/aula10.png": {
+        "origem": "project/diagramas/aula10.mmd",
+        "sha256": "78eb03d944cc9967a2b9eba438a21129d0c8ed5737f25a18059fe4f98a3d05f1"
+      },
+      "imagens/aula18.png": {
+        "origem": "project/diagramas/aula18.mmd",
+        "sha256": "1f88ddc7d79af41c881963e33584889d2b6791795b5a8f47ddce80a4f3e710d5"
+      },
+      "imagens/aula21.png": {
+        "origem": "project/diagramas/aula21.mmd",
+        "sha256": "042cb90a80606e2ca41586cfceebbce6f6eac2267eef20061499ec44c0062401"
+      },
+      "imagens/aula29.png": {
+        "origem": "project/diagramas/aula29.mmd",
+        "sha256": "f5e88d45977ece60216c7db66e9f1cd5ffa25227b088994760f5d7ab023692f3"
+      },
+      "imagens/aula35.png": {
+        "origem": "project/diagramas/aula35.mmd",
+        "sha256": "cb3367c17813d54afbc76c96f2cd170211245a249e59f4fc1a8abb3c78314d83"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Pelicano-branco",
+        "sha256": "a3c8ce3e6ed1e47201b60823910ee14da81a9c1f980e565922c056736826fc46"
+      },
+      "arquivos/doca.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "ff25aa6b5501b4d03f56532c65a002704a67eda65a9091b46550ca26fe51f779"
+      }
+    }
+  },
   "books/csharp/escala/pt-br": {
     "projeto": "Escala",
     "paginas": 16,

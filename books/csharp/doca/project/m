@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+acao=${1:-ajuda}
+if (($#)); then shift; fi
+case "$acao" in
+  aula|erro|validar) docker compose run --rm -T dev bash montar "$acao" "$@" ;;
+  api) docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api ;;
+  dotnet) docker compose run --rm -T dev dotnet "$@" ;;
+  shell) docker compose run --rm dev bash "$@" ;;
+  sql) docker compose exec -T db psql -U postgres -d doca -v ON_ERROR_STOP=1 "$@" ;;
+  down) docker compose down ;;
+  *) echo './m aula NN | erro NN | validar | api | dotnet ... | shell | sql ... | down' >&2; exit 2 ;;
+esac

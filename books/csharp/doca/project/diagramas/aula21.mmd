@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant A as Origem
+  participant B as Destino
+  A->>B: Saída
+  B->>B: Grava
+  B--xA: Resposta perdida
+  A->>B: Mesma saída
+  B-->>A: Já gravada
+  A->>A: Marca entrega

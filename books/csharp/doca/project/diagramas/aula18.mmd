@@ -1,0 +1,6 @@
+flowchart TD
+  subgraph T[Mesma transação]
+    A[Saída] --> B[Passagem]
+    B --> C[Caixa]
+  end
+  C -. após confirmação .-> E[Entrega]

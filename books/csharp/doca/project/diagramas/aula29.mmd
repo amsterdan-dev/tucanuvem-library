@@ -1,0 +1,7 @@
+flowchart TD
+  A[Pedido] --> B{Rota antiga?}
+  B -->|Sim| C[404]
+  B -->|Operação| D{Crachá}
+  D -->|Ausente| E[401]
+  D -->|Sem papel| F[403]
+  D -->|Portaria| G[Mover]

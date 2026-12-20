@@ -220,3 +220,7 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 [Garça-branca](../../books/csharp/legado/pt-br/imagens/capa.webp) · Verde do brejo. Uma garça-branca abre a asa para pousar em uma estaca entre taboas.
 
 Ilustração gerada com image_gen para esta edição a partir da descrição, sem imagem de referência externa. Revisão visual da cena, das bordas, da ausência de marcas e da distinção no painel.
+
+## Doca
+
+[Pelicano-branco](../../books/csharp/doca/pt-br/imagens/capa.webp) · Azul-pervinca. O pelicano freia com as asas erguidas e estende as patas diante do poste. Uma onda lança gotas além da madeira iluminada. Arte original gerada a partir da descrição da cena e do trecho comum, sem imagem de referência.

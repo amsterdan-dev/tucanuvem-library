@@ -2,6 +2,10 @@
 
 **Decisão do autor em 17 de dezembro de 2026.** Os treze livros de 12 a 24 estão aprovados para a fila editorial, nesta ordem. Use este arquivo para retomar o planejamento. Os três livros de fundamentos formam uma trilha separada, sem ocupar esses números. A fila organiza as propostas. Siga o [ciclo de cada livro](../AGENTS.md#ciclo-de-cada-livro). Pergunte antes de iniciar cada título. Com a aprovação do autor, desenvolva e valide localmente, depois publique e confira a entrega, salvo orientação expressa para aguardar.
 
+## Estudos do porto
+
+[Arquitetura de software com ASP.NET Core](../books/csharp/doca/pt-br/Sum%C3%A1rio.md) · Doca. O [registro das provas](metodologia/porto.md) acompanha as duas obras complementares, fora da numeração das fases anteriores.
+
 ## Como retomar
 
 1. Consulte o pedido mais recente, o [padrão editorial](didatica.md), o [inventário de títulos e projetos](titulos-e-capas.md), o [modelo de capas](capas/README.md) e o catálogo real. Confirme pasta, título, edição e projeto antes de criar algo. Atualize a situação aqui ao iniciar, concluir localmente ou publicar um livro. Registre o caminho e a evidência da entrega quando disponíveis.

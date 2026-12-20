@@ -1,0 +1,5 @@
+flowchart TD
+  A[Iniciar transação] --> B[Inserir vaga]
+  B --> C{Guindaste livre?}
+  C -->|Sim| D[Confirmar ambos]
+  C -->|Não| E[Desfazer vaga]

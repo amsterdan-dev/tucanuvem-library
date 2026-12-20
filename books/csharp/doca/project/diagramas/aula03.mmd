@@ -1,0 +1,5 @@
+flowchart TD
+  A[Dezesseis pedidos] --> B[API]
+  B --> C{Hora livre na escrita?}
+  C -->|Sim| D[201 e uma linha]
+  C -->|Não| E[409]
