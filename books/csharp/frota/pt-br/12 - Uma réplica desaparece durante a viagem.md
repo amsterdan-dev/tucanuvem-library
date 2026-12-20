@@ -80,6 +80,16 @@ Imagine dez chamadas. Nove mostram a linha certa e uma recebe `503`. A conexão 
 
 Também precisamos saber **quem** respondeu. Para este único incidente, admitimos as placas completas dos nomes prontos antes ou depois da mudança. As cinco últimas precisam vir dos destinos finais. O prefixo `linha-` sozinho deixaria passar um pod estranho. Se houvesse várias trocas consecutivas, os dois retratos poderiam deixar de fora uma réplica intermediária legítima. Nesse caso seria preciso registrar também a evolução dos destinos.
 
+## A empresa prometeu manter dois veículos disponíveis
+
+Há dois veículos prontos e a manutenção quer tirar um deles. Se a regra exige dois disponíveis, quem deveria impedir a saída? O Deployment tenta manter a quantidade desejada. Criar uma substituta **depois** da remoção deixa uma janela. Um `PodDisruptionBudget`, ou PDB, expressa quantos pods saudáveis precisam permanecer durante as interrupções voluntárias que respeitam essa política.
+
+Na aula vamos escolher `minAvailable: 2` de propósito, sem folga para a manutenção. `2/2/0` significa dois pods esperados, dois saudáveis e nenhuma interrupção disponível. Esperamos o controlador calcular esses três números antes de fazer o pedido. Um zero lido sozinho durante a inicialização poderia levar a uma conclusão falsa.
+
+Em vez de apagar diretamente um pod, vamos pedir à [API de despejo do Kubernetes](https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/) para removê-lo. O comando `kubectl create --raw` envia o objeto `Eviction` ao subrecurso do pod escolhido. Uma recusa pode vir por vários motivos. A prova exige que a resposta mencione o orçamento **e** que os dois destinos continuem os mesmos. Assim uma perda de rede não vira um sucesso do teste.
+
+Na segunda passagem, a bancada volta à situação original, sem PDB, e repete o pedido para o mesmo nome. Esta é a contraprova em um nó descartável, sem clientes reais. Em uma operação que precisa respeitar a garantia, mantenha a política. Amplie primeiro a capacidade, espere a terceira réplica saudável e confirme a margem antes de iniciar a manutenção. Se a margem permanecer zero, adie a retirada e investigue.
+
 ## Retire uma unidade em aulas/12
 
 Anote os dois nomes e exclua exatamente um dos pods escolhidos pelo Service. Deixe o [controlador de réplicas](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/) trabalhar. Compare as identidades depois de recuperar a quantidade disponível.
@@ -89,8 +99,36 @@ source trafego
 base
 antes=$(destinos)
 retirado=$(head -n1 <<< "$antes")
+# No laboratório, um pedido voluntário deve preservar as duas réplicas.
+k apply -f - <<'PDB'
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: viagem}
+spec:
+  minAvailable: 2
+  selector: {matchLabels: {app: linha}}
+PDB
+orcamento(){
+  local estado
+  estado=$(k get pdb viagem -o 'jsonpath={.status.expectedPods}/{.status.currentHealthy}/{.status.disruptionsAllowed}') || return 1
+  [[ "$estado" == 2/2/0 ]]
+}
+esperar orcamento
+expulsar(){
+  printf '{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"%s","namespace":"default"}}' "$retirado" |
+    kubectl --request-timeout=12s create --raw "/api/v1/namespaces/default/pods/$retirado/eviction" -f -
+}
+if motivo=$(expulsar 2>&1); then
+  echo "Remoção aceita antes de haver margem" >&2
+  exit 1
+fi
+grep -qi 'disruption budget' <<< "$motivo" || { echo "$motivo" >&2; exit 1; }
+[[ $(destinos) == "$antes" ]]
+echo "Manutenção recusada pelo orçamento com as duas réplicas presentes"
+k delete pdb viagem
 iniciar
-k delete pod "$retirado" --wait=true --timeout=90s
+expulsar >/dev/null
+k wait --for=delete "pod/$retirado" --timeout=90s
 registrar "perdemos o pod $retirado"
 estavel 2
 depois=$(destinos)
@@ -114,9 +152,11 @@ Em uma execução de construção do projeto contamos 75 tentativas. A unidade r
 
 Essa exclusão passa pelo encerramento normal do Kubernetes. Uma queda súbita de energia, uma partição de rede e a perda do único nó são incidentes diferentes. Até uma coleta sem falhas deixa intervalos entre os pedidos. Evite concluir disponibilidade contínua com base nessa amostra.
 
+O código 42 de `./m erro 12` é um sinal do roteiro, emitido depois de repetir o incidente e a recuperação. Para demonstrar a proteção, procure antes o motivo da recusa e os dois destinos originais. Só a segunda solicitação deve retirar o pod escolhido. Uma pane do nó pode derrubar as duas réplicas mesmo com o orçamento ativo.
+
 ## Escolha uma proteção de manutenção
 
-Um [orçamento de interrupção](https://kubernetes.io/docs/tasks/run-application/configure-pdb/) pode limitar remoções voluntárias que passam pelo mecanismo de despejo. A exclusão direta usada aqui não é um teste dessa proteção. Na manutenção de vários nós, planeje a retirada pelo mecanismo adequado e reserve espaço para reagendar. Se o terminal não tiver outra plataforma, uma política de remoção não cria uma por conta própria.
+O [orçamento de interrupção](https://kubernetes.io/docs/tasks/run-application/configure-pdb/) protege uma classe específica de manutenção. Uma exclusão direta do pod ou uma pane do nó não recebe essa mesma barreira. A política de troca do Deployment é outra decisão. Compare `minAvailable` com o `maxUnavailable` da estratégia de atualização antes de passar à próxima aula. As duas réplicas deste ensaio continuam no mesmo nó.
 
 ---
 

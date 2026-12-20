@@ -2,8 +2,36 @@ source trafego
 base
 antes=$(destinos)
 retirado=$(head -n1 <<< "$antes")
+# No laboratório, um pedido voluntário deve preservar as duas réplicas.
+k apply -f - <<'PDB'
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: viagem}
+spec:
+  minAvailable: 2
+  selector: {matchLabels: {app: linha}}
+PDB
+orcamento(){
+  local estado
+  estado=$(k get pdb viagem -o 'jsonpath={.status.expectedPods}/{.status.currentHealthy}/{.status.disruptionsAllowed}') || return 1
+  [[ "$estado" == 2/2/0 ]]
+}
+esperar orcamento
+expulsar(){
+  printf '{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"%s","namespace":"default"}}' "$retirado" |
+    kubectl --request-timeout=12s create --raw "/api/v1/namespaces/default/pods/$retirado/eviction" -f -
+}
+if motivo=$(expulsar 2>&1); then
+  echo "Remoção aceita antes de haver margem" >&2
+  exit 1
+fi
+grep -qi 'disruption budget' <<< "$motivo" || { echo "$motivo" >&2; exit 1; }
+[[ $(destinos) == "$antes" ]]
+echo "Manutenção recusada pelo orçamento com as duas réplicas presentes"
+k delete pdb viagem
 iniciar
-k delete pod "$retirado" --wait=true --timeout=90s
+expulsar >/dev/null
+k wait --for=delete "pod/$retirado" --timeout=90s
 registrar "perdemos o pod $retirado"
 estavel 2
 depois=$(destinos)
