@@ -14,7 +14,9 @@ Em `Recibo` usamos [inserção com tratamento de conflito](https://www.postgresq
 
 Essa consulta acontece antes de decidir sobre o saldo atual. Imagine uma primeira compra que consome o vale inteiro. A repetição precisa reconhecer o sucesso anterior mesmo quando já não há saldo para uma compra nova.
 
-## Teste três mensagens em aulas/09.cs
+## Teste a carga e as três mensagens em aulas/09.cs
+
+O diário começa com uma carga de 1.000 centavos sob a chave `entrada`. Peça uma compra de mesmo valor com essa chave. Repare no sentido do dinheiro. A carga põe crédito no vale. A compra tiraria crédito dele. Tratar a compra como repetida daria a impressão de que houve um pagamento sem que um único centavo chegasse à loja. Confira a resposta de conflito e o saldo intacto antes da disputa.
 
 Dispare duas tentativas para a venda 18 e depois reuse a chave com 399 centavos. Na variante defeituosa, a segunda tentativa inventa uma chave.
 
@@ -25,6 +27,8 @@ static partial class Razao
     {
         await using var db = await Abrir();
         await Diario(db);
+        if (await Pagar("entrada", 1000) != Saida.Conflito || await SaldoVale(db) != 1000)
+            throw new Exception("a carga foi confundida com uma compra");
         var dupla = new Encontro();
         var r = await Task.WhenAll(Pagar("venda-18",400,dupla),
             Pagar(erro ? "nova-18" : "venda-18",400,dupla));

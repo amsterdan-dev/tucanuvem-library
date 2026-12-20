@@ -62,6 +62,14 @@ static partial class Razao
     {
         await using var db = await Abrir();
         await Diario(db);
+        var limite = new Encontro();
+        var exatas = await Task.WhenAll(Pagar("pao",700,limite), Pagar("suco",300,limite));
+        var extra = await Pagar("doce",1);
+        Exigir(exatas.All(x => x == Saida.Confirmada) && extra == Saida.SemSaldo &&
+            await SaldoVale(db) == 0 && await Orfaos(db) == 0, "poder gastar o último centavo");
+        Console.WriteLine("700 + 300 aceitos, mais 1 recusado");
+
+        await Diario(db);
         var dupla = new Encontro();
         var r = await Task.WhenAll(Pagar("a",700,dupla,erro), Pagar("b",700,dupla,erro));
         long saldo = await SaldoVale(db);
@@ -80,6 +88,8 @@ docker compose run --rm -T dev bash montar 08 erro
 ./m erro 08
 docker compose run --rm -T dev bash validar 08
 ```
+
+Antes da corrida da figura, divida os mesmos mil centavos em 700 e 300. Qual das compras deve ser recusada? Nenhuma. A compra que chega por último tem dinheiro **exatamente** para pagar. Troque `saldo < valor` por `saldo <= valor` por um instante. A corrida da figura ainda poderia passar, mas agora o suco ou o pão fica no balcão. Restaure a comparação e veja o centavo do doce ser recusado sem deixar recibo solto. O programa prepara de novo o diário para a segunda disputa.
 
 O modo livre confirma ambos e imprime -400. Na recuperação um recebe `Confirmada` e outro `SemSaldo`. Tivemos execuções com vencedores diferentes e saldo 300 nas duas. O teste não adivinha o vencedor.
 

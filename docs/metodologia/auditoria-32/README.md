@@ -37,8 +37,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 23 | [Placar](../../../books/csharp/placar/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](placar.md) · [409619e](https://github.com/caranguejo-mg/margem-library/actions/runs/50582347238) · [Ler](https://tucanuvem.vercel.app/livros/redis-avancado-e-sistemas-de-cache-distribuido-1-edicao-2026-12-19/pt-br/sumario) |
 | 24 | [Acervo](../../../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](acervo.md) · [026c6ef](https://github.com/caranguejo-mg/margem-library/actions/runs/50583551012) · [Ler](https://tucanuvem.vercel.app/livros/busca-e-indexacao-com-opensearch-1-edicao-2026-12-19/pt-br/sumario) |
 | 25 | [Galeria](../../../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](galeria.md) · [bdb8778](https://github.com/caranguejo-mg/margem-library/actions/runs/50584298712) · [Ler](https://tucanuvem.vercel.app/livros/graphql-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) |
-| 26 | [Frota](../../../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](frota.md) |
-| 27 | [Razão](../../../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 26 | [Frota](../../../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](frota.md) · [c4b8299](https://github.com/caranguejo-mg/margem-library/actions/runs/50584939828) · [Ler](https://tucanuvem.vercel.app/livros/kubernetes-para-aplicacoes-net-1-edicao-2026-12-19/pt-br/sumario) |
+| 27 | [Razão](../../../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](razao.md) |
 | 28 | [Legado](../../../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 29 | [Balcão](../../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 30 | [Encontros](../../../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

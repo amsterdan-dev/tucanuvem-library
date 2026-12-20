@@ -4,6 +4,8 @@ static partial class Razao
     {
         await using var db = await Abrir();
         await Diario(db);
+        if (await Pagar("entrada", 1000) != Saida.Conflito || await SaldoVale(db) != 1000)
+            throw new Exception("a carga foi confundida com uma compra");
         var dupla = new Encontro();
         var r = await Task.WhenAll(Pagar("venda-18",400,dupla),
             Pagar(erro ? "nova-18" : "venda-18",400,dupla));

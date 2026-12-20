@@ -24,9 +24,24 @@ static partial class Razao
     {
         await using var db = await Abrir();
         await Diario(db);
+        await Pagar("torta",400);
+        var corridas = await Task.WhenAll(Estornar("torta","a"), Estornar("torta","b"));
+        string ganhou = corridas[0] ? "a" : "b";
+        bool repetiu = await Estornar("torta", ganhou);
+        bool semVenda = await Estornar("ausente","c");
+        var prova = (bool)(await Valor(db, """
+            select count(*)=1 and bool_and(chave=$1 and debito=3 and credito=2 and valor=400)
+            from movimento where estorna='torta'
+            """, ganhou))!;
+        Exigir(corridas.Count(x => x) == 1 && !repetiu && !semVenda && prova &&
+            await SaldoVale(db) == 1000 && await Orfaos(db) == 0, "localizar a devolução confirmada");
+        Console.WriteLine($"devolução da torta localizada pela chave {ganhou}");
+
+        await Diario(db);
         await Pagar("bolo",400);
         bool primeiro = await Estornar("bolo","volta");
         bool segundo = await Estornar("bolo","outra");
+        Exigir(await Pagar("volta",400) == Saida.Conflito, "distinguir a devolução de uma compra");
         if (erro) await Alterar(db, "delete from movimento where chave in ('bolo','volta')");
         long linhas = (long)(await Valor(db, "select count(*) from movimento"))!;
         Console.WriteLine($"saldo={await SaldoVale(db)} registros={linhas} segundo={segundo}");

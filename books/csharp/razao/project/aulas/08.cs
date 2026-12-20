@@ -41,6 +41,14 @@ static partial class Razao
     {
         await using var db = await Abrir();
         await Diario(db);
+        var limite = new Encontro();
+        var exatas = await Task.WhenAll(Pagar("pao",700,limite), Pagar("suco",300,limite));
+        var extra = await Pagar("doce",1);
+        Exigir(exatas.All(x => x == Saida.Confirmada) && extra == Saida.SemSaldo &&
+            await SaldoVale(db) == 0 && await Orfaos(db) == 0, "poder gastar o último centavo");
+        Console.WriteLine("700 + 300 aceitos, mais 1 recusado");
+
+        await Diario(db);
         var dupla = new Encontro();
         var r = await Task.WhenAll(Pagar("a",700,dupla,erro), Pagar("b",700,dupla,erro));
         long saldo = await SaldoVale(db);

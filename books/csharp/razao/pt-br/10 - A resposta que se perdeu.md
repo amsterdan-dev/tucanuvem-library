@@ -12,7 +12,9 @@ No capítulo 7 interrompemos a operação antes de completar a escrita. Aqui a s
 
 Use `Recuperar` para chamar `Pagar`, confirmar o resultado dentro do ensaio e descartar a resposta para o cliente simulado. Lance uma exceção específica nesse único ponto. A nova tentativa volta a abrir uma conexão lógica e a iniciar uma transação. O estado necessário para a decisão está no PostgreSQL.
 
-Escolha 300 contra 1.000. Se só houvesse saldo para uma compra, uma segunda tentativa mal identificada poderia ser recusada por falta de saldo. Isso esconderia o defeito.
+Faça dois ensaios com diários separados. No primeiro, Rita gasta 700 e restam 300. Quando o pedido de 700 volta, que pergunta o caixa deve fazer primeiro? Se verificar o saldo, vai negar uma compra já paga. Procure a chave antes. Mesma chave e mesmo valor recuperam a compra. Mudar o valor para 701 cria um conflito. Só uma chave nova pede outra avaliação de saldo.
+
+No segundo ensaio, escolha 300 contra 1.000. Se só houvesse saldo para uma compra, uma segunda tentativa mal identificada poderia ser recusada por falta de saldo. Isso esconderia o defeito.
 
 ```csharp
 static partial class Razao
@@ -36,6 +38,16 @@ static partial class Razao
     public static async Task Aula10(bool erro, string[] args)
     {
         await using var db = await Abrir();
+        await Diario(db);
+        var reconhecida = await Recuperar("lanche", 700, false);
+        var alterada = await Pagar("lanche", 701);
+        var distinta = await Pagar("outro", 700);
+        Exigir(reconhecida == Saida.Repetida && alterada == Saida.Conflito &&
+            distinta == Saida.SemSaldo && await SaldoVale(db) == 300 && await Orfaos(db) == 0 &&
+            (long)(await Valor(db, "select count(*) from movimento where debito=2"))! == 1,
+            "procurar a compra antes de consultar o saldo");
+        Console.WriteLine("lanche repetido, troca em conflito, outra compra sem saldo");
+
         await Diario(db);
         var r = await Recuperar("sopa", 300, erro);
         var linhas = (long)(await Valor(db, "select count(*) from movimento where debito=2"))!;
