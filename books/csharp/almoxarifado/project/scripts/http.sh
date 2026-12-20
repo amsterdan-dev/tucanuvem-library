@@ -16,7 +16,34 @@ call() {
         exit 1
     fi
 }
+call 400 /pecas --json '{"code":"A\u0000B","balance":1}'
+amounts() {
+    local mode=$1 item path order operation quantity available=3
+    call 201 /pecas --json "$(jq -nc --arg c "$(cat /proc/sys/kernel/random/uuid)" '{code:$c,balance:3}')"
+    item=$(jq -er .id "$dir/body")
+    path=/pecas/$item/$mode
+    for quantity in 2 2 1; do
+        operation=$(cat /proc/sys/kernel/random/uuid)
+        order=$(jq -nc --arg x "$operation" --argjson n "$quantity" '{operation:$x,quantity:$n}')
+        if (( quantity > available )); then
+            call 409 "$path" --json "$order"
+        else
+            call 204 "$path" --json "$order"
+            available=$((available-quantity))
+        fi
+        call 200 "/pecas/$item"
+        jq -e --argjson n "$available" '.balance==$n' "$dir/body" >/dev/null || {
+            echo "$mode perdeu a quantidade solicitada. Esperava saldo $available." >&2
+            exit 1
+        }
+        call 200 "/pecas?after=$((item-1))&limit=1"
+        jq -e --argjson i "$item" --argjson n "$available" \
+            'length==1 and .[0].id==$i and .[0].balance==$n and .[0].issued==(3-$n)' \
+            "$dir/body" >/dev/null
+    done
+}
 for mode in retiradas baixas; do
+    amounts "$mode"
     code=$(cat /proc/sys/kernel/random/uuid)
     input=$(jq -nc --arg x "$code" '{code:$x,balance:3}')
     call 201 /pecas --json "$input"
@@ -29,7 +56,6 @@ for mode in retiradas baixas; do
     call 400 "$route" --json "$(jq '.quantity=0' <<<"$order")"
     call 204 "$route" --json "$order"
     call 409 "$route" --json "$order"
-    call 409 "$route" --json "$(jq '.quantity=4' <<<"$order")"
     call 200 "/pecas/$id"
     jq -e '.balance==2' "$dir/body" >/dev/null
     call 200 "/pecas?after=$((id-1))&limit=1"
@@ -90,6 +116,35 @@ call 200 "/pecas/$target"
 jq -e '.balance==1' "$dir/body" >/dev/null
 call 200 "/pecas/$target/historico"
 jq -e --arg k "$key" '(.items|length)==1 and .items[0].operation==$k' "$dir/body" >/dev/null
+# Uma peça distinta, duas operações, uma segunda via.
+new=$(cat /proc/sys/kernel/random/uuid)
+call 201 /pecas --json "$(jq -nc --arg c "$new" '{code:$c,balance:3}')"
+item=$(jq -er .id "$dir/body")
+path="/pecas/$item/pedidos"
+first_key=$(cat /proc/sys/kernel/random/uuid)
+second_key=$(cat /proc/sys/kernel/random/uuid)
+first_order=$(jq -nc --arg x "$first_key" '{operation:$x,quantity:2}')
+second_order=$(jq -nc --arg x "$second_key" '{operation:$x,quantity:1}')
+call 200 "$path" --json "$first_order"
+jq -e --arg k "$first_key" --argjson i "$item" \
+    '.operation==$k and .partId==$i and .quantity==2' "$dir/body" >/dev/null
+cp "$dir/body" "$dir/first"
+call 200 "/pecas/$item"
+jq -e '.balance==1' "$dir/body" >/dev/null
+call 200 "$path" --json "$second_order"
+jq -e --arg k "$second_key" --argjson i "$item" \
+    '.operation==$k and .partId==$i and .quantity==1' "$dir/body" >/dev/null
+call 200 "/pecas/$item"
+jq -e '.balance==0' "$dir/body" >/dev/null
+call 200 "$path" --json "$first_order"
+cmp "$dir/first" "$dir/body"
+call 200 "/pecas/$item"
+jq -e '.balance==0' "$dir/body" >/dev/null
+call 200 "/pecas/$item/historico"
+jq -e --arg a "$first_key" --arg b "$second_key" \
+    '[.items[].operation]==[$a,$b] and [.items[].quantity]==[2,1] and .next==null' \
+    "$dir/body" >/dev/null
+echo 'OK — recibo original recuperado com saldo zero'
 echo 'OK — três confirmações, uma saída'
 
 location="/pecas/$target/local"
@@ -99,4 +154,13 @@ call 400 "$location" -X PUT --json '{"label":" "}'
 call 204 "$location" -X PUT --json '{"label":" a-07 "}'
 call 200 "$location"
 jq -e '.label=="A-07"' "$dir/body" >/dev/null
+for label in ' pendente ' '1234567890123456789012345' 'A\u0000B'; do
+    call 400 "$location" -X PUT --json "{\"label\":\"$label\"}"
+    call 200 "$location"
+    jq -e '.label=="A-07"' "$dir/body" >/dev/null
+done
+call 204 "$location" -X PUT --json '{"label":"123456789012345678901234"}'
+call 200 "$location"
+jq -e '.label=="123456789012345678901234"' "$dir/body" >/dev/null
+call 204 "$location" -X PUT --json '{"label":"A-07"}'
 echo 'OK — localização de cadastro novo e atribuição'

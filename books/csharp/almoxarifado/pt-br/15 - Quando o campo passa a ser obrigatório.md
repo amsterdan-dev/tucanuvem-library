@@ -74,6 +74,10 @@ Quando a migration estiver aplicada, o leitor poderá confiar na coluna obrigat�
 
 ## Leia as instruções na ordem em que vão rodar
 
+Ao gerar `LocalObrigatorio`, o EF pode avisar que a mudança pode causar perda de dados. Pare antes de atualizar o banco. Imagine que alguém queira descobrir amanhã quais peças estavam sem prateleira hoje. Depois de preencher os campos vazios, como essa pessoa vai distinguir um valor preenchido pela mudança de um `PENDENTE` que já estava lá?
+
+O primeiro comando cria os arquivos da migration. Os dois seguintes permitem inspecionar o SQL sem aplicá-lo. Se você precisa preservar essa distinção, registre antes quais linhas estavam sem localização e confira a cópia. Neste exercício, a equipe decidiu tratar os dois casos do mesmo modo.
+
 ```bash
 # Máquina
 ./m ef migrations add LocalObrigatorio

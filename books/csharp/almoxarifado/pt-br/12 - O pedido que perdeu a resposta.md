@@ -125,6 +125,35 @@ call 200 "/pecas/$target"
 jq -e '.balance==1' "$dir/body" >/dev/null
 call 200 "/pecas/$target/historico"
 jq -e --arg k "$key" '(.items|length)==1 and .items[0].operation==$k' "$dir/body" >/dev/null
+# Uma peça distinta, duas operações, uma segunda via.
+new=$(cat /proc/sys/kernel/random/uuid)
+call 201 /pecas --json "$(jq -nc --arg c "$new" '{code:$c,balance:3}')"
+item=$(jq -er .id "$dir/body")
+path="/pecas/$item/pedidos"
+first_key=$(cat /proc/sys/kernel/random/uuid)
+second_key=$(cat /proc/sys/kernel/random/uuid)
+first_order=$(jq -nc --arg x "$first_key" '{operation:$x,quantity:2}')
+second_order=$(jq -nc --arg x "$second_key" '{operation:$x,quantity:1}')
+call 200 "$path" --json "$first_order"
+jq -e --arg k "$first_key" --argjson i "$item" \
+    '.operation==$k and .partId==$i and .quantity==2' "$dir/body" >/dev/null
+cp "$dir/body" "$dir/first"
+call 200 "/pecas/$item"
+jq -e '.balance==1' "$dir/body" >/dev/null
+call 200 "$path" --json "$second_order"
+jq -e --arg k "$second_key" --argjson i "$item" \
+    '.operation==$k and .partId==$i and .quantity==1' "$dir/body" >/dev/null
+call 200 "/pecas/$item"
+jq -e '.balance==0' "$dir/body" >/dev/null
+call 200 "$path" --json "$first_order"
+cmp "$dir/first" "$dir/body"
+call 200 "/pecas/$item"
+jq -e '.balance==0' "$dir/body" >/dev/null
+call 200 "/pecas/$item/historico"
+jq -e --arg a "$first_key" --arg b "$second_key" \
+    '[.items[].operation]==[$a,$b] and [.items[].quantity]==[2,1] and .next==null' \
+    "$dir/body" >/dev/null
+echo 'OK — recibo original recuperado com saldo zero'
 echo 'OK — três confirmações, uma saída'
 ```
 
@@ -139,6 +168,8 @@ docker compose exec dev bash scripts/http.sh http://127.0.0.1:5096
 ```
 
 Espere **três confirmações, uma saída**. Dois processos enviam a mesma intenção. Um terceiro pedido repete a operação já confirmada, como faria o cliente sem acesso à primeira resposta. `cmp` compara os corpos. A prova confere também a operação, o saldo e a quantidade de linhas do extrato. Esses envios não forçam uma ordem precisa entre as leituras e escritas dos dois processos nem derrubam a rede. A propriedade exigida vale qualquer que seja o vencedor. Pare A.
+
+Na segunda peça, há uma armadilha. Ana retira duas unidades, Bruno leva a última e Ana pede a segunda via. Se o programa consultasse o saldo antes de procurar o recibo, responderia falta de estoque. Se devolvesse sempre a operação mais recente, Ana receberia o comprovante de Bruno. Confronte o resultado com `first`, com o saldo zero e com as duas linhas do histórico. O número de pedidos recebidos é três. Só houve duas saídas.
 
 ## Congele esta versão da API
 

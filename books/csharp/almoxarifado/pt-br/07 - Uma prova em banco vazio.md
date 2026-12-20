@@ -124,7 +124,34 @@ call() {
         exit 1
     fi
 }
+call 400 /pecas --json '{"code":"A\u0000B","balance":1}'
+amounts() {
+    local mode=$1 item path order operation quantity available=3
+    call 201 /pecas --json "$(jq -nc --arg c "$(cat /proc/sys/kernel/random/uuid)" '{code:$c,balance:3}')"
+    item=$(jq -er .id "$dir/body")
+    path=/pecas/$item/$mode
+    for quantity in 2 2 1; do
+        operation=$(cat /proc/sys/kernel/random/uuid)
+        order=$(jq -nc --arg x "$operation" --argjson n "$quantity" '{operation:$x,quantity:$n}')
+        if (( quantity > available )); then
+            call 409 "$path" --json "$order"
+        else
+            call 204 "$path" --json "$order"
+            available=$((available-quantity))
+        fi
+        call 200 "/pecas/$item"
+        jq -e --argjson n "$available" '.balance==$n' "$dir/body" >/dev/null || {
+            echo "$mode perdeu a quantidade solicitada. Esperava saldo $available." >&2
+            exit 1
+        }
+        call 200 "/pecas?after=$((item-1))&limit=1"
+        jq -e --argjson i "$item" --argjson n "$available" \
+            'length==1 and .[0].id==$i and .[0].balance==$n and .[0].issued==(3-$n)' \
+            "$dir/body" >/dev/null
+    done
+}
 for mode in retiradas baixas; do
+    amounts "$mode"
     code=$(cat /proc/sys/kernel/random/uuid)
     input=$(jq -nc --arg x "$code" '{code:$x,balance:3}')
     call 201 /pecas --json "$input"
@@ -137,7 +164,6 @@ for mode in retiradas baixas; do
     call 400 "$route" --json "$(jq '.quantity=0' <<<"$order")"
     call 204 "$route" --json "$order"
     call 409 "$route" --json "$order"
-    call 409 "$route" --json "$(jq '.quantity=4' <<<"$order")"
     call 200 "/pecas/$id"
     jq -e '.balance==2' "$dir/body" >/dev/null
     call 200 "/pecas?after=$((id-1))&limit=1"
@@ -150,7 +176,21 @@ call 400 '/pecas?limit=101'
 
 A função `call` separa cabeçalhos, corpo e código. `-w` envia apenas o status à variável. Não pedimos ao `curl` para tratar `409` como erro de transporte, pois é uma resposta esperada em mais de um caso. `shift 2` preserva para o cliente as opções que vierem depois do status e do caminho.
 
-A ordem dos pedidos importa. Começamos com três unidades e aceitamos a baixa de uma. A repetição tem saldo para passar pela verificação de quantidade. Ela deve ser barrada pela operação duplicada. Depois pedimos quatro, o que excede o saldo. Por fim conferimos tanto a leitura individual quanto o relatório.
+**Qual dos dois motivos causou o conflito?** Se pedirmos quatro unidades com uma operação já usada, tanto o saldo insuficiente quanto a repetição podem justificar o mesmo `409`. Vamos separar as duas histórias.
+
+Em `amounts`, partimos de três unidades. Cada pedido tem um número inédito. Faça a conta no papel antes de olhar as respostas.
+
+| Quantidade solicitada | Resposta | Restam | Total entregue |
+| --- | --- | --- | --- |
+| 2 | 204 | 1 | 2 |
+| 2 | 409 | 1 | 2 |
+| 1 | 204 | 0 | 3 |
+
+A variável local `available` começa em três a cada chamada da função. Ela acompanha a previsão do aluno. O programa consulta o saldo de uma peça e também o relatório de saídas. A soma deve continuar igual a três mesmo quando o balcão recusa o pedido.
+
+Na segunda história criamos outra peça com três unidades. Confirmamos a saída de uma e repetimos a mesma operação. Há saldo para atender de novo. Só a identidade repetida deve impedir a segunda baixa. Essa é a peça que usaremos para estudar as páginas do extrato.
+
+**Tente enganar a prova.** Em `StockLedger.Withdraw`, troque apenas a subtração de `order.Quantity` pela de `1`. Conserve a quantidade no comprovante. A rota `retiradas` ainda funciona. Na rota `baixas`, qual saldo aparece logo depois da primeira solicitação de duas? Espere encontrar dois em vez de um. Restaure a fórmula e confirme a sequência completa.
 
 O teste roda os mesmos casos nas duas rotas. Os casos escolhidos devem coincidir. O ID ausente teria semântica diferente, como observamos no capítulo 5. Uma comparação que exige igualdade de tudo esconderia essa decisão.
 

@@ -93,11 +93,14 @@ docker compose exec db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque -c '\dt'
 ```bash
 # Máquina
 docker compose exec dev dotnet ef database update --project src/Estoque
+echo $?
 ./m sql -c '\d parts'
 ./m sql -c 'SELECT * FROM "__EFMigrationsHistory";'
 ```
 
-O primeiro comando aplica as mudanças pendentes. O segundo descreve a tabela. O terceiro mostra a migration registrada pelo EF. Repita apenas `database update`. Uma base atualizada não exige outra criação. O histórico informa o que o EF aplicou e não detecta toda alteração manual na estrutura.
+Na primeira execução em banco vazio, vimos uma linha `fail` ao consultar `__EFMigrationsHistory`. A tabela ainda não existia. O mesmo comando criou o histórico, aplicou `Inicial` e terminou com `Done.`. Para distinguir essa situação de uma falha que interrompeu o processo, leia o resultado inteiro. `echo $?` deve mostrar `0` logo após a atualização. Se o valor for outro, pare e investigue a última mensagem de erro antes de prosseguir.
+
+Com a atualização concluída, confira a estrutura de `parts` e a linha de `Inicial` no histórico. Repita apenas `database update`. Uma base atualizada não exige outra criação. O histórico informa o que o EF aplicou e não detecta toda alteração manual na estrutura.
 
 O atalho seguinte anexa o caminho do projeto aos comandos de migração. Para comandos gerais da ferramenta, como `--version`, mantenha `./m dotnet ef --version`.
 
@@ -162,7 +165,8 @@ static class Catalog
     private static async Task<IResult> Create(NewPart input, Inventory db, CancellationToken ct)
     {
         var code = input.Code?.Trim();
-        if (string.IsNullOrWhiteSpace(code) || code.Length > 40 || input.Balance is null or < 0)
+        if (string.IsNullOrWhiteSpace(code) || code.Length > 40 || code.Contains('\0') ||
+            input.Balance is null or < 0)
             return Results.BadRequest();
 
         var part = new Part { Code = code, Balance = input.Balance.Value };
@@ -191,6 +195,8 @@ static class Catalog
 
 `NewPart` aceita `int?` para distinguir saldo omitido de zero informado. `db.Parts.Add` registra a intenção. `SaveChangesAsync` envia o INSERT e recebe a identidade gerada. Só depois podemos construir `Location`. Se o banco rejeitar a escrita, o atendente não deve receber um endereço como se tivesse dado certo.
 
+Recebemos o código de outra planilha. Entre o A e o B veio um caractere invisível, representado no JSON por `\u0000`. O leitor de JSON o entende e produz uma string com três unidades de código. A [coluna de texto do PostgreSQL](https://www.postgresql.org/docs/18/datatype-character.html) não armazena o caractere de código zero. `Contains('\0')` permite pedir a correção antes de tentar gravar. Removê-lo em silêncio faria esse código coincidir com `AB`. Alguém pode ter cadastrado uma peça diferente com esse nome.
+
 O filtro de exceção identifica a violação de unicidade e o índice pelo nome. Tratar qualquer erro de banco como código repetido esconderia falhas de acesso e defeitos de programação. O GET projeta as colunas em `PartView`. Para esta consulta, falar diretamente com o contexto deixa o formato da leitura à vista.
 
 **Em `src/Estoque/Program.cs`, substitua**
@@ -218,9 +224,10 @@ id=$(jq -er .id /tmp/peca)
 curl -i "$base/pecas/$id"
 curl -i "$base/pecas" --json "$p"
 curl -i "$base/pecas" --json '{"code":"OUTRA","balance":-1}'
+curl -i "$base/pecas" --json '{"code":"A\u0000B","balance":1}'
 ```
 
-`--json` envia o documento com o tipo correto e escolhe POST quando o método não foi especificado. `-D` e `-o` separam cabeçalhos e corpo. O primeiro cadastro recebe `201`, a consulta `200`, a repetição `409` e o saldo inválido `400`. O ID do cadastro seguinte pode pular um número depois de uma falha. Uma sequência gera identificadores, não um contador de transações confirmadas.
+`--json` envia o documento com o tipo correto e escolhe POST quando o método não foi especificado. `-D` e `-o` separam cabeçalhos e corpo. O primeiro cadastro recebe `201`, a consulta `200`, a repetição `409` e as duas últimas tentativas `400`. O saldo negativo e o código com NUL devem ser recusados antes do primeiro `INSERT` dessas tentativas. O ID do cadastro seguinte pode pular um número depois de uma falha. Uma sequência gera identificadores, não um contador de transações confirmadas.
 
 ## Exercício · Quem impede a escrita direta?
 

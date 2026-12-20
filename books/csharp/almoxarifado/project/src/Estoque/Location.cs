@@ -21,7 +21,7 @@ static class Location
     private static async Task<IResult> Assign(int id, Placement input, Inventory db, CancellationToken ct)
     {
         var label = input.Label?.Trim().ToUpperInvariant();
-        if (label is not { Length: > 0 and <= 24 } || label == "PENDENTE")
+        if (label is not { Length: > 0 and <= 24 } || label.Contains('\0') || label == "PENDENTE")
             return Results.BadRequest();
         var shelf = new Shelf(label);
         var changed = await db.Parts.Where(p => p.Id == id)

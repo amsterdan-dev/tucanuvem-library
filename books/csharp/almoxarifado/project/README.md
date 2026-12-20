@@ -1,5 +1,7 @@
 # Almoxarifado · EF Core e PostgreSQL
 
+**Provas de conservação.** Nas aulas 7 e 12, compare quantidade solicitada, comprovante e saldo. Na primeira prova, os pedidos de duas, duas e uma unidade têm chaves independentes. Na segunda, a última unidade pode sair antes de chegar uma repetição do primeiro pedido. A consulta deve recuperar o primeiro recibo. No laboratório da aula 16, com as escritas suspensas, rode também `docker compose exec -T db sh -s < scripts/restaurar.sh`. A conferência na cópia exige saldo zero, prateleira pendente e o movimento esperado antes de desfazer as escritas. A comparação posterior sozinha não detectaria um débito omitido.
+
 Projeto do [livro em português](../pt-br/Sum%C3%A1rio.md), com as etapas 01 a 16. A aplicação mantém dois caminhos para baixar estoque. Um exige que a versão lida pelo EF ainda corresponda à linha. O outro compara a quantidade disponível e debita diretamente no PostgreSQL. A rota de pedidos usa o segundo caminho para entregar novamente um comprovante já aceito. A prova inclui o histórico, a evolução do esquema e a restauração de uma cópia.
 
 ## Comece com a referência

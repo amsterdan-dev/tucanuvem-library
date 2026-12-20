@@ -13,8 +13,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | Ordem | Livro pelo projeto | Etapa | Parecer e entrega |
 | --- | --- | --- | --- |
 | 01 | [Circula](../../../books/csharp/circula/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](circula.md) · [85ed567](https://github.com/caranguejo-mg/margem-library/actions/runs/50560479600) · [Ler](https://tucanuvem.vercel.app/livros/c-para-backends-1-edicao-2026-12-14/pt-br/sumario) |
-| 02 | [Pauta](../../../books/csharp/pauta/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](pauta.md) |
-| 03 | [Almoxarifado](../../../books/csharp/almoxarifado/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 02 | [Pauta](../../../books/csharp/pauta/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](pauta.md) · [07440d7](https://github.com/caranguejo-mg/margem-library/actions/runs/50561795350) · [Ler](https://tucanuvem.vercel.app/livros/apis-rest-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
+| 03 | [Almoxarifado](../../../books/csharp/almoxarifado/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](almoxarifado.md) |
 | 04 | [Expedição](../../../books/csharp/expedicao/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 05 | [Arquivo](../../../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 06 | [Tarifa](../../../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

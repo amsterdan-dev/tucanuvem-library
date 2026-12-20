@@ -69,6 +69,18 @@ INSERT INTO withdrawals(part_id,quantity,operation)
 VALUES (currval(pg_get_serial_sequence('parts','id')),1,gen_random_uuid());
 UPDATE parts SET balance=balance-1
 WHERE id=currval(pg_get_serial_sequence('parts','id'));
+DO \$prova\$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM parts p JOIN withdrawals w ON w.part_id=p.id
+        WHERE p.id=currval(pg_get_serial_sequence('parts','id'))
+          AND p.balance=0 AND p.shelf='PENDENTE'
+        GROUP BY p.id HAVING count(*)=1 AND sum(w.quantity)=1
+    ) THEN
+        RAISE EXCEPTION 'Confira o saldo, a prateleira e a saída na cópia.';
+    END IF;
+END
+\$prova\$;
 ROLLBACK;" >/dev/null
 extract "$copy" depois
 cmp "$dir/original.p" "$dir/depois.p"
@@ -82,7 +94,8 @@ Antes de executar, localize no roteiro os limites que protegem a origem.
 2. `pg_dump -Fc` gera um arquivo no formato personalizado. `pg_restore --list` deixa verificar se há uma entrada de dados para `parts` antes de prosseguir. Listar o arquivo é só uma primeira verificação.
 3. `createdb` parte de `template0` e cria um destino com nome aleatório. O roteiro só marca o destino para remoção depois de conseguir criá-lo. A restauração usa esse destino e para diante de erros. `--single-transaction` agrupa a restauração em uma transação.
 4. `cmp` compara cada extração ordenada com a da origem. Só depois tentamos escrever na cópia. `currval` recupera o identificador gerado na mesma sessão, permitindo cadastrar a retirada da peça recém-inserida.
-5. O `ROLLBACK` desfaz as linhas de teste. A sequência pode avançar. A última comparação confere os dados das duas tabelas e o encerramento descarta apenas a base criada pelo ensaio e os arquivos temporários.
+5. Dentro da transação, `DO` executa um bloco no servidor. Os sinais de dólar aparecem com barra invertida para o shell não tentar expandir uma variável chamada `prova`. A consulta procura a peça que acabamos de cadastrar, com prateleira `PENDENTE` e saldo zero, ligada a uma única saída de uma unidade. Se faltar algo, `RAISE EXCEPTION` interrompe a prova.
+6. O `ROLLBACK` desfaz as linhas de teste. A sequência pode avançar. A última comparação confere os dados das duas tabelas e o encerramento descarta apenas a base criada pelo ensaio e os arquivos temporários.
 
 ```bash
 # Máquina
@@ -91,6 +104,8 @@ docker compose exec -T db sh -s < scripts/restaurar.sh
 ```
 
 `sh -s` recebe o programa pela entrada padrão. Ao contrário da prova de plano, aqui precisamos de vários clientes no mesmo container. Você verá dois pares de valores separados por uma barra vertical. Compare-os com as contagens e somas anteriores. Uma tabela vazia terá soma zero no roteiro por causa do `coalesce`. A mensagem final confirma a comparação e a tentativa de escrita. Na nossa bancada isolada a consulta de limpeza não encontrou bases de ensaio.
+
+**O que a comparação final deixaria escapar?** Em uma cópia do roteiro, retire as duas linhas do `UPDATE` antes de `DO`. Qual resultado você esperaria se comparássemos apenas os dados anteriores ao `BEGIN` e posteriores ao `ROLLBACK`? Execute na bancada descartável. A mensagem que pede a conferência do saldo deve aparecer quando ainda é possível observar a peça. Sem essa leitura intermediária, ambas as extrações coincidiriam mesmo sem o débito. Restaure as duas linhas, repita e exija a mensagem final de sucesso.
 
 Consulte a referência do [dump lógico](https://www.postgresql.org/docs/18/backup-dump.html) e as opções de [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html) ao adaptar o procedimento. Restaure apenas arquivos de origem confiável. Um arquivo de restauração pode executar comandos no destino.
 

@@ -38,6 +38,18 @@ INSERT INTO withdrawals(part_id,quantity,operation)
 VALUES (currval(pg_get_serial_sequence('parts','id')),1,gen_random_uuid());
 UPDATE parts SET balance=balance-1
 WHERE id=currval(pg_get_serial_sequence('parts','id'));
+DO \$prova\$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM parts p JOIN withdrawals w ON w.part_id=p.id
+        WHERE p.id=currval(pg_get_serial_sequence('parts','id'))
+          AND p.balance=0 AND p.shelf='PENDENTE'
+        GROUP BY p.id HAVING count(*)=1 AND sum(w.quantity)=1
+    ) THEN
+        RAISE EXCEPTION 'Confira o saldo, a prateleira e a saída na cópia.';
+    END IF;
+END
+\$prova\$;
 ROLLBACK;" >/dev/null
 extract "$copy" depois
 cmp "$dir/original.p" "$dir/depois.p"

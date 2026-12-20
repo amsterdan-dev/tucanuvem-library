@@ -15,7 +15,8 @@ static class Catalog
     private static async Task<IResult> Create(NewPart input, Inventory db, CancellationToken ct)
     {
         var code = input.Code?.Trim();
-        if (string.IsNullOrWhiteSpace(code) || code.Length > 40 || input.Balance is null or < 0)
+        if (string.IsNullOrWhiteSpace(code) || code.Length > 40 || code.Contains('\0') ||
+            input.Balance is null or < 0)
             return Results.BadRequest();
 
         var part = new Part { Code = code, Balance = input.Balance.Value };

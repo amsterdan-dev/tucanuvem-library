@@ -51,7 +51,7 @@ static class Location
     private static async Task<IResult> Assign(int id, Placement input, Inventory db, CancellationToken ct)
     {
         var label = input.Label?.Trim().ToUpperInvariant();
-        if (label is not { Length: > 0 and <= 24 } || label == "PENDENTE")
+        if (label is not { Length: > 0 and <= 24 } || label.Contains('\0') || label == "PENDENTE")
             return Results.BadRequest();
         var shelf = new Shelf(label);
         var changed = await db.Parts.Where(p => p.Id == id)
@@ -156,6 +156,15 @@ call 400 "$location" -X PUT --json '{"label":" "}'
 call 204 "$location" -X PUT --json '{"label":" a-07 "}'
 call 200 "$location"
 jq -e '.label=="A-07"' "$dir/body" >/dev/null
+for label in ' pendente ' '1234567890123456789012345' 'A\u0000B'; do
+    call 400 "$location" -X PUT --json "{\"label\":\"$label\"}"
+    call 200 "$location"
+    jq -e '.label=="A-07"' "$dir/body" >/dev/null
+done
+call 204 "$location" -X PUT --json '{"label":"123456789012345678901234"}'
+call 200 "$location"
+jq -e '.label=="123456789012345678901234"' "$dir/body" >/dev/null
+call 204 "$location" -X PUT --json '{"label":"A-07"}'
 echo 'OK — localização de cadastro novo e atribuição'
 ```
 
@@ -170,7 +179,9 @@ docker compose exec dev bash scripts/http.sh http://127.0.0.1:5096
 ./m sql -c "SELECT code,shelf FROM parts WHERE shelf='A-07' ORDER BY id DESC LIMIT 1;"
 ```
 
-A peça nova começa como pendente. Uma entrada de espaços é recusada. Ao enviar `" a-07 "`, o cliente recebe `204` e pede o recurso novamente. Confira `A-07` tanto na resposta quanto na coluna. Pare A.
+A peça nova começa como pendente. Uma entrada de espaços é recusada. Ao enviar `" a-07 "`, o cliente recebe `204` e pede o recurso novamente. Use essa etiqueta válida como ponto de partida. A palavra `" pendente "` só revela que é reservada depois do corte dos espaços e da conversão para maiúsculas. O próximo valor tem 25 unidades. O último traz o caractere nulo do capítulo 2. Depois de cada recusa, a leitura ainda precisa devolver `A-07`. Se a peça começasse sem local, uma implementação que apagasse a prateleira ao encontrar um erro poderia passar.
+
+O teste também aceita a etiqueta com exatamente 24 unidades e a lê de volta. Por fim restaura `A-07`. Confira esse valor na coluna e pare A.
 
 Neste desenho, duas atribuições concorrentes podem sobrescrever uma à outra. A atualização direta usa apenas o identificador como condição. A mudança na linha também troca seu `xmin`. Uma baixa que exija a versão original pode perceber um conflito mesmo quando a quantidade permaneceu igual. Retome essa diferença ao escolher entre as estratégias do capítulo 5.
 
