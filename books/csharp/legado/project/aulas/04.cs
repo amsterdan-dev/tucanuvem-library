@@ -1,14 +1,18 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+
 static partial class Legado
 {
     delegate Task<Resposta> Consulta(int id);
 
     static void Balcao(WebApplication app, Consulta consultar)
     {
-        app.MapGet("/fichas/{id:int}", async (int id) =>
+        app.MapGet("/fichas/{id:int}", async Task<Results<ContentHttpResult, NotFound>>
+            (int id, HttpResponse resposta) =>
         {
+            resposta.Headers.CacheControl = "no-store";
             var r = await consultar(id);
-            return r.Codigo == 404 ? Results.NotFound() :
-                Results.Text(r.Corpo,statusCode:r.Codigo);
+            return r.Codigo == 404 ? TypedResults.NotFound() :
+                TypedResults.Text(r.Corpo, statusCode: r.Codigo);
         });
     }
 
@@ -32,6 +36,12 @@ static partial class Legado
             return erro && resposta == Ausente ? Nao : resposta;
         });
         using var tela = await Cliente(app);
+        foreach (var id in new[] { 42, 99 })
+        {
+            using var resposta = await tela.GetAsync($"/fichas/{id}");
+            Exigir(resposta.Headers.CacheControl?.NoStore is true,
+                "impedir o armazenamento da decisão de retirada");
+        }
         int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
         Console.WriteLine($"divergências={n}");
         Exigir(n == 0, "diferenciar ausência e proibição");

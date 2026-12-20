@@ -652,7 +652,8 @@
       "tucanuvem.vercel.app",
       "www.informit.com",
       "www.npgsql.org",
-      "www.postgresql.org"
+      "www.postgresql.org",
+      "www.rfc-editor.org"
     ],
     "recursos": {
       "imagens/capa.webp": {
@@ -677,7 +678,7 @@
       },
       "arquivos/legado.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "1ded89d906f04aa2932a86d0a1b530b696b5baa01c905c12e938596d9d19077c"
+        "sha256": "7ea546e5b7a743d2fa56bea06f33409085804025edcc1e9dd174fa34640bae57"
       }
     }
   },

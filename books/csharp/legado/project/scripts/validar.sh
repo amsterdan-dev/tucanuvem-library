@@ -26,4 +26,13 @@ for arquivo in aulas/??.cs; do
 done
 cd "$destino/estudo"
 export MATERIAL="$PWD"
+# Um defeito que ainda passa no exemplo principal precisa cair no caso de fronteira.
+cp aulas/04.cs "$destino/original"
+sed -i 's|resposta.Headers.CacheControl =|if (id == 42) resposta.Headers.CacheControl =|' aulas/04.cs
+codigo=0
+bash validar 04 >"$destino/contraprova" 2>&1 || codigo=$?
+cat "$destino/contraprova"
+test "$codigo" = 42
+grep -Fxq 'FALHA 04 impedir o armazenamento da decisão de retirada' "$destino/contraprova"
+mv "$destino/original" aulas/04.cs
 bash validar

@@ -11,17 +11,21 @@ Um `delegate` em C# descreve a assinatura de uma função que podemos receber co
 Pense na ficha 99. Se o método retornasse apenas um booleano, como distinguir a ausência da negativa? Experimente reduzir as duas respostas a `Nao` e faça a caracterização decidir.
 
 ```csharp
+using Microsoft.AspNetCore.Http.HttpResults;
+
 static partial class Legado
 {
     delegate Task<Resposta> Consulta(int id);
 
     static void Balcao(WebApplication app, Consulta consultar)
     {
-        app.MapGet("/fichas/{id:int}", async (int id) =>
+        app.MapGet("/fichas/{id:int}", async Task<Results<ContentHttpResult, NotFound>>
+            (int id, HttpResponse resposta) =>
         {
+            resposta.Headers.CacheControl = "no-store";
             var r = await consultar(id);
-            return r.Codigo == 404 ? Results.NotFound() :
-                Results.Text(r.Corpo,statusCode:r.Codigo);
+            return r.Codigo == 404 ? TypedResults.NotFound() :
+                TypedResults.Text(r.Corpo, statusCode: r.Codigo);
         });
     }
 
@@ -45,6 +49,12 @@ static partial class Legado
             return erro && resposta == Ausente ? Nao : resposta;
         });
         using var tela = await Cliente(app);
+        foreach (var id in new[] { 42, 99 })
+        {
+            using var resposta = await tela.GetAsync($"/fichas/{id}");
+            Exigir(resposta.Headers.CacheControl?.NoStore is true,
+                "impedir o armazenamento da decisão de retirada");
+        }
         int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
         Console.WriteLine($"divergências={n}");
         Exigir(n == 0, "diferenciar ausência e proibição");
@@ -62,6 +72,14 @@ docker compose run --rm -T dev bash validar 04
 ```
 
 Espere zero divergências com `Anterior`. Na falha, apenas a 99 troca um 404 sem corpo por um 200 que diz `NAO`. Isso é suficiente para a tela mandar o atendente esperar por uma peça que nem entrou na loja. Observe também que o programa de turno continua com a conexão direta. Ter uma entrada intercambiável no balcão não mudou o mapa de escrita.
+
+## A decisão que ficou guardada no caminho
+
+Imagine a ficha 42 autorizada às 8h. A peça sai às 8h01. Uma tela que reutiliza o `SIM` das 8h permite outra entrega? Na aula 12 vamos exigir que o banco decida a retirada uma única vez. Até lá podemos pelo menos evitar que um cache HTTP reutilize uma resposta antiga por conta própria. O mesmo risco existe para o 404 de uma ficha que ainda pode ser aberta no turno.
+
+A Minimal API declara [dois tipos de resultado](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses?view=aspnetcore-10.0). `TypedResults.Text` mantém o corpo em texto simples e `TypedResults.NotFound` preserva a ausência. O compilador recusa uma terceira forma incompatível. Ele não detecta uma troca de `SIM` por `NAO` e tampouco garante que a política de cache chegaria ao cliente. Por isso medimos código, corpo e cabeçalho na resposta que saiu de Kestrel.
+
+Na cópia, mova a linha do cabeçalho para depois de `var r = await consultar(id);` e acrescente `if (r.Codigo == 200)` antes da atribuição. Rode `./m aula 04`. A variante `erro` também troca o 404 e confundiria as causas. A ficha 42 continua certa. A 99 perde a proteção. Reponha a linha antes da decisão. [`no-store`](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.5) orienta caches compatíveis a não guardar a resposta. Não apaga uma cópia antiga nem invalida uma tela que já está aberta. O método de retirada ainda precisa conferir o estado ao gravar.
 
 ## Por que começar dentro do processo
 
