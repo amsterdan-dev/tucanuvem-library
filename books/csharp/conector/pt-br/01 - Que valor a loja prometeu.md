@@ -19,6 +19,8 @@ Para a nossa folha, a resposta esperada é `{"id":7,"totalCentavos":790}`. O nom
 
 ## Prepare a oficina
 
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Dois%20caixas%20leem%20a%20mesma%20etiqueta.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
+
 Salve o [pacote de estudo](arquivos/conector.tar.gz) como `conector.tar.gz` dentro de uma pasta vazia. Use Bash, no WSL integrado ao Docker se estiver no Windows. Execute na pasta escolhida.
 
 ```bash
@@ -27,10 +29,15 @@ docker compose version
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/estudo" -w /estudo mcr.microsoft.com/dotnet/sdk:10.0.405 \
   tar xzf conector.tar.gz
+```
+
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+
+```bash
 export COMPOSE_PROJECT_NAME=conector_estudo
 ```
 
-O Docker obtém a imagem se necessário. A extração roda sem rede. `-v` mostra a pasta atual como `/estudo` dentro do contêiner. `-w` é o ponto de partida e `--user` permite editar o resultado com o usuário do terminal. Mantenha uma cópia intacta da extração como referência. Na sua cópia de trabalho, use o editor para escrever primeiro o documento a seguir. A cada aula, tente construir o método pedido em `aulas/NN.cs` antes de comparar com a solução.
+O Docker obtém a imagem se necessário. A extração roda sem rede. `-v` mostra a pasta atual como `/estudo` dentro do contêiner. `-w` é o ponto de partida e `--user` permite editar o resultado com o usuário do terminal. Guarde para consulta outra cópia do pacote, se o baixou. No percurso manual, use os exemplos completos da página para conferir seu trabalho. Na sua cópia de trabalho, use o editor para escrever primeiro o documento a seguir. A cada aula, tente construir o método pedido em `aulas/NN.cs` antes de comparar com a solução.
 
 ## Do papel a um documento que programas leem
 

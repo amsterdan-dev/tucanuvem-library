@@ -47,3 +47,9 @@ Começaremos escrevendo o acordo que as lojas vão receber. Depois usaremos os p
 14. [Quantas consultas cabem no minuto](14%20-%20Quantas%20consultas%20cabem%20no%20minuto.md)
 15. [Um manual que faz a chamada](15%20-%20Um%20manual%20que%20faz%20a%20chamada.md)
 16. [O turno da migração](16%20-%20O%20turno%20da%20migra%C3%A7%C3%A3o.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Dois caixas leem a mesma etiqueta](Montagem%20A%20-%20Dois%20caixas%20leem%20a%20mesma%20etiqueta.md)
