@@ -10,6 +10,14 @@ O primeiro contém método, endereço, cabeçalhos e corpo HTTP. O segundo é um
 {"query":"{ destaque { titulo } }"}
 ```
 
+## Um documento correto na embalagem errada
+
+Duas equipes enviam os mesmos bytes. O aplicativo declara `application/json`. Um teste feito com uma ferramenta de terminal manda `text/plain`. Se a primeira coisa que fizermos for chamar o desserializador, ambos podem dar certo. Daqui a um mês um intermediário troca o cabeçalho e ninguém percebe que o cliente parou de cumprir o contrato.
+
+Uma Minimal API que recebe `HttpContext` pode ler o fluxo diretamente. Escolhemos essa saída porque o adaptador GraphQL controla a leitura, inclusive a das variáveis. Com essa liberdade vem a responsabilidade de verificar o formato **antes** de entregar o corpo ao leitor. Usamos [`HasJsonContentType`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.http.httprequestjsonextensions.hasjsoncontenttype?view=aspnetcore-10.0) para reconhecer tipos JSON, incluindo o sufixo estruturado `+json`. O subconjunto da aula usa corpos em UTF-8. Se a política pública aceitar somente um tipo exato ou exigir uma codificação específica, valide esses parâmetros também.
+
+Anote a primeira camada que pode decidir. Um pedido declarado como texto recebe **415**. Um pedido declarado JSON com a chave incompleta recebe **400**. Uma consulta com campo inexistente pode passar por ambas as barreiras e receber um documento com erros do executor. `Content-Type` descreve o que veio. `Accept` indica o que o cliente aceita receber. O [rascunho GraphQL sobre HTTP](https://graphql.github.io/graphql-over-http/draft/) discute também negociação da resposta. Este adaptador reduzido não a implementa por completo.
+
 ## Faça a viagem completa em aulas/04.cs
 
 Veja `Servidor` e `Cliente` em `Base.cs`. A porta zero deixa o sistema operacional escolher uma porta livre no endereço de retorno. O cliente descobre o endereço depois da partida. As duas pontas ficam no contêiner, mas cada byte do pedido passa pelo servidor ASP.NET Core.
@@ -24,6 +32,8 @@ static partial class Galeria
         IEnumerable<GraphQL.Validation.IValidationRule>? regras = null)
     {
         app.MapPost("/graphql", async (HttpContext ctx) => {
+            if (!ctx.Request.HasJsonContentType())
+                return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
             var leitor = new GraphQLSerializer();
             GraphQL.Transport.GraphQLRequest? req;
             try
@@ -47,13 +57,26 @@ static partial class Galeria
         await using var app = Servidor();
         Mapear(app, esquema);
         using var http = await Cliente(app);
+        const string documento = "{ destaque { titulo } }";
+        var corpo = JsonSerializer.Serialize(new Pedido(documento), JsonSerializerOptions.Web);
+        using var texto = await http.PostAsync("/graphql", new StringContent(corpo, Encoding.UTF8, "text/plain"));
+        Exigir(texto.StatusCode == HttpStatusCode.UnsupportedMediaType, "recusar JSON servido como texto");
         using var invalida = await http.PostAsync("/graphql", new StringContent("{", Encoding.UTF8, "application/json"));
         Exigir(invalida.StatusCode == HttpStatusCode.BadRequest, "recusar JSON incompleto");
         using var resposta = await http.PostAsJsonAsync(erro ? "/rest" : "/graphql",
-            new Pedido("{ destaque { titulo } }"));
+            new Pedido(documento));
         Console.WriteLine($"HTTP {(int)resposta.StatusCode}");
-        Exigir(resposta.IsSuccessStatusCode &&
-            (await resposta.Content.ReadAsStringAsync()).Contains("Vento"), "enviar o pedido à rota de consulta");
+        static async Task<bool> Destaque(HttpResponseMessage r)
+        {
+            if (r.StatusCode != HttpStatusCode.OK) return false;
+            var objeto = await r.Content.ReadFromJsonAsync<JsonNode>();
+            return objeto?["errors"] is null &&
+                (string?)objeto?["data"]?["destaque"]?["titulo"] == "Vento";
+        }
+        Exigir(await Destaque(resposta), "enviar o pedido à rota de consulta");
+        using var outro = await http.PostAsync("/graphql",
+            new StringContent(corpo, Encoding.UTF8, "application/vnd.galeria+json"));
+        Exigir(await Destaque(outro), "reconhecer o sufixo JSON");
     }
 }
 ```
@@ -69,7 +92,7 @@ docker compose run --rm -T dev bash validar 04
 
 ## Identifique onde a falha ocorreu
 
-A primeira tentativa de cada execução manda uma chave sem fechamento. A resposta deve ser 400. Na variante defeituosa, o documento completo vai para `/rest` e encontra 404. Na versão boa, a rota é `/graphql`, a resposta é 200 e o corpo inclui Vento.
+A primeira tentativa leva JSON bem formado como texto e exige 415. A segunda manda uma chave sem fechamento. A resposta deve ser 400. Na variante defeituosa, o documento completo vai para `/rest` e encontra 404. Na versão boa, a rota é `/graphql`, a resposta é 200 e `data.destaque.titulo` contém exatamente `Vento`. Procurar a palavra no texto todo aceitaria até uma mensagem de erro que citasse a obra. Repetimos a consulta com `application/vnd.galeria+json` para conferir que o sufixo estruturado também funciona neste adaptador.
 
 Troque `titulo` por `titlo` na consulta válida. Nosso adaptador devolve um corpo com `errors` mesmo quando o transporte termina em 200. A asserção sobre Vento continua importante. Para um cliente de verdade, interprete a estrutura, como faremos na inauguração.
 

@@ -5,6 +5,8 @@ static partial class Galeria
         IEnumerable<GraphQL.Validation.IValidationRule>? regras = null)
     {
         app.MapPost("/graphql", async (HttpContext ctx) => {
+            if (!ctx.Request.HasJsonContentType())
+                return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
             var leitor = new GraphQLSerializer();
             GraphQL.Transport.GraphQLRequest? req;
             try
@@ -28,12 +30,25 @@ static partial class Galeria
         await using var app = Servidor();
         Mapear(app, esquema);
         using var http = await Cliente(app);
+        const string documento = "{ destaque { titulo } }";
+        var corpo = JsonSerializer.Serialize(new Pedido(documento), JsonSerializerOptions.Web);
+        using var texto = await http.PostAsync("/graphql", new StringContent(corpo, Encoding.UTF8, "text/plain"));
+        Exigir(texto.StatusCode == HttpStatusCode.UnsupportedMediaType, "recusar JSON servido como texto");
         using var invalida = await http.PostAsync("/graphql", new StringContent("{", Encoding.UTF8, "application/json"));
         Exigir(invalida.StatusCode == HttpStatusCode.BadRequest, "recusar JSON incompleto");
         using var resposta = await http.PostAsJsonAsync(erro ? "/rest" : "/graphql",
-            new Pedido("{ destaque { titulo } }"));
+            new Pedido(documento));
         Console.WriteLine($"HTTP {(int)resposta.StatusCode}");
-        Exigir(resposta.IsSuccessStatusCode &&
-            (await resposta.Content.ReadAsStringAsync()).Contains("Vento"), "enviar o pedido à rota de consulta");
+        static async Task<bool> Destaque(HttpResponseMessage r)
+        {
+            if (r.StatusCode != HttpStatusCode.OK) return false;
+            var objeto = await r.Content.ReadFromJsonAsync<JsonNode>();
+            return objeto?["errors"] is null &&
+                (string?)objeto?["data"]?["destaque"]?["titulo"] == "Vento";
+        }
+        Exigir(await Destaque(resposta), "enviar o pedido à rota de consulta");
+        using var outro = await http.PostAsync("/graphql",
+            new StringContent(corpo, Encoding.UTF8, "application/vnd.galeria+json"));
+        Exigir(await Destaque(outro), "reconhecer o sufixo JSON");
     }
 }
