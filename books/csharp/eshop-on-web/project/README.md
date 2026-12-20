@@ -202,3 +202,7 @@ Leitura complementar: [política de suporte do .NET](https://dotnet.microsoft.co
 ## Livro
 
 Veja os [marcos de estudo](docs/checkpoints-do-livro.md) para distinguir o que é construído nas aulas desta referência.
+
+## Comparação de contratos em dois SDKs
+
+O capítulo 06 contém o programa completo de [comparação](docs/modernidade/Produto.cs) e a execução em Docker. A bancada é independente da solução. Mantenha o arquivo em sincronia com o exemplo do capítulo.

@@ -320,6 +320,85 @@ Rode `./m npm run check`. Troque `page: 1` por `page: '1'` e repita. O TypeScrip
 
 Classifique duas mudanças. A primeira troca a consulta de busca por outra mais rápida e mantém as mesmas respostas. A segunda renomeia `items` para `products`. A mudança interna pode passar pelo mesmo conjunto de testes de contrato. A renomeação altera o schema e as chamadas do frontend que leem o campo. Regenerar o cliente e rodar o compilador ajuda a localizar efeitos dessa segunda mudança antes de subir os serviços juntos.
 
+## Uma promessa que o compilador sozinho deixa passar
+
+Uma pessoa abriu a página de uma xícara que saiu do catálogo. A loja precisa distinguir o aviso “produto indisponível” de uma pane. Se o servidor sabe devolver 404, que evidência disso chega a quem gera o cliente?
+
+Vamos isolar a decisão. Em uma pasta vazia, fora da solução, salve `Produto.cs`. O produto 7 existe. O 8 saiu do catálogo. O programa consulta os metadados da rota e depois conversa com o servidor por HTTP. Assim podemos quebrar uma das promessas mantendo a outra.
+
+O grupo reúne o prefixo comum. `Buscar` declara dois tipos de saída e o compilador impede que você devolva um terceiro tipo por acidente. A resposta de problema pode carregar vários códigos de erro. Por isso a rota declara explicitamente o 404 com `ProducesProblem`. A descrição ajuda a ferramenta que gera o contrato. Quem responde à visita é o código de `Buscar`.
+
+```csharp
+#:sdk Microsoft.NET.Sdk.Web
+#:property PublishAot=false
+using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http.Metadata;
+
+var builder = WebApplication.CreateSlimBuilder(args);
+builder.Logging.ClearProviders();
+await using var app = builder.Build();
+app.Urls.Clear();
+app.Urls.Add("http://127.0.0.1:0");
+var catalogo = app.MapGroup("/api/catalog");
+catalogo.MapGet("/{id:int}", Buscar).WithName("getProduct").ProducesProblem(404);
+await app.StartAsync();
+var rota = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s => s.Endpoints)
+    .Single(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "getProduct");
+var codigos = rota.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+    .Select(t => t.StatusCode).ToHashSet();
+if (!codigos.SetEquals([200, 404]))
+    throw new InvalidOperationException("Falta declarar o resultado do catálogo");
+
+using var cliente = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+foreach (int id in new[] { 7, 8 })
+{
+    using var r = await cliente.GetAsync($"/api/catalog/{id}");
+    var tipo = r.Content.Headers.ContentType?.MediaType;
+    var json = await r.Content.ReadFromJsonAsync<JsonNode>();
+    if (id == 7)
+    {
+        if (r.StatusCode != HttpStatusCode.OK || tipo != "application/json" ||
+            !JsonNode.DeepEquals(json, JsonNode.Parse("""{"id":7,"name":"Xícara"}""")))
+            throw new InvalidOperationException("Produto incompatível");
+    }
+    else if (r.StatusCode != HttpStatusCode.NotFound || tipo != "application/problem+json" ||
+             json?["status"]?.GetValue<int>() != 404)
+        throw new InvalidOperationException("Ausência incompatível");
+    Console.WriteLine($"{id} {(int)r.StatusCode} {tipo}");
+}
+static Results<Ok<Produto>, ProblemHttpResult> Buscar(int id)
+{
+    if (id == 7) return TypedResults.Ok(new Produto(7, "Xícara"));
+    return TypedResults.Problem(statusCode: 404, title: "Produto não encontrado");
+}
+public record Produto(int Id, string Name);
+```
+
+O arquivo usa o [SDK Web em um programa de arquivo único](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps). A primeira linha escolhe o SDK. A segunda desliga a publicação nativa para este exemplo. Use Bash dentro da pasta do ensaio. O Docker baixa a imagem na primeira vez. Dentro do contêiner, a rede fica restrita ao próprio processo e aos vizinhos daquele mesmo espaço de rede. O servidor escolhe uma porta livre no endereço local. Nenhuma porta é publicada na máquina.
+
+```bash
+(
+for sdk in 10.0.405 11.0.101; do
+  echo "SDK $sdk"
+  docker run --rm --init --network none --user "$(id -u):$(id -g)" \
+    --memory 600m --cpus=2 -e DOTNET_PROCESSOR_COUNT=2 \
+    -e DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true -e HOME=/tmp -e DOTNET_NOLOGO=1 \
+    -v "$PWD:/lab:ro" -w /lab "mcr.microsoft.com/dotnet/sdk:$sdk" \
+    bash -ec 'mkdir /tmp/app; cp Produto.cs /tmp/app; cd /tmp/app; exec dotnet run --file Produto.cs' || exit "$?"
+done
+)
+```
+
+O contêiner copia o arquivo para compilar em uma pasta gravável. `--init` dá a um processo auxiliar a responsabilidade de recolher os processos filhos que terminam. Os parênteses isolam o laço. Uma falha interrompe o ensaio e devolve seu código sem fechar o terminal. Se quiser repetir, salve esse bloco em `comparar.sh` e execute `bash comparar.sh`. Continuamos usando o SDK fixado da solução no restante do livro.
+
+Procure `7 200 application/json` e `8 404 application/problem+json`. Retire apenas `.ProducesProblem(404)` e repita. A verificação dos códigos interrompe a execução antes de consultar a xícara. Reponha a declaração. Agora altere **só** `statusCode: 404` para `statusCode: 400`. Os metadados continuam prometendo o mesmo par. Desta vez a consulta falha com “Ausência incompatível”. Restaure o 404 e repita nos dois SDKs.
+
+Esse ensaio verifica metadados e respostas. Ainda precisamos gerar o OpenAPI e compilar o cliente da loja. Um transformador do documento ou uma opção do gerador pode mudar o arquivo final sem mudar o servidor. É por isso que guardamos as duas provas. Confira como o ASP.NET Core trata [resultados tipados de Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses?view=aspnetcore-10.0).
+
+Volte ao terminal na raiz da solução antes de continuar.
+
 ## Confira e guarde
 
 Guarde `contracts/openapi.json`, `apps/storefront/src/api/generated.ts`, os manifests e os lockfiles. A API e o cliente gerado são o ponto de partida para montar o primeiro HTML da loja no capítulo seguinte.
