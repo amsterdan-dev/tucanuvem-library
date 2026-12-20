@@ -8,11 +8,15 @@ case "$1" in
 esac
 dominio=$(sed -n "s/^$site=//p" .env)
 [[ $dominio =~ ^[A-Za-z0-9.-]+$ ]] || exit 2
-json=$(curl -fsS --max-time 8 --retry 3 --retry-delay 2 "https://$dominio/api/pronta")
+resposta=$(curl -fsS --max-time 8 --retry 3 --retry-delay 2 -w '\n%{http_code}' "https://$dominio/api/pronta")
+test "${resposta##*$'\n'}" = 200
+json=${resposta%$'\n'*}
 grep -Fq "\"app\":\"$1\"" <<< "$json"
 grep -Fq '"esquema":"https"' <<< "$json"
 grep -Fq "\"revisao\":\"$2\"" <<< "$json"
-test "$(curl -so /dev/null --max-time 8 -w '%{http_code}' "https://$dominio/")" = 401
+for caminho in / /api/itens;do
+  test "$(curl -sS -o /dev/null --max-time 8 -w '%{http_code}' "https://$dominio$caminho")" = 401
+done
 bash scripts/app "$1" exec -T web node --input-type=module -e '
   const r = await fetch("http://127.0.0.1:3000/",{signal:AbortSignal.timeout(5000)})
   const html = await r.text()

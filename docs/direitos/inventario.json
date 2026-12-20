@@ -928,6 +928,8 @@
     "referencias": [
       "caddyserver.com",
       "creativecommons.org",
+      "csrc.nist.gov",
+      "doc.traefik.io",
       "docs.docker.com",
       "docs.github.com",
       "documentation.ubuntu.com",
@@ -936,6 +938,7 @@
       "learn.microsoft.com",
       "letsencrypt.org",
       "man.openbsd.org",
+      "nginx.org",
       "opentelemetry.io",
       "prometheus.io",
       "redis.io",
@@ -944,10 +947,12 @@
       "tanstack.com",
       "tucanuvem.vercel.app",
       "ubuntu.com",
+      "www.cyber.gov.au",
       "www.freedesktop.org",
       "www.hostinger.com",
       "www.npgsql.org",
-      "www.postgresql.org"
+      "www.postgresql.org",
+      "www.rfc-editor.org"
     ],
     "recursos": {
       "imagens/capa.webp": {
@@ -1000,7 +1005,7 @@
       },
       "arquivos/patio.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "10b3810b2ba77741641c4ce57979688d4208d58fa4c8079012b2060f0abf67e5"
+        "sha256": "becb17c0290fcce5de7de11aa30b79ff315ddc08ebc9f216040c288250605b43"
       }
     }
   },
@@ -1313,7 +1318,7 @@
       },
       "arquivos/travessa.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "e9531b77e55babd3be95bbcf607bcddc32494968404e1e84c6e1d5ba98e9df00"
+        "sha256": "2f5cfb854b1e8d7573dc3c75a78fce62cc82cc79d1e87eac930fb8f0aac96010"
       }
     }
   },

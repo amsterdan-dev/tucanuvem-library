@@ -14,10 +14,10 @@ dev() {
 }
 case "$acao" in
   help) echo 'versoes | lab construir|iniciar|testar|publicar v1|v2|copiar|restaurar|parar-novo|medir|sql|quebrar|recuperar|parar'
-        echo 'bloqueio | observar | base | app tarefas|catalogo | migrar | dotnet | npm | shell' ;;
+        echo 'fronteira | portas | bloqueio | observar | base | app tarefas|catalogo | migrar | dotnet | npm | shell' ;;
   versoes) docker version && docker compose version ;;
   lab) exec bash laboratorio/lab "$@" ;;
-  bloqueio|observar) exec bash "laboratorio/$acao" "$@" ;;
+  fronteira|portas|bloqueio|observar) exec bash "laboratorio/$acao" "$@" ;;
   base) exec docker compose "$@" ;;
   app|migrar) exec bash "scripts/$acao" "$@" ;;
   dotnet) dev api mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet "$@" ;;

@@ -30,6 +30,8 @@ jobs:
       - name: Construir e testar sem publicar
         run: |
           set -euo pipefail
+          bash laboratorio/portas
+          bash laboratorio/fronteira
           export PATIO_LAB=ci
           trap 'bash laboratorio/lab parar' EXIT
           docker build -t patio-ci-api:v1 --build-arg REVISAO="$GITHUB_SHA" api

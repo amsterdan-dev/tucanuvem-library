@@ -60,6 +60,23 @@ O comando exige sudo não interativo autorizado para o exercício. Se o seu usu�
 
 Em R de db01 use `docker compose up -d cache`. O arquivo `redis.conf` gerado restringe a interface e usa uma senha descartável. Em R de cada aplicação, acrescente ao `.env` uma linha `REDIS=10.77.40.31:6379`, uma vez, e use `docker compose up -d api`. O processo lê o segredo já montado. Refaça a alternância com o controle da entrada, `curl --resolve` e a CA de H. O tráfego interno do exercício depende de isolamento. O cache também precisa de proteção de transporte em rede não confiável.
 
+## O que acontece cinco minutos depois?
+
+Bia entrou às 14h. Às 14h04 a tela ainda mostra o nome. Às 14h06 a nova consulta devolve 401. Um colega quer reiniciar o Redis. Leia primeiro `api/Sessoes.cs`. O cookie `oficina` pede vida de cinco minutos ao navegador. O registro do servidor também tem expiração absoluta de cinco minutos. Consultar às 14h04 não renovou aquele prazo.
+
+Faça a investigação sem copiar valores de cookies para registros ou chamados. No ambiente de estudo, o corpo da resposta distingue etapas.
+
+| Evidência | Pergunta antes de tocar no Redis |
+| --- | --- |
+| `selo` nos dois nós | O navegador enviou o cookie? O endereço era HTTPS e o caminho começava com `/api` no limite de segmento? O prazo passou? |
+| `selo` só depois de trocar de nó | As duas aplicações têm acesso ao mesmo conjunto de chaves, nome de aplicação e propósito de proteção? |
+| `registro` em um nó e nome no outro, dentro do prazo | Os dois consultam o mesmo armazenamento, com o mesmo prefixo? |
+| Falha de conexão ao armazenamento | Como o sistema reage à indisponibilidade de uma dependência comum? Uma falha de acesso ao cache não prova que a sessão expirou. |
+
+`Secure` restringe o envio a canal seguro. `HttpOnly` protege o valor da leitura direta por JavaScript, mas o navegador ainda pode enviar o cookie em uma requisição iniciada por código. `SameSite=Strict` restringe contextos entre sites. O caminho delimita quando enviar o cookie. Nenhuma dessas opções verifica que a visitante é Bia. O exemplo cria deliberadamente o mesmo nome sem autenticar ninguém.
+
+Centralizar o registro permite que app02 leia o que app01 guardou, ao preço de tornar os dois dependentes do Redis. Restrinja a porta aos clientes, use permissões mínimas e proteja segredos e o conjunto de chaves em repouso. Uma senha sozinha não cifra o enlace. Para uma rede fora da ilha use transporte autenticado e cifrado. Consulte a [orientação de segurança do Redis](https://redis.io/docs/latest/operate/oss_and_stack/management/security/). Quando não for possível confirmar a sessão, uma operação protegida não deve ser liberada como se o visitante tivesse sido autenticado.
+
 ## Quando evitar o servidor de estado
 
 Afinidade de sessão envia o visitante de volta ao mesmo destino. Pode reduzir consultas e esconder o erro enquanto ele está vivo. A falha desse nó expõe a dependência e uma distribuição desigual pode sobrecarregar poucos processos. Um bilhete protegido com dados pequenos e estáveis elimina a busca da sessão a cada acesso. Em contrapartida, revogar imediatamente uma permissão ou corrigir um dado no bilhete exige uma estratégia explícita. O Redis acrescenta uma dependência com latência e modos de falha próprios. A oficina aceita perder uma visita e exige preservar cada tarefa.

@@ -18,6 +18,14 @@ Em **Travessa**, vamos dar à oficina duas bancadas para atender o mesmo pedido.
 
 A aplicação parte do módulo de tarefas do Pátio. Tudo de que você precisa está neste pacote. A mesma oficina usa duas bancadas para a **mesma lista**. Vamos replicar o programa sem dividir a regra de negócio em serviços. É útil conhecer HTTP, SQL e a leitura básica de C#. As operações de sistema começam no inventário.
 
+## Se você acaba de alugar a primeira VPS
+
+No Pátio a pergunta era “como publico dois sites sem entregar meu banco à internet?”. Aqui Bia vê **um** site que pode ser atendido por dois programas. A pergunta passa a ser “se um deles parar enquanto uma encomenda está a caminho, o que a outra cópia sabe?”. Se o objetivo de hoje é colocar a primeira máquina no ar, faça o caminho de acesso, HTTPS e restauração do Pátio. Continue este livro no seu Linux pessoal.
+
+Não instale o laboratório sobre a VPS que atende pessoas. Ele usa identidades fictícias, cabeçalhos de diagnóstico, comandos que provocam falhas e um banco cujo conteúdo será descartado. Uma VPS alugada em tecnologia KVM e a capacidade de criar seus próprios convidados KVM dentro dela são coisas diferentes. Nenhum exercício depende de a provedora permitir essa segunda camada.
+
+Escolha uma pergunta e acompanhe a evidência até o fim. Os capítulos 1 a 4 mostram como uma página pode abrir com a entrada da API indisponível. Os capítulos 5 a 7 seguem uma tentativa repetida durante a troca de versão. Os capítulos 8 a 10 mostram o que pode desaparecer mesmo depois de um sucesso. Nos capítulos 11 e 12 você terá de distinguir essas situações pelos sinais que restaram.
+
 ## Dois percursos
 
 **Bancada Docker.** Linux x86-64, Bash, Zed ou outro editor e Docker Engine com Compose. Acompanhe a sequência 01–12 no mesmo diretório. As ferramentas de desenvolvimento ficam em contêineres. Não é preciso comprar domínio, VPS ou software. Reserve internet para baixar dependências e imagens. A execução usa o loopback compartilhado de um ambiente isolado. Falhas de processo, acesso, replicação e perda de gravação são reais. Não há desligamento de kernel independente, ponte, VRRP ou partição física nesse percurso.

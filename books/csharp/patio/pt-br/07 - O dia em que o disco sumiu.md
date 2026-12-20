@@ -12,6 +12,24 @@ Uma cópia lógica iniciada às 02h15 reflete um ponto consistente do banco pró
 
 Cada `pg_dump` observa seu próprio banco. A e B não formam um instante atômico comum. Aqui não há transação de negócio dividida entre as duas bases. Se uma tarefa passasse a depender de um item recém-inserido no outro banco, teríamos de coordenar uma pausa de escritas ou desenvolver reconciliação.
 
+## Três maneiras de voltar às 10h e só uma volta às 10h12
+
+Às 10h12 a oficina cadastrou uma jarra. Às 10h13 alguém apagou a categoria errada com acesso administrativo. Às 10h14 você descobre o problema. Evite clicar em “Restaurar” enquanto ainda não sabe o que aquele botão substituirá. Comece preservando o estado atual e a hora do erro, com fuso, e contenha novas alterações se elas tornarem a reconciliação impossível.
+
+| Recurso que você preparou antes | O que ele permitiria neste caso | O que a oficina ainda perderia |
+| --- | --- | --- |
+| Imagem da VPS às 10h | Recuperar o estado capturado do disco inteiro, sujeito à consistência dos serviços | Mudanças posteriores, inclusive em Tarefas, que nem sofreu o erro |
+| Exportação lógica do Catálogo às 02h15 | Montar outro banco, localizar dados e reconciliar apenas o necessário | A cópia sozinha desconhece a jarra nova |
+| Cópia física anterior e sequência completa dos registros de alterações | Reproduzir em instância isolada até antes da transação indevida, depois extrair o que falta | É preciso identificar a transação ou o instante e conciliar gravações posteriores válidas |
+
+O terceiro caminho chama-se recuperação até um ponto no tempo, ou **PITR**. WAL é o diário que o PostgreSQL grava antes de persistir as mudanças nas páginas de dados. Para usá-lo assim, guarde uma base física compatível e arquive os segmentos continuamente fora da máquina. Um trecho faltando pode interromper a reprodução antes do alvo. Um `pg_dump` e o WAL de hoje não formam essa base. No ensaio deste livro usamos a segunda linha. Se a pessoa responsável não aceita refazer as operações do dia, mude o plano **antes** de aceitar essas operações. Consulte a [recuperação contínua do PostgreSQL](https://www.postgresql.org/docs/18/continuous-archiving.html).
+
+### Qual botão do hPanel atende à emergência?
+
+Na [orientação da Hostinger sobre cópias e restauração](https://www.hostinger.com/support/1583232-how-to-back-up-or-restore-a-vps-at-hostinger/) conferida em 20/12/2026, a frequência automática informada é semanal, com opção diária se habilitada, além de uma captura manual, o *snapshot*. A captura manual documentada ocupa uma única posição e expira após um dia. Fazer outra substitui a anterior. Confira no painel a frequência efetiva, a data e as condições do plano. Uma captura antes de uma intervenção curta ajuda a voltar o disco inteiro. Não conte com ela na auditoria do mês que vem.
+
+Restaurar a VPS substitui o conteúdo presente. Não ensaie o botão sobre a única máquina em uso. A experiência abaixo cria outro banco justamente para continuar comparando o velho e o novo. Se perder o acesso à conta da provedora, pode perder junto o acesso às cópias do painel. O próximo passo trata disso.
+
 ## Qual parte da jarra vai para a cópia?
 
 Na bancada suspenda as escritas desde antes de `copiar` até o comando terminar. O laboratório gera a cópia e depois consulta as linhas para calcular a marca. Uma inclusão entre esses dois momentos mudaria apenas a marca e faria uma cópia íntegra parecer defeituosa. Registre a jarra antes da cópia, crie uma segunda peça só na origem depois do término e uma terceira apenas no destino restaurado. Antes de aceitar a terceira, espere encontrar a primeira sem a segunda. A pausa aqui é um acordo com quem usa a bancada. As travas do roteiro estabilizam as configurações de entrega e deixam os formulários livres.
@@ -126,6 +144,18 @@ O script verifica estrutura e aplica `forget` por host e tag, conservando sete p
 Em uma VM de exercício, com receptor de teste, valide a entrega do aviso iniciando `systemctl start patio-alerta.service` e simule falha de uma unidade de cópia apontada para destino de teste indisponível. Confira `OnFailure` e o recebimento. Um verificador externo deve alertar se o sinal de sucesso atrasar, inclusive se a VPS inteira cair. Snapshot da provedora pode acelerar recuperação do disco, mas confira escopo, frequência, consistência e efeito de sobrescrita. Não resgate um snapshot sobre o único original antes de preservar o estado atual.
 
 Atualize a ajuda do caderno com `lab copiar|restaurar|parar-novo`. O despacho `lab` já preserva os novos argumentos sem ganhar uma lista paralela de opções.
+
+## Alguém que tomou a VPS consegue apagar todo o passado?
+
+O destino SFTP sobrevive à perda do disco de origem. Se a chave da VPS puder apagar o repositório remoto, ele ainda compartilha o risco de uma invasão. E como o script guarda `.segredos` e configuração, a senha do repositório e a chave de transporte precisam de proteção independente. Faça duas perguntas separadas. Quem consegue ler o conteúdo? Quem consegue destruir a última cópia boa? Criptografia trata a primeira.
+
+Aqui a rotina também executa `forget`. Para adotar um destino que só admite acréscimos, separe envio e retenção. Mantenha a expiração e a limpeza em um ambiente administrativo independente, com credencial própria e revisão das datas. Simule a retenção antes de aplicá-la. Confirme a compatibilidade do serviço com o restic. Tornar o destino simplesmente somente leitura quebraria a próxima cópia. Outra opção é uma segunda cópia com retenção protegida em outra conta. Teste o acesso de resgate a partir de uma máquina limpa. Veja [expiração e limpeza no restic](https://restic.readthedocs.io/en/stable/060_forget.html).
+
+### Uma restauração que passou em todos os testes e perdeu a meta
+
+Suponha 20 minutos para perceber a perda, 25 para provisionar a substituta, 40 para buscar os dados, 27 para restaurar e 18 para provar login, gravação e leitura externa. Deu **130 minutos** até voltar a operar. O compromisso era 120. O comando de restauração consumiu só 27. Antes de otimizar o banco, tente reduzir a detecção para cinco minutos com uma verificação externa. O total teórico cairia a 115, ainda com pouca folga. Cronometre novamente com a quantidade de dados de hoje.
+
+No registro do ensaio guarde o identificador do ponto, a hora da última operação recuperada, a primeira ausente, o tempo por etapa, o resultado do teste do anexo e a próxima ação. Registre referências aos segredos, jamais seus valores. Se o relógio começou quando o administrador abriu o terminal, a parte mais dolorosa ficou fora da conta.
 
 ## Fontes e versões
 

@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 # Laboratório descartável do livro, isolado das configurações da VPS.
 export PATIO_LAB="p$$"
 echo "estudo=$PATIO_LAB"
+./m portas
+./m fronteira
 ./m lab construir
 trap './m lab parar-novo; ./m lab parar' EXIT
 ./m lab iniciar

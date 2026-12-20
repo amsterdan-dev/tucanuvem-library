@@ -72,6 +72,10 @@ bash ops/roteiro 09 surpresa
 
 Se uma etapa falhar, preserve o erro e as evidências antes de refazer. Confira `./m lab dc ps -a` e `./m lab dc logs --tail 20 api01`. Compare o nome, a etapa, as rotas e a saúde da dependência. Na dúvida, reconstrua em outro LAB. Para o descarte, o comando `bash ops/lab parar` chama `down -v --remove-orphans` no projeto selecionado e apaga inclusive os dados do banco. Revise volumes e projeto antes. Depois de confirmar o encerramento, exclua no gerenciador de arquivos só a subpasta privada daquele LAB e, se desejar, só as marcas de imagem próprias que conferiu. Não execute limpeza global.
 
+## Uma pane de entrada sem parar as APIs
+
+No capítulo 4, logo depois de duplicar as bancadas v1 e antes das mudanças de sessão, use `bash ops/caminhos` ou `./m caminhos`. A experiência requer uma ilha Docker exclusiva e sem tráfego concorrente. Ela compara seis respostas com as identidades de quem atendeu, drena apenas o caminho público da segunda API, depois os dois, e confronta o 503 com as chamadas internas e o HTML. A saída normal e a rotina de emergência recolocam as APIs em rotação. Em caso de interrupção brusca, confira `./m lab estado` e restaure com `./m lab rota app01 ready` e `./m lab rota app02 ready`. Nunca faça o experimento na rede pública.
+
 ## O SDK continua livre
 
 Abra o arquivo `m`. A função `dev` monta só a pasta de trabalho correspondente, escolhe o UID e o GID locais para evitar arquivos de root, configura o cache NuGet em `api/.pacotes` e usa terminal interativo quando disponível. Uma instalação no contêiner descartável não instala runtime no host. Exemplos equivalentes, com comandos de leitura que podem ser repetidos.

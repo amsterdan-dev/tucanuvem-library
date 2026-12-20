@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Experimento independente da bancada principal. Nenhuma porta publicada.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+temp=$(mktemp -d)
+origem= frente= outro=
+fim(){
+  for id in "$outro" "$frente" "$origem"; do
+    if [[ -n $id ]];then docker stop -t 3 "$id" >/dev/null || :;fi
+  done
+  rm -f -- "$temp/acesso" "$temp/ca.crt" "$temp/cliente"
+  rmdir "$temp"
+}
+trap fim EXIT
+caddy=caddy:2.11.9-alpine
+sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
+senha=$(docker run --rm --network none "$sdk" openssl rand -hex 24)
+hash=$(printf '%s\n' "$senha" | docker run --rm -i --network none "$caddy" caddy hash-password)
+[[ $hash == '$2'* ]]
+printf 'basic_auth {\n  operador %s\n}\n' "$hash" > "$temp/acesso"
+printf 'default login operador password %s\n' "$senha" > "$temp/cliente"
+unset senha hash
+origem=$(docker run --rm -d --network none -v "$PWD/laboratorio:/prova:ro" \
+  node:26.14.0-alpine node /prova/destinos.mjs)
+rede="container:$origem"
+frente=$(docker run --rm -d --network "$rede" --tmpfs /data --tmpfs /config \
+  -v "$PWD/infra/Caddyfile:/modelo/Caddyfile:ro" \
+  -v "$PWD/laboratorio/Caddyfile.teste:/etc/caddy/Caddyfile:ro" \
+  -v "$temp/acesso:/run/secrets/acesso:ro" \
+  -e TAREFAS=https://tarefas.test:9443 -e CATALOGO=https://catalogo.test:9443 \
+  -e API_A=127.0.0.1:8081 -e API_B=127.0.0.1:8082 \
+  -e WEB_A=127.0.0.1:3001 -e WEB_B=127.0.0.1:3002 "$caddy")
+outro=$(docker run --rm -d --network "$rede" \
+  -v "$PWD/laboratorio/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.30.2-alpine)
+for tentativa in {1..30}; do
+  if docker exec "$frente" cat /data/caddy/pki/authorities/local/root.crt >"$temp/ca.crt" 2>/dev/null;then break;fi
+  sleep 0.3
+done
+test -s "$temp/ca.crt"
+docker run --rm --network "$rede" -v "$temp/ca.crt:/ca.crt:ro" -v "$temp/cliente:/cliente:ro" \
+  -v "$PWD/laboratorio:/prova:ro" "$sdk" bash /prova/confrontar

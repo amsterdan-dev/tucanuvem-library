@@ -23,6 +23,16 @@ O DNS interno do Docker resolve os nomes na rede de quem pergunta. Um nome curto
 
 Só `porta` publica portas do Compose no host, TCP 80 e 443 e UDP 443. SSH em 22 pertence ao Ubuntu. O socket `/var/run/docker.sock` recebe ordens do daemon, o serviço administrativo do Docker. Quem consegue criar um contêiner com o disco do host montado pode modificar esse disco. Por isso não o montamos nos apps e não adicionamos a conta de entrega ao grupo `docker`.
 
+### Se o Ubuntu já roda programas, por que trazer Docker?
+
+Tente desenhar a atualização de um único site. Com o executável instalado em `/opt`, um usuário sem privilégios e uma unidade systemd, o Ubuntu pode iniciar a aplicação no boot, reiniciá-la e guardar registros. Para um binário pequeno é uma opção excelente. Agora Tarefas pede outra versão do Node e o Catálogo precisa continuar como está. Quem instala os dois ambientes, garante que o serviço iniciou com a versão correta e recupera a anterior no plantão?
+
+No Pátio uma imagem reúne programa e dependências de execução. O Compose registra que imagem sobe, com quais limites, em quais redes e com quais dados externos. Ainda dependemos do kernel do host. Atualizar o Ubuntu, controlar o acesso ao motor e restaurar volumes continuam sendo tarefas nossas. Um painel que instala um segundo proxy e assume o ciclo de atualização criaria dois donos da mesma porta. Já uma plataforma gerenciada pode absorver esse trabalho em troca de preço, limites e menor controle.
+
+Para escolher, responda onde está a única cópia da jarra. Apagar um processo e iniciá-lo com a mesma imagem recupera o programa. Um arquivo criado só na camada gravável do contêiner se perde ao **recriar** o contêiner. Um volume nomeado sobrevive à troca. Ele continua no disco que pode falhar. Essa diferença motiva a cópia externa do capítulo 7.
+
+O motor tradicional deste livro tem privilégios no host. [Rootless](https://docs.docker.com/engine/security/rootless/) executa o motor e os contêineres em um espaço de usuários sem root. Merece avaliação quando é preciso reduzir esse risco. Muda, entre outros pontos, o acesso às portas baixas, os caminhos do estado e a supervisão. Os comandos de B pressupõem o motor do sistema. Executar a API como usuário sem privilégios dentro do contêiner resolve outra parte do problema.
+
 ## Bancada A, uma topologia para estudar sem publicar portas
 
 Se ainda não extraiu o anexo do sumário, use o gerenciador de arquivos ou o terminal. Os próximos capítulos partem desta execução contínua. O laboratório já aplica o primeiro SQL e inicializa os dois apps para que possamos examiná-los antes de operar o servidor em etapas.
@@ -65,6 +75,27 @@ Para construir o atalho, insira antes de `*)` em `caderno/m` a linha `lab) exec 
 
 Espere seis serviços persistindo **durante o exercício**, uma prova de SSR e anexo e recusas de acesso indevido. Se o nome já estiver ocupado, não apague os recursos de outra sessão. Escolha um novo `PATIO_LAB` alfanumérico minúsculo, até 14 caracteres, e ajuste também os nomes literais dos exemplos. Se precisar interromper definitivamente, `bash laboratorio/lab parar` ou `./m lab parar` remove os contêineres e o banco descartável. Os arquivos de `.estado` permanecem privados. Para retomar do zero em um capítulo, consulte `scripts/etapa` no guia.
 
+### Descubra a porta extra antes de abrir o servidor
+
+Uma colega quer acessar o banco pelo notebook. Ela acrescenta uma linha, `5432:5432`. O primeiro número reserva uma porta no host. O segundo é o destino no contêiner. Sem endereço explícito a publicação normalmente atende nas interfaces do host. Um cliente na mesma rede Docker já chegava ao banco pelo nome do serviço. Expor a porta para resolver um problema do notebook mudou a superfície de ataque de toda a máquina.
+
+Em A, use só dados de exemplo. [`config`](https://docs.docker.com/reference/cli/docker/compose/config/) resolve variáveis e combina arquivos para mostrar o modelo efetivo. O canal `|` entrega esse JSON ao verificador sem gravar o modelo em disco. Execute com `pipefail` para uma falha à esquerda aparecer no resultado.
+
+```bash
+# A, na raiz do download extraído
+set -o pipefail
+docker compose --env-file .env.example -f compose.yaml config --format json |
+  docker run --rm -i --network none -v "$PWD/laboratorio/portas.mjs:/portas.mjs:ro" \
+    node:26.14.0-alpine node /portas.mjs base
+bash laboratorio/portas
+```
+
+O primeiro passo aceita apenas a entrada 80 e 443 TCP e 443 UDP em `porta`, sem publicação em `db`. O segundo lê também os dois projetos de aplicação e a extensão de observação. Ela admite os painéis apenas no endereço local, por onde entrará um túnel. O último modelo acrescenta **em memória** a publicação de PostgreSQL. Sem iniciar serviço algum, o verificador deve apontar `db` e sair com 4. O roteiro exige essa recusa, por isso termina com sucesso. Remover a asserção para obter tudo verde eliminaria o teste mais importante.
+
+Abra `m`. O ramo compartilhado passa o nome da ação para `bash "laboratorio/$acao"`. Para construir a primeira parte, acrescente `portas) exec bash laboratorio/portas "$@" ;;` ao `case` de `caderno/m` e `portas` à ajuda. A partir de agora use `./m portas` para repetir os quatro modelos e a contraprova. Compare um a um os campos de `laboratorio/portas.mjs` antes de aceitar uma nova porta. Uma mudança legítima de política exige rever também o teste.
+
+A prova vale para esses arquivos e variáveis de exemplo. Uma variável exportada no terminal pode prevalecer sobre o arquivo, e um contêiner antigo pode continuar ativo. Compare na máquina, em R, `docker ps --format 'table {{.Names}}\t{{.Ports}}'`, as interfaces e as tentativas de fora. `5432/tcp` sozinho e `0.0.0.0:5432->5432/tcp` são resultados muito diferentes. Consulte a [publicação de portas](https://docs.docker.com/engine/network/port-publishing/). Não poste o modelo real em um chamado. Ele pode revelar variáveis sensíveis.
+
 ## Servidor B, instale o motor uma vez
 
 Use uma instalação limpa sem pacotes conflitantes. Se `docker.io`, `containerd` ou uma instalação anterior já atenderem outro sistema, não os remova para seguir o livro. Separe uma VM. No Ubuntu 24.04, use o repositório oficial e uma chave restrita a essa origem.
@@ -93,7 +124,7 @@ ip route
 sudo docker network ls
 ```
 
-`noble` é o codinome da distribuição escolhida. `Signed-By` informa qual chave pode autenticar o índice. `enable --now` inicia o serviço e programa sua partida no boot. Registre as versões disponíveis hoje. A instalação pelo canal estável pode diferir da bancada. Confira se as faixas 10.226.10.0/24 e 10.226.20.0/24 estão livres, inclusive em VPNs. Se coincidirem, escolha outro prefixo privado livre em `REDE` e ajuste os dois `PROXY` do capítulo 6.
+`noble` é o codinome da distribuição escolhida. `Signed-By` informa qual chave pode autenticar o índice. `enable --now` inicia o serviço e programa sua partida no boot. Registre as versões disponíveis hoje. A instalação pelo canal estável pode diferir da bancada. Confira se as faixas 10.226.10.0/24 e 10.226.20.0/24 estão livres, inclusive em VPNs. Se coincidirem, escolha outro prefixo privado livre da forma `10.N` em `REDE`, com N entre 0 e 255, sem zeros à esquerda. No capítulo 6 você vai conferir os dois `PROXY` derivados desse valor.
 
 Transfira o **pacote original** por SSH e verifique a soma na origem e no destino. Se você fez alterações, gere uma distribuição limpa e revise a lista. Copiar a pasta de trabalho inteira depois da bancada levaria segredos locais.
 
@@ -107,19 +138,39 @@ scp -i ~/.ssh/patio_admin ../patio.tar.gz operador@"$IP":
 # B, instalação nova, confira a soma e a lista antes de extrair
 sha256sum patio.tar.gz
 tar -tzf patio.tar.gz
+```
+
+Pare se as somas diferirem, se houver caminhos absolutos, componentes `..` ou arquivos fora de `patio/`. A soma compara os dois arquivos. A confiança na origem do download continua necessária. Em B, confirme também que `/srv/patio` ainda não existe antes de extrair como administrador.
+
+```bash
+# B
 sudo install -d -m 700 /srv/patio
 sudo tar -xzf patio.tar.gz --no-same-owner --strip-components=1 -C /srv/patio
 sudo -i
-cd /srv/patio
 ```
 
-Removemos o primeiro componente `patio/` dos caminhos. Agora `/srv/patio` é a raiz. Em R use um editor já instalado, como o nano. Os arquivos executados com privilégios devem pertencer a root e estar protegidos de escrita pela conta de entrega.
+Ao abrir uma sessão de login, o sudo inicia outro shell. No novo prompt confirme o usuário e a pasta antes de criar a configuração.
+
+```bash
+# R
+id -un
+cd /srv/patio
+pwd
+```
+
+Removemos o primeiro componente `patio/` dos caminhos. Agora `/srv/patio` é a raiz. Confira `root` e `/srv/patio`. Em R use um editor já instalado, como o nano. Para a VM fechada, na próxima edição do arquivo use `TAREFAS=http://tarefas.test` e `CATALOGO=http://catalogo.test`. Para os nomes públicos use os domínios sem protocolo. Salve a alteração antes de executar `preparar`. Os arquivos executados com privilégios devem pertencer a root e estar protegidos de escrita pela conta de entrega.
 
 ```bash
 # R, uma vez na instalação nova
 umask 077
 cp .env.example .env
 nano .env
+```
+
+Use uma senha nova, exclusiva do acesso à oficina e com pelo menos 16 caracteres. O script seguinte vai pedi-la no terminal sem mostrar a digitação. Se um comando falhar, pare no primeiro erro, sem avançar à criação do banco.
+
+```bash
+# R, em /srv/patio
 bash scripts/preparar
 docker compose config -q
 docker compose up -d --wait db

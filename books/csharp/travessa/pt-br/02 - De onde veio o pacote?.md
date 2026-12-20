@@ -122,6 +122,26 @@ docker run --rm --network none -v "$PWD/.estado/oficina:/lab:ro" \
 
 Troque só o nome verificado por `errado.test`. A assinatura continua válida, a identidade solicitada deixa de ser válida. Desativar a verificação destruiria justamente a propriedade do teste. Se não houve sequer conexão TCP, volte à rota, ao endereço de escuta e ao filtro antes de investigar TLS.
 
+## Leia cada permissão como uma conversa
+
+Um colega entra em app01 por SSH e conclui que a rede de aplicação está pronta. Por que o diagnóstico ainda é fraco? A conexão veio de .1 e entrou na porta 22. A conexão que falta provar sairá de .10 e entrará em .21 na porta 8080. Mudaram os dois participantes e o serviço. A regra que resolveu a primeira pode ser irrelevante para a segunda.
+
+Guarde esta experiência para o fim do capítulo 3, no **perfil padrão das VMs**, com serviços já ativos. Em H consulte o console de app01 se houver dúvida. Em V de app01, `ip route get 10.77.40.10` deve indicar a interface da oficina e a origem .21 para a volta. `sudo ss -lntp` mostra em qual endereço a API escuta. Uma escuta só em `127.0.0.1` jamais atenderia a .10.
+
+```bash
+# V de lb01, somente rede isolada. Espere chegar à API de app01.
+curl --noproxy '*' --connect-timeout 2 --max-time 4 -i http://10.77.40.21:8080/api/pronta
+```
+
+```bash
+# H, computador da oficina, fora da lista de origens para 8080
+curl --noproxy '*' --connect-timeout 2 --max-time 4 -i http://10.77.40.21:8080/api/pronta
+```
+
+A primeira tentativa deve responder 200 quando o banco estiver pronto. A segunda deve falhar **antes** de HTTP. Se H recebeu até mesmo 404, chegou a um servidor. Revise origens, regras antigas e interfaces adicionais. Se as duas expiraram, não comemore a segunda. Desligar a máquina também faria esse teste passar. Só atribua a diferença ao filtro depois de confirmar a origem usada em cada rota e repetir a primeira tentativa. `--noproxy '*'` impede um proxy do ambiente de fazer o teste por você.
+
+Esse par de provas não se transfere ao loopback compartilhado de A. No Docker a mesma interface aproxima os participantes. Nas VMs, mantenha a rede de saída de instalação desligada durante o exercício e confira também IPv6. Uma restrição de endereços identifica um caminho, sem autenticar o processo que iniciou a conexão. Para tráfego entre máquinas reais, reveja criptografia e identidade entre serviços.
+
 ## Versões e fontes
 
 Ubuntu 24.04 LTS, libvirt 10, OpenSSL 3. O XML e o teste positivo e negativo de nome foram conferidos. Rotas e filtros são exercícios de VM. Consulta em 18/12/2026. [rede libvirt](https://libvirt.org/formatnetwork.html) · [firewall Ubuntu](https://documentation.ubuntu.com/server/how-to/security/firewalls/) · [OpenSSH](https://documentation.ubuntu.com/server/how-to/security/openssh-server/) · [domínios reservados](https://www.rfc-editor.org/rfc/rfc2606) · [certificados](https://docs.openssl.org/3.0/man1/openssl-req/) · [Netplan](https://netplan.readthedocs.io/en/stable/examples/).

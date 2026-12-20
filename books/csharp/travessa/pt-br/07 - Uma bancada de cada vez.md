@@ -22,6 +22,14 @@ Mesmo sem erro sob três chegadas por segundo, o ensaio só autoriza concluir al
 
 Uma falha em app01 não autoriza experimentar a mesma versão em app02. Guarde o processo saudável como controle para descartar uma mudança na entrada ou no banco compartilhado.
 
+### Cem por cento de tráfego em cinquenta por cento das máquinas
+
+Com as duas réplicas disponíveis cada uma atende, em média, 18 pedidos por segundo. Uma medição separada com a mesma mistura de pedidos mostrou que uma instância mantém a latência combinada só até 25 por segundo. Parece haver folga de sete. Ao drenar uma delas, as 36 chegadas disputam o outro processo. Se ele conseguir terminar apenas 25 por segundo, acumulam-se 11 por segundo. Em meio minuto seriam 330 esperando, se ninguém desistisse e houvesse espaço na fila. A versão nova nem precisou ter defeito.
+
+Meça a capacidade de uma réplica sozinha no laboratório, incluindo banco, HTML, verificação de saúde e anexo. Uma média de CPU abaixo de 100% não basta para continuar. Antes de retirar a outra, estabeleça o erro máximo, a duração de fila tolerável e o sinal que fará abortar. Diante do cenário acima, espere uma janela menor, reduza trabalho dispensável ou providencie capacidade temporária. Não tente consertar uma fila crescente ampliando indefinidamente o prazo dos clientes.
+
+A troca gradual economiza infraestrutura. Com dois ambientes completos, chamados de azul e verde, é possível validar o novo antes de mudar a entrada, pagando pela sobreposição. Se ambos usam o mesmo banco, a migração continua exigindo compatibilidade. Uma liberação canário recebe uma fração deliberada do tráfego para comparação. Com dois destinos de mesmo peso, pôr uma versão em cada um já pode expor metade das requisições. Não trate essa divisão como uma experiência de 1%.
+
 ## Prepare o banco para os dois programas
 
 `db/expandir.sql` abre uma transação, limita a espera pela trava a dois segundos e adiciona uma coluna `origem` com valor padrão. A v1 especifica as colunas que usa. Ao inserir sem o campo recebe o padrão. O JSON continua reconhecível pela web anterior. Aqui v2 muda a identificação da revisão e preserva o contrato. Isso isola o efeito da troca. A candidata `defeito` consegue iniciar e responde à vivacidade, mas devolve 503 em `/api/pronta`.

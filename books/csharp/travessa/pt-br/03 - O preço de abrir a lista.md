@@ -87,6 +87,14 @@ Em outra janela, em H, use `vmstat 1 12` e `free -h`. Na bancada, em A, execute 
 
 O plano SQL executa uma consulta representativa e mostra blocos acessados. O HTTP da API inclui proxy, serialização e espera por conexão. A página acrescenta Node, a leitura interna e produção de HTML. Subtrair os dois p95 não mede o custo de SSR de uma requisição específica. Percentis de amostras distintas não se combinam assim. Vamos seguir um pedido individual no capítulo 11.
 
+### Quando dois segundos parecem ter duas causas
+
+Suponha que o cliente tenha medido 110 ms para obter a lista diretamente pela entrada da API e 290 ms para receber a página inteira. A diferença de 180 ms é o tempo do Node? A página inclui outra conversa com a API, renderização, um corpo diferente e possivelmente outra conexão. As duas amostras ainda podem ter encontrado o banco em momentos distintos.
+
+Escolha uma peça e registre a revisão, o caminho, a quantidade de itens, a hora e o status. Aqueça os dois caminhos. Meça em ordem API, página, página, API. Essa inversão ajuda a revelar se o segundo teste sempre melhora por encontrar dados em memória. Mantenha a mesma taxa e guarde também a quantidade de iterações iniciadas, abandonadas e concluídas.
+
+Com três inícios por segundo durante dez segundos, há cerca de trinta oportunidades. Se 29 resultados levam 100 ms e um demora dois segundos, a pergunta de Bia pode cair justamente na observação que um percentil alto deixa fora. Se cinco pedidos nem começaram, o tempo dos 25 concluídos pode até parecer melhor. Guarde contagem, erros e pior resultado ao lado do percentil. Essa bancada estabelece uma comparação para o capítulo seguinte. Ela não dimensiona o plano de uma provedora.
+
 ## Monte o equivalente nas VMs
 
 Reserve uma pasta de estado **separada**. A máquina H é o mesmo Linux de A. No terminal usado para preparar as imagens e arquivos dos convidados faça o seguinte. Os nomes de imagem do pacote dependem do nome de laboratório.

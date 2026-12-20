@@ -12,6 +12,20 @@ A troca de primário é um *failover*. Quando a equipe controla o instante e con
 
 Na bancada há um único operador. Removemos o contêiner antigo depois de conferir que parou e não possui reinício automático. O volume permanece para inspeção. Isso modela o compromisso operacional, sem implementar uma autoridade distribuída. **Não execute `docker compose up` sem nomes de serviço**, nem volte a iniciar db01, nem realize duas intervenções simultâneas.
 
+### Duas oficinas aceitam o mesmo número
+
+Imagine a encomenda 81 confirmada nas duas bases. Há uma interrupção no enlace. Um operador consulta db02, não alcança db01 e promove a cópia. Outra parte da rede continua gravando no servidor antigo. Uma bancada entrega o número 82 para “azul”. A outra entrega 82 para “verde”. Quando a rede volta, qual registro representa o pedido de Bia?
+
+Temos duas histórias incompatíveis, o chamado *split-brain*. Escolher o maior ID ou o maior horário não revela quem pagou nem qual produto foi entregue. Uma chave de idempotência gravada só em um lado também pode estar ausente no outro. É mais seguro suspender temporariamente novas encomendas do que inventar uma regra para decidir qual pessoa perderá a sua.
+
+| Evidência disponível | Autoriza trocar o escritor? |
+| --- | --- |
+| O monitor perdeu contato e db02 responde | Não. O monitor pode estar isolado |
+| O balanceador parou de encaminhar novas consultas | Não. Conexões abertas, tarefas agendadas e clientes internos podem continuar |
+| A autoridade de controle confirmou o desligamento do antigo e impediu religamento, a cópia foi avaliada e a perda possível foi aceita | Pode-se iniciar a promoção pelo procedimento escolhido, mantendo as aplicações contidas até conferir o novo destino |
+
+Se a divisão já aconteceu, suspenda gravações, preserve ambas as linhas do tempo e os registros externos, identifique os efeitos de cada lado e reconcilie divergências com quem detém a regra de negócio. Não reinicialize o antigo a partir do novo antes de conservar a única evidência de pedidos exclusivos daquele lado. A documentação de [troca de primário](https://www.postgresql.org/docs/18/warm-standby-failover.html) descreve a responsabilidade de impedir o retorno indevido.
+
 ## Troca planejada
 
 Use a bancada após o capítulo 8, com a réplica em recuperação, o replay liberado e a tarefa `verniz` presente nas duas bases. O cliente guarda fora dos volumes do banco o corpo de cada confirmação e a chave que enviou. As provas deste capítulo comparam esse conjunto marcado, não o histórico inteiro de pedidos humanos.
@@ -79,6 +93,17 @@ O descritor 3 separa as leituras. Se apagarmos a linha de `seco`, contar linhas 
 A função `item` consulta recibo, tarefa e categoria juntos. Um recibo com o ID correto e o serviço errado também é uma divergência. Na surpresa aceitamos uma única ausência, exatamente `isolado`, e verificamos que nem o recibo chegou. Antes de derrubar db01, comparamos o recibo de `isolado` com a tarefa ainda presente na origem. Depois da reconciliação a cópia nova em `retorno` deve conter as mesmas associações do primário. Por fim, exigimos que db02 mostre `retorno` em `streaming`. Uma cópia pode conter os dados de ontem e ter parado de receber os de hoje. As chaves de consulta são literais limitadas ao ensaio. O código da API usa parâmetros.
 
 Depois de registrar a divergência, o ensaio autoriza explicitamente reenviar a única tarefa fictícia ausente. O arquivo passa a trazer também o novo recibo. Um mesmo nome de negócio pode ter outro ID depois da promoção. Uma sequência numérica pode apresentar saltos sem que nenhuma tarefa tenha sumido. Não use `max(id)` como contador de perdas. Em um pagamento, confronte o provedor externo antes de emitir outro efeito. Se o banco perdeu também a chave de idempotência, ele não lembra a intenção anterior.
+
+### Compare as duas fichas de plantão
+
+Na repetição de 20/12/2026 extraímos o pacote do leitor e executamos cada cenário com um laboratório novo. Estes são intervalos medidos pelo roteiro, sem o tempo humano de detectar o incidente ou provisionar máquinas. Eles complementam as medições anteriores.
+
+| Cenário | Até provar outra gravação | Recibos comparados | Divergências antes da reconciliação |
+| --- | --- | --- | --- |
+| Troca planejada | 6.859 ms | 3 | 0 |
+| Perda provocada com a réplica atrasada | 7.069 ms | 4 | 1, o recibo de `isolado` |
+
+A diferença de 210 ms entre essas duas execuções isoladas ensina pouco sobre velocidade. A última coluna muda a decisão. Na primeira ficha podemos continuar investigando a retomada. Na segunda há uma pessoa com um comprovante que o novo escritor não reconheceu. Guarde o recibo antigo, a chave da intenção, o conteúdo esperado e a ação autorizada. Se houver uma cobrança ou entrega externa, consulte também o sistema que a executou antes de repetir. O experimento provocou a janela de perda de propósito. Um em quatro não é uma estimativa da probabilidade de perda do PostgreSQL.
 
 ## Voltar a ter uma cópia
 

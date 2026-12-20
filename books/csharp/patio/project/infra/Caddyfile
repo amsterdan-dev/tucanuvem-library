@@ -8,14 +8,20 @@
     @api path /api /api/*
     route {
         handle @publico {
-            reverse_proxy {args[0]}
+            reverse_proxy {args[0]} {
+                header_up -Authorization
+            }
         }
         import /run/secrets/acesso
         handle @api {
-            reverse_proxy {args[0]}
+            reverse_proxy {args[0]} {
+                header_up -Authorization
+            }
         }
         handle {
-            reverse_proxy {args[1]}
+            reverse_proxy {args[1]} {
+                header_up -Authorization
+            }
         }
     }
 }

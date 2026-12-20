@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+validar(){
+  docker run --rm -i --network none -v "$PWD/laboratorio/portas.mjs:/portas.mjs:ro" \
+    node:26.14.0-alpine node /portas.mjs "$1"
+}
+modelo(){ docker compose --env-file .env.example -f compose.yaml "$@" config --format json; }
+modelo | validar base
+for app in tarefas catalogo; do
+  echo "$app"
+  APP="$app" API=local/api:v1 WEB=local/web:v1 PROXY=192.0.2.2 \
+    docker compose --env-file .env.example -f apps/compose.yaml config --format json | validar app
+done
+docker compose --env-file .env.example -f obs/compose.yaml config --format json | validar obs
+# O arquivo adicional só entra em config. Não inicializa serviço algum.
+resultado=0
+printf '%s\n' 'services:' '  db:' '    ports: ["5432:5432"]' | modelo -f - | validar base || resultado=$?
+test "$resultado" = 4
+echo 'Recusa esperada de uma publicação de PostgreSQL no modelo.'

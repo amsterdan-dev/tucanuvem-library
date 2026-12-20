@@ -6,6 +6,22 @@ Chegou uma notificação de indisponibilidade. Antes de executar qualquer corre�
 
 Use a árvore para escolher a primeira hipótese. O código de resposta pertence ao componente que o emitiu. Confirme o corpo e os logs antes de atribuir a causa. Os cabeçalhos A, B, C e R seguem o sumário. Os comandos R partem de `/srv/patio` no servidor, como root. Substitua `tarefas` por `catalogo` apenas quando o diagnóstico o indicar.
 
+## Posso colocar a oficina no ar hoje?
+
+Use esta folha em duas passagens. Na primeira, com a porta pública ainda fechada, marque as condições para um **ensaio privado com dados fictícios**. Na segunda, depois da emissão do certificado e das provas externas, decida o que já pode ser oferecido. Ao lado de cada linha anote hora, responsável e onde está a evidência sem segredos.
+
+| Quando | Evidência que preciso ter em mãos | Se faltar |
+| --- | --- | --- |
+| Ao receber a máquina | Painel com segundo fator, acesso de emergência compreendido, console e identidade do host conferidos | Adie alterações de acesso |
+| Antes de encerrar a primeira sessão | Nova conexão independente por chave, sudo, origem permitida e recusa esperada | Preserve a sessão antiga e corrija a última mudança |
+| Antes de abrir a web | Só portas justificadas, banco privado, DNS das duas famílias revisado, `./m portas` e `./m fronteira` aprovados em A | Corrija o modelo, o host ou o painel conforme a divergência |
+| Antes do primeiro uso | HTTPS, página e lista protegidas, aplicação certa, anexo recuperável e recuo ensaiado | Restrinja o acesso ao ensaio |
+| Antes de confiar dados valiosos | Recuperação em destino limpo dentro da perda e do tempo combinados, aviso externo recebido por alguém | Reveja o plano com a oficina |
+
+Uma página com cadeado público prova muito pouco sobre autorização. Para pessoas reais, a conta Basic compartilhada da demonstração impede atribuir uma alteração a uma pessoa e revogar só aquele acesso. Antes de abrir cadastros, exija identidade individual, autorização sobre cada operação e objeto, proteção contra requisições forjadas, limites de abuso e revisão de dados sensíveis. Teste duas contas e prove, com dados sintéticos, que uma não lê nem altera o que pertence à outra. O download não implementa essa política de produto.
+
+**Amanhã**, confira a primeira execução agendada e abra uma cópia em ambiente separado. **Toda semana**, compare idade da cópia, crescimento de disco, consumo de tráfego, renovação TLS e atualizações disponíveis. **Todo mês e após mudança importante**, cronometre recuperação e recuo, revise quem ainda precisa de acesso e compare o inventário com portas realmente alcançáveis. Se o prazo de perda for curto, a verificação automática precisa acontecer bem antes desse prazo. A revisão humana não substitui o alerta. Para registrar essas provas, faça uma cópia privada da tabela em `infra/inventario.md`.
+
 ## Consulta inicial
 
 ```bash
@@ -16,6 +32,7 @@ getent ahosts "$SITE"
 curl -siS --max-time 8 "https://$SITE/api/viva"
 curl -siS --max-time 8 "https://$SITE/api/pronta"
 curl -sS --max-time 8 -o /dev/null -w '%{http_code}\n' "https://$SITE/"
+curl -sS --max-time 8 -o /dev/null -w '%{http_code}\n' "https://$SITE/api/itens"
 ```
 
 ```bash
@@ -27,7 +44,7 @@ docker compose ps -a
 ./m app tarefas logs --since 10m --tail 40 api web
 ```
 
-Espere 200 com as identidades e revisões certas nas duas sondas, esquema HTTPS na prontidão e 401 na página sem login. Abra a página com autenticação e confirme o rodapé. Não cole logs crus em chamados. Remova IPs pessoais, URLs privadas, cookies e parâmetros confidenciais.
+Espere 200 com as identidades e revisões certas nas duas sondas, esquema HTTPS na prontidão e 401 na página e na lista sem login. Abra a página com autenticação e confirme o rodapé. Não cole logs crus em chamados. Remova IPs pessoais, URLs privadas, cookies e parâmetros confidenciais.
 
 ## 502 na API ou na página
 

@@ -87,6 +87,14 @@ Para uma leitura com orçamento de 1,5 segundo, experimente no papel duas tentat
 
 Um *circuit breaker* reúne falhas de uma dependência. Ao abrir, recusa chamadas temporariamente e evita manter todas as conexões presas. Em meia abertura libera poucas sondas antes de restabelecer o fluxo. Ele não descobre se um POST anterior gravou. Para isso existe o recibo. Em `caderno/m` adicione `falha) exec bash ops/falha "$@" ;;` e atualize a ajuda.
 
+## Quanto pesa um clique insistente?
+
+O navegador decide tentar até três vezes, contando a primeira. A entrada faz o mesmo e cada execução da API chama um fornecedor com até três tentativas. No pior caso simplificado, são `3 × 3 × 3 = 27` chamadas ao fornecedor por uma intenção. Se cem pessoas clicarem ao mesmo tempo, o serviço que acabou de ficar lento pode receber até 2.700 chamadas. Esse é um cenário proposto para comparar políticas. Nossa configuração de HAProxy mantém `retries 0`.
+
+Dê a uma camada a responsabilidade de tentar novamente. Ela precisa saber se ainda há tempo, se o erro é transitório e se repetir preserva a intenção. Varie o intervalo entre tentativas para evitar que cem clientes acordem juntos. Quando o prazo se esgotar, responda com a incerteza que realmente existe. “Ainda estamos conferindo o pedido” evita induzir a pessoa a cadastrar outra peça. Para sustentar a mensagem, ofereça uma consulta da operação pelo identificador autorizado.
+
+Agora mude uma hipótese do laboratório. No meio da transação, antes do commit, alguém manda um e-mail. O banco falha e desfaz a tarefa. O e-mail não volta. Mesmo com recibos únicos, o próximo envio pode mandar outra mensagem. Uma saída é registrar a intenção de notificar na **mesma transação** da tarefa. Um processo separado entrega depois, com uma identidade estável e tratamento de repetição também no consumidor. O recibo local garante só o que entrou na sua transação. O custo de tentar de novo em vários níveis aparece nos [exemplos de falhas em cascata](https://sre.google/sre-book/addressing-cascading-failures/).
+
 ## Versões e fontes
 
 PostgreSQL 18.7, HAProxy 3.2.29 e Linux com iproute2 nas VMs. Interrupção do processo e resposta perdida foram medidas. Desligamento de convidado e atraso de interface ficam para a rede privada do leitor. Consulta em 18/12/2026. [repetição e jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) · [NetEm](https://man7.org/linux/man-pages/man8/tc-netem.8.html) · [circuit breaker](https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker) · [INSERT](https://www.postgresql.org/docs/18/sql-insert.html).

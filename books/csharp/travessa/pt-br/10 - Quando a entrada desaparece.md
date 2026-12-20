@@ -98,6 +98,21 @@ Primeiro pare só o processo com `docker compose stop porta` em R do dono atual.
 
 Se ambos alegarem possuir .9, interrompa a experiência, pare Keepalived no reserva pelo console e investigue interface, identificador, unicast e protocolo 112. Para desfazer, pare Keepalived em ambos, confirme ausência de .9, restaure as regras anteriores e volte à entrada fixa .10. O HAProxy em si permanece utilizável. A bancada Docker não produz essa eleição.
 
+## Posso repetir isso nas duas VPS que aluguei?
+
+No desenho local, H e os dois balanceadores compartilham um segmento de rede sob nosso controle. Um vizinho pode atualizar a associação entre o endereço virtual e a placa que agora responde por ele. Na internet, quem encaminha pacotes destinados ao IP público é a rede da provedora. Acrescentar um endereço à interface da segunda máquina não altera por si só esse encaminhamento. Nunca atribua um endereço público sem delegação explícita.
+
+Antes de contratar outra máquina, peça ao desenho três informações. Quem detém o endereço? Qual mecanismo autorizado pode mudar seu destino? Quem impede os dois lados de se declararem ativos se perderem contato?
+
+| Opção | Como o cliente chega ao substituto | Ensaio que ainda falta |
+| --- | --- | --- |
+| Balanceador gerenciado | A entrada estável escolhe entre origens autorizadas | Retirar um destino sem expor a origem e conferir a identidade do salto anterior |
+| IP transferível oferecido pela provedora | A rede da provedora passa a entregar o mesmo endereço em outro destino | Testar permissão mínima, tempo de transferência, volta e comportamento de conexões abertas |
+| Trocar o registro DNS | Uma resolução nova pode escolher o endereço novo | Medir clientes com cache anterior e impedir gravações indevidas no antigo |
+| Uma única VPS com restauração documentada | Reconstruir, validar e mudar a entrada durante uma janela | Cronometrar a recuperação completa com cópia externa |
+
+Uma conexão em andamento ainda pode falhar na troca mais rápida. Volte à decisão de Bia no capítulo 6. Repetir o pedido exige descobrir o resultado da primeira tentativa. Deixar as duas entradas ativas não transfere a autoridade sobre o banco. Se o prazo de recuperação medido numa máquina é aceitável, a quarta linha pode ser a escolha mais responsável enquanto a equipe não consegue operar as outras.
+
 ## Versões e fontes
 
 HAProxy 3.2.29, Keepalived 2.2.8 e VRRPv3. A interrupção do processo e a sintaxe do arquivo foram verificadas. A eleição e os filtros entre convidados dependem de duas VMs. Consulta em 18/12/2026. [VRRPv3](https://www.rfc-editor.org/rfc/rfc9568) · [Keepalived](https://www.keepalived.org/documentation/keepalived-conf/) · [HAProxy](https://docs.haproxy.org/3.2/management.html).

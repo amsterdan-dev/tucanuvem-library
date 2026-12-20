@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+alvo=https://catalogo.test:9443
+curl_local(){
+  curl --noproxy '*' -sS --max-time 5 --resolve catalogo.test:9443:127.0.0.1 \
+    --resolve tarefas.test:9443:127.0.0.1 --cacert /ca.crt "$@"
+}
+# Espere a primeira emissão local sem desativar a verificação de identidade.
+for tentativa in {1..25};do
+  if curl_local -f "$alvo/api/pronta" >/dev/null 2>&1;then break;fi
+  sleep 0.3
+done
+curl_local -f "$alvo/api/pronta" >/dev/null
+erro=0
+curl_local -o /dev/null https://127.0.0.1:9443/api/pronta 2>/dev/null || erro=$?
+# Sem o nome correto a negociação pode falhar já na escolha do certificado.
+[[ $erro == 35 || $erro == 60 ]]
+echo "IP sem o nome do certificado recusado pelo curl ($erro)"
+test "$(curl_local "$alvo/api/itens?lote=7" -o /dev/null -w '%{http_code}')" = 401
+echo 'Catálogo sem credencial 401'
+conferir(){
+  local esperado=$1 recebido
+  shift
+  recebido=$(curl_local -w '%{http_code}' "$@")
+  recebido=${recebido//$'\n'/ }
+  echo "$recebido"
+  if [[ $esperado != "$recebido" ]];then echo "Esperava $esperado" >&2;exit 1;fi
+}
+conferir 'api-catalogo /api/itens?lote=7 https ausente 200' --netrc-file /cliente "$alvo/api/itens?lote=7"
+conferir 'web-catalogo /apicultura https ausente 200' --netrc-file /cliente "$alvo/apicultura"
+conferir 'api-tarefas /api/pronta https ausente 200' -H 'X-Forwarded-Proto: http' --netrc-file /cliente https://tarefas.test:9443/api/pronta
+conferir 'api-catalogo /api/pronta https ausente 200' "$alvo/api/pronta"
+conferir 'api-catalogo /api/itens?lote=7 - ausente 200' 'http://127.0.0.1:18090/api/itens?lote=7'
+conferir 'api-catalogo /itens?lote=7 - ausente 404' 'http://127.0.0.1:18091/api/itens?lote=7'
+echo 'Caminho preservado, prefixo retirado e credencial contida na entrada'

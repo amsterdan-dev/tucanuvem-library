@@ -132,6 +132,20 @@ Pare o relógio quando puder atender e gravar com segurança. Registre separadam
 
 Complete a ajuda do caderno com `lab quebrar|recuperar`. Compare `./caderno/m help` com `./m help`. Os verbos livres do SDK e do npm estão explicados no README do pacote. O cliente de navegador é independente dos dois.
 
+## Terceiro plantão, uma chave que ninguém reconhece
+
+Na segunda-feira os sites respondem. O inventário mostra uma chave nova em `authorized_keys` e não há mudança aprovada. Uma invasão ainda é uma hipótese, mas a prioridade mudou. Publicar outra imagem resolveria um defeito da aplicação. Quem controla o host pode recolocar a chave, alterar registros e ler os segredos da próxima entrega.
+
+1. De um dispositivo confiável confira se houve intervenção autorizada. Registre hora UTC, conta, impressão **pública**, máquinas afetadas e alterações no painel e no DNS. Se a conta da provedora também estiver em dúvida, use o processo de recuperação por canal independente.
+2. Proteja o controle da conta e o resgate. Contenha o tráfego na camada confiável da provedora, pause automações e preserve evidências sob acesso restrito. Restrição só de entrada não impede saída de dados por uma conexão já aberta. Não destrua a máquina nem a última cópia limpa para “voltar logo”.
+3. Invalide acessos expostos pelo lado confiável. Inclua sessões, chaves de entrega, registro de imagens, banco, credenciais de backup e tokens de DNS que a máquina conseguia ler. Uma chave pública em disco não prova vazamento da privada pessoal. Avalie onde cada segredo viveu. Não instale os novos segredos no host suspeito.
+4. Reconstrua em ambiente limpo com imagens verificadas, contas mínimas e chaves novas. Escolha uma cópia de antes da primeira alteração suspeita. Examine também scripts e arquivos de configuração recuperados antes de executá-los como root. Separe o que deve ser reconciliado depois desse ponto.
+5. Antes de mudar o DNS, prove de novo os limites do capítulo 2 e as rotas do capítulo 4. Confira que a credencial antiga já não funciona, registre o intervalo possivelmente afetado e acione os responsáveis pelos dados. Preserve os registros necessários para investigar o acesso.
+
+Compare o procedimento com as orientações de [resposta a incidentes do NIST](https://csrc.nist.gov/Projects/incident-response) e de [preservação de evidências e reconstrução do ACSC](https://www.cyber.gov.au/ism/latest/guidelines-for-cyber-security-incidents), consultadas em 20/12/2026.
+
+Em uma simulação de mesa entregue ao colega apenas três fatos, uma chave desconhecida, uma cópia íntegra de ontem e um token do registro ainda válido. Peça a ordem de recuperação. Se ele escolher enviar a nova senha à máquina antiga, pergunte quem mais pode lê-la. Se escolher restaurar ontem sem investigar a data inicial, pergunte quando a chave apareceu pela primeira vez.
+
 ## Fontes e versões
 
 Consulta em 18/12/2026. Docker Engine 29.10.2, Playwright 1.66.0, PostgreSQL 18.7 e restic 0.18.0. [Compose up](https://docs.docker.com/reference/cli/docker/compose/up/), [cópia lógica](https://www.postgresql.org/docs/18/backup-dump.html), [restic restore](https://restic.readthedocs.io/en/stable/050_restore.html) e [relatos de incidentes no livro SRE](https://sre.google/sre-book/postmortem-culture/). A perda integral de uma VM e a virada de DNS permanecem procedimentos assistidos.

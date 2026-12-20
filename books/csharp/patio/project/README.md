@@ -18,6 +18,14 @@ Dois módulos de uma oficina de cerâmica. Tarefas organiza o trabalho e Catálo
 | 10 | Incidente | Simular 502 apenas em A, gravar em B e recuperar | Defender o recuo |
 | 11 | Guia de operações | Repetir o procedimento a partir de um sintoma | Passar o plantão |
 
+## Três verificações antes da VPS
+
+O capítulo 3 usa `bash laboratorio/portas` (atalho `./m portas`) para confrontar as publicações dos modelos da base, das aplicações e da observação com uma lista explícita. A última recusa de `db` é intencional. Verificamos o plano do Compose, sem aplicar arquivos adicionais do servidor ou verificar o firewall.
+
+No capítulo 4, `bash laboratorio/fronteira` (atalho `./m fronteira`) cria uma rede de loopback independente sem portas no host, com uma autoridade certificadora local descartável. O Caddyfile é o da oficina. Quatro destinos em Node registram apenas a presença da credencial, sem imprimir o valor. O NGINX atua em HTTP interno só para comparar dois caminhos. Requer as imagens do SDK, Node, Caddy e NGINX do exercício. O script encerra apenas os contêineres que iniciou. A prova de emissão pública exige domínio próprio.
+
+No capítulo 6, só ative a porta após conferir em qual máquina está, quais serviços ficarão públicos e como voltar. O laboratório não inclui contas individuais para clientes, revisão do sistema da sua provedora ou simulação de tráfego hostil. Use dados fictícios.
+
 ## Comece aqui
 
 No Linux com Docker Engine, plugin Compose e Bash, trabalhe em `patio/` (no acervo, `project/`). Use uma conta local autorizada a administrar o Docker. O daemon deve ser local para enxergar os arquivos montados. Os primeiros builds baixam imagens e dependências. A execução de teste compartilha o loopback de um banco com rede desativada. Nenhuma porta é publicada. Não inicie o Compose de servidor no computador pessoal.

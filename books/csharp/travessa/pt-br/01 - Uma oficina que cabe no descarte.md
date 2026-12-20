@@ -42,6 +42,21 @@ Comece com discos virtuais de 20 GiB por máquina e mais espaço no banco para c
 
 Há quatro kernels convidados no perfil padrão. Todos dependem de H. A caixa da bancada representa outro caminho de estudo. Não mantenha os dois ligados por hábito.
 
+## Quantas falhas a segunda cópia realmente cobre?
+
+Bia tem duas pessoas para anotar encomendas e uma única chave do prédio. Se uma sair para almoçar, a outra pode atender. Se a porta travar, ambas ficam do lado de fora. Pergunte agora o que desempenha o papel da chave em cada montagem.
+
+| Falha proposta | Dois processos no mesmo Docker | VMs no mesmo Linux | Para sobreviver fora do laboratório |
+| --- | --- | --- | --- |
+| Uma API termina | A outra pode responder | A outra pode responder | Sonda que retire o destino e capacidade para toda a carga |
+| O sistema de app01 trava | A bancada não separa os kernels | app02 pode permanecer no ar no perfil padrão | Entrada e dados ainda alcançáveis pela outra aplicação |
+| O disco físico do Linux falha | Pode levar os dois volumes | Pode levar todas as imagens virtuais | Cópia recuperável em armazenamento independente |
+| O operador executa uma alteração de dados incorreta | O banco comum aceita a alteração | Uma réplica pode reproduzir o erro | Histórico recuperável e reconciliação |
+
+Chamamos de **domínio de falha** o conjunto que pode ser atingido pelo mesmo evento. Dois contêineres em uma VPS continuam no domínio de falha daquela VPS. Antes de pagar por outra, descubra qual interrupção pretende reduzir e se a segunda máquina dependerá do mesmo disco, da mesma entrada, da mesma conta administrativa ou da mesma zona.
+
+Faça também a conta do perfil padrão. Somando 1 + 1,5 + 1,5 + 2, chegamos a 6 GiB só de convidados. Acrescentar db02 leva a 8 GiB **antes** do host, hipervisor, navegador e cache. Em uma máquina que oferece 8 GB, já há um problema mesmo sem discutir a diferença entre GB e GiB. Escolha Docker ou o perfil compacto de acordo com a memória disponível. Se o host estiver trocando páginas para disco, um atraso que parece ser da rede pode ter nascido no próprio laboratório.
+
 ## Uma bancada identificável
 
 Extraia o [pacote do livro](arquivos/travessa.tar.gz) com o gerenciador de arquivos em uma pasta vazia. Abra `travessa/` no Zed. Abra `vm/inventario.md` para registrar a identidade por máquina e use `registro.md` para anotar as medidas. Guarde suas anotações fora do pacote. Escolha um nome novo para cada experiência, começando por letra minúscula, até 14 letras minúsculas ou algarismos. Usaremos `oficina`. Se houver projeto Compose de mesmo nome, escolha outro.

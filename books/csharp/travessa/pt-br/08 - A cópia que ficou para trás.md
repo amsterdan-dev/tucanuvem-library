@@ -54,6 +54,20 @@ Para saber se a cópia alcançou um evento, `ops/fluxo` pede ao primário um mar
 
 Uma alternativa para leitura logo após escrita é mantê-la no primário. Outra é aguardar a réplica chegar à posição necessária e desistir em favor do primário quando o prazo terminar. Para relatórios que toleram defasagem, informe a idade observada. Tempo desde a última transação reaplicada também cresce quando o primário está simplesmente ocioso.
 
+## Quantos segundos cabem em 48 MiB?
+
+Abra `db/estado.sql` e procure `pg_wal_lsn_diff(sent_lsn,replay_lsn)`. Ele subtrai duas posições do diário. O resultado está em **bytes já enviados que ainda não aparecem como aplicados na informação do primário**. Inclui o efeito do tempo até receber notícias do seguidor. Não inclui o que o primário ainda nem enviou. Um campo nulo durante a conexão inicial não vale zero.
+
+Imagine uma diferença de 48 MiB e uma réplica capaz de aplicar 12 MiB por segundo. Sem novas alterações levaria aproximadamente quatro segundos para alcançar aquele ponto. Agora o primário continua gerando 8 MiB por segundo e o envio acompanha a produção. A fila cai 4 MiB por segundo. Para alcançar a ponta móvel a previsão passa a doze segundos. Se a geração subir para 14, a fila aumenta 2 MiB por segundo. Esperar mais já não resolve. Os números são hipóteses constantes para raciocinar. Faça duas medições espaçadas antes de estimar a velocidade.
+
+| Observação repetida | Onde investigar primeiro |
+| --- | --- |
+| O primário avança e o envio fica para trás | Capacidade de envio ou ausência do receptor |
+| O envio avança e a gravação durável da cópia demora | Transporte, receptor, gravação em disco e tempo para devolver a posição |
+| A cópia já persistiu o trecho e a aplicação não avança | Pausa deliberada, conflitos de recuperação ou capacidade de reaplicar mudanças |
+
+Um *slot* físico permite que o primário retenha o diário de que a réplica ainda precisa. Se ela desaparecer durante um feriado, essa proteção pode consumir o espaço do próprio primário. Limitar o espaço retido pode obrigar a reconstruir o seguidor atrasado. Acompanhe espaço livre e posição necessária juntos. O nome “réplica” não promete retenção infinita. Consulte os [parâmetros de replicação do PostgreSQL](https://www.postgresql.org/docs/18/runtime-config-replication.html).
+
 ## O que o sincronismo compra?
 
 Com `synchronous_standby_names` configurado para a réplica correta e `synchronous_commit=on`, um commit síncrono pode esperar o flush remoto. `remote_apply` exige também reaplicação na réplica síncrona. A confirmação fica mais cara. Sem o número requerido de réplicas aptas, gravações podem ficar esperando. Mudar só `synchronous_commit` sem selecionar réplicas síncronas não produz essa garantia remota. Mantenha o laboratório assíncrono para a prova de perda.
@@ -87,6 +101,12 @@ docker compose exec -T banco psql -X -U postgres -d tarefas -c 'SELECT pg_is_in_
 ```
 
 Em R de db01 use `docker compose exec -T banco psql -X -U postgres -d tarefas < estado.sql`. Repita a pausa e a retomada em db02 pelo psql administrativo, com uma tarefa fictícia criada pela entrada. Na bancada a porta da cópia é 5433. Em máquinas separadas ambas usam 5432.
+
+### Quem pode ler todo o banco?
+
+Uma cópia física leva o conjunto do servidor, inclusive dados de outras aplicações hospedadas nele. Trate a identidade de replicação como acesso altamente sensível. Mantenha-a separada da conta de consultas. Restrinja o endereço em `pg_hba.conf` e no filtro, proteja o arquivo de senha e planeje revogação quando uma réplica sair. A [ordem no arquivo](https://www.postgresql.org/docs/18/auth-pg-hba-conf.html) importa. Verifique qual regra casa primeiro com a conexão.
+
+A ligação local da aula não valida a identidade de uma máquina remota. Em outra rede, provisionar TLS no servidor e verificar autoridade e nome no cliente com `sslmode=verify-full` exige que a identidade no certificado corresponda ao nome de conexão. Antes de confiar no transporte, faça a contraprova de uma conexão com nome incompatível em ambiente de teste. Aceitar qualquer certificado trocaria parte da garantia de identidade por conveniência. Veja [conexões TLS do libpq](https://www.postgresql.org/docs/18/libpq-ssl.html).
 
 ## Versões e fontes
 

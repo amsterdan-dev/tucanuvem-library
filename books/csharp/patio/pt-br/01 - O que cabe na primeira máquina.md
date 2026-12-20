@@ -60,6 +60,34 @@ Dois trabalhos que consomem um segundo inteiro de CPU cada podem ocupar as duas 
 
 Um GB anunciado em base decimal equivale a um bilhão de bytes. Um GiB vale 1.073.741.824 bytes. Cem GB seriam cerca de 93,1 GiB antes de reservar espaço para o sistema. Não trate a diferença de unidade como arquivo perdido.
 
+## A primeira decisão pode ser não alugar um servidor
+
+Imagine que a oficina só quer mostrar seis fotos e um telefone. As fotos mudam no início de cada mês. Uma publicação de arquivos estáticos pode resolver. A cada visita, alguém entrega um arquivo pronto. A oficina não precisa manter um servidor de banco atualizado para exibir uma página que ninguém altera pelo navegador.
+
+Agora Bia, que cuida das encomendas, registra uma jarra pelo celular enquanto outra pessoa atualiza a lista de tarefas. Alguém precisa validar o pedido e guardar a mudança. Ainda podemos contratar uma plataforma que executa a aplicação e um banco administrado. Isso transfere parte do trabalho de atualizar a infraestrutura e recuperar o banco. Em troca, precisamos estudar limites de conexão, cobrança, formas de exportar os dados e quais serviços a plataforma realmente recupera.
+
+Por que escolher a VPS? Queremos controlar a versão do sistema, observar uma consulta que prende as demais e conseguir reconstruir a oficina em um servidor vazio. Aceitamos cuidar do que antes ficava por conta da plataforma. Se ninguém puder atender quando uma correção exigir reinício, compare o preço de um serviço gerenciado com o custo de uma manhã perdida. A diferença de mensalidade pode ser a menor parcela.
+
+### Leia a proposta com uma carga na mão
+
+A [oferta brasileira de Ubuntu na Hostinger](https://www.hostinger.com/br/vps/hospedagem-ubuntu) consultada em 20/12/2026 anuncia também 8 TB de transferência para o cenário KVM 2. Confirme condições e período no pedido. Um total transferível e uma velocidade de conexão respondem a perguntas diferentes. Tampouco há uma quantidade fixa de visitas por vCPU.
+
+Suponha que uma abertura fria do catálogo transfira 2 MB, já contando as fotos, e a oficina receba 500 aberturas por dia. Em 30 dias são 2 × 500 × 30 = 30.000 MB, cerca de 30 GB decimais. Se cada abertura resultar em cinco transferências completas sem aproveitar o cache, a projeção vira 150 GB. Um evento que concentre 200 aberturas em dez segundos pede cerca de 40 MB por segundo nesse intervalo, perto de 320 megabits por segundo antes das despesas do protocolo. É possível caber no mês e atender mal ao evento. Meça os bytes realmente transferidos na aba Rede do navegador. O exemplo não mede a capacidade da Hostinger.
+
+Imagine ainda que o evento consulte a mesma lista pública para todos. Antes de mudar de plano, experimente fotos menores e cache das imagens versionadas. Repita a medição com o cache vazio e depois com ele preenchido. A mesma economia seria perigosa se um intermediário guardasse uma página privada de Bia e a enviasse para outro visitante. A natureza do dado muda a solução.
+
+### Ficha de compra do primeiro dia
+
+| Antes de confirmar | Onde conferir | O que muda na decisão |
+| --- | --- | --- |
+| Quem são os primeiros leitores? | Região oferecida e uma medição a partir da rede deles | Uma página com várias idas ao servidor sente a distância várias vezes |
+| O que já está instalado? | Imagem limpa, painel adicional ou modelo com serviços | Um painel pode ocupar as portas 80 e 443 e manter outro processo de atualização |
+| Quanto sai da conta hoje? | Total final, duração e renovação no pedido | Multiplique o valor de renovação pelo prazo e acrescente domínio, cópia externa e alertas |
+| Quem consegue desfazer um erro? | Acesso à conta, ao resgate e ao DNS | Não dependa de um e-mail que só existe no servidor que você está recuperando |
+| O que pode desaparecer? | Período coberto pelas cópias, restauração e exclusões | Se a oficina não aceita perder uma semana, um ponto semanal sozinho não serve |
+
+Guarde um registro da oferta com a data, sem dados de pagamento. Para comparar regiões, considere também onde os dados e as cópias podem ser armazenados segundo as obrigações do seu projeto. Se essas respostas ainda faltam, use dados fictícios.
+
 ## Dois painéis de controle com poderes diferentes
 
 No hPanel, o painel da provedora, você administra a máquina de fora. Identifique o servidor pelo IP e nome, a região, o sistema, o acesso ao console, as opções de resgate, o firewall e os termos de backup. Ative o segundo fator da conta, proteja também o e-mail de recuperação e guarde os códigos de emergência fora do computador usado para acessar a VPS. Quem consegue substituir o disco pela interface de administração pode contornar todo o trabalho de proteção do SSH.
@@ -69,6 +97,16 @@ Na criação, escolha a imagem limpa de **Ubuntu Server 24.04 LTS**, sem painel 
 No terminal do Ubuntu você controla o sistema convidado. A provedora opera hardware e virtualização, conforme o contrato. Na máquina autogerida, você responde por usuários, correções, portas, banco, validade das cópias e capacidade de voltar a servir. Quem registra o domínio e quem hospeda o DNS podem ser empresas diferentes. Identifique ambas. Uma conta vencida pode interromper o acesso mesmo com a VPS saudável.
 
 O IP é o endereço para onde vão os pacotes. O domínio é um nome administrado por alguém. O DNS é o sistema que, entre outras coisas, traduz nomes em endereços. Usaremos `tarefas.example.org` e `catalogo.example.org` só no papel. Substitua por nomes que controla se decidir publicar. Para escolher a região, comece perto dos usuários e confira com medições da rede deles. A cidade do administrador pode ficar longe da maioria das pessoas que abrem a lista.
+
+### Da tela do hPanel ao primeiro inventário
+
+Os rótulos do [painel da VPS](https://www.hostinger.com/support/5726606-how-to-use-the-vps-dashboard-in-hostinger/) podem mudar. Na lista de servidores, abra o que corresponde ao seu pedido. Confira região, quantidade de recursos e sistema. No formulário de criação use um nome de máquina que você reconheça, por exemplo `patio-01`. O nome no painel ajuda a distinguir servidores. Escrevê-lo ali não cria o endereço que um cliente digitará no navegador.
+
+Se a criação pedir chave SSH, use o conteúdo inteiro da linha de `patio_admin.pub` gerada no capítulo 2. Se também pedir senha de administrador, gere uma senha exclusiva e guarde-a em um gerenciador fora da VPS. Espere o término do provisionamento. Anote os endereços entregues, o usuário inicial e a porta de administração. Não reinstale o sistema ao primeiro atraso.
+
+Com o [console web](https://www.hostinger.com/support/how-to-use-the-web-console-in-hostinger/) aberto no servidor correto, faça o inventário do bloco a seguir como administrador inicial, mesmo se não for criar a VM de estudo. Compare o resultado com a proposta. A saída do console, a presença do botão de resgate e a capacidade de recuperar o servidor são três evidências diferentes. A última vem de um ensaio controlado enquanto o disco ainda está vazio.
+
+**Onde parar.** Se o painel mostra Ubuntu e o terminal mostra outra distribuição, confira a identidade da VPS. Se há um site em funcionamento ou dados que você não reconhece, interrompa a instalação. Não use uma opção de restauração ou reinstalação como método para descobrir em que máquina entrou.
 
 ## Ensaio sem uma fatura
 

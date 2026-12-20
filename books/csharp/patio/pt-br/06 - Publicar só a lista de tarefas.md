@@ -39,29 +39,53 @@ sudo docker load -i patio-v1.tar.gz
 
 ```bash
 # R, somente instalação inicial, sem estados anteriores
-umask 077
-for app in tarefas catalogo; do
-  bloco=10
-  if [ "$app" = catalogo ]; then bloco=20; fi
-  test ! -e ".estado/$app.env" || break
-  cat > ".estado/$app.env" <<EOF
+(
+  set -euC
+  umask 077
+  test -d .estado
+  for app in tarefas catalogo; do
+    test ! -e ".estado/$app.env" && test ! -L ".estado/$app.env" || exit 2
+  done
+  rede=$(sed -n 's/^REDE=//p' .env)
+  [[ $rede =~ ^10\.([0-9]{1,3})$ ]] || exit 2
+  octeto=${BASH_REMATCH[1]}
+  (( 10#$octeto <= 255 )) && [[ $octeto == "$((10#$octeto))" ]] || exit 2
+  for app in tarefas catalogo; do
+    bloco=10
+    if [ "$app" = catalogo ]; then bloco=20; fi
+    cat > ".estado/$app.env" <<EOF
 APP=$app
 API=patio-estudo-api:v1
 WEB=patio-estudo-web:v1
-PROXY=10.226.$bloco.2
+PROXY=$rede.$bloco.2
 SHA=v1
 EOF
-done
+  done
+)
+echo "Resultado da preparação: $?"
+```
+
+Exija zero. Os parênteses contêm as opções do Bash e um eventual `exit`, preservando sua sessão. `-C` protege arquivos regulares já existentes. O bloco examina **os dois** destinos antes da primeira escrita. A segunda etapa ainda pode falhar, por exemplo por falta de espaço. Nesse caso, examine os arquivos restantes e resolva a causa antes de seguir. Se já havia instalação, use o procedimento de atualização, sem sobrescrever o histórico.
+
+Compare os dois campos `PROXY` com os endereços de `porta` no modelo do capítulo 3. Com `REDE=10.226` eles terminam em `10.2` e `20.2` nas respectivas redes. Um prefixo errado pode manter a aplicação acessível e fazer o ASP.NET Core ignorar o esquema encaminhado. Evite sobrescrever `APP`, `API`, `WEB`, `SHA`, `PROXY` ou `REDE` por variáveis exportadas na sessão. Em R confira os programas primeiro.
+
+```bash
 docker compose --env-file .estado/tarefas.env -p patio-tarefas -f apps/compose.yaml up -d --wait
 ./m app catalogo up -d --wait
 docker compose run --rm --no-deps porta caddy validate --config /etc/caddy/Caddyfile
+```
+
+Interrompa na primeira falha. Só com **as duas aplicações saudáveis**, validação aprovada e os nomes preparados, volte à abertura web do capítulo 2. Na máquina pública confira também as permissões na provedora. Na VM mantenha tudo restrito à rede de teste.
+
+```bash
+# R
 docker compose up -d porta
 ./m base ps
 ./m app tarefas ps
 ./m app catalogo ps
 ```
 
-Confira ambos os arquivos antes do `up`. `--env-file` escolhe a configuração, `-p` dá a identidade e `-f` aponta para o mesmo contrato nas duas implantações. Remova do shell variáveis homônimas exportadas que poderiam prevalecer sobre esses valores. `scripts/app` encapsula os três parâmetros. `--wait` aguarda a saúde. Validar o Caddyfile não testa os destinos nem a emissão. Faça agora as verificações externas do capítulo 4.
+`--env-file` escolhe a configuração, `-p` dá a identidade e `-f` aponta para o mesmo contrato nas duas implantações. Remova do shell variáveis homônimas exportadas que poderiam prevalecer sobre esses valores. `scripts/app` encapsula os três parâmetros. `--wait` aguarda a saúde. Validar o Caddyfile não testa os destinos nem a emissão. Faça agora as verificações externas do capítulo 4.
 
 ```bash
 # R, apenas com DNS e HTTPS públicos já funcionando
@@ -69,7 +93,7 @@ bash scripts/conferir tarefas v1
 bash scripts/conferir catalogo v1
 ```
 
-A verificação exige o app esperado, esquema HTTPS, revisão, página protegida por 401 e SSR interno. Na VM sem TLS use os testes por `Host` do capítulo 4 para os dois nomes e inspecione a página via máquina confiável. Na publicação real, abra cada página autenticada e crie uma peça sintética. Uma sonda verde não prova permissão de escrita.
+O script exige exatamente 200 de `/api/pronta` com aplicação, HTTPS e revisão esperados, 401 tanto na página quanto em `/api/itens` sem credencial, e ainda verifica o HTML e a revisão no servidor web interno. Na VM sem TLS use os testes por `Host` do capítulo 4 para os dois nomes e inspecione a página via máquina confiável. Na publicação real, abra cada página autenticada e crie uma peça sintética. Uma sonda verde não prova permissão de escrita.
 
 ## Faça e desfaça uma mudança na bancada
 
@@ -166,6 +190,21 @@ Dispare manualmente o workflow para `tarefas`. `concurrency` agrupa por aplicaç
 Imagine iniciar a volta enquanto outra entrega troca o arquivo anterior. Se lermos o código da revisão antes da troca e os endereços das imagens depois dela, montamos uma versão que nunca foi publicada. Agora `scripts/voltar` repassa só o nome ao comando local `patio-entregar --voltar`. Ele adquire a trava do site antes de abrir o arquivo e mantém a posse até a verificação. Se o recurso estiver ocupado, o código 3 pede que você confira a entrega em curso antes de escolher de novo. O acesso remoto continua restrito à entrada sem argumentos. Reinstale o comando após uma atualização do roteiro.
 
 Em R, `bash scripts/voltar tarefas` repete o processo com a revisão anterior **quando os dois endereços anteriores têm digest e o SHA é um commit**. Se a anterior ainda for a v1 manual, suspenda entregas concorrentes, confirme que as imagens continuam locais e copie `cp .estado/tarefas.anterior .estado/tarefas.env`. Rode `./m app tarefas up -d --wait` e `bash scripts/conferir tarefas v1`. Preserve a revisão defeituosa para diagnóstico. Repita a folha de verificação do guia em ambos os sites.
+
+### Qual falso sucesso deve impedir a próxima entrega?
+
+Imagine que alguém retirou a proteção de `/api/itens` e manteve o login no HTML. Você testa no navegador, vê o pedido de senha e aprova. Quem pedir os dados diretamente receberá a lista. É por isso que `scripts/conferir` exige a recusa **em duas rotas**. O inverso também engana. Um redirecionamento 302 pode carregar o corpo esperado e ainda mandar o próximo cliente a outro lugar. O script lê o código final daquela resposta separadamente do corpo e não segue o redirecionamento.
+
+Faça uma mesa de decisão antes de automatizar.
+
+| Evidência | Decisão e próxima prova |
+| --- | --- |
+| 200 da aplicação errada ou revisão antiga | Interromper a troca e comparar o nome recebido pela frente, destino e estado escolhido |
+| 200 da lista sem senha | Conter a exposição, preservar os registros e avaliar acesso indevido mesmo que o recuo funcione |
+| API correta e HTML de outra revisão | Conferir o par de imagens. Uma entrega coordenada pode exigir voltar ambas |
+| As duas aplicações passam, mas escrever falha | Restringir a operação afetada e inspecionar a migração e as permissões antes de liberar |
+
+Um digest identifica o conteúdo escolhido. Ele não diz quem aprovou aquele programa. Se uma pessoa puder editar o workflow, publicar imagens e aprovar sozinha o ambiente, uma chave com comando forçado não impedirá a execução de uma imagem adulterada. Restrinja escrita no registro, revise alterações no workflow e registre a relação entre commit revisado, digests e resultado do ensaio. Não entregue os segredos de produção a uma execução de código recebido de fora. Se a automação ainda não dispõe de uma origem de rede restrita ou de uma revisão confiável, conserve a entrega manual.
 
 ## Fontes e versões
 

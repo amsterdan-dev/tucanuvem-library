@@ -18,6 +18,17 @@ A máquina alugada é um servidor virtual privado, ou **VPS**. Vamos usar a Host
 
 [Baixar o Pátio completo, com código, configurações e roteiros de ensaio](arquivos/patio.tar.gz)
 
+## Se a máquina chega hoje
+
+Dá para terminar o primeiro dia com uma boa conquista mesmo que nenhum site esteja no ar. Você consegue entrar sem depender de uma senha enviada pela internet, sabe como recuperar o acesso se o computador quebrar e consegue explicar o que está visível de fora.
+
+1. **Antes de concluir a criação**, leia o [inventário da máquina](01%20-%20O%20que%20cabe%20na%20primeira%20m%C3%A1quina.md) e faça a primeira parte de [A sessão que fica aberta](02%20-%20A%20sess%C3%A3o%20que%20fica%20aberta.md) no seu computador. É ali que você prepara a chave pública que o painel poderá pedir.
+2. **Com a máquina vazia**, complete o capítulo 2. Reserve tempo para testar o resgate e uma segunda entrada. Se precisar sair antes, deixe os serviços da oficina desligados e guarde a anotação do último teste.
+3. **Antes de colocar um endereço na internet**, compare as portas do [capítulo 3](03%20-%20A%20planta%20do%20P%C3%A1tio.md) e acompanhe a mesma requisição por [Caddy e NGINX](04%20-%20Do%20navegador%20ao%20Node%20e%20%C3%A0%20API.md). A experiência cabe no computador de casa. O servidor só começa a atender os dois sites no capítulo 6.
+4. **Antes de confiar um trabalho à máquina**, ensaie a restauração do capítulo 7 e a perda do capítulo 10. O [guia de operações](11%20-%20Guia%20de%20opera%C3%A7%C3%B5es.md) reúne os critérios para prosseguir ou adiar.
+
+Vamos praticar a administração de um serviço com dados inventados. A oficina tem uma conta de demonstração compartilhada. Se o objetivo for abrir inscrições, guardar dados pessoais ou aceitar pagamentos, ainda será preciso projetar o acesso de cada pessoa e revisar a segurança da aplicação. Até lá, deixe a demonstração restrita a quem participa do ensaio.
+
 ## Escolha seu ambiente
 
 **Sem comprar nada.** Faça o inventário, pratique o acesso em uma máquina virtual e use a bancada Docker para observar as aplicações. É possível fazer a parte de software só com editor, Bash e Docker local para Linux. A primeira construção requer internet para imagens e pacotes. A bancada local não publica portas no computador, não instala agentes no host e não precisa de uma conta na Hostinger. A prática de administração do sistema exige uma VM ou servidor isolado.

@@ -43,6 +43,26 @@ bash laboratorio/lab testar
 
 O segundo comando deve falhar por permissão no banco, não por nome inválido ou senha incorreta. `-h` força TCP. O valor fica no processo descartável do teste, visível a administradores do contêiner. Não registre variáveis de ambiente nem use rastreamento de shell. O teste completo começa com leitura válida e exige duas negativas por identidade, conexão ao vizinho e criação de tabela no próprio schema. Esse segundo tipo de operação é DDL, linguagem de definição de dados. Se a conexão indevida funcionar, suspenda o app, investigue privilégios herdados e corrija os papéis. Revogar acesso para novas conexões não encerra sessões já existentes.
 
+### A senha de Tarefas apareceu em um registro. O que está em risco?
+
+Comece pelo que a aplicação precisa fazer. Listar as peças exige `SELECT`. Registrar a entrega de uma peça exige `INSERT`. Substituir um pequeno anexo exige alterar **uma coluna**. Nada nessa lista requer apagar todas as peças ou conceder permissões. Em `db/01.sql` a permissão é `UPDATE(arquivo)`. Conceder `UPDATE` na tabela inteira hoje também liberaria alterações nas colunas que vierem amanhã.
+
+Faça uma previsão para os quatro campos abaixo usando as [funções de consulta de privilégios](https://www.postgresql.org/docs/18/functions-info.html). O teste consulta os direitos do papel pelo nome. Por isso pode rodar com o administrador da bancada sem fingir que ele sofre as mesmas restrições.
+
+```bash
+# A, bancada de estudo do capítulo 3
+docker exec -i patio-estudo-db psql -X -U postgres -d tarefas -v ON_ERROR_STOP=1 <<'SQL'
+SELECT has_database_privilege('app_tarefas','catalogo','CONNECT') AS vizinho,
+       has_table_privilege('app_tarefas','patio.itens','SELECT') AS ler,
+       has_column_privilege('app_tarefas','patio.itens','arquivo','UPDATE') AS anexo,
+       has_column_privilege('app_tarefas','patio.itens','nome','UPDATE') AS renomear;
+SQL
+```
+
+Espere `f | t | t | f`. Se o quarto campo vier verdadeiro, examine tanto concessões à tabela como as herdadas de outros papéis. Retirar apenas o direito na coluna não cancela um direito mais amplo. Se o primeiro vier verdadeiro, examine `PUBLIC`. Combine essa consulta sobre autorização com a tentativa de login real da seção anterior. Saber que o papel tem direito a ler ainda não demonstra que a senha, a rede e o banco escolhido estão corretos.
+
+O resultado também revela o limite da defesa. Quem tem a identidade de Tarefas e alcança o banco pode ler seus registros, inserir lixo ou trocar anexos. Restrinja a entrada, suspenda a origem do vazamento, troque a senha e trate as conexões já abertas. Uma conexão autenticada ontem não apresenta a senha de novo a cada consulta. Procure alterações durante a janela de exposição e confira uma amostra contra uma cópia anterior. A separação reduz o dano ao Catálogo, mas as duas aplicações ainda dividem disco e administrador.
+
 ## Por que 60 conexões podem acabar
 
 Abrir uma conexão exige autenticação e recursos no servidor. Em `api/Program.cs` um `NpgsqlDataSource` por processo mantém um *pool*, estoque de conexões reutilizáveis. Ao liberar um comando e seu leitor devolvemos a conexão. Uma sessão `idle` do banco pode estar disponível no pool. `idle in transaction` significa outra coisa, uma transação aberta que parou de executar e pode segurar bloqueios.

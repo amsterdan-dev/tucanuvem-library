@@ -152,6 +152,28 @@ O procedimento devolve a primeira bancada à rotação antes de recriar apenas w
 
 Acrescente `configurar|incidente|roteiro) exec bash "ops/$acao" "$@" ;;` ao caderno, atualize a ajuda e compare com `m`. O atalho para reconstruir tudo é `./m roteiro 12 planejada`, sempre com um nome **novo**. Para parar o laboratório atual, confira em A `./m lab dc ps` antes de executar `./m lab parar`. Os volumes desse projeto serão removidos. O diretório privado permanece. Use o procedimento de descarte do capítulo 1.
 
+## A decisão que leva de volta à primeira VPS
+
+Bia propõe comprar outro servidor. Antes de responder, compare três ocorrências da mesma oficina.
+
+**Na segunda, o site saiu do ar durante cinco minutos para atualizar o Ubuntu.** Outra API no mesmo host também reiniciaria. Se a janela é aceitável, avise os usuários, prove a recuperação e guarde o tempo. Se não é, o próximo teste precisa isolar máquinas e encaminhar pedidos enquanto uma delas está fora. Identifique também onde estão os dados e a entrada. Replicar só o processo deixaria as outras interrupções intactas.
+
+**Na terça, a API ficou lenta sempre que a exportação começou.** Mudar o horário alterou junto o horário do problema. Separe os recursos disputados e repita a medição. Duas APIs lendo o mesmo armazenamento lento podem aumentar a fila. O resultado pode justificar outro disco, outra política de cópia ou um banco gerenciado antes de justificar outro servidor de aplicação.
+
+**Na quarta, uma pessoa mostrou uma confirmação que a equipe não encontra.** Reúna a hora, a chave da intenção, o recibo e a identificação do escritor naquele momento. Preserve o histórico anterior à troca. Nenhuma compra de capacidade responde se é necessário refazer a operação.
+
+Entregue uma ficha curta ao próximo plantão. Preencha a primeira linha com fatos que outro operador consegue repetir.
+
+| Campo | Exemplo de preenchimento |
+| --- | --- |
+| Sintoma e alcance | A página abre, mas a consulta pública de prontidão recebeu 503 |
+| Evidência e hipótese | As APIs responderam internamente. Verificar estados administrativos dos destinos antes de alterar processos |
+| Ação limitada | Se não houver manutenção em curso e a versão for a esperada, devolver um destino saudável e observar |
+| Prova de recuperação | Confirmar identidade, página e capacidade de registrar e consultar uma única tarefa de teste autorizada |
+| Risco restante | Os dois caminhos ainda dependem de um único escritor e do host do laboratório |
+
+Esse exemplo recupera a falha que você produziu no capítulo 4. O incidente deste capítulo exige outra ficha. Se a proposta de solução é a mesma para qualquer 503, falta registrar qual caminho estava de fato quebrado.
+
 ## Versões e fontes
 
 Ansible Core 2.20.2 em Python 3.13. Dois passes e verificação de conteúdo locais. A aplicação no convidado é um roteiro de campo. Consulta em 18/12/2026. [playbooks](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html) · [modo de verificação](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html) · [cópia](https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/copy_module.html) · [relato de incidente](https://sre.google/sre-book/postmortem-culture/) · [KVM 2](https://www.hostinger.com/br/servidor-vps).

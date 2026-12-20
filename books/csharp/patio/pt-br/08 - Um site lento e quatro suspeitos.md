@@ -103,6 +103,16 @@ Programe de outra rede uma consulta HTTPS a cada minuto por site, exigindo statu
 
 Para a extensão, adicione `observar) exec bash laboratorio/observar "$@" ;;` ao caderno e `observar` e `lab medir` à ajuda.
 
+## O painel fica verde enquanto o cliente espera
+
+Em cinco minutos Tarefas recebeu dez pedidos e falhou em três. Catálogo recebeu dez mil e falhou em quatro. Na conta simples são **30%** e **0,04%**. Uma regra baseada só em “mais de três” pode chamar para Catálogo e deixar Tarefas de fora. A regra do projeto usa `increase`, que estima o incremento na janela, e ainda exige persistência. Esse exemplo de contagem explica a limitação do critério, sem prever exatamente o instante do alerta.
+
+Pense agora num período com zero tráfego. Zero falhas pode significar que ninguém chegou ao servidor. Um observador fora da VPS pode tentar, a cada minuto, os dois domínios com certificado verificado. Para cada um, compare 200 e identidade em `/api/pronta`, depois 401 sem credencial em `/api/itens`. Um 200 nessa segunda prova exige contenção imediata. Para uma falta de resposta, confirme em outra rede e compare as últimas tentativas. Use uma operação de leitura controlada para testar também o HTML sem gerar registros artificiais a cada minuto.
+
+Faça o ensaio no ambiente fechado. Deixe apenas a entrada indisponível e mantenha um cliente interno consultando a API. Se o painel externo ficar vermelho e a API verde, comece por nome, TLS e proxy. Se ambos falharem, procure a dependência comum. Se a coleta parar, o gráfico pode até exibir o último valor conhecido. Confira a idade da amostra e mande o aviso por um canal que sobreviva à perda da VPS.
+
+Para cada sinal escreva uma providência possível às três da manhã. Um alerta sem rota de entrega, ou que manda investigar sem informar o site e a hora, é um teste incompleto. Registre duração e identificador de correlação. Evite usar nomes de clientes, consultas completas, cookies ou tokens como etiquetas e proteja a retenção dos registros. Saiba mais sobre [sinais percebidos pelo usuário e medidas internas](https://sre.google/sre-book/monitoring-distributed-systems/).
+
 ## Fontes e versões
 
 Consulta em 18/12/2026. Prometheus 3.17.0, Grafana 13.4.0, Node Exporter 1.9.1 e métricas próprias em .NET 10. [PromQL](https://prometheus.io/docs/prometheus/latest/querying/functions/), [exportador](https://prometheus.io/docs/guides/node-exporter/), [Grafana](https://grafana.com/docs/grafana/latest/administration/provisioning/), [regras](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/), [métricas nativas do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/log-mon/metrics/built-in?view=aspnetcore-10.0), [traces](https://opentelemetry.io/docs/concepts/signals/traces/) e [cache](https://redis.io/docs/latest/develop/use/client-side-caching/).

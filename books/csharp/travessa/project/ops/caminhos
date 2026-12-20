@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Só na ilha Docker exclusiva do capítulo 4. Os dois destinos começam em v1.
+source "$(dirname "$0")/base"
+esperar app01
+esperar app02
+test "$(sql db01 -c 'SELECT pg_is_in_recovery()')" = f
+repor(){
+  rota api app01 ready
+  rota api app02 ready
+  esperar app01
+  esperar app02
+}
+provar(){
+  local n h dupla
+  local -a vistas=()
+  for n in {1..6};do
+    h=$(http /api/pronta -fi | tr -d '\r')
+    dupla=$(awk 'tolower($1)=="x-replica:"{print $2}' <<< "$h")
+    [[ $dupla = app01 || $dupla = app02 ]]
+    test "$(awk 'tolower($1)=="x-no:"{print $2}' <<< "$h")" = "$dupla"
+    grep -Fq "\"no\":\"$dupla\"" <<<"$h"
+    vistas+=("$dupla")
+  done
+  test "$(printf '%s\n' "${vistas[@]}" | sort -u)" = "$1"
+}
+provar "$(printf 'app01\napp02')"
+trap repor EXIT
+rota api app02 drain
+provar app01
+echo 'Seis respostas públicas da API em app01'
+viu=0
+for n in {1..6};do
+  html=$(http / -f | sed -E 's/<!--[^>]*-->//g')
+  if [[ $html == *'Web v1 · API v1 · app02'* && $html == *'Pintar a travessa'* ]];then viu=1;break;fi
+done
+test "$viu" = 1
+echo 'A página ainda leu a tarefa pela dupla de app02'
+rota api app01 drain
+test "$(http /api/pronta -o /dev/null -w '%{http_code}')" = 503
+for porta in 8081 8082;do
+  executar cliente curl -fsS --max-time 5 "http://127.0.0.1:$porta/api/pronta" | grep -Fq '"app":"tarefas"'
+done
+http / -f | grep -Fq 'Pintar a travessa'
+echo 'Entrada da API em 503, duas prontidões internas e HTML preservados'
+repor
+trap - EXIT
+provar "$(printf 'app01\napp02')"
+echo 'As duas APIs voltaram à rotação'

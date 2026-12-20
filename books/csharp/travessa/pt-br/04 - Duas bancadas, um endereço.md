@@ -44,6 +44,42 @@ done
 
 Compare com o nome do servidor no log e o rodapé da página. Não espere que a sexta chamada HTTP corresponda necessariamente à sexta nova conexão. Uma conexão persistente pode transportar vários pedidos. HTTP/2 pode multiplexar vários fluxos sobre ela. O balanceamento em modo HTTP pode escolher um destino por requisição. Reuso de conexões para o servidor, concorrência, afinidade, pesos e disponibilidade também influenciam a sequência. Em um proxy TCP, a escolha costuma durar a conexão inteira.
 
+## Por que trocar de ferramenta depois do Pátio?
+
+No Pátio o nome separava tarefas de catálogo e o Caddy assumia a renovação pública. A dificuldade aqui é retirar **apenas a entrada da API de app02**, ainda observar a web de app02 e depois recolocar a API sem reinstalar o servidor. Usamos HAProxy porque a interface de administração permite mudar e consultar o estado de cada destino em execução. Caddy e NGINX também encaminham para vários servidores. A escolha deste exercício é conseguir manipular uma variável de cada vez e conferir a decisão do balanceador.
+
+A configuração fica em `lb/haproxy.cfg`. Na linha `bind :8443 ssl crt /tls/site.pem`, `bind` abre a escuta e o certificado do laboratório identifica a frente. Os grupos `web` e `api` têm listas diferentes. Portanto `api/app02` e `web/app02` são **duas decisões**. `stats socket 127.0.0.1:9999 level admin` oferece controle administrativo. Quem alcança esse canal pode retirar um destino saudável. O loopback da ilha de A é compartilhado entre os participantes. Não publique 9999, não entregue essa rede a processos de terceiros e não copie essa conveniência para a internet.
+
+### Faça a página sobreviver a uma API indisponível pela entrada
+
+Em A, depois de duplicar, com ambas as duplas ainda em v1 e antes de trocar algoritmo ou sessão, preencha a última coluna no papel.
+
+| Mudança só no grupo da API | Quem responde a uma chamada externa da API? | A página pode mostrar a tarefa por app02? |
+| --- | --- | --- |
+| Ambos aptos | app01 ou app02 | ? |
+| Apenas app02 drenado | app01 | ? |
+| Ambos drenados | Nenhum destino novo elegível | ? |
+
+```bash
+# A, LAB da bancada deste capítulo, sem outro exercício em andamento
+bash ops/caminhos
+```
+
+Leia `ops/caminhos`. O roteiro começa exigindo que os dois destinos apareçam em seis tentativas. Em cada resposta confronta o servidor escolhido pela frente, o cabeçalho que a API escreveu e a identidade no corpo. Depois usa `rota api app02 drain`. A função em `ops/base` entrega `set server api/app02 state drain` à interface de controle. Nesse cenário sem afinidade, os seis novos pedidos da API vão a app01. Uma página vinda de app02 continua a mostrar a tarefa. A última etapa drena a outra API por alguns instantes.
+
+```text
+Seis respostas públicas da API em app01
+A página ainda leu a tarefa pela dupla de app02
+Entrada da API em 503, duas prontidões internas e HTML preservados
+As duas APIs voltaram à rotação
+```
+
+A resposta da terceira coluna é **sim nas três linhas**. Volte à figura do início do capítulo e cubra apenas as duas setas que ligam a entrada às APIs. Ainda há um caminho do navegador até a lista, passando pela web. O cliente de fora usa a lista de destinos da frente. O Node de app02 conhece a própria API internamente. Para provar essa diferença o ensaio exige o 503 na entrada de `/api/pronta`, testa diretamente 8081 e 8082 dentro da ilha e confere a tarefa no HTML. Uma tela que já veio pronta pode abrir mesmo quando o próximo clique depende da rota que acabou de sair do ar.
+
+O roteiro registra uma tentativa de reposição ao sair e confirma que os dois destinos voltaram no fim normal. Se for interrompido abruptamente, confira `./m lab estado`. Nesta bancada, quando for seguro devolver **ambos** os grupos, use `./m lab rota app01 ready` e `./m lab rota app02 ready`, aguarde a saúde e confira novamente. Esse atalho altera também a web. Seria a ferramenta errada no meio da experiência.
+
+Acrescente `caminhos) exec bash ops/caminhos "$@" ;;` ao despacho e `caminhos` à ajuda de `caderno/m`. O atalho pronto é `./m caminhos`. Nenhuma dessas mudanças edita permanentemente o arquivo de configuração. Após recriar o balanceador, confira o estado de novo.
+
 ## O significado de estar apto
 
 `/api/viva` responde se o processo consegue trabalhar. `/api/pronta` tenta consultar a tabela e pode recusar uma revisão defeituosa. O HAProxy verifica ativamente a segunda rota e exige status 200. O destino web é consultado em `/`, o que inclui renderização e uma leitura interna. Isso detecta mais falhas, mas cria tráfego SQL mesmo sem clientes. Com duas páginas e duas APIs sondadas a cada segundo, a carga de fundo importa num laboratório pequeno.
@@ -51,6 +87,12 @@ Compare com o nome do servidor no log e o rodapé da página. Não espere que a 
 `inter 1s` define a cadência desejada, `fall 2` exige falhas sucessivas para retirar o destino e `rise 2` exige sucessos para o retorno. O instante da falha dentro do intervalo, o prazo da sonda e a disputa de CPU mudam o tempo observado. O prazo de conexão é 500 ms. O prazo da verificação é 900 ms. Cliente e servidor têm limites de inatividade de oito e cinco segundos. Eles não se somam em um prazo global garantido. Uma aplicação que avança aos poucos pode manter uma conexão viva por mais tempo.
 
 Se db01 parar, as duas prontidões tendem a cair. Reiniciar automaticamente toda API que anuncia falta de banco amplificaria o incidente. Mantenha processos vivos disponíveis para recuperar conexões quando a dependência voltar. Uma sonda de escrita a cada segundo também teria efeito nos dados. Escolhemos leitura e verificaremos a escrita separadamente.
+
+### Quanto tempo um destino ruim ainda pode ser escolhido?
+
+Um teste acabou de passar. Logo depois, a API trava. Com `inter 1s` e `fall 2`, a primeira falha isolada não a retira. Se a falha for uma recusa imediata, a segunda observação chega em outra rodada. Se a conexão ficar esperando, entram os limites de conexão e de sonda. `rise 2` também pede duas boas observações para a volta. A conta “dois testes, exatamente dois segundos” ignora a posição da falha no ciclo, as esperas e o agendamento.
+
+Leia os demais relógios separadamente. `timeout connect 500ms` limita a abertura da conexão ao destino. `timeout check 900ms` participa do prazo da verificação após a conexão. `timeout server 5s` e `timeout client 8s` tratam inatividade em lados diferentes. Somá-los não produz um prazo total para uma compra. `retries 0` evita uma nova tentativa de conexão nessa camada. O cliente ainda pode repetir o pedido. A [referência do HAProxy 3.2](https://docs.haproxy.org/3.2/configuration.html) detalha cada diretiva. Guarde sua previsão e confronte-a com as tentativas cronometradas do capítulo 6.
 
 ## Distribuir por turno ou por ocupação
 

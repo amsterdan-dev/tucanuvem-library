@@ -83,6 +83,16 @@ O driver `local` gira os logs de cada serviço com `max-size: 10m` e `max-file: 
 
 Antes de limpar, faça um inventário dos digests em uso, anterior e necessário à restauração. Identifique camadas compartilhadas e confira se a outra versão pode ser recuperada. Para uma imagem específica sem consumidores nem função de recuo use em R `docker image rm "$IMAGEM_REVISADA"` com a referência exata já conferida, sem forçar. Para logs altere retenção na origem. Não remova arquivos de dentro de `/var/lib/docker`, segmentos WAL ou volumes supostamente órfãos. Uma limpeza ampla pode apagar o único caminho de volta.
 
+## O download que mudou a conta da VPS
+
+A oficina colocou fotos de 2 MB numa página. Cada visita carrega quatro fotos novas. Com 2.000 visitas por dia, só elas representam `2 × 4 × 2.000 = 16.000 MB` por dia. Em 30 dias são **480 GB** decimais, antes do resto da página, transferências de cópias e repetições. Se o número de visitas aumentar vinte vezes, o cálculo passa a 9,6 TB. Compare com a franquia, direção de tráfego contabilizada, período de renovação e comportamento ao excedê-la no seu contrato. Esta é uma hipótese de capacidade para um site com fotos maiores. O anexo de estudo do Pátio aceita apenas 65.536 bytes.
+
+Confira três números diferentes. O volume mensal orienta custo. O pico por segundo decide se a conexão atende uma promoção. O espaço persistido decide quando o disco enche. O mesmo arquivo servido cem vezes ocupa um lugar no disco e pode atravessar a rede cem vezes. Cache no navegador ajuda em visitas repetidas. Redimensionar antes de servir ajuda até o visitante novo. Para objetos públicos muito acessados, uma rede de distribuição pode aproximá-los do usuário. Se misturar conteúdo autenticado com cache compartilhado sem uma política correta, pode entregar a página de outra pessoa. Comece pelos arquivos públicos versionados.
+
+### Qual recurso acabou primeiro?
+
+Durante a cópia das 02h15 o tempo de resposta triplica. CPU ainda está livre. O disco comporta mais 30 GiB. Comprar mais memória resolveria? Compare o mesmo intervalo com um período sem cópia, usando `vmstat 1`, `docker stats --no-stream` e os tempos das requisições. Ignore a primeira linha de médias desde o boot do vmstat ao comparar amostras. Uma fila de I/O e leituras lentas durante a exportação sugerem disputa por acesso ao disco mesmo com muitos bytes livres. Em ambiente de teste, desloque só o horário e repita a carga. Se a lentidão acompanha a cópia, avalie espaçar trabalhos e usar um destino diferente antes de trocar o plano. Não suprima a única cópia para melhorar o gráfico.
+
 ## A rotina que justifica uma compra
 
 Toda semana confronte a idade da última cópia com o RPO, revise erros, reinícios, crescimento, expiração TLS e atualizações pendentes. Todo mês execute uma restauração, compare picos e tendências, revise acesso e imagens retidas, confirme o prazo do domínio e do plano, custo de armazenamento, tráfego e saldo de automação. Registre a data de renovação e a pessoa responsável. Alerte antes de vencer.

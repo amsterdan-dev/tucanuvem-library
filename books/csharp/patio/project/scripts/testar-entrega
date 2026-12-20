@@ -22,7 +22,11 @@ case "$*" in
  *"/api/pronta"*)
   revisao=$(sed -n 's/^SHA=//p' .estado/tarefas.env)
   [[ "$revisao" != c* ]] || revisao=defeito
-  printf '{"app":"tarefas","revisao":"%s","esquema":"https"}' "$revisao"
+  printf '{"app":"tarefas","revisao":"%s","esquema":"https"}\n' "$revisao"
+  if [[ $revisao == 1* ]];then printf '302';else printf '200';fi
+  ;;
+ *"/api/itens"*)
+  if grep -q '^SHA=2' .estado/tarefas.env;then printf '200';else printf '401';fi
   ;;
  *) printf '401' ;;
 esac
@@ -43,6 +47,11 @@ conferir b
 if enviar tarefas c; then exit 1; else test "$?" = 4; fi
 conferir b
 echo 'OK, versão divergente provocou recuo'
+for caso in 1 2; do
+  if enviar tarefas "$caso";then exit 1;else test "$?" = 4;fi
+  conferir b
+done
+echo 'OK, recuo diante de prontidão em 302 ou lista sem autenticação'
 touch /tmp/indice-indisponivel
 if enviar tarefas d; then exit 1;else test "$?" = 1;fi
 conferir b
