@@ -22,13 +22,21 @@ public class TrailTests
         using var denied = await http.Post("/conta/entrar?hint=" + queryMarker,
             new Login("visitante", bodyMarker));
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
-        var observed = sink.Lines.Any(line =>
-            line.Contains("/conta/entrar") && line.EndsWith("401", StringComparison.Ordinal));
+        using var second = await http.Post("/conta/entrar?hint=" + queryMarker,
+            new Login("visitante", bodyMarker));
+        Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
+        var entries = sink.Lines.Where(line =>
+            line.StartsWith("Arquivo ", StringComparison.Ordinal)
+            && line.EndsWith(" /conta/entrar 401", StringComparison.Ordinal)).ToArray();
+        var observed = entries.Length == 2;
         Assert.True(observed);
         bool Found(string marker) =>
             sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
         Assert.False(Found(queryMarker));
         Assert.False(Found(bodyMarker));
+        var traces = entries.Select(line => line.Split(' ')[1]).ToArray();
+        Assert.True(traces.All(t => !string.IsNullOrWhiteSpace(t)));
+        Assert.True(traces[0] != traces[1]);
     }
 
     private sealed class Capture : ILoggerProvider, ILogger

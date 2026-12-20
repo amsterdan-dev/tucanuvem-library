@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -38,6 +39,8 @@ public class SharingTests
         await Expect(ana, share, new Invite("bia"), HttpStatusCode.BadRequest);
         await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("leo"), HttpStatusCode.NoContent);
+        await Expect(ana, share, new { }, HttpStatusCode.BadRequest);
+        await CheckPaper("Ata da escola", "leo", 1);
         Assert.Single(JsonNode.Parse(await leo.GetStringAsync("/documentos", ct))!.AsArray());
         Assert.Equal("[]", await leo.GetStringAsync("/documentos/exportar", ct));
         await Expect(leo, share, new Invite("rui"), HttpStatusCode.NotFound);
@@ -71,5 +74,62 @@ public class SharingTests
         copy.Title = "Tardia";
         copy.Revision++;
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => editor.SaveChangesAsync(ct));
+    }
+
+    private sealed class Pause : SaveChangesInterceptor
+    {
+        public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData data, InterceptionResult<int> result, CancellationToken ct = default)
+        {
+            if (data.Context!.ChangeTracker.Entries<Paper>()
+                .Any(x => x.State == EntityState.Modified && x.Entity.Title == "Em espera"))
+            {
+                Waiting.TrySetResult();
+                await Resume.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+            }
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task ConflitoDuranteAEdicaoERecusaNaTentativaSeguinte()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pause = new Pause();
+        await using var lab = new Lab { Hook = pause };
+        using var ana = lab.Browser();
+        using var leo = lab.Browser();
+        const string share = "/documentos/1/convite";
+        const string edit = "/documentos/1/titulo";
+        using var owner = await ana.Post("/conta/entrar", await lab.Invite("ana"));
+        using var guest = await leo.Post("/conta/entrar", await lab.Invite("leo"));
+        owner.EnsureSuccessStatusCode();
+        guest.EnsureSuccessStatusCode();
+        using var invite = await ana.Post(share, new Invite("leo"));
+        Assert.Equal(HttpStatusCode.NoContent, invite.StatusCode);
+        var pending = leo.Post(edit, new Rename("Em espera"));
+        try
+        {
+            await pause.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+            using var revoke = await ana.Post(share, new Invite(null));
+            Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+        using var conflict = await pending;
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        using var retry = await leo.Post(edit, new Rename("Tardia"));
+        Assert.Equal(HttpStatusCode.NotFound, retry.StatusCode);
+        using var check = lab.Services.CreateScope();
+        var paper = await check.ServiceProvider.GetRequiredService<Registry>()
+            .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
+        Assert.Equal("Ata da escola", paper.Title);
+        Assert.Null(paper.Guest);
+        Assert.Equal(2, paper.Revision);
     }
 }

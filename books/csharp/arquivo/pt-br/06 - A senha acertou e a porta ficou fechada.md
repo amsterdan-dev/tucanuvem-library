@@ -148,6 +148,6 @@ O caso usa o relógio corrente. Duas leituras próximas podem produzir o mesmo c
 
 Mantenha o primeiro cliente depois da senha. Crie outro com `lab.Browser()` e tente concluir nele com um código válido antes de prosseguir no primeiro. O método `Post` buscará uma proteção antifalsificação própria para esse segundo cliente.
 
-**Resposta comentada.** O segundo navegador não traz o vínculo temporário iniciado no primeiro e deve receber 401. Se entregarmos somente o código, falta identificar a jornada a que ele pertence. Refaça a prova com um só navegador e confira os doze casos. Por fim volte à pergunta de Bia. A exigência de mais um fator não modifica a organização de quem entra.
+**Resposta comentada.** O segundo navegador não traz o vínculo temporário iniciado no primeiro e deve receber 401. Se entregarmos somente o código, falta identificar a jornada a que ele pertence. Refaça a prova com um só navegador e confira os treze casos. Por fim volte à pergunta de Bia. A exigência de mais um fator não modifica a organização de quem entra.
 
 **A seguir** · [Três perguntas antes de gravar](07%20-%20Tr%C3%AAs%20perguntas%20antes%20de%20gravar.md)

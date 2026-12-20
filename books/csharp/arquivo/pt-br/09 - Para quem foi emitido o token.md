@@ -292,7 +292,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class Scheme
 
 Por que o documento 1 produz 200 e depois 401 com a mesma pessoa no mesmo cliente? Que conclusão ainda falta?
 
-**Resposta comentada.** A primeira chamada usa o cookie válido de Ana. A segunda exige Bearer e envia o desafio daquele esquema. As dezessete provas ainda não demonstram aceitação de um token correto. Para isso precisamos de um emissor e das chaves que ele realmente usa.
+**Resposta comentada.** A primeira chamada usa o cookie válido de Ana. A segunda exige Bearer e envia o desafio daquele esquema. As dezoito provas ainda não demonstram aceitação de um token correto. Para isso precisamos de um emissor e das chaves que ele realmente usa.
 
 ## Uma pessoa e dois pedidos
 

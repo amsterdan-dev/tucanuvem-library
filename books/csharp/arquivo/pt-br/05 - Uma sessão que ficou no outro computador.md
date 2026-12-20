@@ -152,7 +152,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class Recove
 
 ## Exercício · O custo da espera
 
-Na cópia de estudo, ajuste o intervalo do marcador para trinta minutos. Execute o caso imediatamente e procure a asserção sobre `expired`. Volte ao intervalo zero e confirme os onze casos.
+Na cópia de estudo, ajuste o intervalo do marcador para trinta minutos. Execute o caso imediatamente e procure a asserção sobre `expired`. Volte ao intervalo zero e confirme os doze casos.
 
 **Resposta comentada.** O intervalo longo permite que o cliente antigo seja aceito antes da próxima verificação. Já a senha antiga não serve para criar uma sessão nova. São acontecimentos diferentes. Se a pessoa apenas sair de um dispositivo sem redefinir a senha, não prometa que um tíquete copiado em outro lugar foi revogado por esse gesto.
 

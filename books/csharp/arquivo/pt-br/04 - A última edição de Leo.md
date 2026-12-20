@@ -140,8 +140,6 @@ Considere outra ordem. Leo já passou pela decisão de acesso quando a revogaç�
 
 A [concorrência otimista do EF Core](https://learn.microsoft.com/en-us/ef/core/saving/concurrency) depende de todos os escritores obedecerem à convenção. Uma atualização direta que retire o convidado sem avançar a revisão abriria uma lacuna.
 
-## Observe a consequência sem depender do navegador
-
 ## Um título certo pode esconder uma edição indevida
 
 Copie a sequência abaixo e cubra a coluna da revisão. Escreva em que ponto você consultaria a ata se a suspeita fosse uma mudança feita pela oficina.
@@ -150,6 +148,7 @@ Copie a sequência abaixo e cubra a coluna da revisão. Escreva em que ponto voc
 | --- | --- | --- | ---: |
 | Bia recebe a recusa | Ata da escola | Ninguém | 0 |
 | Ana tenta convidar Bia | Ata da escola | Ninguém | 0 |
+| Ana envia um formulário sem o campo do convidado | Ata da escola | Leo | 1 |
 | Leo já foi convidado e tenta convidar Rui | Ata da escola | Leo | 1 |
 | Leo edita | Revisada | Leo | 2 |
 | Ana retira o convite | Revisada | Ninguém | 3 |
@@ -159,12 +158,42 @@ Copie a sequência abaixo e cubra a coluna da revisão. Escreva em que ponto voc
 
 ![O convite coloca Leo na revisão 1. A edição leva à 2 e a revogação à 3. A tentativa posterior mantém a revisão 3.](imagens/convite.png)
 
+## Escolha o instante da revogação
+
+Duas pessoas clicando ao mesmo tempo podem acabar atendidas uma depois da outra. Vamos escolher a ordem das ações no teste. A edição de Leo vai chegar ao ponto de gravar. Nesse momento vamos segurá-la, retirar o convite em outra sessão e só então deixá-la continuar.
+
+O EF Core oferece [interceptadores](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors). Um interceptador de gravação pode observar a chamada de `SaveChangesAsync` antes do envio ao banco. A propriedade `Hook` abaixo permite instalar um interceptador só na bancada deste teste. [`ConfigureDbContext`](https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#configuredbcontext-for-configuration-composition) acrescenta essa configuração ao contexto que já usa o SQLite. As outras bancadas continuam com a mesma configuração.
+
+**Em `tests/Checks/Lab.cs`, substitua**
+
+```csharp
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.UseSetting("DataDir", dir);
+```
+
+**Por**
+
+```csharp
+    public Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? Hook { get; init; }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("DataDir", dir);
+        if (Hook is { } hook)
+            builder.ConfigureServices(services =>
+                services.ConfigureDbContext<Registry>(options => options.AddInterceptors(hook)));
+    }
+```
+
+Siga os dois sinais do teste. `Waiting` avisa que o título de Leo já passou pela autorização. `Resume` libera a gravação depois da resposta de Ana. Se pausássemos toda gravação, impediríamos a própria revogação de terminar. O interceptador procura apenas o título marcado para a experiência.
+
 **Arquivo `tests/Checks/SharingTests.cs`**
 
 ```csharp
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -202,6 +231,8 @@ public class SharingTests
         await Expect(ana, share, new Invite("bia"), HttpStatusCode.BadRequest);
         await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("leo"), HttpStatusCode.NoContent);
+        await Expect(ana, share, new { }, HttpStatusCode.BadRequest);
+        await CheckPaper("Ata da escola", "leo", 1);
         Assert.Single(JsonNode.Parse(await leo.GetStringAsync("/documentos", ct))!.AsArray());
         Assert.Equal("[]", await leo.GetStringAsync("/documentos/exportar", ct));
         await Expect(leo, share, new Invite("rui"), HttpStatusCode.NotFound);
@@ -236,16 +267,75 @@ public class SharingTests
         copy.Revision++;
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => editor.SaveChangesAsync(ct));
     }
+
+    private sealed class Pause : SaveChangesInterceptor
+    {
+        public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData data, InterceptionResult<int> result, CancellationToken ct = default)
+        {
+            if (data.Context!.ChangeTracker.Entries<Paper>()
+                .Any(x => x.State == EntityState.Modified && x.Entity.Title == "Em espera"))
+            {
+                Waiting.TrySetResult();
+                await Resume.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+            }
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task ConflitoDuranteAEdicaoERecusaNaTentativaSeguinte()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pause = new Pause();
+        await using var lab = new Lab { Hook = pause };
+        using var ana = lab.Browser();
+        using var leo = lab.Browser();
+        const string share = "/documentos/1/convite";
+        const string edit = "/documentos/1/titulo";
+        using var owner = await ana.Post("/conta/entrar", await lab.Invite("ana"));
+        using var guest = await leo.Post("/conta/entrar", await lab.Invite("leo"));
+        owner.EnsureSuccessStatusCode();
+        guest.EnsureSuccessStatusCode();
+        using var invite = await ana.Post(share, new Invite("leo"));
+        Assert.Equal(HttpStatusCode.NoContent, invite.StatusCode);
+        var pending = leo.Post(edit, new Rename("Em espera"));
+        try
+        {
+            await pause.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+            using var revoke = await ana.Post(share, new Invite(null));
+            Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+        using var conflict = await pending;
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        using var retry = await leo.Post(edit, new Rename("Tardia"));
+        Assert.Equal(HttpStatusCode.NotFound, retry.StatusCode);
+        using var check = lab.Services.CreateScope();
+        var paper = await check.ServiceProvider.GetRequiredService<Registry>()
+            .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
+        Assert.Equal("Ata da escola", paper.Title);
+        Assert.Null(paper.Guest);
+        Assert.Equal(2, paper.Revision);
+    }
 }
 ```
 
 A primeira história mantém três clientes separados. Cada um tem seus cookies. Ao final esperamos três mudanças, a concessão, a correção e a retirada. Uma sessão nova do EF lê o estado gravado. Se o servidor alterar a linha e só então devolver 404, o status sozinho pode enganar.
 
-O segundo caso intercala operações de dois contextos na ordem escolhida. Assim reproduzimos a janela de concorrência sem apostar na velocidade de duas threads. Ele comprova a exceção do banco pelo EF. Para observar o 409 através do protocolo precisaríamos controlar a mesma janela durante duas chamadas HTTP.
+O segundo caso intercala operações de dois contextos e exige a exceção do EF. Ainda poderíamos devolver um status errado a Leo ao tratar a exceção. É o terceiro teste que atravessa a rota e exige `409` para o pedido em andamento. Quando ele envia outro pedido, o servidor já encontra a ata sem convite e responde `404`. A leitura final confere se apenas a concessão e a revogação aumentaram a revisão.
+
+As esperas têm limite para que um defeito no teste não prenda a suíte. O limite não decide a ordem. Quem decide são os dois sinais. O `finally` libera a edição mesmo quando falha uma verificação. Para experimentar, troque apenas a resposta do `catch` em `Changes` por `Results.NotFound()`. O teste do banco ainda passa. O terceiro deve encontrar `404` no lugar do `409`. Restaure antes de prosseguir.
 
 ```bash
 # Máquina
-docker compose exec dev dotnet test --project tests/Checks --filter-class SharingTests --minimum-expected-tests 2
+docker compose exec dev dotnet test --project tests/Checks --filter-class SharingTests --minimum-expected-tests 3
 ./m only SharingTests
 ./m test
 ```
@@ -254,6 +344,6 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class Sharin
 
 Em uma cópia, permita ao convidado a operação de exportação. Qual teste anterior ainda passa? O que o roteiro atual precisa acusar?
 
-**Resposta comentada.** Os quatro casos de leitura do capítulo anterior começam sem convite. Continuam corretos nesse estado. O primeiro teste novo encontra a ata na exportação de Leo quando deveria receber uma lista vazia. Restaure a decisão e confira os dez casos. Uma matriz de usuários só ganha sentido quando registramos também o estado do recurso.
+**Resposta comentada.** Os quatro casos de leitura do capítulo anterior começam sem convite. Continuam corretos nesse estado. O primeiro teste novo encontra a ata na exportação de Leo quando deveria receber uma lista vazia. Restaure a decisão e confira os onze casos. Uma matriz de usuários só ganha sentido quando registramos também o estado do recurso.
 
 **A seguir** · [Uma sessão que ficou no outro computador](05%20-%20Uma%20sess%C3%A3o%20que%20ficou%20no%20outro%20computador.md)

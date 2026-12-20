@@ -214,11 +214,15 @@ try {
   assert.deepEqual(await request(access.ana, '/1', 200), school)
   step = 'convite'
   await request(access.ana, share, 204, { guest: 'leo' })
+  step = 'formulário incompleto'
+  await request(access.ana, share, 400, {})
   assert.deepEqual(await request(access.leo, '', 200), [school])
   assert.deepEqual(await request(access.leo, '/exportar', 200), [])
   await request(access.leo, edit, 204, { title: 'Revisada' })
+  assert.deepEqual(await request(access.ana, '/1', 200), { id: 1, title: 'Revisada' })
   step = 'revogação'
   await request(access.rui, share, 204, { guest: null })
+  assert.deepEqual(await request(access.ana, '/1', 200), { id: 1, title: 'Revisada' })
   await request(access.leo, edit, 404, { title: 'Tardia' })
   await request(access.leo, '/1', 404)
   assert.deepEqual(await request(access.leo, '', 200), [])
@@ -233,6 +237,8 @@ try {
 ```
 
 A primeira experiência com cada pessoa apresenta de propósito o ID token à API do laboratório. A resposta esperada é 401. Em seguida enviamos apenas o access token. O leitor já conhece os documentos esperados e pode julgar a coleção inteira. As quatro entradas usam contextos de navegador separados para impedir que a sessão do provedor identifique a pessoa anterior.
+
+Depois que Ana concede o convite, envie `{}`. O pedido incompleto deve receber `400` e Leo ainda consegue ler. Mais tarde, Rui manda `{"guest":null}`. Agora há uma decisão explícita de retirar o acesso. Nas três leituras feitas por Ana, confira o título após a edição, após a revogação e após a tentativa tardia. Qual é a primeira em que os dados saem do esperado?
 
 Na última parte, o cliente de Leo não pede outro token. O convite chega, a edição funciona e a retirada passa a valer para o próximo pedido. A identidade permaneceu a mesma. A decisão que mudou dependia do registro consultado no banco.
 

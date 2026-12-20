@@ -47,11 +47,15 @@ try {
   assert.deepEqual(await request(access.ana, '/1', 200), school)
   step = 'convite'
   await request(access.ana, share, 204, { guest: 'leo' })
+  step = 'formulário incompleto'
+  await request(access.ana, share, 400, {})
   assert.deepEqual(await request(access.leo, '', 200), [school])
   assert.deepEqual(await request(access.leo, '/exportar', 200), [])
   await request(access.leo, edit, 204, { title: 'Revisada' })
+  assert.deepEqual(await request(access.ana, '/1', 200), { id: 1, title: 'Revisada' })
   step = 'revogação'
   await request(access.rui, share, 204, { guest: null })
+  assert.deepEqual(await request(access.ana, '/1', 200), { id: 1, title: 'Revisada' })
   await request(access.leo, edit, 404, { title: 'Tardia' })
   await request(access.leo, '/1', 404)
   assert.deepEqual(await request(access.leo, '', 200), [])

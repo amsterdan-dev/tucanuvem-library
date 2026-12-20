@@ -104,7 +104,7 @@ umask 077
 authority=https://issuer:8443/realms/arquivo
 echo 'Aguardando a descoberta do provedor local'
 curl -fs --cacert /exchange/issuer.crt --max-time 4 \
-    --retry 179 --retry-all-errors --retry-delay 1 --retry-max-time 180 \
+    --retry 359 --retry-all-errors --retry-delay 1 --retry-max-time 360 \
     -o /tmp/discovery "$authority/.well-known/openid-configuration" ||
     { echo 'Provedor indisponível. Confira a partida e o certificado.' >&2; exit 1; }
 jq -e --arg url "$authority" '.issuer==$url' /tmp/discovery >/dev/null
@@ -132,7 +132,11 @@ jq -e '.title=="Ata da escola"' /tmp/body >/dev/null
 echo 'OK — leitura limitada ao serviço e à organização'
 ```
 
-O cliente confere a identidade anunciada pelo documento de descoberta. A primeira partida do provedor pode demorar. O curl repete somente a leitura inicial. Em uma bancada compartilhada com outras compilações, um minuto de espera acabou antes de o provedor abrir a porta. Limitamos as novas tentativas a uma janela de três minutos e verificamos a identidade anunciada antes de enviar qualquer credencial. O comando para assim que obtém a resposta válida. O corpo de obtenção do token inclui o segredo lido do arquivo com `--data-urlencode`. O cabeçalho do pedido seguinte fica no container do cliente e desaparece ao sair. Evite `set -x` e `curl -v` neste roteiro.
+O cliente confere a identidade anunciada pelo documento de descoberta. A primeira partida do provedor pode demorar. O curl repete somente a leitura inicial. Em uma bancada compartilhada, a primeira partida demorou mais de três minutos. Quando repetimos apenas a consulta com o provedor já ativo, ela funcionou. Por isso a sondagem inicial agora admite novas tentativas por até seis minutos. O comando para assim que recebe a resposta. A conferência do emissor permanece obrigatória antes de enviar qualquer credencial.
+
+Se a janela vencer, observe em que estágio o roteiro parou. O erro de descoberta ocorre antes da entrada do cliente. Ele não permite concluir que o cliente foi recusado. Confira os recursos disponíveis para a bancada e repita o ensaio com menos compilações simultâneas. O atalho remove os volumes ao sair, então a próxima execução também medirá uma partida do zero. Uma identidade anunciada diferente da esperada deve interromper o exercício.
+
+O corpo de obtenção do token inclui o segredo lido do arquivo com `--data-urlencode`. O cabeçalho do pedido seguinte fica no container do cliente e desaparece ao sair. Evite `set -x` e `curl -v` neste roteiro.
 
 Faça três previsões antes da partida. O pedido direto do documento 2 chega a qual camada? O pedido de alteração de 1 chega ao manipulador de negócio? Qual observação mostra que o título foi preservado?
 

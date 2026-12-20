@@ -15,7 +15,7 @@ Use um editor, Bash e Docker com Compose para containers Linux. Entre em `projec
 ./m dotnet --version
 ./m dotnet restore Arquivo.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 18
+./m test --no-build --minimum-expected-tests 19
 ./m only SharingTests
 ./m run
 ```
@@ -63,7 +63,7 @@ Cada par na tabela é equivalente. Execute uma coluna por vez. Os scripts de orq
 ./m federation
 ```
 
-Ambas as provas constroem a imagem Release. Os volumes com certificados, chaves e credenciais aleatórias nascem em projetos Compose separados. O inicializador prepara permissões e os servidores rodam com usuário sem privilégios. O certificado vale um dia. O laboratório de Keycloak usa uma configuração de desenvolvimento sem portas publicadas no computador. A primeira partida pode levar mais de um minuto. A sondagem do provedor admite novas tentativas por até três minutos. Exija a última mensagem de sucesso e verifique o código de saída de cada script.
+Ambas as provas constroem a imagem Release. Os volumes com certificados, chaves e credenciais aleatórias nascem em projetos Compose separados. O inicializador prepara permissões e os servidores rodam com usuário sem privilégios. O certificado vale um dia. O laboratório de Keycloak usa uma configuração de desenvolvimento sem portas publicadas no computador. A primeira partida pode levar mais de um minuto. A sondagem do provedor admite novas tentativas por até seis minutos. Exija a última mensagem de sucesso e verifique o código de saída de cada script.
 
 A rotina `cluster` compara a chave de proteção de dados com a do primeiro servidor. O nome TLS e o host do cookie continuam sendo `api`. A rotina `federation` espera que o cliente de serviço possa ler apenas a escola, receba 403 ao escrever e mantenha o título intacto. O Chromium precisa concluir a matriz de Ana, Leo, Rui e Bia. Observe a revogação mantendo o token de Leo.
 
@@ -91,15 +91,15 @@ Para cada etapa, o script compila com avisos tratados como erros e exige o míni
 | 01 | 2 | Remover a exceção pública muda a prontidão para 401 |
 | 02 | 4 | A conta pendente não entra. Confirmá-la muda o resultado para 204 |
 | 03 | 8 | Retirar a fronteira organizacional permite a consulta individual indevida |
-| 04 | 10 | Dar exportação a Leo passa na matriz inicial e falha na jornada com convite |
-| 05 | 11 | A espera pela validação do marcador mantém uma sessão antiga utilizável |
-| 06 | 12 | Um segundo cliente não pode terminar uma entrada iniciada no primeiro |
-| 07 | 16 | A aprovação indevida da porta 9443 surge na resposta de CORS |
-| 08 | 16 e rede | A instância sem as mesmas chaves recusa o cookie |
-| 09 | 17 | A política externa não aceita a sessão da mesa |
-| 10 | 17 e serviço | O token do relatório autoriza leitura restrita e não permite alteração |
-| 11 | 17 e navegador | A credencial de identidade é recusada pela API. O acesso acompanha a situação atual do convite |
-| 12 | 18 | A consulta da URL não deve aparecer no registro de operação |
+| 04 | 11 | O formulário incompleto não revoga o convite. A edição suspensa recebe 409 e a nova tentativa recebe 404 |
+| 05 | 12 | A espera pela validação do marcador mantém uma sessão antiga utilizável |
+| 06 | 13 | Um segundo cliente não pode terminar uma entrada iniciada no primeiro |
+| 07 | 17 | A aprovação indevida da porta 9443 surge na resposta de CORS |
+| 08 | 17 e rede | A instância sem as mesmas chaves recusa o cookie |
+| 09 | 18 | A política externa não aceita a sessão da mesa |
+| 10 | 18 e serviço | O token do relatório autoriza leitura restrita e não permite alteração |
+| 11 | 18 e navegador | A credencial de identidade é recusada pela API. O acesso acompanha a situação atual do convite |
+| 12 | 19 | Duas recusas geram identificadores distintos e preservam o conteúdo privado |
 
 ## Recupere um capítulo
 

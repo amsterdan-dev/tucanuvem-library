@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 public class OriginTests
@@ -44,6 +46,11 @@ public class OriginTests
         var ct = TestContext.Current.CancellationToken;
         using var attempt = await http.PostAsJsonAsync("/documentos/1/titulo", new Rename("X"), ct);
         Assert.Equal(HttpStatusCode.BadRequest, attempt.StatusCode);
-        Assert.Contains("Ata da escola", await http.GetStringAsync("/documentos/1", ct));
+        using var scope = lab.Services.CreateScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<Registry>()
+            .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
+        Assert.Equal("Ata da escola", stored.Title);
+        Assert.Null(stored.Guest);
+        Assert.Equal(0, stored.Revision);
     }
 }

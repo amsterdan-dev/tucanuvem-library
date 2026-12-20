@@ -28,7 +28,7 @@ negative() {
     echo "Defeito confirmado por $name e $signal"
 }
 
-minimum=(0 2 4 8 10 11 12 16 16 17 17 17 18)
+minimum=(0 2 4 8 11 12 13 17 17 18 18 18 19)
 for n in {01..12}; do
     cd "$work/$n"
     echo "Etapa $n"
@@ -50,6 +50,10 @@ for n in {01..12}; do
             sed -i 's/ || who.Org != paper.Org//' src/Arquivo/Permissions.cs
             negative ReadingTests 'Expected: NotFound' ;;
         04)
+            cp src/Arquivo/Changes.cs "$work/edicao"
+            sed -i 's/return Results.Conflict();/return Results.NotFound();/' src/Arquivo/Changes.cs
+            negative SharingTests 'Expected: Conflict'
+            cp "$work/edicao" src/Arquivo/Changes.cs
             sed -i 's/"export" or "share" => controls,/"export" => controls || who.Id == paper.Guest,\n            "share" => controls,/' src/Arquivo/Permissions.cs
             dotnet test --project tests/Checks --filter-class ReadingTests --minimum-expected-tests 4
             negative SharingTests 'Assert.Equal() Failure' ;;
@@ -66,6 +70,10 @@ for n in {01..12}; do
             sed -i 's/\.RequireAuthorization("reader")//' src/Arquivo/Program.cs
             negative SchemeTests 'Expected: Unauthorized' ;;
         12)
+            cp src/Arquivo/Trail.cs "$work/rastro"
+            sed -i 's/context.TraceIdentifier, route,/"fixo", route,/' src/Arquivo/Trail.cs
+            negative TrailTests 'Assert.True() Failure'
+            cp "$work/rastro" src/Arquivo/Trail.cs
             sed -i 's/context.TraceIdentifier, route,/context.Request.QueryString.Value, route,/' src/Arquivo/Trail.cs
             negative TrailTests 'Assert.False() Failure' ;;
     esac

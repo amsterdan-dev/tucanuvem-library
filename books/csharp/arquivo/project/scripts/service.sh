@@ -4,7 +4,7 @@ umask 077
 authority=https://issuer:8443/realms/arquivo
 echo 'Aguardando a descoberta do provedor local'
 curl -fs --cacert /exchange/issuer.crt --max-time 4 \
-    --retry 179 --retry-all-errors --retry-delay 1 --retry-max-time 180 \
+    --retry 359 --retry-all-errors --retry-delay 1 --retry-max-time 360 \
     -o /tmp/discovery "$authority/.well-known/openid-configuration" ||
     { echo 'Provedor indisponível. Confira a partida e o certificado.' >&2; exit 1; }
 jq -e --arg url "$authority" '.issuer==$url' /tmp/discovery >/dev/null

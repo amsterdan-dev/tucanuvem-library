@@ -9,8 +9,15 @@ using Xunit;
 public sealed class Lab : WebApplicationFactory<Program>
 {
     private readonly string dir = Directory.CreateTempSubdirectory().FullName;
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    public Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? Hook { get; init; }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("DataDir", dir);
+        if (Hook is { } hook)
+            builder.ConfigureServices(services =>
+                services.ConfigureDbContext<Registry>(options => options.AddInterceptors(hook)));
+    }
 
     public HttpClient Browser() => CreateClient(new()
     {

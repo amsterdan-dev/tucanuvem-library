@@ -94,6 +94,8 @@ O ensaio verifica a política configurada para este painel. Reunimos os valores 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 public class OriginTests
@@ -138,14 +140,19 @@ public class OriginTests
         var ct = TestContext.Current.CancellationToken;
         using var attempt = await http.PostAsJsonAsync("/documentos/1/titulo", new Rename("X"), ct);
         Assert.Equal(HttpStatusCode.BadRequest, attempt.StatusCode);
-        Assert.Contains("Ata da escola", await http.GetStringAsync("/documentos/1", ct));
+        using var scope = lab.Services.CreateScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<Registry>()
+            .Papers.AsNoTracking().SingleAsync(p => p.Id == 1, ct);
+        Assert.Equal("Ata da escola", stored.Title);
+        Assert.Null(stored.Guest);
+        Assert.Equal(0, stored.Revision);
     }
 }
 ```
 
 Envie mentalmente os três pedidos de negociação. Nesta configuração os três recebem 204. O que distingue a origem aprovada é o cabeçalho que o navegador procura. Mudar só a porta para 9443 basta para a resposta deixar de autorizar a origem. Clientes fora do navegador podem enviar requisições independentemente dessas regras.
 
-O último caso traz sessão válida e origem aprovada. Ele omite o cabeçalho antifalsificação e precisa encontrar a ata intacta. É uma prova do comportamento HTTP do servidor. O cliente em memória não aplica as regras de isolamento de um navegador.
+O último caso traz sessão válida e origem aprovada. Ele omite o cabeçalho antifalsificação e precisa encontrar a ata intacta. Imagine que o servidor tenha incrementado a revisão antes da recusa. O título ainda seria “Ata da escola”, mas uma edição legítima poderia encontrar um conflito indevido. O teste abre outro escopo e confere a revisão zero, a ausência de convidado e o título completo. É uma prova do comportamento HTTP do servidor. O cliente em memória não aplica as regras de isolamento de um navegador.
 
 ```bash
 # Máquina
@@ -162,6 +169,6 @@ Volte a `SetApplicationName` e `KeyDir`. A primeira opção define o nome usado 
 
 Adicione temporariamente a origem com a porta 9443 a `WithOrigins`. Rode apenas a classe de origem e restaure a configuração.
 
-**Resposta comentada.** O terceiro caso passa a encontrar autorização para uma origem que o contrato ainda recusa. A falha chama atenção para uma ampliação de confiança. O comando sem filtro deve voltar a aprovar dezesseis casos. Antes de autorizar uma origem nova, identifique quem controla o código executado ali.
+**Resposta comentada.** O terceiro caso passa a encontrar autorização para uma origem que o contrato ainda recusa. A falha chama atenção para uma ampliação de confiança. O comando sem filtro deve voltar a aprovar dezessete casos. Antes de autorizar uma origem nova, identifique quem controla o código executado ali.
 
 **A seguir** · [O servidor que esqueceu Ana](08%20-%20O%20servidor%20que%20esqueceu%20Ana.md)

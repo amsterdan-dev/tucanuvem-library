@@ -101,13 +101,21 @@ public class TrailTests
         using var denied = await http.Post("/conta/entrar?hint=" + queryMarker,
             new Login("visitante", bodyMarker));
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
-        var observed = sink.Lines.Any(line =>
-            line.Contains("/conta/entrar") && line.EndsWith("401", StringComparison.Ordinal));
+        using var second = await http.Post("/conta/entrar?hint=" + queryMarker,
+            new Login("visitante", bodyMarker));
+        Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
+        var entries = sink.Lines.Where(line =>
+            line.StartsWith("Arquivo ", StringComparison.Ordinal)
+            && line.EndsWith(" /conta/entrar 401", StringComparison.Ordinal)).ToArray();
+        var observed = entries.Length == 2;
         Assert.True(observed);
         bool Found(string marker) =>
             sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
         Assert.False(Found(queryMarker));
         Assert.False(Found(bodyMarker));
+        var traces = entries.Select(line => line.Split(' ')[1]).ToArray();
+        Assert.True(traces.All(t => !string.IsNullOrWhiteSpace(t)));
+        Assert.True(traces[0] != traces[1]);
     }
 
     private sealed class Capture : ILoggerProvider, ILogger
@@ -125,14 +133,14 @@ public class TrailTests
 
 Usamos dois marcadores inventados. Um viaja na consulta da URL e o outro no corpo. Se usássemos o mesmo valor, saberíamos que algum dado apareceu, mas não de qual parte do pedido veio. A linha da asserção que falhou indica onde começar a investigação. Não envie uma senha real na URL. As asserções recebem apenas valores booleanos para não despejar a coleção inteira em caso de falha.
 
-Se o provedor de log deixar de funcionar, também não encontrará o marcador. É por isso que primeiro exigimos uma linha com a rota e o 401. Depois procuramos vazamento. A prova cobre mensagens formatadas capturadas nesse processo e nessa chamada. Um proxy, um exportador de rastreamento, uma exceção e um agente de monitoramento merecem verificações próprias. O middleware atual não gera evento se o próximo componente interromper o fluxo com uma exceção.
+Se o provedor de log deixar de funcionar, também não encontrará o marcador. É por isso que primeiro exigimos duas linhas com a rota e o 401, uma por tentativa. Depois procuramos vazamentos. Se todas as linhas trouxessem o mesmo identificador, seria impossível separar as duas recusas. Confira se os dois identificadores estão preenchidos e são diferentes. A prova cobre as mensagens formatadas capturadas nesse processo e nessas chamadas. Um proxy, um exportador de rastreamento, uma exceção e um agente de monitoramento merecem verificações próprias. O middleware atual não gera evento se o próximo componente interromper o fluxo com uma exceção.
 
 ```bash
 # Máquina
 docker compose exec dev dotnet test --project tests/Checks --filter-class TrailTests --minimum-expected-tests 1
 ./m only TrailTests
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 18
+./m test --no-build --minimum-expected-tests 19
 ```
 
 ## Exercício · Torne a falha observável
