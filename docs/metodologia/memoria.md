@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Montagem sem base pronta · END.** [Tentativas, pareceres e entrega](montagem.md#entrega-em-produção) dos 14 projetos que ainda partiam de um pacote montado. Em 20/12/2026, confirmamos na Tucanuvem a revisão `4d02de9959` com 26 novas páginas. O acervo contém 32 edições, 544 páginas e 204 recursos.
+
 **Atualidade técnica dos 32 livros · END.** [Decisões e guia para 2027](modernidade/README.md) e [provas por obra](modernidade/entrega.md). Confirmamos a última revisão `f32930fb75`, as 518 páginas e os 204 recursos no domínio, com um trecho novo localizado em cada livro. A autorização do lote foi cumprida.
 
 **Pátio e Travessa · revisão em 20/12/2026.** A [reavaliação de primeira VPS e infraestrutura distribuída](vps-2026-12-20.md) é posterior à auditoria dos 32. Os dois livros e os dois pacotes foram alterados. As provas usam laboratórios descartáveis em Docker. O autor autorizou a publicação dos dois livros na Tucanuvem. A revisão não envolve operação em VPS nem mudança de conta.
