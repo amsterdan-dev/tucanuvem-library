@@ -25,12 +25,14 @@ casos.MapPost("/", (Pedido pedido, Recepcao balcao) => Executar(() =>
 casos.MapGet("/{id:guid}", (Guid id, Recepcao balcao) =>
     Executar(() => Results.Ok(balcao.Consultar(id))));
 casos.MapPost("/{id:guid}/aceites", (Guid id, Aceite entrada, Recepcao balcao) =>
-    Executar(() => Results.Ok(balcao.Aceitar(id, entrada.Versao))));
+    entrada.Versao <= 0 ? Results.BadRequest() :
+        Executar(() => Results.Ok(balcao.Aceitar(id, entrada.Versao))));
 casos.MapPost("/{id:guid}/pareceres", (Guid id, Parecer entrada, Recepcao balcao) =>
     Executar(() => Results.Ok(balcao.Receber(id, entrada))));
 casos.MapPost("/{id:guid}/revisoes", (Guid id, Revisao entrada, Recepcao balcao) =>
-    Executar(() => Results.Ok(balcao.Revisar(id, entrada.Versao,
-        new Escopo(entrada.Servico, entrada.Centavos)))));
+    entrada.Versao <= 0 ? Results.BadRequest() :
+        Executar(() => Results.Ok(balcao.Revisar(id, entrada.Versao,
+            new Escopo(entrada.Servico, entrada.Centavos)))));
 
 app.MapGet("/painel", (Painel painel) => painel.Ler());
 app.MapPost("/painel/atualizacoes", (Painel painel) => new { novos = painel.Atualizar() });

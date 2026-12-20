@@ -14,7 +14,7 @@ Rui abre o orçamento no computador. Bia consulta a ordem pelo tablet. Ambos vee
 | POST `/painel/atualizacoes` | Pedido de atualização, sem corpo | 200 e quantidade de cartões novos |
 | GET `/painel` | Nenhum filtro | 200 e lista atual |
 
-Vamos enviar intenções específicas. A API não aceita um campo para mandar liberar. Tampouco deve deduzir a versão a partir da última edição no banco. Isso esconderia uma tela desatualizada.
+Vamos enviar intenções específicas. Experimente acrescentar `"liberada":true` ao pedido de abertura. Nesta API o leitor de JSON ignora o campo extra e você recebe `201` com `liberada:false`. A decisão depende do aceite e da garantia. Tampouco devemos deduzir a versão a partir da última edição no banco. Isso esconderia uma tela desatualizada.
 
 **Arquivo `src/Api/Api.csproj`**
 
@@ -98,12 +98,14 @@ casos.MapPost("/", (Pedido pedido, Recepcao balcao) => Executar(() =>
 casos.MapGet("/{id:guid}", (Guid id, Recepcao balcao) =>
     Executar(() => Results.Ok(balcao.Consultar(id))));
 casos.MapPost("/{id:guid}/aceites", (Guid id, Aceite entrada, Recepcao balcao) =>
-    Executar(() => Results.Ok(balcao.Aceitar(id, entrada.Versao))));
+    entrada.Versao <= 0 ? Results.BadRequest() :
+        Executar(() => Results.Ok(balcao.Aceitar(id, entrada.Versao))));
 casos.MapPost("/{id:guid}/pareceres", (Guid id, Parecer entrada, Recepcao balcao) =>
     Executar(() => Results.Ok(balcao.Receber(id, entrada))));
 casos.MapPost("/{id:guid}/revisoes", (Guid id, Revisao entrada, Recepcao balcao) =>
-    Executar(() => Results.Ok(balcao.Revisar(id, entrada.Versao,
-        new Escopo(entrada.Servico, entrada.Centavos)))));
+    entrada.Versao <= 0 ? Results.BadRequest() :
+        Executar(() => Results.Ok(balcao.Revisar(id, entrada.Versao,
+            new Escopo(entrada.Servico, entrada.Centavos)))));
 
 app.MapGet("/painel", (Painel painel) => painel.Ler());
 app.MapPost("/painel/atualizacoes", (Painel painel) => new { novos = painel.Atualizar() });
@@ -131,7 +133,9 @@ public sealed record Revisao(int Versao, string Servico, int Centavos);
 public partial class Program;
 ```
 
-O contêiner de injeção de dependência compartilha `Banco`, que guarda um caminho e abre uma conexão por operação. O repositório, a recepção e o painel vivem no escopo da requisição. `Executar` traduz os erros conhecidos. Uma entrada inválida recebe 400. Versão divergente, referência incompatível, gravação concorrente e revisão após liberação recebem 409. Para investigar um 409, releia o atendimento antes de decidir se o pedido ainda faz sentido.
+O contêiner de injeção de dependência compartilha `Banco`, que guarda um caminho e abre uma conexão por operação. O repositório, a recepção e o painel vivem no escopo da requisição. `Executar` traduz os erros conhecidos. Uma entrada inválida recebe 400. Na revisão e no aceite, isso inclui omitir a versão ou escrever zero ou um número negativo. As versões começam em 1. Sem um número possível, Bia precisa corrigir o pedido. Agora imagine que ela entregou a ficha 1 e Rui já está na 2. O número 1 existe, mas usar o aceite antigo mudaria o combinado. Por isso devolvemos 409.
+
+Versão divergente, referência incompatível, gravação concorrente e revisão após liberação recebem 409. Para investigar um 409, releia o atendimento antes de decidir se o pedido ainda faz sentido.
 
 Esta API de estudo **não autentica** as partes. Quem alcança o serviço pode simular o cliente e a garantia. Trabalhe com exemplos fictícios na máquina local. Uma integração real precisa validar o remetente, limitar suas permissões e definir como identificar mensagens e aberturas repetidas.
 
@@ -205,13 +209,35 @@ public class ApiTests
             Assert.Equal(esperado, (int)resposta.StatusCode);
         }
 
+        async Task ConferirRevisao()
+        {
+            var ficha = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+            Assert.Equal(referencia, ficha.GetProperty("id").GetString());
+            Assert.Equal(2, ficha.GetProperty("versao").GetInt32());
+            Assert.Equal("Tensor", ficha.GetProperty("servico").GetString());
+            Assert.Equal(18500, ficha.GetProperty("centavos").GetInt32());
+        }
+
         var antiga = new { referencia, edicao = 1, codigo = "AUT" };
         var nova = new { referencia, edicao = 2, codigo = "AUT" };
         await Enviar("/pareceres", antiga);
         await Enviar("/revisoes", new Revisao(1, "Tensor", 18500));
+        await ConferirRevisao();
+        await Enviar("/aceites", new { }, 400);
+        await Enviar("/revisoes", new { servico = "Bomba", centavos = 40000 }, 400);
+        foreach (var valor in new[] { 0, -1 })
+        {
+            await Enviar("/aceites", new Aceite(valor), 400);
+            await Enviar("/revisoes", new Revisao(valor, "Bomba", 40000), 400);
+        }
+        await Enviar("/revisoes", new Revisao(1, "Bomba", 40000), 409);
         await Enviar("/pareceres", antiga, 409);
         await Enviar("/aceites", new Aceite(1), 409);
         await Enviar("/pareceres", new { referencia, edicao = 2, codigo = "?" }, 400);
+        await ConferirRevisao();
+        var recusas = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
+        Assert.False(recusas.GetProperty("aceita").GetBoolean());
+        Assert.False(recusas.GetProperty("coberta").GetBoolean());
         if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
         else await Enviar("/pareceres", nova);
         var meio = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
@@ -221,6 +247,7 @@ public class ApiTests
         await Enviar("/pareceres", nova);
         await Enviar("/aceites", new Aceite(2));
         await Enviar("/revisoes", new Revisao(2, "Filtro", 4200), 409);
+        await ConferirRevisao();
         var fim = await http.GetFromJsonAsync<JsonElement>(caminho, ct);
         Assert.True(fim.GetProperty("liberada").GetBoolean());
         Assert.Equal(2, fim.GetProperty("versao").GetInt32());
@@ -239,7 +266,9 @@ public class ApiTests
         using var host = new Host();
         using var http = host.CreateClient();
         var ct = TestContext.Current.CancellationToken;
-        using var invalido = await http.PostAsJsonAsync("/atendimentos", new Pedido("", 0), ct);
+        using var invalido = await http.PostAsJsonAsync("/atendimentos", new Pedido("", 500), ct);
+        using var semValor = await http.PostAsJsonAsync("/atendimentos", new Pedido("Tensor", 0), ct);
+        Assert.Equal(HttpStatusCode.BadRequest, semValor.StatusCode);
         using var ausente = await http.GetAsync($"/atendimentos/{Guid.NewGuid()}", ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, ausente.StatusCode);
@@ -254,7 +283,7 @@ public class ApiTests
 ./m test
 ```
 
-São três casos HTTP e 58 no total. A fábrica monta a aplicação no processo do teste. Agora abra dois terminais na raiz do projeto com as mesmas variáveis de Compose. No primeiro, espere o servidor anunciar que está ouvindo.
+São três casos HTTP e 60 no total. Releia os campos da ordem depois da revisão, depois das recusas e ao final. O mesmo identificador deve mostrar Tensor, 18.500 centavos e versão 2. O que muda entre uma leitura e outra são as autorizações. A fábrica monta a aplicação no processo do teste. Agora abra dois terminais na raiz do projeto com as mesmas variáveis de Compose. No primeiro, espere o servidor anunciar que está ouvindo.
 
 ```bash
 # Máquina A

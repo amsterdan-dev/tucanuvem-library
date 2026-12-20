@@ -53,7 +53,7 @@ public class MapaTests
 ./m test
 ```
 
-Confira duas verificações do mapa e 60 testes no conjunto. A reflexão procura referências compiladas indesejadas e a propriedade pública `Aprovado` nas raízes. Um campo renomeado para `Ok` ainda poderia esconder a mesma ambiguidade. O teste ajuda a lembrar o acordo. A conversa é que descobre quando o acordo deixou de servir.
+Confira duas verificações do mapa e 62 testes no conjunto. A reflexão procura referências compiladas indesejadas e a propriedade pública `Aprovado` nas raízes. Um campo renomeado para `Ok` ainda poderia esconder a mesma ambiguidade. O teste ajuda a lembrar o acordo. A conversa é que descobre quando o acordo deixou de servir.
 
 ## Faça o pedido cruzar a rede
 
@@ -131,6 +131,8 @@ networks:
     internal: true
 ```
 
+Na bancada, cada chamada a `ficha` abre uma consulta nova. Faça uma previsão para as três leituras. A revisão muda o preço. As mensagens rejeitadas e a tentativa de alterar uma ordem já liberada devem preservar o mesmo tensor e os R$ 185,00. Com apenas o número da versão, um erro que gravasse o serviço e esquecesse o preço passaria despercebido.
+
 **Arquivo `scripts/rede.sh`**
 
 ```bash
@@ -155,14 +157,23 @@ old=$(jq -nc --arg id "$id" '{referencia:$id,edicao:1,codigo:"AUT"}')
 new=$(jq -nc --arg id "$id" '{referencia:$id,edicao:2,codigo:"AUT"}')
 post "$path/pareceres" 200 "$old"
 post "$path/revisoes" 200 '{"versao":1,"servico":"Tensor","centavos":18500}'
+ficha() {
+    curl -fsS --max-time 8 "$base$path" |
+        jq -e --arg id "$id" '.id==$id and .servico=="Tensor" and .centavos==18500 and .versao==2'
+}
+ficha
+post "$path/aceites" 400 '{}'
+post "$path/revisoes" 400 '{"versao":0,"servico":"Bomba","centavos":40000}'
 post "$path/pareceres" 409 "$old"
 post "$path/aceites" 409 '{"versao":1}'
+ficha
 post "$path/aceites" 200 '{"versao":2}'
 jq -e '.aceita and (.coberta | not) and (.liberada | not)' /tmp/reply
 post "$path/pareceres" 200 "$new"
 post "$path/pareceres" 200 "$new"
 jq -e '.liberada and .versao == 2' /tmp/reply
 post "$path/revisoes" 409 '{"versao":2,"servico":"Filtro","centavos":4200}'
+ficha
 curl -fsS --max-time 8 "$base/painel" | jq -e 'length == 0'
 post /painel/atualizacoes 200
 jq -e '.novos == 1' /tmp/reply

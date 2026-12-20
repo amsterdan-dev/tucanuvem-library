@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 11 16 22 29 34 40 44 48 53 55 58 60)
+counts=(0 4 11 16 22 29 34 40 44 49 54 57 60 62)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -70,12 +70,20 @@ for key in {01..13}; do
             sed -i 's/if (atual != leitura.Foto) //' src/Aplicacao/Recepcao.cs
             negative RecepcaoTests.PendenciaNaoConsomeGravacao 'Expected: 0' ;;
         09)
+            cp src/Dados/Arquivo.cs "$work/arquivo.cs"
+            sed -i 's/centavos=\$c, //' src/Dados/Arquivo.cs
+            negative ArquivoTests.SoOPrecoMudou 'Expected: 18500'
+            cp "$work/arquivo.cs" src/Dados/Arquivo.cs
             sed -i '/inserir.ExecuteNonQuery();/d' src/Dados/Arquivo.cs
             negative ArquivoTests.OutroBalcaoVeUmaLiberacao 'Assert.Single() Failure' ;;
         10)
             sed -i '/if (esperado != fato)/d' src/Dados/Arquivo.cs
             negative ConcorrenciaTests.RecusaFatoAusenteOuTrocado 'Assert.Throws() Failure' ;;
         11)
+            cp src/Dados/Painel.cs "$work/painel.cs"
+            sed -i 's/FROM liberacoes WHERE true/FROM liberacoes WHERE true LIMIT 1/' src/Dados/Painel.cs
+            negative PainelTests.DuasOrdensLiberadasEOutraAguardando 'Expected: 2'
+            cp "$work/painel.cs" src/Dados/Painel.cs
             sed -i 's/DO NOTHING/DO UPDATE SET versao=excluded.versao/' src/Dados/Painel.cs
             negative PainelTests.PainelPodeAtrasarSemDesfazerDecisao 'Expected: 0' ;;
         12)

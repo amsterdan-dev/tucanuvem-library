@@ -157,7 +157,7 @@ public class ConcorrenciaTests
 ./m test
 ```
 
-Espere cinco casos novos, incluindo as duas variantes do contrato, e 53 no total. O primeiro teste compartilha a leitura de propósito. Mesmo se o escalonador executar as tarefas em sequência, as duas tentam usar o controle antigo. Ele verifica o resultado dessa disputa específica. Para medir contenção, tempos de espera e falhas sob carga seriam necessários outros experimentos.
+Espere cinco casos novos, incluindo as duas variantes do contrato, e 54 no total. O primeiro teste compartilha a leitura de propósito. Mesmo se o escalonador executar as tarefas em sequência, as duas tentam usar o controle antigo. Ele verifica o resultado dessa disputa específica. Para medir contenção, tempos de espera e falhas sob carga seriam necessários outros experimentos.
 
 No teste da caneta usamos um [gatilho temporário do ensaio](https://www.sqlite.org/lang_createtrigger.html) no arquivo descartável. `RAISE(ABORT, ...)` interrompe a instrução de inserção. É a saída da transação sem `Commit` que desfaz também a atualização anterior. A nova leitura precisa mostrar aceite, nenhuma cobertura, controle 1 e zero recibos. Remover o gatilho e tentar novamente confirma a recuperação.
 

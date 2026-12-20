@@ -98,6 +98,30 @@ public class PainelTests
     }
 
     [Fact]
+    public void DuasOrdensLiberadasEOutraAguardando()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var painel = new Painel(lab.Banco);
+        var a = balcao.Abrir(new Escopo("Correia", 18000)).Id;
+        var b = balcao.Abrir(new Escopo("Tensor", 18000)).Id;
+        var c = balcao.Abrir(new Escopo("Bomba", 40000)).Id;
+        balcao.Revisar(b, 1, new Escopo("Tensor", 18500));
+        balcao.Aceitar(a, 1);
+        balcao.Aceitar(b, 2);
+        balcao.Aceitar(c, 1);
+        balcao.Receber(b, new Parecer(b.ToString(), 2, "AUT"));
+        balcao.Receber(a, new Parecer(a.ToString(), 1, "AUT"));
+        Assert.Equal(2, painel.Atualizar());
+        Assert.Equal(0, painel.Atualizar());
+        var cartoes = painel.Ler();
+        var esperados = new[] { new Cartao(a, 1), new Cartao(b, 2) };
+        Assert.Equal(esperados.OrderBy(x => x.Ordem), cartoes.OrderBy(x => x.Ordem));
+        Assert.DoesNotContain(cartoes, x => x.Ordem == c);
+        Assert.False(balcao.Consultar(c).Liberada);
+    }
+
+    [Fact]
     public void ReconstroiSomenteLiberacoesConfirmadas()
     {
         using var lab = new Laboratorio();
@@ -129,11 +153,11 @@ public class PainelTests
 ./m test
 ```
 
-Confira dois casos e 55 no total. Pare na primeira leitura vazia depois da cobertura. Naquele instante a ordem já está liberada. A próxima atualização bem-sucedida faz o painel convergir. Sem alguém para acioná-la, o atraso pode ser indefinido. Um prazo de um minuto exigiria agendamento, observação do atraso e ação quando a atualização falhasse.
+Confira três casos e 57 no total. Em uma das bancadas, o cliente já autorizou três reparos. Só dois receberam a confirmação da garantia. Antes de ler o teste, escreva num papel qual cartão deveria aparecer para cada ordem. Na primeira atualização, procure a correia na versão 1 e o tensor na versão 2. Na segunda, espere zero cartões novos. Uma consulta que copiasse só o primeiro resultado conseguiria passar com uma ordem liberada. Com duas, faltaria um cartão. Pare na primeira leitura vazia depois da cobertura. Naquele instante a ordem já está liberada. A próxima atualização bem-sucedida faz o painel convergir. Sem alguém para acioná-la, o atraso pode ser indefinido. Um prazo de um minuto exigiria agendamento, observação do atraso e ação quando a atualização falhasse.
 
 ## O que dá para reconstruir
 
-No segundo caso apagamos apenas a projeção de um banco temporário. Ela volta a partir dos recibos. Experimente reconstruir a descrição do primeiro orçamento a partir dos mesmos dados. Falta informação.
+Em `ReconstroiSomenteLiberacoesConfirmadas`, apagamos apenas a projeção de um banco temporário. Ela volta a partir dos recibos. Experimente reconstruir a descrição do primeiro orçamento a partir dos mesmos dados. Falta informação.
 
 Separar o modelo de escrita do de leitura é a ideia de [CQRS](https://martinfowler.com/bliki/CQRS.html). Aqui os dois usam o mesmo arquivo. Para [Event Sourcing](https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing), a sequência de eventos persistidos precisaria ser a fonte para reconstruir o estado. A oficina conserva o estado atual e os recibos de liberação. Nunca registrou todas as revisões. A existência de uma classe chamada `ClienteAceitou` não resolve essa lacuna.
 
@@ -141,7 +165,7 @@ Separar o modelo de escrita do de leitura é a ideia de [CQRS](https://martinfow
 
 Troque `DO NOTHING` por `DO UPDATE SET versao=excluded.versao`. Observe a contagem na segunda passagem. Depois desfaça a troca.
 
-**Resposta comentada.** Continua existindo um único cartão, mas a segunda execução afeta uma linha. A interface prometeu contar entradas novas. Verificar apenas o tamanho final da lista deixaria passar a mudança de significado. Bia pode consultar o atendimento agora e atualizar o painel depois.
+**Resposta comentada.** Dois dos três testes falham. No primeiro cenário, a lista continua com um único cartão e a segunda execução afeta uma linha. No cenário com dois cartões, afeta duas. Nenhum dos painéis recebeu uma liberação nova. A interface prometeu contar entradas novas. Verificar apenas o tamanho final da lista deixaria passar a mudança de significado. Bia pode consultar o atendimento agora e atualizar o painel depois.
 
 ## O que sobreviveu ao apagão?
 

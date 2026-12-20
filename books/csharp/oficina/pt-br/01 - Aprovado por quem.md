@@ -31,7 +31,7 @@ Em Domain-Driven Design, ou DDD, o conhecimento de quem trabalha com o problema 
 
 ## Monte a bancada
 
-Abra uma pasta vazia em um editor e no Bash. Crie cada subpasta ao salvar o arquivo correspondente. Use UTF-8 e finais de linha LF. A máquina precisa de Docker com Compose para containers Linux e internet na primeira partida. SDK, bibliotecas de teste, banco e clientes HTTP rodam nos containers.
+Abra uma pasta vazia em um editor e no Bash. Crie cada subpasta ao salvar o arquivo correspondente. Use UTF-8 e finais de linha LF. A máquina precisa de Docker com Compose para containers Linux e internet na primeira partida. Volte a prever acesso à rede no capítulo 9 para a biblioteca do SQLite, no 12 para os testes da API e no 13 para a imagem de entrega. O cache do SDK de desenvolvimento pode estar completo e ainda faltar uma camada da imagem final. SDK, bibliotecas de teste, banco e clientes HTTP rodam nos containers.
 
 **Arquivo `.gitignore`**
 

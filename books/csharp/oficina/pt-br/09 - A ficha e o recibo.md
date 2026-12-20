@@ -285,6 +285,24 @@ public class ArquivoTests
     }
 
     [Fact]
+    public void SoOPrecoMudou()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var id = balcao.Abrir(new Escopo("Tensor", 18000)).Id;
+        balcao.Aceitar(id, 1);
+        balcao.Revisar(id, 1, new Escopo("Tensor", 18500));
+        var ficha = lab.Balcao().Consultar(id);
+        Assert.Equal(id, ficha.Id);
+        Assert.Equal("Tensor", ficha.Servico);
+        Assert.Equal(18500, ficha.Centavos);
+        Assert.Equal(2, ficha.Versao);
+        Assert.False(ficha.Aceita);
+        Assert.False(ficha.Liberada);
+        Assert.Empty(lab.VersoesLiberadas(id));
+    }
+
+    [Fact]
     public void ConsultaInexistenteNaoCriaAtendimento()
     {
         using var lab = new Laboratorio();
@@ -299,7 +317,7 @@ public class ArquivoTests
 ./m test
 ```
 
-Confira quatro casos novos e 48 no conjunto. Na história da caixa d'água, a leitura usa outro repositório. O teste procura a descrição, o controle e a linha efetivamente inserida. Na troca para tensor ele também olha o caderno **antes** da confirmação correta.
+Confira cinco casos novos e 49 no conjunto. Nos dois primeiros orçamentos que comparamos, o nome do serviço mudava e o valor ficava igual. Agora conserve o tensor e aumente o preço em R$ 5,00. Bia pode usar o aceite de R$ 180,00 para cobrar R$ 185,00? Abra outra recepção e leia a ficha antes de responder. O preço novo precisa ter chegado ao banco e o aceite anterior precisa ter ficado para trás. Na história da caixa d'água, a leitura usa outro repositório. O teste procura a descrição, o controle e a linha efetivamente inserida. Na troca para tensor ele também olha o caderno **antes** da confirmação correta.
 
 Refaça a experiência do capítulo 7 olhando o arquivo. Leia o caso `aceitePrimeiro = false`. Quando Bia encerra o turno, só a garantia respondeu. Temos controle 1 e nenhum recibo. A consulta de amanhã tem de deixar isso intacto. Quando o cliente aceita, chegamos a 2 e a um recibo. Inverta o parâmetro. Qual dessas duas marcas já existia ontem? Ambas. A conferência final é idêntica nos dois caminhos. É a medição no meio que os distingue. Aqui trocamos os objetos de acesso ao mesmo arquivo dentro de um processo. Um corte de energia exigiria outro ensaio.
 
@@ -307,6 +325,6 @@ Refaça a experiência do capítulo 7 olhando o arquivo. Leia o caso `aceitePrim
 
 Comente apenas `inserir.ExecuteNonQuery()`. A operação termina sem erro. Qual verificação percebe a perda?
 
-**Resposta comentada.** O estado final consta como liberado, mas `Assert.Single` encontra zero recibos. A transação garantiu que todas as instruções executadas fossem confirmadas juntas. Faltou executar uma delas. Desfaça a mudança. Agora vamos provocar uma falha durante a inserção.
+**Resposta comentada.** Procure três falhas nos cinco casos de `ArquivoTests`. Com aceite prévio, a comparação entre a existência do recibo e a liberação já denuncia a divergência. Sem o aceite prévio e no caso da troca para o tensor, `Assert.Single` encontra zero recibos no fim do reparo. A transação garantiu que todas as instruções executadas fossem confirmadas juntas. Faltou executar uma delas. Desfaça a mudança. Agora vamos provocar uma falha durante a inserção.
 
 **A seguir** · [10. O último telefonema chega duas vezes](10%20-%20O%20%C3%BAltimo%20telefonema%20chega%20duas%20vezes.md)

@@ -141,6 +141,8 @@ public class EscopoTests
     public void ExigeDescricaoUtil()
     {
         Assert.Throws<ArgumentException>(() => new Escopo("  ", 500));
+        var limite = new string('x', 120);
+        Assert.Equal(limite, new Escopo(" " + limite + " ", 500).Servico);
         Assert.Throws<ArgumentOutOfRangeException>(() => new Escopo(new string('x', 121), 500));
     }
 }
@@ -154,10 +156,12 @@ public class EscopoTests
 
 Confira sete exemplos novos e onze no conjunto. Faça uma pausa em `ComparaConteudo`. A primeira comparação retira uma diferença de digitação. As outras duas preservam diferenças que precisam voltar ao cliente.
 
+Antes do exercício, compare os dois comprimentos em `ExigeDescricaoUtil`. Os espaços externos saem antes da contagem. Uma descrição com 120 letras `x` e um espaço de cada lado cabe. Com 121 letras, o construtor recusa o valor. O limite aqui acompanha `string.Length`, que conta unidades UTF-16. Alguns símbolos ocupam duas unidades. Se a equipe prometer ao cliente 120 símbolos visíveis, precisará combinar outro critério.
+
 ## Exercício · O que o sistema deve esquecer
 
 Rui pede para ignorar todo espaço dentro de um nome de peça. Crie dois exemplos que uma normalização tão agressiva poderia juntar. Depois retire `Trim()` apenas da atribuição a `Servico` e rode a classe.
 
-**Resposta comentada.** Códigos fictícios como “AB 12” e “A B12” virariam “AB12”. Precisamos consultar o catálogo de peças antes de decidir se são equivalentes. Ao remover o ajuste das pontas, o caso com “ Trocar correia ” falha. Restaure a atribuição. A decisão sobre igualdade pertence ao vocabulário do negócio.
+**Resposta comentada.** Códigos fictícios como “AB 12” e “A B12” virariam “AB12”. Precisamos consultar o catálogo de peças antes de decidir se são equivalentes. Sem o ajuste das pontas, dois dos sete testes de escopo falham. `ComparaConteudo` distingue “ Trocar correia ” de “Trocar correia”. `ExigeDescricaoUtil` mostra que o objeto guardou os espaços que o construtor descontou ao medir o texto. Restaure a atribuição. A decisão sobre igualdade pertence ao vocabulário do negócio.
 
 **A seguir** · [3. A assinatura tem endereço](03%20-%20A%20assinatura%20tem%20endere%C3%A7o.md)

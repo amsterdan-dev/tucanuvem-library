@@ -17,12 +17,12 @@ export OFICINA_PORT=5560
 ./m dotnet --version
 ./m dotnet restore Oficina.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 60
+./m test --no-build --minimum-expected-tests 62
 ./m revisoes
 ./m watch
 ```
 
-Confira o SDK 10.0.405, 60 casos no conjunto e cinco na seleção da revisão. O último comando mantém o servidor com recarga de arquivos. Em outro terminal entre no serviço. A porta interna continua sendo 5560 mesmo com outra porta na máquina.
+Confira o SDK 10.0.405, 62 casos no conjunto e cinco na seleção da revisão. O último comando mantém o servidor com recarga de arquivos. Em outro terminal entre no serviço. A porta interna continua sendo 5560 mesmo com outra porta na máquina.
 
 ```bash
 # Máquina B
@@ -106,11 +106,11 @@ Escolha um número de `01` a `13`. As pastas extraídas reproduzem o fim do cap�
 | 06 | 34 | Inventar cobertura ao avançar a versão |
 | 07 | 40 | Esquecer o aceite ao retomar a proposta |
 | 08 | 44 | Consumir uma gravação sem mudança |
-| 09 | 48 | Omitir a execução do comando de inserção do recibo |
-| 10 | 53 | Permitir gravar uma liberação com fato ausente ou trocado |
-| 11 | 55 | Contar novamente um cartão já copiado |
-| 12 | 58 | Responder 400 ao conflito de versão |
-| 13 | 60 | Reintroduzir a propriedade ambígua no orçamento |
+| 09 | 49 | Omitir a execução do comando de inserção do recibo |
+| 10 | 54 | Permitir gravar uma liberação com fato ausente ou trocado |
+| 11 | 57 | Contar novamente um cartão já copiado |
+| 12 | 60 | Responder 400 ao conflito de versão |
+| 13 | 62 | Reintroduzir a propriedade ambígua no orçamento |
 
 ## Reconstrução editorial
 

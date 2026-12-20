@@ -19,14 +19,23 @@ old=$(jq -nc --arg id "$id" '{referencia:$id,edicao:1,codigo:"AUT"}')
 new=$(jq -nc --arg id "$id" '{referencia:$id,edicao:2,codigo:"AUT"}')
 post "$path/pareceres" 200 "$old"
 post "$path/revisoes" 200 '{"versao":1,"servico":"Tensor","centavos":18500}'
+ficha() {
+    curl -fsS --max-time 8 "$base$path" |
+        jq -e --arg id "$id" '.id==$id and .servico=="Tensor" and .centavos==18500 and .versao==2'
+}
+ficha
+post "$path/aceites" 400 '{}'
+post "$path/revisoes" 400 '{"versao":0,"servico":"Bomba","centavos":40000}'
 post "$path/pareceres" 409 "$old"
 post "$path/aceites" 409 '{"versao":1}'
+ficha
 post "$path/aceites" 200 '{"versao":2}'
 jq -e '.aceita and (.coberta | not) and (.liberada | not)' /tmp/reply
 post "$path/pareceres" 200 "$new"
 post "$path/pareceres" 200 "$new"
 jq -e '.liberada and .versao == 2' /tmp/reply
 post "$path/revisoes" 409 '{"versao":2,"servico":"Filtro","centavos":4200}'
+ficha
 curl -fsS --max-time 8 "$base/painel" | jq -e 'length == 0'
 post /painel/atualizacoes 200
 jq -e '.novos == 1' /tmp/reply

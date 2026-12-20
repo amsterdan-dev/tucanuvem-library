@@ -51,6 +51,24 @@ public class ArquivoTests
     }
 
     [Fact]
+    public void SoOPrecoMudou()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var id = balcao.Abrir(new Escopo("Tensor", 18000)).Id;
+        balcao.Aceitar(id, 1);
+        balcao.Revisar(id, 1, new Escopo("Tensor", 18500));
+        var ficha = lab.Balcao().Consultar(id);
+        Assert.Equal(id, ficha.Id);
+        Assert.Equal("Tensor", ficha.Servico);
+        Assert.Equal(18500, ficha.Centavos);
+        Assert.Equal(2, ficha.Versao);
+        Assert.False(ficha.Aceita);
+        Assert.False(ficha.Liberada);
+        Assert.Empty(lab.VersoesLiberadas(id));
+    }
+
+    [Fact]
     public void ConsultaInexistenteNaoCriaAtendimento()
     {
         using var lab = new Laboratorio();
