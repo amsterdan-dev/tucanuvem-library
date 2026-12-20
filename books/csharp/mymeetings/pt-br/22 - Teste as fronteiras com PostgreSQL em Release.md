@@ -65,7 +65,7 @@ Os testes de domínio que escrevemos ao longo do livro continuam rodando. Os tes
 
 No cenário de rollback, a Unit of Work insere a proposta e, em seguida, a mensagem. Antes do commit, o teste instala, só no banco descartável, uma restrição que rejeita a mensagem daquele ID. O PostgreSQL interrompe a segunda escrita com `23514`, o código de violação de uma restrição `CHECK`. Depois da exceção, o teste abre outra operação para ler o que ficou no banco. A proposta e sua mensagem precisam ter contagem zero. Se o código gravasse a proposta em uma transação separada e só depois tentasse gravar a outbox, a exceção ainda aconteceria, mas a contagem da proposta seria um. O teste remove a restrição no `finally`.
 
-Na entrega, a mensagem é recebida pela inbox antes de a outbox receber o ack. O teste volta a ler a mensagem pendente da outbox e entrega o mesmo ID a uma nova instância do adaptador de inbox. A primeira entrega retorna `true` e a segunda retorna `false`. Depois de confirmar a saída e processar a inbox duas vezes, o banco deve conter uma entrada processada e uma avaliação `ToVerify` com o ID da mensagem de origem. É o mesmo ponto de interrupção que estudamos no [capítulo 8](08%20-%20Leve%20a%20proposta%20de%20Meetings%20at%C3%A9%20Administration.md), agora com as etapas controladas pelo teste.
+Na entrega, a mensagem é recebida pela inbox antes de a outbox receber o ack. O teste volta a ler a mensagem pendente da outbox e entrega o mesmo ID a uma nova instância do adaptador de inbox. A primeira entrega retorna `true` e a segunda retorna `false`. Depois de confirmar a saída, processar a inbox até encontrar a proposta do teste e pedir mais uma passagem, o banco deve conter uma entrada processada e uma avaliação `ToVerify` com o ID da mensagem de origem. É o mesmo ponto de interrupção que estudamos no [capítulo 8](08%20-%20Leve%20a%20proposta%20de%20Meetings%20at%C3%A9%20Administration.md), agora com as etapas controladas pelo teste.
 
 Em `ConcurrentWritesTests.cs`, uma conexão extra segura a linha que os dois adaptadores precisam alterar. O teste usa `pg_stat_activity` para confirmar que as duas tentativas chegaram ao banco e estão esperando. Só então faz rollback na conexão do teste e libera a linha. Isso torna a disputa observável mesmo em uma máquina rápida, em que apenas chamar `Task.WhenAll` pode deixar a primeira operação terminar antes da segunda chegar.
 
@@ -94,7 +94,17 @@ Assert.That(await receiver.ApplyAsync(decision, Cancellation), Is.False);
 
 O primeiro resultado diz que a decisão mudou o estado. O segundo diz que o recibo já existia. O restante da prova conta um grupo para a proposta e um recibo para o par de IDs. Se você criasse outra mensagem, a chave seria diferente e o teste responderia a outra pergunta.
 
-Em uma cópia descartável, retire só aquela cláusula e execute `bash scripts/test-release.sh`. Localize o nome do teste e a violação. Restaure a linha e repita. Agora são oito testes de PostgreSQL. Essa chamada direta ainda não prova que o remetente marcou a saída como concluída. Para isso repetimos o percurso com o programa rodando, como nos capítulos 9 e 11. Na referência também exigimos que uma segunda proposta avance.
+Em uma cópia descartável, retire só aquela cláusula e execute `bash scripts/test-release.sh`. Localize o nome do teste e a violação. Restaure a linha e repita. Agora são dez testes de PostgreSQL. Essa chamada direta ainda não prova que o remetente marcou a saída como concluída. Para isso repetimos o percurso com o programa rodando, como nos capítulos 9 e 11. Na referência também exigimos que uma segunda proposta avance.
+
+### Quem está esperando a mesma linha?
+
+Dois comandos com o mesmo texto podem estar esperando encontros diferentes. Em `ConcurrentWritesTests`, encontre o processo que reteve a linha e desenhe as setas até as conexões que ele bloqueia. A segunda pode estar esperando a primeira. A consulta recursiva percorre essa cadeia com `pg_blocking_pids` e conta apenas sessões da bancada com o nome de aplicação escolhido para a prova. Outra sessão executando SQL parecido por si só não abre a barreira.
+
+No mesmo projeto de testes, `UmaEntradaInvalidaNaoImpedeAVoltaDaAprovacao` prepara uma decisão legítima e insere na frente da fila uma cópia com identificação incompatível. Antes da segunda rodada, preveja as contagens. A entrada problemática deve continuar pendente e voltar a ser registrada no diagnóstico. A aprovação deve deixar exatamente um grupo, com o envio reconhecido.
+
+Há também uma aprovação anterior, criada de propósito sem a proposta de origem em Meetings. Confira se ela continua pendente nas duas rodadas. Se o laço parar no primeiro erro, a decisão válida ficará atrás dela. Se reconhecer as duas, perderemos a que ainda falta aplicar. Procure um novo registro de cada tipo de espera por rodada. O ensaio da disputa entre moderadores prepara os dois lados da sua própria proposta. Cada prova precisa produzir o obstáculo que quer medir, mesmo quando roda sozinha.
+
+Para observar a API sem depender da passagem do tempo, este projeto de testes recebe acesso aos tipos internos da API em `AssemblyVisibility.cs`. A prova `ProntidaoExigeRenovacoes` renomeia uma coluna na base descartável e repõe o nome no `finally`. O resultado precisa mudar de saudável para indisponível e voltar. A permissão é do projeto de testes. Nenhum módulo de negócio passou a depender da API.
 
 ## Exercício 1 · Extraia o anexo e rode todas as suítes
 
@@ -106,7 +116,7 @@ Na raiz da pasta `mymeetings-livro` do capítulo 21, baixe o [anexo incremental 
 bash scripts/test-release.sh
 ```
 
-O script usa Docker Compose, Bash e Node em contêiner para gerar os valores temporários. Confira se o teste das referências passa, se o DbUp aplica as migrations e se aparecem os oito testes de integração aprovados. Execute uma segunda vez e procure no log um volume novo e a reaplicação das migrations.
+O script usa Docker Compose, Bash e Node em contêiner para gerar os valores temporários. Confira se o teste das referências passa, se o DbUp aplica as migrations e se aparecem os dez testes de integração aprovados. Execute uma segunda vez e procure no log um volume novo e a reaplicação das migrations.
 
 ## Exercício 2 · Faça o compilador aceitar uma dependência proibida
 

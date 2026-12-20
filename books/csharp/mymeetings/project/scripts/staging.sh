@@ -96,8 +96,14 @@ case "$1" in
   restore)
     [[ -s "$2" ]] || { printf 'Informe um arquivo de backup válido.\n' >&2; exit 1; }
     "${compose[@]}" up -d --wait --wait-timeout 90 database
-    empty="$(psql_in_staging -At -c "SELECT count(*) FROM pg_namespace WHERE nspname NOT IN ('public', 'information_schema') AND nspname !~ '^pg_'")"
-    [[ "$empty" == 0 ]] || { printf 'Use um projeto Compose com um banco vazio.\n' >&2; exit 1; }
+    empty="$(psql_in_staging -At -c "
+      SELECT NOT EXISTS (
+        SELECT 1 FROM pg_namespace
+        WHERE nspname NOT IN ('public', 'information_schema') AND nspname !~ '^pg_'
+        UNION ALL
+        SELECT 1 FROM pg_class WHERE relnamespace = 'public'::regnamespace
+      );")"
+    [[ "$empty" == t ]] || { printf 'Use um projeto Compose com um banco vazio.\n' >&2; exit 1; }
     "${compose[@]}" exec -T database sh -ec '
       exec pg_restore --single-transaction --exit-on-error --no-owner --no-privileges         -U "$POSTGRES_USER" -d "$POSTGRES_DB"
     ' < "$2"

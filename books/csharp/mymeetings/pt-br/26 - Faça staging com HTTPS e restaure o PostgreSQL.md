@@ -58,6 +58,12 @@ Para restaurar, suba outro projeto Compose. O nome do projeto dá ao PostgreSQL 
 
 A CA e as chaves de sessão são volumes separados. Escolhemos gerar volumes novos na restauração. O cookie do ambiente de origem deixa de dar acesso, mas a conta com seu hash de senha está no banco restaurado. Assim o usuário consegue entrar novamente. O migrador lê o histórico recuperado do dump ao executar o deploy seguinte.
 
+### Uma tabela pode se esconder no esquema padrão
+
+Imagine um destino sem esquemas de negócio. Há somente uma tabela em `public`, com uma linha de valor 17. A restauração pode até terminar, mas o resultado já mistura dois acervos. Por isso a bancada exige também que não haja relações em `public`. O roteiro cria uma sentinela na base descartável, exige a recusa e confere o 17 com o esquema `meetings` ainda ausente. Só então descarta a própria sentinela, restaura a cópia e testa a recusa de uma segunda restauração.
+
+Fora da bancada, preserve qualquer objeto que encontrar e escolha um destino novo. A verificação cobre os esquemas e relações usados no exercício. Ela não identifica todos os tipos de objeto do PostgreSQL nem impede outra sessão de gravar depois da consulta.
+
 ## Exercício 1 · Rode deploy, rollback e restauração no Docker
 
 Na pasta `mymeetings-livro` do capítulo 25, baixe o [anexo incremental do capítulo 26](arquivos/mymeetings-capitulo-26-staging-https.tar.gz) ao lado de `MyMeetings.slnx`.

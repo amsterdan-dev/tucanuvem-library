@@ -48,6 +48,12 @@ O worker reconstrói o pai com `ActivityContext.TryParse` e inicia um span do ti
 
 O ID da mensagem continua sendo usado para idempotência. O contexto de trace ajuda a investigar uma reentrega. É a chave da inbox que impede repetir o efeito da mensagem.
 
+Preserve a proteção do capítulo 9 ao acrescentar a medição de cada decisão. Se uma aprovação não encontra a proposta de origem, procure o aviso `approval_pending` com o identificador da mensagem. O contador de publicação só avança com uma aplicação nova. A mesma mensagem aplicada antes da confirmação pode voltar a passar por esse trecho sem criar outro grupo.
+
+### Leia o que ficou pendente
+
+Na rodada que recebe uma entrada com identificadores incompatíveis, procure o evento `proposal_pending`. A volta de uma decisão anterior pode concluir na mesma rodada. Compare a entrada ainda sem horário de processamento com o grupo publicado. O contador de publicações deve acompanhar a criação confirmada, mesmo quando a outra direção registra uma falha. Esse recorte separa as duas direções e não resolve a ordem das demais propostas presas atrás da primeira.
+
 ## 2. Conte as transições confirmadas
 
 O `Meter` da API registra o contador `mymeetings.proposal.transitions` com um único atributo de negócio, `transition`. O exportador do Collector torna o contador consultável como `mymeetings_proposal_transitions_total` no Prometheus.

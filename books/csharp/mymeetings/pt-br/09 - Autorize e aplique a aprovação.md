@@ -107,6 +107,14 @@ No [quadro da proposta do capítulo 2](02%20-%20Modele%20a%20proposta%20com%20Ev
 
 Na primeira aplicação, o registro da inbox e a mudança para `Accepted` fazem parte da mesma transação de Meetings. Se aplicar a aprovação falhar, o registro da inbox também será revertido. Quando o worker vê que Meetings já aplicou a mensagem, preenche a marca de publicação da outbox de Administration. Se a API parar antes dessa última atualização, o mesmo evento volta e o ID da inbox protege o efeito. O capítulo termina com a proposta em `Accepted`. A criação e publicação do grupo no catálogo são operações posteriores em Meetings.
 
+### Uma mensagem errada impede a volta?
+
+Imagine que a aprovação de Lia já aguarde o caminho de volta. Na fila de ida, a proposta seguinte tem um número no envelope e outro no conteúdo. Se uma única captura envolver toda a rodada, o leitor para sempre na mesma entrada antes de chegar à aprovação. A cada meio segundo Lia espera outra vez.
+
+Siga `RunOnceAsync`. Receber propostas, abrir a próxima avaliação e transportar decisões têm capturas separadas. A entrada inválida fica pendente. A aprovação já decidida ainda pode voltar. Também há falhas no caminho de volta. Imagine duas aprovações já lidas no mesmo lote. Para a primeira ainda falta a proposta em Meetings. Ela fica pendente com o identificador no aviso `approval_pending`. O laço prossegue e a segunda pode ser aplicada. Esse tratamento vale para a falha de operação durante a aplicação individual. Se a própria leitura do lote falhar, ainda não temos uma lista para percorrer. Se os primeiros dezesseis lugares continuarem ocupados por decisões impossíveis de aplicar, as próximas ainda podem ficar esperando. Acompanhe a idade das mensagens e trate as causas da espera.
+
+O cancelamento do serviço interrompe a rodada e os modos de parada da bancada continuam respeitando o ponto escolhido. O problema da fila de ida permanece. Antes de pular uma proposta, defina que evidência guardar, quem pode corrigir o conteúdo e se a ordem precisa ser preservada.
+
 ## Exercícios
 
 ### Exercício 1 · Teste a autorização e a retomada

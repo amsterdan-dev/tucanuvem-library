@@ -37,9 +37,14 @@ query_db() {
 }
 
 ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "${ANTES%%|*}" = '001_create_module_schemas.sql'
-printf '%s\n' "$ANTES"
+(
+  [[ $ANTES == 001_create_module_schemas.sql\|?* && $ANTES != *$'\n'* ]] ||
+    { echo 'Esperava somente a migration 001 com data. Confira o volume.' >&2; exit 1; }
+  printf '%s\n' "$ANTES"
+)
 ```
+
+Se aparecer a mensagem de erro, pare aqui. Os parênteses limitam o `exit` à conferência e preservam as variáveis e a função do seu terminal. Uma impressão incondicional do histórico esconderia o código de erro de uma comparação anterior.
 
 Antes de abrir a solução, escreva no papel as duas operações que precisam terminar juntas. Desenhe uma chave ao redor delas. Deixe de fora o que pode acontecer mesmo que a equipe de moderação esteja indisponível. Guarde a resposta até a seção 2.
 
@@ -52,9 +57,13 @@ docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /wo
 docker compose up -d --build
 
 DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$DEPOIS" | head -n 1)" = "$ANTES"
-test "$(printf '%s\n' "$DEPOIS" | wc -l | tr -d '[:space:]')" = 2
-printf '%s\n' "$DEPOIS"
+(
+  [[ -n $ANTES && $ANTES != *$'\n'* &&
+     $DEPOIS == "$ANTES"$'\n'002_create_proposals_and_messages.sql\|?* &&
+     $DEPOIS != *$'\n'*$'\n'* ]] ||
+    { echo 'Histórico divergente. Confira a linha 001 original e a única inclusão 002.' >&2; exit 1; }
+  printf '%s\n' "$DEPOIS"
+)
 ```
 
 O histórico deve mostrar a linha original de `001` e uma linha nova de `002`. O migrador aplica a mudança ao banco já criado. O teste de prontidão agora verifica as quatro tabelas da etapa. Ao abrir o anexo no Zed, procure os arquivos abaixo.

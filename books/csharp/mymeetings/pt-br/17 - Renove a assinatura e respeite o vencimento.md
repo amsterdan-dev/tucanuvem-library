@@ -49,6 +49,12 @@ A migration troca a restrição de uma cobrança por grupo por um índice único
 
 Pensar em uma renovação por vez evita que o cliente abra duas cobranças pendentes com cliques repetidos. A operação de criar uma renovação trava a linha da cobrança inicial do grupo, verifica a situação e só então cria outro stream. A confirmação de qualquer cobrança daquele grupo usa o mesmo bloqueio. Uma confirmação que ficou esperando usa uma nova consulta depois de obter a linha. Ela recebe o prazo mais recente antes de calcular a prorrogação. O UUID cuida do retry de um pedido conhecido. O bloqueio protege a regra quando chegam dois pedidos com UUIDs diferentes. [Bloqueios de linha no PostgreSQL 18](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS)
 
+### O banco de ontem ainda parece pronto?
+
+Na versão 010, as tabelas de cobrança já existiam. Perguntar apenas o nome delas deixaria o balcão abrir com uma versão que não sabe distinguir a primeira cobrança de uma renovação. Abra `DatabaseReadinessCheck.cs` no anexo. Localize as duas colunas `is_renewal` e os índices que limitam a cobrança inicial. A consulta exige os dois campos booleanos obrigatórios e os nomes dos dois índices antes de aceitar tráfego.
+
+A presença desses objetos é uma verificação rápida. Para confirmar a regra, examine também o predicado de cada índice na migration 011 e execute o exercício de renovação. A aula 22 retira temporariamente um dos nomes em um banco descartável para testar a mudança da prontidão.
+
 ## O segundo que separa duas decisões
 
 Considere o mesmo fuso em todas as linhas. Antes de consultar o código, marque de onde você começaria a contar o novo período.

@@ -815,11 +815,11 @@
       },
       "arquivos/encontros-retomada-14.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "c4c15e84ba44af5dcf8f155e6be01d1eaeaa4ea3c1fbf4da0ea15a55c57f77ce"
+        "sha256": "80edca7a6556c8a2a4972dc6e8ba43a99b6a2fc7ba5288ed7e221c21a0599494"
       },
       "arquivos/encontros-retomada-20.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "afd0260b744dd5d0a75c5d5bb1f4b3ff3d07c497a0ba45c6c528ad176ff1cc8b"
+        "sha256": "53db0027ff07b9e080165c0a50641ef11e8874a640a8b59388ef7aebdf0de7d7"
       },
       "arquivos/mymeetings-capitulo-08-postgresql.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -827,7 +827,7 @@
       },
       "arquivos/mymeetings-capitulo-09-postgresql.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "06cf149f05b63895106fbd29a4f45fbff641bfb59843849fdd87e6e138ce3d4b"
+        "sha256": "c34b2bd0bb732bee6f99d349fd5ec684f21908759a36d8d7808bf0f0e97ff8cc"
       },
       "arquivos/mymeetings-capitulo-10-identidade.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -859,7 +859,7 @@
       },
       "arquivos/mymeetings-capitulo-17-renovacoes.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "50f5a6db207b849de81a95f1e3a6ed02af69a47415f5390ef561a30ea4fab346"
+        "sha256": "90950783d00e8a769f784eec04d3de42c845cbf6a8f89b6155a2086ba9a75572"
       },
       "arquivos/mymeetings-capitulo-18-contrato-openapi.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -879,7 +879,7 @@
       },
       "arquivos/mymeetings-capitulo-22-testes-release.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "7b3f9a772dab67b52520a0b6d21b205122c42cd0dc29e446ac6876cb6afc5a55"
+        "sha256": "36d38b4e35b8b9fdbe6e7340d42146c311abf32aa48e33b27827420b5f2dc786"
       },
       "arquivos/mymeetings-capitulo-23-openapi-chromium.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -891,11 +891,11 @@
       },
       "arquivos/mymeetings-capitulo-25-opentelemetry-grafana.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "064ef2fa42797d21e00206878f24281edd6f7f6a923e0c0664f302d5ef3dcd12"
+        "sha256": "af3ccd3f5bd1dec235dc186a10e7a275e4374df537d4ff14847096353c5c7b7e"
       },
       "arquivos/mymeetings-capitulo-26-staging-https.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "2df45f9c085f696e647e17e35be2e91564328e9f6a30e967c8bf1e03d709ffed"
+        "sha256": "f5ce603bf81d933df9114d8b3f9563e0ce7779e9cedffb535a9eca68e1be0e14"
       }
     }
   },

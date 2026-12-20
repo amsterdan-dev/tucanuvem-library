@@ -90,7 +90,7 @@ Se já tem o projeto, guarde as suas alterações. Para estudar uma etapa isolad
 | Quero começar | Código pronto | Primeira conferência |
 | --- | --- | --- |
 | Pela entrega de propostas | [Após o 7](arquivos/encontros-retomada-07.tar.gz) | A lista volta a ficar vazia ao recriar a API |
-| Pela cobrança | [Após o 14](arquivos/encontros-retomada-14.tar.gz) | No início do 15, rode o ensaio da fila antes da mudança |
+| Pela cobrança | [Após o 14](arquivos/encontros-retomada-14.tar.gz) | No início do 15, rode a disputa pela última vaga antes da mudança |
 | Pela interface em desenvolvimento | [Após o 20](arquivos/encontros-retomada-20.tar.gz) | O 21 acrescenta a atualização ao salvar |
 
 Salve o pacote escolhido na pasta vazia. Ajuste o nome na primeira linha. O primeiro comando Docker mostra os arquivos. O segundo os extrai com o seu usuário. O último cria a configuração local. Contas, decisões, chaves e volumes de outra pessoa não acompanham o código.

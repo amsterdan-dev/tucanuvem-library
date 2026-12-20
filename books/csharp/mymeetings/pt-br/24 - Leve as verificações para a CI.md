@@ -67,7 +67,7 @@ Na raiz de `mymeetings-livro` do capítulo 23, baixe o [anexo incremental do cap
 bash scripts/test-release.sh && bash scripts/test-web.sh
 ```
 
-O operador `&&` só inicia a segunda prova quando a primeira devolve zero. Procure no log os 50 testes de domínio, arquitetura e infraestrutura sem banco, os oito testes de integração com PostgreSQL e os três do Chromium. Localize também as comparações do OpenAPI e do cliente gerado e a execução do TypeScript. Os testes de corrida no job `release` cobrem as gravações concorrentes. A jornada em `web` cobre a tradução da recusa para a pessoa que está moderando.
+O operador `&&` só inicia a segunda prova quando a primeira devolve zero. Procure no log os 50 testes de domínio, arquitetura e infraestrutura sem banco, os dez testes de integração com PostgreSQL e os três do Chromium. Localize também as comparações do OpenAPI e do cliente gerado e a execução do TypeScript. Os testes de corrida no job `release` cobrem as gravações concorrentes. A jornada em `web` cobre a tradução da recusa para a pessoa que está moderando.
 
 ## Exercício 2 · Confira o workflow em uma cópia limpa
 

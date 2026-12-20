@@ -2,7 +2,7 @@
 
 Full Modular Monolith .NET application with Domain-Driven Design approach.
 
-**Tucanuvem · Encontros.** Esta é a referência modernizada de MyMeetings. Para reconstruir a solução das aulas, comece pelo [livro](../pt-br/Sum%C3%A1rio.md). Para experimentar esta versão, vá ao [laboratório](#laboratório-da-margem-com-docker-compose). O histórico e os diagramas de Kamil Grzybek continuam abaixo.
+**Tucanuvem · Encontros.** Esta é a referência modernizada de MyMeetings. Para reconstruir a solução das aulas, comece pelo [livro](../pt-br/Sum%C3%A1rio.md). Para experimentar esta versão, vá ao [laboratório](#laboratório-da-tucanuvem-com-docker-compose). O histórico e os diagramas de Kamil Grzybek continuam abaixo.
 
 ## Announcement
 

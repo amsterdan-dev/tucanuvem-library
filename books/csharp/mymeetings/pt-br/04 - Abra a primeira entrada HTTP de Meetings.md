@@ -265,7 +265,8 @@ Na raiz da solução, faça o teste em uma cópia temporária, com outro projeto
 
   LAB="$(mktemp -d)"
   trap 'rm -rf -- "$LAB"' EXIT
-  cp -pR .dockerignore .env global.json MyMeetings.slnx Dockerfile compose.yaml src "$LAB/"
+  # A cópia precisa de ./m para chamar curl e de scripts/local-key.sh ao carregar ./m.
+  cp -pR .dockerignore .env global.json MyMeetings.slnx Dockerfile compose.yaml src m scripts "$LAB/"
   cd "$LAB"
 
   export COMPOSE_PROJECT_NAME="mymeetings-sem-fachada-$(basename "$LAB" | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]')"
