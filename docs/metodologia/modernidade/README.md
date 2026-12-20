@@ -34,6 +34,8 @@ O [workflow de manutenção](../../../.github/workflows/modernidade.yml) tem lei
 - O verificador lê declarações literais em projetos, imagens e lançadores selecionados. Não resolve variáveis de build nem detecta toda etiqueta implícita ou dependência vulnerável. O Cofre tem uma exceção limitada ao segundo restore offline. Confira [NuGet Audit](https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages), dependências transitivas, npm, imagens e avisos dos fornecedores antes de trocar componentes. Registre a evidência e a parte que não foi medida. Mantenha dados reais e chaves fora da bancada.
 - No ano de 2027, consulte de novo as fontes antes de recomendar uma versão. Evite tratar prévias ou previsões como versões estáveis.
 
+Consulte a [entrega verificada por livro](entrega.md).
+
 ## Cobertura da rodada
 
 A leitura inicial usou texto e materiais do aluno. Alguns volumes ensinam a editar um projeto fornecido. Distinguiu-se esse exercício da criação em pasta vazia. As segundas leituras independentes registram o estado encontrado durante a revisão em [fundamentos](segunda-bases.md), [arquitetura](segunda-arquitetura.md), [APIs](segunda-apis.md) e [laboratórios](segunda-laboratorios.md). São pareceres de leitura. Os registros individuais abaixo já incorporam as decisões posteriores. O teste dos projetos usa as receitas da obra em Docker e pode incluir etapas adicionais específicas. Os pareceres não equivalem a trinta e duas transcrições manuais feitas do zero. A leitura humana dos dois estudos de caso permanece útil.
