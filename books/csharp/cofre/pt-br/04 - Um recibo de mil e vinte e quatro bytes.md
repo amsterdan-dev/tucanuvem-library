@@ -4,6 +4,8 @@ O balcão anuncia “até 1.024”. Bia envia 513 letras e recebe uma recusa. O 
 
 Marque no desenho do primeiro capítulo onde o byte é medido. Primeiro passam cabeçalhos e corpo JSON. Depois que o JSON vira um objeto, sobram duas cadeias relevantes. Só uma contém o texto a guardar.
 
+**Se estiver montando à mão**, salve agora os arquivos de “Arquivos da etapa”, no fim da página, em `aulas/04/`. Mantenha as etapas anteriores.
+
 ## Escolha o contrato mais estreito que resolve o caso
 
 A cooperativa só precisa de declarações de texto. Um arquivo multimídia exigiria outro projeto de validação, isolamento e distribuição. Em `aulas/04/Recibo.cs` escreva a declaração do tipo, com os atributos do arquivo, antes de implementar seu predicado.
@@ -95,6 +97,123 @@ Repita com `./m aula 04`. Agora mude provisoriamente o limite na sua cópia de `
 Uma versão mobile conta cada tecla para mostrar o espaço restante. Dê um exemplo de erro sem usar acentos. Depois escolha entre cortar o texto e pedir que a pessoa o revise. Que evidência visual ajudaria?
 
 **Comentário.** Um emoji ou uma colagem inteira em um gesto desmonta a contagem de teclas. Meça a codificação do conteúdo atual, apresente o orçamento em bytes, explique a divergência e preserve o rascunho. Cortar silenciosamente pode alterar o valor de uma declaração. O servidor mantém a palavra final. Um texto aceito ainda precisa atravessar SQL sem que um apóstrofo mude a conversa.
+
+## Arquivos da etapa
+
+Tente prever o resultado para 1.025 bytes. Localize o ponto em que a margem de dois bytes muda a resposta.
+
+Guarde estes arquivos em `aulas/04/`. O arquivo `defeito` é entrada de `montar`. Não o execute contra os originais.
+
+### Arquivo `aulas/04/Program.cs`
+
+```csharp
+using static Checar;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+
+using var lab = new Laboratorio();
+var builder = lab.Config;
+var identidade = new Identidade();
+identidade.Configurar(builder);
+var senhaAna = identidade.Cadastrar("ana");
+var senhaBia = identidade.Cadastrar("bia");
+builder.Services.AddCors(o => o.AddPolicy("painel", p => p
+    .WithOrigins("https://painel.exemplo.test").WithMethods("GET").AllowCredentials()));
+await using var app = builder.Build();
+app.UseCors("painel");
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGet("/pronto", () => Results.NoContent());
+app.MapGet("/ficha", (HttpContext c, IAntiforgery a) => Results.Text(a.GetAndStoreTokens(c).RequestToken!));
+var entrar = app.MapPost("/entrar", identidade.Entrar).AddEndpointFilter(Identidade.Origem);
+app.MapGet("/quem", (HttpContext c) => Results.Text(c.User.Identity!.Name!)).RequireAuthorization();
+app.MapPost("/confirmar", () => Results.NoContent())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+app.MapPost("/validar", (Recibo r) => r.Aceitavel() ? Results.NoContent() : Results.UnprocessableEntity())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+await app.StartAsync();
+try
+{
+    using var ana = lab.Cliente();
+    using var bia = lab.Cliente();
+    await Http(ana, "GET", "/pronto", 204, "pulso");
+    await Http(bia, "GET", "/quem", 401, "anonima");
+    var inicial = await Http(bia, "GET", "/ficha", 200, "antes");
+    await Http(bia, "POST", "/entrar", 401, "credencial", """{"nome":"bia","senha":"outra"}""", inicial);
+    var ta = await Identidade.Login(ana, "ana", senhaAna);
+    var tb = await Identidade.Login(bia, "bia", senhaBia);
+    Exigir(await Http(ana, "GET", "/quem", 200, "ana") == "ana", "sessao");
+    Exigir(await Http(bia, "GET", "/quem", 200, "bia") == "bia", "sessao bia");
+    await Http(ana, "POST", "/confirmar", 400, "sem ficha");
+    await Http(ana, "POST", "/confirmar", 400, "ficha trocada", token: tb);
+    await Http(ana, "POST", "/confirmar", 204, "confirmacao", token: ta);
+    foreach (var origem in new[] { "https://painel.exemplo.test", "https://outro.exemplo.test" })
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/quem");
+        req.Headers.Add("Origin", origem);
+        using var r = await ana.SendAsync(req);
+        Exigir(r.IsSuccessStatusCode, "cliente direto");
+        var permitido = origem == "https://painel.exemplo.test";
+        var presente = r.Headers.TryGetValues("Access-Control-Allow-Origin", out var lista);
+        Exigir(permitido ? presente && lista!.Single() == origem : !presente, "origem");
+    }
+    var bom = """{"titulo":"D'Ávila","texto":"lote 31 recebido"}""";
+    var extra = """{"titulo":"via","texto":"copia","dona":"bia"}""";
+    var remoto = """{"titulo":"via","texto":"copia","url":"https://exemplo.test"}""";
+    string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
+    await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
+    await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    string Limite(string titulo, string texto) =>
+        System.Text.Json.JsonSerializer.Serialize(new Recibo(titulo, texto));
+    await Http(ana, "POST", "/validar", 204, "titulo exato",
+        Limite(new string('a', 58) + "🐾", "linha"), ta);
+    await Http(ana, "POST", "/validar", 422, "titulo excedente",
+        Limite(new string('a', 59) + "🐾", "linha"), ta);
+    await Http(ana, "POST", "/validar", 204, "quebra no corpo",
+        Limite("via", "linha 1\nlinha 2"), ta);
+    await Http(ana, "POST", "/validar", 422, "quebra no titulo",
+        Limite("via\nextra", "linha"), ta);
+    await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
+    var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
+    await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
+    await Http(ana, "POST", "/validar", 400, "url", remoto, ta);
+    await Http(ana, "POST", "/validar", 413, "transporte", Corpo(17000), ta);
+    await Http(ana, "POST", "/validar", 204, "titulo literal", bom, ta);
+    Console.WriteLine("OK 04 · campos, URL, 1024 bytes e limite HTTP");
+}
+catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))
+{
+    Console.Error.WriteLine(e.Message);
+    return 42;
+}
+finally { await app.StopAsync(); }
+return 0;
+```
+
+### Arquivo `aulas/04/Recibo.cs`
+
+```csharp
+using System.Text;
+using System.Text.Json.Serialization;
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public record Recibo(string Titulo, string Texto)
+{
+    public bool Aceitavel() =>
+        !string.IsNullOrWhiteSpace(Titulo) && Titulo.Length <= 60 &&
+        !Titulo.Any(char.IsControl) &&
+        !string.IsNullOrWhiteSpace(Texto) && Encoding.UTF8.GetByteCount(Texto) <= 1024 &&
+        !Texto.Any(c => char.IsControl(c) && c != '\n');
+}
+```
+
+### Arquivo `aulas/04/defeito`
+
+```bash
+sed -i 's/<= 1024/<= 1026/' "$1/Recibo.cs"
+```
 
 ---
 

@@ -35,3 +35,9 @@ O desafio é decidir se **um recibo de texto** pode circular entre pessoas. O ar
 ## Créditos e fontes
 
 Texto, aplicação didática e direção da capa da Tucanuvem. Ilustração original do tatu-bola gerada com ImageGen. Os exemplos usam APIs públicas dos projetos citados em cada capítulo. O anexo contém o código didático e as receitas de instalação. As imagens de ambiente e bibliotecas são obtidas dos respectivos distribuidores na primeira construção.
+
+## Montagem sem o pacote
+
+Monte o ambiente uma vez. Cada capítulo traz os arquivos completos daquela etapa e a pequena alteração que verifica se a prova detectaria o problema.
+
+- [A · O recibo e a oficina](Montagem%20A%20-%20O%20recibo%20e%20a%20oficina.md)

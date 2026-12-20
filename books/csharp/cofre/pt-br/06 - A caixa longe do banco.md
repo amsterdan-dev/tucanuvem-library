@@ -2,6 +2,8 @@
 
 No fim do turno, alguém mostra uma linha do banco com título e identificador. “O recibo está salvo.” Ana pede que leiam a última palavra. A equipe descobre que o texto não está naquela linha. Em qual serviço procurar? E quem precisa da chave para devolver a palavra certa?
 
+**Se estiver montando à mão**, salve agora os arquivos de “Arquivos da etapa”, no fim da página, em `aulas/06/`. Mantenha as etapas anteriores.
+
 ## O preço de separar
 
 Para conteúdos com até 1.024 bytes, eu começaria guardando texto e metadados na mesma transação do PostgreSQL se pudesse escolher o sistema do zero. Uma leitura seria mais simples, o backup teria uma fronteira e o recibo inteiro poderia aparecer de uma vez. A cooperativa desta história já tem um serviço de armazenamento com um ciclo próprio de retenção. Vamos manter a separação para descobrir quanto ela cobra da aplicação.
@@ -62,6 +64,166 @@ catch (System.Security.Cryptography.CryptographicException) { }
 O depósito foi recuperado de uma cópia de ontem. O banco voltou de uma cópia de hoje. Quais duas listas você compararia antes de reabrir a leitura? Pense em um terceiro recurso que também precisa voltar.
 
 **Comentário.** Compare os identificadores confirmados no banco com as chaves existentes no depósito, nos dois sentidos. Verifique ainda se as versões correspondem. Um nome igual pode apontar para uma geração anterior. Recupere o material de proteção necessário e prove leitura em ambiente autorizado com dados de ensaio. Um inventário com a mesma contagem dos dois lados pode esconder uma troca. Agora vamos decidir quem pode solicitar essa abertura.
+
+## Arquivos da etapa
+
+Procure o texto enviado e o texto lido de volta. Conseguir escrever o objeto ainda não demonstrou que recuperamos o conteúdo esperado.
+
+Guarde estes arquivos em `aulas/06/`. O arquivo `defeito` é entrada de `montar`. Não o execute contra os originais.
+
+### Arquivo `aulas/06/Objetos.cs`
+
+```csharp
+using Amazon.S3;
+using Amazon.S3.Model;
+using Microsoft.AspNetCore.DataProtection;
+using System.Text;
+
+public sealed class Objetos(IDataProtectionProvider provedor) : IAsyncDisposable
+{
+    readonly string balde = "cofre-" + Guid.NewGuid().ToString("N");
+    readonly AmazonS3Client s3 = new("laboratorio", "simulado", new AmazonS3Config {
+        ServiceURL = "http://s3:5000", ForcePathStyle = true, AuthenticationRegion = "us-east-1"
+    });
+    IDataProtector Protecao(Guid id) => provedor.CreateProtector("Cofre.Recibo.v1", id.ToString("N"));
+    public Task Abrir() => s3.PutBucketAsync(new PutBucketRequest { BucketName = balde, UseClientRegion = false });
+    public Task Gravar(Guid id, string texto) => s3.PutObjectAsync(new PutObjectRequest {
+        BucketName = balde, Key = id.ToString("N"), ContentBody = Protecao(id).Protect(texto),
+        ContentType = "application/octet-stream"
+    });
+    public async Task<string> Bruto(Guid id)
+    {
+        using var resp = await s3.GetObjectAsync(balde, id.ToString("N"));
+        using var leitor = new StreamReader(resp.ResponseStream, Encoding.UTF8);
+        return await leitor.ReadToEndAsync();
+    }
+    public async Task<string> Ler(Guid id) => Protecao(id).Unprotect(await Bruto(id));
+    public Task Remover(Guid id) => s3.DeleteObjectAsync(balde, id.ToString("N"));
+    async Task<List<S3Object>> Listar() =>
+        (await s3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = balde })).S3Objects ?? [];
+    public async Task<int> Contar() => (await Listar()).Count;
+
+    public async Task<HashSet<Guid>> Identificadores() =>
+        (await Listar()).Select(item => Guid.ParseExact(item.Key, "N")).ToHashSet();
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var item in await Listar()) await s3.DeleteObjectAsync(balde, item.Key);
+        await s3.DeleteBucketAsync(balde);
+        s3.Dispose();
+    }
+}
+```
+
+### Arquivo `aulas/06/Program.cs`
+
+```csharp
+using static Checar;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+
+using var lab = new Laboratorio();
+var builder = lab.Config;
+var identidade = new Identidade();
+identidade.Configurar(builder);
+var senhaAna = identidade.Cadastrar("ana");
+var senhaBia = identidade.Cadastrar("bia");
+builder.Services.AddCors(o => o.AddPolicy("painel", p => p
+    .WithOrigins("https://painel.exemplo.test").WithMethods("GET").AllowCredentials()));
+await using var banco = new Banco();
+await banco.Abrir();
+await using var app = builder.Build();
+app.UseCors("painel");
+app.UseAuthentication();
+app.UseAuthorization();
+var provedor = app.Services.GetRequiredService<IDataProtectionProvider>();
+await using var objetos = new Objetos(provedor);
+await objetos.Abrir();
+app.MapGet("/pronto", () => Results.NoContent());
+app.MapGet("/ficha", (HttpContext c, IAntiforgery a) => Results.Text(a.GetAndStoreTokens(c).RequestToken!));
+var entrar = app.MapPost("/entrar", identidade.Entrar).AddEndpointFilter(Identidade.Origem);
+app.MapGet("/quem", (HttpContext c) => Results.Text(c.User.Identity!.Name!)).RequireAuthorization();
+app.MapPost("/confirmar", () => Results.NoContent())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+app.MapPost("/validar", (Recibo r) => r.Aceitavel() ? Results.NoContent() : Results.UnprocessableEntity())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+await app.StartAsync();
+try
+{
+    using var ana = lab.Cliente();
+    using var bia = lab.Cliente();
+    await Http(ana, "GET", "/pronto", 204, "pulso");
+    await Http(bia, "GET", "/quem", 401, "anonima");
+    var inicial = await Http(bia, "GET", "/ficha", 200, "antes");
+    await Http(bia, "POST", "/entrar", 401, "credencial", """{"nome":"bia","senha":"outra"}""", inicial);
+    var ta = await Identidade.Login(ana, "ana", senhaAna);
+    var tb = await Identidade.Login(bia, "bia", senhaBia);
+    Exigir(await Http(ana, "GET", "/quem", 200, "ana") == "ana", "sessao");
+    Exigir(await Http(bia, "GET", "/quem", 200, "bia") == "bia", "sessao bia");
+    await Http(ana, "POST", "/confirmar", 400, "sem ficha");
+    await Http(ana, "POST", "/confirmar", 400, "ficha trocada", token: tb);
+    await Http(ana, "POST", "/confirmar", 204, "confirmacao", token: ta);
+    foreach (var origem in new[] { "https://painel.exemplo.test", "https://outro.exemplo.test" })
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/quem");
+        req.Headers.Add("Origin", origem);
+        using var r = await ana.SendAsync(req);
+        Exigir(r.IsSuccessStatusCode, "cliente direto");
+        var permitido = origem == "https://painel.exemplo.test";
+        var presente = r.Headers.TryGetValues("Access-Control-Allow-Origin", out var lista);
+        Exigir(permitido ? presente && lista!.Single() == origem : !presente, "origem");
+    }
+    var bom = """{"titulo":"D'Ávila","texto":"lote 31 recebido"}""";
+    var extra = """{"titulo":"via","texto":"copia","dona":"bia"}""";
+    var remoto = """{"titulo":"via","texto":"copia","url":"https://exemplo.test"}""";
+    string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
+    await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
+    await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
+    var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
+    await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
+    await Http(ana, "POST", "/validar", 400, "url", remoto, ta);
+    await Http(ana, "POST", "/validar", 413, "transporte", Corpo(17000), ta);
+    await Http(ana, "POST", "/validar", 204, "titulo literal", bom, ta);
+    var id = Guid.NewGuid();
+    await using (var conexao = await banco.Fonte.OpenConnectionAsync())
+    await using (var tx = await conexao.BeginTransactionAsync())
+    {
+        await Banco.Registrar(conexao, id, "ana", "D'Ávila");
+        Exigir(await banco.Titulo(id, "ana") == null, "ainda privado");
+        await tx.CommitAsync();
+    }
+    Exigir(await banco.Titulo(id, "ana") == "D'Ávila", "titulo");
+    Exigir(await banco.Titulo(id, "bia") == null, "escopo SQL");
+    Exigir(await banco.Contar() == (1L, 0L), "uma linha");
+    await objetos.Gravar(id, "lote 31 recebido");
+    var bruto = await objetos.Bruto(id);
+    Exigir(!bruto.Contains("lote 31 recebido"), "objeto opaco");
+    Exigir(await objetos.Ler(id) == "lote 31 recebido", "objeto recuperado");
+    try
+    {
+        provedor.CreateProtector("Cofre.OutraFinalidade").Unprotect(bruto);
+        Exigir(false, "finalidade");
+    }
+    catch (System.Security.Cryptography.CryptographicException) { }
+    Exigir(await objetos.Contar() == 1, "balde");
+    Console.WriteLine("OK 06 · objeto protegido e finalidade isolada");
+}
+catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))
+{
+    Console.Error.WriteLine(e.Message);
+    return 42;
+}
+finally { await app.StopAsync(); }
+return 0;
+```
+
+### Arquivo `aulas/06/defeito`
+
+```bash
+sed -i 's/objetos.Ler(id) == "lote 31/objetos.Ler(id) == "lote 32/' "$1/Program.cs"
+```
 
 ---
 

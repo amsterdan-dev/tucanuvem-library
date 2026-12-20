@@ -181,7 +181,7 @@
   },
   "books/csharp/cofre/pt-br": {
     "projeto": "Cofre",
-    "paginas": 11,
+    "paginas": 12,
     "referencias": [
       "api-security.owasp.org",
       "asvs.owasp.org",

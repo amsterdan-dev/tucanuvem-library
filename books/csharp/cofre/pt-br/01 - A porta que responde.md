@@ -21,6 +21,8 @@ Usaremos a [lista de riscos de APIs da OWASP](https://api-security.owasp.org/edi
 
 ## Monte a bancada
 
+Para construir sem baixar arquivos, siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20O%20recibo%20e%20a%20oficina.md). Depois de salvar a primeira etapa, retome em “Abra `compose.yaml`”, já dentro de `cofre/`. A extração abaixo é a alternativa pronta.
+
 Crie uma pasta vazia e salve nela o [pacote do estudante](arquivos/cofre.tar.gz) como `cofre.tar.gz`. No Bash dessa pasta, confira Docker e Compose. Em Linux, a montagem usa seu identificador para que você possa editar o que sair do contêiner. No Windows use o Bash do WSL integrado ao Docker.
 
 ```bash
@@ -32,7 +34,7 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
 cd cofre
 ```
 
-`run` cria o contêiner, `--rm` o recolhe ao sair e `--network none` dispensa rede durante a extração. A imagem pode precisar ser baixada primeiro. `-v` projeta sua pasta e `-w` escolhe onde abrir o pacote. O arquivo traz aulas incrementais. Em cada pasta numerada, arquivos de mesmo nome substituem os anteriores. O `Program.cs` de cada etapa é completo. Pare na pasta do capítulo. Se desejar implementar à mão, mantenha uma segunda extração e compare sua versão com os recortes discutidos e o arquivo completo ao final.
+`run` cria o contêiner, `--rm` o recolhe ao sair e `--network none` dispensa rede durante a extração. A imagem pode precisar ser baixada primeiro. `-v` projeta sua pasta e `-w` escolhe onde abrir o pacote. O arquivo traz aulas incrementais. Em cada pasta numerada, arquivos de mesmo nome substituem os anteriores. O `Program.cs` de cada etapa é completo. Pare na pasta do capítulo. Na montagem manual, os blocos no fim de cada capítulo fazem o papel da segunda cópia.
 
 Abra `compose.yaml`. A rede interna não publica portas. A API escuta em 7443 no endereço de retorno do próprio contêiner. O cliente vive ali também. Duas bancadas em projetos distintos podem usar essa porta. PostgreSQL e o simulador já sobem por conveniência, mas só participam das provas a partir das aulas 5 e 6. Se a construção parar no download, verifique a saída do Docker e a rede antes de examinar C#.
 
@@ -60,7 +62,9 @@ O verde prova que cliente e rota se encontraram. O processo pode estar vivo com 
 
 ## Construa sua própria versão
 
-O pacote também funciona como gabarito. Reserve esta pasta para as comparações e crie uma segunda árvore de trabalho ao lado dela. Dentro de `cofre`, crie a pasta vazia com `mkdir ../minha-versao`. Em seguida use o contêiner para copiar a base e o primeiro programa. Assim, seu editor lida apenas com a etapa em que você está trabalhando.
+Se partiu da pasta vazia, você já tem sua própria versão. Continue em `cofre/` e use os blocos do fim de cada capítulo para conferir a etapa. A segunda pasta a seguir é opcional.
+
+Se escolheu o pacote, reserve a pasta extraída para as comparações e crie uma segunda árvore de trabalho ao lado dela. Dentro de `cofre`, crie a pasta vazia com `mkdir ../minha-versao`. Em seguida use o contêiner para copiar a base e o primeiro programa. Assim, seu editor lida apenas com a etapa em que você está trabalhando.
 
 ```bash
 docker run --rm --network none --user "$(id -u):$(id -g)" \
@@ -72,7 +76,7 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   '
 ```
 
-Entre com `cd ../minha-versao` e use outro nome livre com `export COMPOSE_PROJECT_NAME=cofre_autoria_01`. Refaça a construção dos serviços e a chamada anterior. Quando uma aula nova começar, copie só a próxima pasta numerada pelo editor, preservando as que já escreveu. Leia primeiro a tarefa de oficina. Substitua o trecho proposto pela sua solução e só depois compare com o gabarito. Se quiser repetir o mesmo passo, restaure apenas a pasta daquele número.
+Entre com `cd ../minha-versao` e use outro nome livre com `export COMPOSE_PROJECT_NAME=cofre_autoria_01`. Refaça a construção dos serviços e a chamada anterior. Quando uma aula nova começar, monte só a próxima pasta numerada com os blocos da página ou copie essa pasta do pacote, preservando as que já escreveu. Leia primeiro a tarefa de oficina. Substitua o trecho proposto pela sua solução e só depois compare com o gabarito. Se quiser repetir o mesmo passo, restaure apenas a pasta daquele número.
 
 O montador percorre as pastas até a indicada e sobrepõe o programa principal. Uma mudança que você fez no `Program.cs` anterior precisa ser portada explicitamente para o seguinte se desejar conservá-la. Já `Base.cs` continua ativo nas etapas posteriores. O `packages.lock.json` fixa versões e hashes do NuGet para que duas montagens usem o mesmo conjunto de bibliotecas. Uma troca intencional de dependência pede gerar e revisar outro arquivo de bloqueio. O perfil `entrega` exige as dez etapas.
 
@@ -126,6 +130,111 @@ A forma curta é `./m erro 01`. Procure `regra pulso esperado 204 obtido 200` e 
 Imagine o serviço de emissão de diplomas. Ele responde 204. Que comparação mostraria se o endereço do diploma basta para imprimi-lo? Dê uma resposta antes de seguir.
 
 **Comentário.** Entregue o mesmo endereço a duas pessoas reconhecidas e mude só quem pede. Uma precisa conseguir ler o próprio diploma. A outra deve ser recusada. Se ambas forem recusadas, ainda pode haver apenas uma impressora quebrada. Esse par será nossa referência quando chegarmos ao recibo.
+
+## Arquivos da etapa
+
+A aplicação continua de pé com uma resposta 200. Por que o cliente que esperava 204 deve acusar a troca? Siga a mesma rota do registro ao teste.
+
+Guarde estes arquivos em `aulas/01/`. O arquivo `defeito` é entrada de `montar`. Não o execute contra os originais.
+
+### Arquivo `aulas/01/Base.cs`
+
+```csharp
+using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+
+public sealed class Laboratorio : IDisposable
+{
+    readonly RSA rsa = RSA.Create(2048);
+    readonly X509Certificate2 cert;
+    public readonly WebApplicationBuilder Config = WebApplication.CreateBuilder();
+    public Laboratorio()
+    {
+        var pedido = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddIpAddress(IPAddress.Loopback);
+        pedido.CertificateExtensions.Add(san.Build());
+        cert = pedido.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        Config.Logging.ClearProviders();
+        Config.Services.ConfigureHttpJsonOptions(o =>
+            o.SerializerOptions.AllowDuplicateProperties = false);
+        Config.WebHost.ConfigureKestrel(k => {
+            k.Limits.MaxRequestBodySize = 16384;
+            k.Listen(IPAddress.Loopback, 7443, p => p.UseHttps(cert));
+        });
+    }
+    public HttpClient Cliente()
+    {
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        handler.ServerCertificateCustomValidationCallback = (_, recebido, _, erros) =>
+            recebido != null && recebido.Equals(cert) &&
+            (erros & ~SslPolicyErrors.RemoteCertificateChainErrors) == 0;
+        return new HttpClient(handler) { BaseAddress = new Uri("https://127.0.0.1:7443") };
+    }
+    public void Dispose() { cert.Dispose(); rsa.Dispose(); }
+}
+
+public static class Checar
+{
+    public static void Exigir(bool ok, string nome)
+    {
+        if (!ok) throw new InvalidOperationException("regra " + nome);
+    }
+    public static async Task<string> Http(HttpClient c, string verbo, string rota, int esperado,
+        string nome, string? json = null, string? token = null)
+    {
+        using var req = new HttpRequestMessage(new HttpMethod(verbo), rota);
+        if (json != null) req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        if (token != null) req.Headers.Add("X-Cofre", token);
+        using var resp = await c.SendAsync(req);
+        Exigir((int)resp.StatusCode == esperado, $"{nome} esperado {esperado} obtido {(int)resp.StatusCode}");
+        return await resp.Content.ReadAsStringAsync();
+    }
+}
+```
+
+### Arquivo `aulas/01/Program.cs`
+
+```csharp
+using static Checar;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+
+using var lab = new Laboratorio();
+var builder = lab.Config;
+
+await using var app = builder.Build();
+
+app.MapGet("/pronto", () => Results.NoContent());
+
+await app.StartAsync();
+try
+{
+    using var ana = lab.Cliente();
+    using var bia = lab.Cliente();
+    await Http(ana, "GET", "/pronto", 204, "pulso");
+
+    Console.WriteLine("OK 01 · TLS local e pulso 204");
+}
+catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))
+{
+    Console.Error.WriteLine(e.Message);
+    return 42;
+}
+finally { await app.StopAsync(); }
+return 0;
+```
+
+### Arquivo `aulas/01/defeito`
+
+```bash
+sed -i 's/Results.NoContent()/Results.Ok()/' "$1/Program.cs"
+```
 
 ---
 

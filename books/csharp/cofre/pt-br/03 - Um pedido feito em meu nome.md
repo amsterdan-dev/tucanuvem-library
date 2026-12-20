@@ -4,6 +4,8 @@ Bia abre o painel em uma aba e uma página de treinamento em outra. O navegador 
 
 Antes de procurar uma opção de configuração, separe duas perguntas. A primeira é se o servidor deve realizar a ação. A segunda é se um script em outra origem poderá ler a resposta. O erro mais caro é dar à segunda resposta o poder de decidir a primeira.
 
+**Se estiver montando à mão**, salve agora os arquivos de “Arquivos da etapa”, no fim da página, em `aulas/03/`. Mantenha as etapas anteriores.
+
 ## Uma ficha antes da alteração
 
 CSRF é a falsificação de uma requisição entre sites aproveitando credenciais que o navegador pode anexar automaticamente. As condições variam com o método, o tipo de conteúdo, a origem e as regras de cookies. Em nosso caso o JSON e `SameSite.Strict` já restringem cenários. Vamos impor ainda uma regra explícita a cada operação que muda o estado.
@@ -63,6 +65,82 @@ Execute `./m erro 03`. O caso chamado “ficha trocada” passa a usar a ficha d
 Um parceiro pede permissão para mostrar o saldo dos próprios usuários e para confirmar uma transferência. Você abriria as duas operações com a mesma regra de origem? Pense primeiro no que um integrador de servidor consegue fazer sem navegador.
 
 **Comentário.** Defina credenciais e escopos da integração, autorize a conta de destino e mantenha cada mudança de estado protegida conforme o modo de autenticação. Para o navegador, configure só as origens necessárias. Um integrador direto nunca precisou da permissão do navegador para enviar HTTP. Agora que a origem do pedido está mais bem definida, resta saber quais palavras o pedido pode trazer.
+
+## Arquivos da etapa
+
+Marque a origem de cada ficha antes de ler o pedido. Ao devolver a ficha ao titular, o teste que esperava recusa perde sua contraprova.
+
+Guarde estes arquivos em `aulas/03/`. O arquivo `defeito` é entrada de `montar`. Não o execute contra os originais.
+
+### Arquivo `aulas/03/Program.cs`
+
+```csharp
+using static Checar;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+
+using var lab = new Laboratorio();
+var builder = lab.Config;
+var identidade = new Identidade();
+identidade.Configurar(builder);
+var senhaAna = identidade.Cadastrar("ana");
+var senhaBia = identidade.Cadastrar("bia");
+builder.Services.AddCors(o => o.AddPolicy("painel", p => p
+    .WithOrigins("https://painel.exemplo.test").WithMethods("GET").AllowCredentials()));
+await using var app = builder.Build();
+app.UseCors("painel");
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGet("/pronto", () => Results.NoContent());
+app.MapGet("/ficha", (HttpContext c, IAntiforgery a) => Results.Text(a.GetAndStoreTokens(c).RequestToken!));
+var entrar = app.MapPost("/entrar", identidade.Entrar).AddEndpointFilter(Identidade.Origem);
+app.MapGet("/quem", (HttpContext c) => Results.Text(c.User.Identity!.Name!)).RequireAuthorization();
+app.MapPost("/confirmar", () => Results.NoContent())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+await app.StartAsync();
+try
+{
+    using var ana = lab.Cliente();
+    using var bia = lab.Cliente();
+    await Http(ana, "GET", "/pronto", 204, "pulso");
+    await Http(bia, "GET", "/quem", 401, "anonima");
+    var inicial = await Http(bia, "GET", "/ficha", 200, "antes");
+    await Http(bia, "POST", "/entrar", 401, "credencial", """{"nome":"bia","senha":"outra"}""", inicial);
+    var ta = await Identidade.Login(ana, "ana", senhaAna);
+    var tb = await Identidade.Login(bia, "bia", senhaBia);
+    Exigir(await Http(ana, "GET", "/quem", 200, "ana") == "ana", "sessao");
+    Exigir(await Http(bia, "GET", "/quem", 200, "bia") == "bia", "sessao bia");
+    await Http(ana, "POST", "/confirmar", 400, "sem ficha");
+    await Http(ana, "POST", "/confirmar", 400, "ficha trocada", token: tb);
+    await Http(ana, "POST", "/confirmar", 204, "confirmacao", token: ta);
+    foreach (var origem in new[] { "https://painel.exemplo.test", "https://outro.exemplo.test" })
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/quem");
+        req.Headers.Add("Origin", origem);
+        using var r = await ana.SendAsync(req);
+        Exigir(r.IsSuccessStatusCode, "cliente direto");
+        var permitido = origem == "https://painel.exemplo.test";
+        var presente = r.Headers.TryGetValues("Access-Control-Allow-Origin", out var lista);
+        Exigir(permitido ? presente && lista!.Single() == origem : !presente, "origem");
+    }
+    Console.WriteLine("OK 03 · CSRF e duas origens");
+}
+catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))
+{
+    Console.Error.WriteLine(e.Message);
+    return 42;
+}
+finally { await app.StopAsync(); }
+return 0;
+```
+
+### Arquivo `aulas/03/defeito`
+
+```bash
+sed -i 's/"ficha trocada", token: tb/"ficha trocada", token: ta/' "$1/Program.cs"
+```
 
 ---
 

@@ -2,6 +2,8 @@
 
 A mensagem chegou a Bia por engano. Ela conhece o endereço inteiro de um recibo que realmente existe. Ana abre o mesmo endereço em outra mesa. Escolha o resultado para cada pessoa. Em que ponto o pedido de Bia deveria parar?
 
+**Se estiver montando à mão**, salve agora os arquivos de “Arquivos da etapa”, no fim da página, em `aulas/07/`. Mantenha as etapas anteriores.
+
 ## Faça o caminho na ordem certa
 
 Em `aulas/07/Program.cs`, encontre `MapGet("/documentos/{codigo:guid}"`. O formato de rota exige um GUID. Isso reduz ambiguidades de interpretação, mas não diz quem conhece o número. O identificador da pessoa surge de `c.User.Identity!.Name!`, depois da exigência de autenticação. O operador `!` informa uma premissa ao compilador. A proteção executável vem de `RequireAuthorization` e da construção da identidade.
@@ -59,6 +61,143 @@ Use `./m aula 07`. Mudar o título do recibo não deve mudar o nome do arquivo t
 Uma escola quer mostrar só a data de emissão no extrato da turma. A resposta de download completo já está protegida. O extrato pode devolver o mesmo objeto e deixar que o navegador esconda os campos?
 
 **Comentário.** Projete uma resposta com os campos autorizados e teste o corpo recebido, antes da renderização. Uma coluna escondida ainda viaja ao cliente. Na história da cooperativa, Bia não conseguiu abrir o recibo de Ana. Ela ainda pode disputar espaço no serviço. Vamos escolher qual recurso limitar primeiro.
+
+## Arquivos da etapa
+
+Siga o cliente que carrega o cookie até o pedido de download. O que a prova deixa de verificar se você trocar Bia pela própria Ana?
+
+Guarde estes arquivos em `aulas/07/`. O arquivo `defeito` é entrada de `montar`. Não o execute contra os originais.
+
+### Arquivo `aulas/07/Program.cs`
+
+```csharp
+using static Checar;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+
+using var lab = new Laboratorio();
+var builder = lab.Config;
+var identidade = new Identidade();
+identidade.Configurar(builder);
+var senhaAna = identidade.Cadastrar("ana");
+var senhaBia = identidade.Cadastrar("bia");
+builder.Services.AddCors(o => o.AddPolicy("painel", p => p
+    .WithOrigins("https://painel.exemplo.test").WithMethods("GET").AllowCredentials()));
+await using var banco = new Banco();
+await banco.Abrir();
+await using var app = builder.Build();
+app.UseCors("painel");
+app.UseAuthentication();
+app.UseAuthorization();
+var provedor = app.Services.GetRequiredService<IDataProtectionProvider>();
+await using var objetos = new Objetos(provedor);
+await objetos.Abrir();
+app.MapGet("/pronto", () => Results.NoContent());
+app.MapGet("/ficha", (HttpContext c, IAntiforgery a) => Results.Text(a.GetAndStoreTokens(c).RequestToken!));
+var entrar = app.MapPost("/entrar", identidade.Entrar).AddEndpointFilter(Identidade.Origem);
+app.MapGet("/quem", (HttpContext c) => Results.Text(c.User.Identity!.Name!)).RequireAuthorization();
+app.MapPost("/confirmar", () => Results.NoContent())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+app.MapPost("/validar", (Recibo r) => r.Aceitavel() ? Results.NoContent() : Results.UnprocessableEntity())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+app.MapGet("/documentos/{codigo:guid}", async Task<IResult> (Guid codigo, HttpContext c) => {
+    var titulo = await banco.Titulo(codigo, c.User.Identity!.Name!);
+    if (titulo == null) return Results.NotFound();
+    var conteudo = System.Text.Encoding.UTF8.GetBytes(await objetos.Ler(codigo));
+    c.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    c.Response.Headers.CacheControl = "private, no-store";
+    return Results.File(conteudo, "text/plain; charset=utf-8", "recibo.txt");
+}).RequireAuthorization();
+await app.StartAsync();
+try
+{
+    using var ana = lab.Cliente();
+    using var bia = lab.Cliente();
+    await Http(ana, "GET", "/pronto", 204, "pulso");
+    await Http(bia, "GET", "/quem", 401, "anonima");
+    var inicial = await Http(bia, "GET", "/ficha", 200, "antes");
+    await Http(bia, "POST", "/entrar", 401, "credencial", """{"nome":"bia","senha":"outra"}""", inicial);
+    var ta = await Identidade.Login(ana, "ana", senhaAna);
+    var tb = await Identidade.Login(bia, "bia", senhaBia);
+    Exigir(await Http(ana, "GET", "/quem", 200, "ana") == "ana", "sessao");
+    Exigir(await Http(bia, "GET", "/quem", 200, "bia") == "bia", "sessao bia");
+    await Http(ana, "POST", "/confirmar", 400, "sem ficha");
+    await Http(ana, "POST", "/confirmar", 400, "ficha trocada", token: tb);
+    await Http(ana, "POST", "/confirmar", 204, "confirmacao", token: ta);
+    foreach (var origem in new[] { "https://painel.exemplo.test", "https://outro.exemplo.test" })
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/quem");
+        req.Headers.Add("Origin", origem);
+        using var r = await ana.SendAsync(req);
+        Exigir(r.IsSuccessStatusCode, "cliente direto");
+        var permitido = origem == "https://painel.exemplo.test";
+        var presente = r.Headers.TryGetValues("Access-Control-Allow-Origin", out var lista);
+        Exigir(permitido ? presente && lista!.Single() == origem : !presente, "origem");
+    }
+    var bom = """{"titulo":"D'Ávila","texto":"lote 31 recebido"}""";
+    var extra = """{"titulo":"via","texto":"copia","dona":"bia"}""";
+    var remoto = """{"titulo":"via","texto":"copia","url":"https://exemplo.test"}""";
+    string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
+    await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
+    await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
+    var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
+    await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
+    await Http(ana, "POST", "/validar", 400, "url", remoto, ta);
+    await Http(ana, "POST", "/validar", 413, "transporte", Corpo(17000), ta);
+    await Http(ana, "POST", "/validar", 204, "titulo literal", bom, ta);
+    var id = Guid.NewGuid();
+    await using (var conexao = await banco.Fonte.OpenConnectionAsync())
+    await using (var tx = await conexao.BeginTransactionAsync())
+    {
+        await Banco.Registrar(conexao, id, "ana", "D'Ávila");
+        Exigir(await banco.Titulo(id, "ana") == null, "ainda privado");
+        await tx.CommitAsync();
+    }
+    Exigir(await banco.Titulo(id, "ana") == "D'Ávila", "titulo");
+    Exigir(await banco.Titulo(id, "bia") == null, "escopo SQL");
+    Exigir(await banco.Contar() == (1L, 0L), "uma linha");
+    await objetos.Gravar(id, "lote 31 recebido");
+    var bruto = await objetos.Bruto(id);
+    Exigir(!bruto.Contains("lote 31 recebido"), "objeto opaco");
+    Exigir(await objetos.Ler(id) == "lote 31 recebido", "objeto recuperado");
+    try
+    {
+        provedor.CreateProtector("Cofre.OutraFinalidade").Unprotect(bruto);
+        Exigir(false, "finalidade");
+    }
+    catch (System.Security.Cryptography.CryptographicException) { }
+    Exigir(await objetos.Contar() == 1, "balde");
+    using var anonima = lab.Cliente();
+    var rota = $"/documentos/{id}";
+    await Http(anonima, "GET", rota, 401, "sem sessao");
+    var alheio = await Http(bia, "GET", rota, 404, "outra pessoa");
+    var ausente = await Http(bia, "GET", $"/documentos/{Guid.NewGuid()}", 404, "ausente");
+    Exigir(alheio == ausente && alheio.Length == 0, "mesma resposta");
+    using var leitura = await ana.GetAsync(rota);
+    Exigir(leitura.IsSuccessStatusCode && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
+    Exigir(leitura.Content.Headers.ContentType?.MediaType == "text/plain" &&
+        leitura.Content.Headers.ContentDisposition?.DispositionType == "attachment" &&
+        leitura.Headers.GetValues("X-Content-Type-Options").Single() == "nosniff" &&
+        leitura.Headers.CacheControl?.NoStore == true, "saida");
+    Console.WriteLine("OK 07 · 401, dois 404 e download reservado");
+}
+catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))
+{
+    Console.Error.WriteLine(e.Message);
+    return 42;
+}
+finally { await app.StopAsync(); }
+return 0;
+```
+
+### Arquivo `aulas/07/defeito`
+
+```bash
+sed -i 's/Http(bia, "GET", rota/Http(ana, "GET", rota/' "$1/Program.cs"
+```
 
 ---
 

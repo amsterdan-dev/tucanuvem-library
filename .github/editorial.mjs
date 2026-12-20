@@ -52,7 +52,8 @@ for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d =
   for (const nome of arquivos) assert(ordem.includes(nome), 'sumário ' + base + '/' + nome)
   if (pasta.name === 'cofre') {
     assert(indice.startsWith('# ' + livro.name + '\n\n- **Autora:** Tucanuvem\n'), 'assinatura Cofre')
-    assert.deepEqual(ordem, arquivos, 'ordem Cofre')
+    const extras = readdirSync(idioma).filter(n => n.startsWith('Montagem ') && n.endsWith('.md')).sort()
+    assert.deepEqual(ordem, [...arquivos, ...extras], 'ordem Cofre')
     assert.equal(arquivos.length, readdirSync(projeto + 'aulas').length, 'etapas Cofre')
     for (const nome of arquivos) {
       links(idioma + nome)

@@ -4,6 +4,8 @@ O recibo traz o título D'Ávila. Uma primeira sugestão é proibir apóstrofos.
 
 Agora acrescente um detalhe. A cooperativa numera documentos e informa esse número a quem os entrega. Bia conhece o número de Ana. Conseguir armazenar o título literalmente resolve a segunda questão?
 
+**Se estiver montando à mão**, salve agora os arquivos de “Arquivos da etapa”, no fim da página, em `aulas/05/`. Mantenha as etapas anteriores.
+
 ## Uma frase com lugares reservados
 
 Abra `aulas/05/Banco.cs`. A classe usa Npgsql, o provedor de PostgreSQL. `NpgsqlDataSource` mantém a configuração e o conjunto de conexões disponíveis. Cada prova cria um esquema com nome interno aleatório. Isso evita que outro ensaio complete uma contagem por acidente. A senha local vem do volume criado por `preparar`. O laboratório reúne criação e descarte do esquema numa conta administrativa. Em produção separe o papel de migração e conceda à aplicação apenas operações necessárias nas tabelas.
@@ -63,6 +65,175 @@ Um erro que consultasse só a primeira linha da dona passaria pelo teste de Bia.
 Uma supervisora precisa atender ausências. Você incluiria um campo `supervisora` no JSON do pedido? Dê uma alternativa que expire automaticamente e escolha uma prova para o dia seguinte.
 
 **Comentário.** Registre uma delegação com pessoa, escopo, período e responsável pela concessão. Compare a leitura dentro do período com a leitura do mesmo objeto depois do fim. Preserve o histórico da delegação. Quem envia o pedido não deveria poder criar a própria permissão. Ainda falta uma parte do recibo. Gravamos o título no banco, mas o texto vai para outro serviço.
+
+## Arquivos da etapa
+
+Localize a consulta que representa Bia e a que representa Ana. Se o teste usar a dona certa nas duas, onde ficou a evidência de que a outra pessoa não vê o título?
+
+Guarde estes arquivos em `aulas/05/`. O arquivo `defeito` é entrada de `montar`. Não o execute contra os originais.
+
+### Arquivo `aulas/05/Banco.cs`
+
+```csharp
+using Npgsql;
+
+public sealed class Banco : IAsyncDisposable
+{
+    public readonly NpgsqlDataSource Fonte;
+    readonly string esquema = "ensaio_" + Guid.NewGuid().ToString("N");
+
+    public Banco()
+    {
+        var opcoes = new NpgsqlConnectionStringBuilder {
+            Host = "db", GssEncryptionMode = GssEncryptionMode.Disable, Database = "postgres", Username = "postgres",
+            Password = File.ReadAllText("/acesso/banco").Trim(), SearchPath = esquema
+        };
+        Fonte = NpgsqlDataSource.Create(opcoes.ConnectionString);
+    }
+
+    public async Task Abrir()
+    {
+        await using var cmd = Fonte.CreateCommand($"""
+            CREATE SCHEMA {esquema};
+            CREATE TABLE documentos(id uuid PRIMARY KEY, dona text NOT NULL, titulo text NOT NULL);
+            CREATE TABLE trilha(id uuid PRIMARY KEY REFERENCES documentos, pessoa text NOT NULL, acao text NOT NULL);
+            """);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public static async Task Registrar(NpgsqlConnection c, Guid id, string dona, string titulo)
+    {
+        await using var cmd = new NpgsqlCommand(
+            "INSERT INTO documentos(id,dona,titulo) VALUES ($1,$2,$3)", c);
+        cmd.Parameters.AddWithValue(id);
+        cmd.Parameters.AddWithValue(dona);
+        cmd.Parameters.AddWithValue(titulo);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task<string?> Titulo(Guid id, string dona)
+    {
+        await using var cmd = Fonte.CreateCommand(
+            "SELECT titulo FROM documentos WHERE id=$1 AND dona=$2");
+        cmd.Parameters.AddWithValue(id);
+        cmd.Parameters.AddWithValue(dona);
+        return await cmd.ExecuteScalarAsync() as string;
+    }
+
+    public async Task<(long, long)> Contar()
+    {
+        await using var cmd = Fonte.CreateCommand(
+            "SELECT (SELECT count(*) FROM documentos), (SELECT count(*) FROM trilha)");
+        await using var r = await cmd.ExecuteReaderAsync();
+        await r.ReadAsync();
+        return (r.GetInt64(0), r.GetInt64(1));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await using (var cmd = Fonte.CreateCommand($"DROP SCHEMA IF EXISTS {esquema} CASCADE"))
+            await cmd.ExecuteNonQueryAsync();
+        await Fonte.DisposeAsync();
+    }
+}
+```
+
+### Arquivo `aulas/05/Program.cs`
+
+```csharp
+using static Checar;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+
+using var lab = new Laboratorio();
+var builder = lab.Config;
+var identidade = new Identidade();
+identidade.Configurar(builder);
+var senhaAna = identidade.Cadastrar("ana");
+var senhaBia = identidade.Cadastrar("bia");
+builder.Services.AddCors(o => o.AddPolicy("painel", p => p
+    .WithOrigins("https://painel.exemplo.test").WithMethods("GET").AllowCredentials()));
+await using var banco = new Banco();
+await banco.Abrir();
+await using var app = builder.Build();
+app.UseCors("painel");
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGet("/pronto", () => Results.NoContent());
+app.MapGet("/ficha", (HttpContext c, IAntiforgery a) => Results.Text(a.GetAndStoreTokens(c).RequestToken!));
+var entrar = app.MapPost("/entrar", identidade.Entrar).AddEndpointFilter(Identidade.Origem);
+app.MapGet("/quem", (HttpContext c) => Results.Text(c.User.Identity!.Name!)).RequireAuthorization();
+app.MapPost("/confirmar", () => Results.NoContent())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+app.MapPost("/validar", (Recibo r) => r.Aceitavel() ? Results.NoContent() : Results.UnprocessableEntity())
+    .RequireAuthorization().AddEndpointFilter(Identidade.Origem);
+await app.StartAsync();
+try
+{
+    using var ana = lab.Cliente();
+    using var bia = lab.Cliente();
+    await Http(ana, "GET", "/pronto", 204, "pulso");
+    await Http(bia, "GET", "/quem", 401, "anonima");
+    var inicial = await Http(bia, "GET", "/ficha", 200, "antes");
+    await Http(bia, "POST", "/entrar", 401, "credencial", """{"nome":"bia","senha":"outra"}""", inicial);
+    var ta = await Identidade.Login(ana, "ana", senhaAna);
+    var tb = await Identidade.Login(bia, "bia", senhaBia);
+    Exigir(await Http(ana, "GET", "/quem", 200, "ana") == "ana", "sessao");
+    Exigir(await Http(bia, "GET", "/quem", 200, "bia") == "bia", "sessao bia");
+    await Http(ana, "POST", "/confirmar", 400, "sem ficha");
+    await Http(ana, "POST", "/confirmar", 400, "ficha trocada", token: tb);
+    await Http(ana, "POST", "/confirmar", 204, "confirmacao", token: ta);
+    foreach (var origem in new[] { "https://painel.exemplo.test", "https://outro.exemplo.test" })
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/quem");
+        req.Headers.Add("Origin", origem);
+        using var r = await ana.SendAsync(req);
+        Exigir(r.IsSuccessStatusCode, "cliente direto");
+        var permitido = origem == "https://painel.exemplo.test";
+        var presente = r.Headers.TryGetValues("Access-Control-Allow-Origin", out var lista);
+        Exigir(permitido ? presente && lista!.Single() == origem : !presente, "origem");
+    }
+    var bom = """{"titulo":"D'Ávila","texto":"lote 31 recebido"}""";
+    var extra = """{"titulo":"via","texto":"copia","dona":"bia"}""";
+    var remoto = """{"titulo":"via","texto":"copia","url":"https://exemplo.test"}""";
+    string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
+    await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
+    await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
+    var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
+    await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
+    await Http(ana, "POST", "/validar", 400, "url", remoto, ta);
+    await Http(ana, "POST", "/validar", 413, "transporte", Corpo(17000), ta);
+    await Http(ana, "POST", "/validar", 204, "titulo literal", bom, ta);
+    var id = Guid.NewGuid();
+    await using (var conexao = await banco.Fonte.OpenConnectionAsync())
+    await using (var tx = await conexao.BeginTransactionAsync())
+    {
+        await Banco.Registrar(conexao, id, "ana", "D'Ávila");
+        Exigir(await banco.Titulo(id, "ana") == null, "ainda privado");
+        await tx.CommitAsync();
+    }
+    Exigir(await banco.Titulo(id, "ana") == "D'Ávila", "titulo");
+    Exigir(await banco.Titulo(id, "bia") == null, "escopo SQL");
+    Exigir(await banco.Contar() == (1L, 0L), "uma linha");
+    Console.WriteLine("OK 05 · transação, título literal e escopo SQL");
+}
+catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))
+{
+    Console.Error.WriteLine(e.Message);
+    return 42;
+}
+finally { await app.StopAsync(); }
+return 0;
+```
+
+### Arquivo `aulas/05/defeito`
+
+```bash
+sed -i 's/banco.Titulo(id, "bia")/banco.Titulo(id, "ana")/' "$1/Program.cs"
+```
 
 ---
 
