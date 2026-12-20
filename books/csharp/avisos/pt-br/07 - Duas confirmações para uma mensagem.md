@@ -238,13 +238,13 @@ public sealed class Corretor : IAsyncDisposable
         Fila = await Fila.Conectar(nome, ct);
     }
 
-    public async Task<Entrega> Esperar(CancellationToken ct)
+    public async Task<Entrega> Esperar(CancellationToken ct, string? nome = null)
     {
         using var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct);
         prazo.CancelAfter(TimeSpan.FromSeconds(8));
         while (true)
         {
-            var entrega = await Fila.Obter(Fila.Nome, prazo.Token);
+            var entrega = await Fila.Obter(nome ?? Fila.Nome, prazo.Token);
             if (entrega is not null) return entrega;
             await Task.Delay(50, prazo.Token);
         }

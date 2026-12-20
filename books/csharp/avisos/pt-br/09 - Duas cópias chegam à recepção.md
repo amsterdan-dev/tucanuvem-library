@@ -234,12 +234,37 @@ public class EntradaTests
         }));
         await mq.Reabrir(ct);
         var volta = new Consumidor(new Banco(lab.Caminho), mq.Fila, parceiro.Transporte);
-        Assert.NotEqual("vazio", await volta.Passo(ct));
+        using var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        prazo.CancelAfter(TimeSpan.FromSeconds(8));
+        while (await volta.Passo(prazo.Token) == "vazio")
+            await Task.Delay(50, prazo.Token);
         Assert.Equal("vazio", await volta.Passo(ct));
         Assert.Equal(estado, lab.Banco.Consultar(a.Id)!.Estado);
         var h = await parceiro.Conferir(a.Id, ct);
         Assert.Equal(tentativas, h.Tentativas);
         Assert.Equal(1, h.Efeitos);
+    }
+
+    [Fact]
+    public async Task UmaSoReservaSemChaveAutorizaEnvio()
+    {
+        using var lab = new Laboratorio();
+        var ct = TestContext.Current.CancellationToken;
+        var inicio = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var aviso = lab.Novo(false);
+        async Task<string> Reservar()
+        {
+            var banco = new Banco(lab.Caminho);
+            await inicio.Task.WaitAsync(ct);
+            return banco.Reservar(aviso);
+        }
+
+        var primeira = Reservar();
+        var segunda = Reservar();
+        inicio.SetResult();
+        var resultados = await Task.WhenAll(primeira, segunda);
+        Assert.Equal(new[] { "enviar", "incerto" }, resultados.Order(StringComparer.Ordinal));
+        Assert.Equal("incerto", new Banco(lab.Caminho).Reservar(aviso));
     }
 
     [Fact]
@@ -266,9 +291,11 @@ public class EntradaTests
 ./m test
 ```
 
-Espere 35 casos. Observe a combinação com chave e queda em `aceito`. A segunda chamada de HTTP chega. O efeito continua único.
+Espere 36 casos. Em `UmaSoReservaSemChaveAutorizaEnvio`, duas pessoas chegam ao balcão com cópias do mesmo aviso. Cada uma abre sua própria conexão. O sinal de partida libera as duas tentativas. O teste aceita que qualquer uma chegue primeiro. Exige uma única autorização para enviar e uma indicação de dúvida. Uma terceira tentativa num processo de leitura simulado com outro `Banco` ainda precisa encontrar `incerto`. O sinal aproxima os inícios, sem garantir que as duas instruções SQL rodem ao mesmo tempo. Observe a combinação com chave e queda em `aceito`. A segunda chamada de HTTP chega. O efeito continua único.
 
 ## Veja o histórico ao vivo
+
+Quando o processo para antes de confirmar a leitura, o broker precisa perceber a desconexão. Na volta, um `vazio` momentâneo não prova que a mensagem se perdeu. A prova espera até oito segundos e repete somente a sondagem vazia. Assim que encontra uma mensagem, confere o estado e o histórico.
 
 Retome as duas cópias do capítulo anterior. Se partiu de fila vazia, refaça o roteiro do capítulo 8 antes de continuar. Abra duas sessões no mesmo projeto Compose. Em A, inicie o servidor com recarga. `--urls` usa todas as interfaces do contêiner para alcançar o mapeamento local. Aguarde o anúncio da porta. O SDK desta bancada pode avisar que não encontrou o manifesto de arquivos estáticos. A API só expõe rotas de dados. Confirme o funcionamento de `/pronto` antes de prosseguir. Se surgir um aviso sobre a substituição da porta 8080, confira que o endereço efetivo termina em 5580.
 
@@ -279,7 +306,9 @@ docker compose exec dev dotnet watch --project src/Provedor run --no-launch-prof
 
 ```bash
 # Máquina B
+docker compose exec dev curl -fsS http://localhost:5580/pronto
 ./m central consumir
+docker compose exec dev curl -fsS http://localhost:5580/historico/10000000-0000-0000-0000-000000000001
 ./m central consumir
 ./m shell
 ```
@@ -291,7 +320,11 @@ curl -fsS http://localhost:5580/pronto
 exit
 ```
 
-Espere `enviado`, `concluido`, uma tentativa e um efeito. Altere `Results.Ok("avisos")` para `Results.Ok("teste")` em `Program.cs`. Consulte `/pronto` de novo em `./m shell`. Restaure o arquivo e confirme a volta de “avisos”. Essa experiência pode reiniciar o servidor e zerar o histórico. Use Ctrl+C em A.
+Espere `enviado` e depois `concluido`. Compare os dois históricos. Na bancada sem atraso, a primeira leitura registra uma tentativa e um efeito. A segunda deve conservar os dois números.
+
+E se já aparecerem duas tentativas na **primeira** consulta? A segunda cópia ainda está na fila. Volte à política do capítulo 3. Se a resposta levar mais de um segundo, o cliente com chave pode tentar de novo mesmo quando o primeiro pedido chegou. Observamos isso com o provedor iniciando sob carga. Compare os horários dos dois POSTs registrados em A. Uma tentativa a mais no transporte não é uma entrega a mais. Se o total de efeitos subir para dois, investigue a chave antes de continuar.
+
+Altere `Results.Ok("avisos")` para `Results.Ok("teste")` em `Program.cs`. Consulte `/pronto` de novo em `./m shell`. Restaure o arquivo e confirme a volta de “avisos”. Essa experiência pode reiniciar o servidor e zerar o histórico. Use Ctrl+C em A.
 
 Acrescente o atalho e volte a iniciar o servidor em A. Deixe-o ativo para a conciliação.
 

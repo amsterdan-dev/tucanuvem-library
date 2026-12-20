@@ -196,7 +196,7 @@ id=10000000-0000-0000-0000-000000000003
 ./m central estado "$id"
 ```
 
-Espere 50 testes e procure `Entrega enviado` em B. Se C ainda indica `ausente`, espere o log e consulte `estado` de novo. A consulta lê a entrada do consumidor. Uma saída pendente ainda pode estar aguardando publicação. O resultado final é `concluido`.
+Espere 58 testes e procure `Entrega enviado` em B. Se C ainda indica `ausente`, espere o log e consulte `estado` de novo. A consulta lê a entrada do consumidor. Uma saída pendente ainda pode estar aguardando publicação. O resultado final é `concluido`.
 
 Encerre o turno com Ctrl+C antes de criar seu atalho. Mantemos um consumidor ativo por bancada. Se o terminal não transmitir a interrupção, `./m down` encerra a bancada inteira e preserva seus volumes.
 

@@ -4,7 +4,11 @@ Volte à pergunta das nove. A central caiu depois que o fornecedor aceitou o avi
 
 ## Junte saída e entrada
 
-No primeiro ensaio, a interrupção acontece depois da confirmação de publicação. Uma segunda passagem envia outra cópia. A entrada precisa concluir as duas entregas com uma chamada, inclusive quando o provedor não oferece chave. Nesse caso, a primeira chamada terminou e ficou registrada antes da chegada da segunda cópia.
+Nina cadastrou dois avisos, um para a consulta das oito e outro para a das nove. Confirme o primeiro e olhe a próxima pendência. A consulta das nove ainda precisa estar lá. Se só tivéssemos um aviso, uma atualização que marcasse todas as linhas como publicadas pareceria correta.
+
+Agora interrompa a saída depois de publicar o segundo aviso e antes de marcá-lo como publicado. Na volta, ele é enviado à fila de novo. Antes de olhar o teste, preencha duas colunas no papel. Quantas entregas o consumidor vai ler para cada consulta? Quantos efeitos o fornecedor vai registrar?
+
+Esperamos uma entrega para a primeira, duas para a segunda e um efeito para cada pessoa. Na fila de teste usamos um único publicador e um consumidor. Depois de ler a primeira mensagem, confira que só a reserva dela existe. A leitura seguinte cria a outra reserva. Na última leitura a segunda já está concluída.
 
 **Arquivo `tests/Checks/RoteiroTests.cs`**
 
@@ -23,9 +27,14 @@ public class RoteiroTests
         using var lab = new Laboratorio();
         using var parceiro = new Parceiro();
         await using var mq = await Corretor.Criar(ct);
+        var primeiro = lab.Novo(chave) with { Texto = "Consulta às oito" };
         var a = lab.Novo(chave);
+        lab.Banco.Registrar(primeiro);
         lab.Banco.Registrar(a);
         var saida = new Publicador(lab.Banco, mq.Fila);
+        Assert.Equal(primeiro.Id, lab.Banco.Proximo()!.Id);
+        Assert.True(await saida.Passo(ct));
+        Assert.Equal(a.Id, lab.Banco.Proximo()!.Id);
         await Assert.ThrowsAsync<Interrupcao>(() => saida.Passo(ct, marco =>
         {
             if (marco == "depois") throw new Interrupcao();
@@ -34,11 +43,17 @@ public class RoteiroTests
         Assert.Null(lab.Banco.Proximo());
         var entrada = new Consumidor(lab.Banco, mq.Fila, parceiro.Transporte);
         Assert.Equal("enviado", await entrada.Passo(ct));
+        Assert.Equal(new Registro(primeiro, "concluido"), lab.Banco.Consultar(primeiro.Id));
+        Assert.Null(lab.Banco.Consultar(a.Id));
+        Assert.Equal("enviado", await entrada.Passo(ct));
         var reinicio = new Banco(lab.Caminho);
         Assert.Equal(new Registro(a, "concluido"), reinicio.Consultar(a.Id));
         var volta = new Consumidor(reinicio, mq.Fila, parceiro.Transporte);
         Assert.Equal("concluido", await volta.Passo(ct));
         Assert.Equal("vazio", await volta.Passo(ct));
+        var anterior = await parceiro.Conferir(primeiro.Id, ct);
+        Assert.Equal(1, anterior.Tentativas);
+        Assert.Equal(1, anterior.Efeitos);
         var h = await parceiro.Conferir(a.Id, ct);
         Assert.Equal(1, h.Tentativas);
         Assert.Equal(1, h.Efeitos);
@@ -52,7 +67,7 @@ public class RoteiroTests
 ./m test
 ```
 
-Espere 52 testes. Se alguém resolver reenviar toda reserva repetida, a segunda passagem deixará de retornar `concluido`. A consulta ao provedor também expõe a diferença entre uma tentativa extra e um efeito extra.
+Espere 60 testes. Se alguém resolver reenviar toda reserva repetida, a leitura da cópia das nove deixará de retornar `concluido`. A consulta ao provedor também expõe a diferença entre uma tentativa extra e um efeito extra.
 
 ## Tire o SDK da execução
 
@@ -160,6 +175,19 @@ cortar() {
     central "$@" || rc=$?
     test "$rc" = 92
 }
+reentrega() {
+    local resultado
+    for tentativa in {1..12}; do
+        resultado=$(central consumir)
+        if [[ $resultado != vazio ]]; then
+            printf '%s\n' "$resultado"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "A mensagem não voltou em doze consultas." >&2
+    return 1
+}
 conferir() {
     curl -fsS --max-time 5 "$base/historico/$1" |
         jq -e --argjson t "$2" --argjson e "$3" '.tentativas==$t and .efeitos==$e'
@@ -184,14 +212,14 @@ conferir "$id" 1 1
 novo com
 central publicar
 cortar consumir aceito
-central consumir | grep -Fx enviado
+reentrega | grep -Fx enviado
 central estado "$id" | grep -Fx concluido
 conferir "$id" 2 1
 
 novo sem
 central publicar
 cortar consumir aceito
-central consumir | grep -Fx incerto
+reentrega | grep -Fx incerto
 central estado "$id" | grep -Fx incerto
 central conciliar "$id" | grep -Fx concluido
 central estado "$id" | grep -Fx concluido
@@ -200,7 +228,7 @@ conferir "$id" 1 1
 novo com
 central publicar
 cortar consumir gravado
-central consumir | grep -Fx concluido
+reentrega | grep -Fx concluido
 central consumir | grep -Fx vazio
 conferir "$id" 1 1
 
@@ -239,7 +267,9 @@ Use o nome abaixo somente se estiver livre. O bloco cria uma chave para o ensaio
 )
 ```
 
-Confronte cada linha `tentativas=… efeitos=…` com a tabela. O quinto cenário é o controle. Enviamos de propósito duas chamadas sem chave, fora da proteção da central.
+Confronte cada linha `tentativas=… efeitos=…` com a tabela. O roteiro exige a contagem exata na rede isolada. A função `reentrega` espera por uma mensagem ainda em trânsito, com até doze consultas. Só repete se a fila respondeu `vazio`. Um erro da central interrompe o ensaio. Uma tentativa HTTP extra também faz a conferência falhar, mesmo quando houve um único efeito. Nesse caso, confira os tempos no provedor e refaça a prova numa bancada livre antes de atribuir a diferença ao consumidor, como na aula 9.
+
+O quinto cenário é o controle. Enviamos de propósito duas chamadas sem chave, fora da proteção da central.
 
 | Caso | Interrupção ou ação | Tentativas | Efeitos |
 | --- | --- | ---: | ---: |

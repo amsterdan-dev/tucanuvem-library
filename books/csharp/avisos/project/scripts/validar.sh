@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 7 13 17 19 24 27 30 35 39 46 50 52)
+counts=(0 4 7 13 17 19 24 27 30 36 45 54 58 60)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -72,9 +72,17 @@ for key in {01..13}; do
             sed -i 's/if (anterior.Aviso != aviso)/if (anterior.Aviso.Id != aviso.Id)/' src/Fluxo/Entrada.cs
             negative EntradaTests.MesmoIdComOutroTextoFalha 'Assert.Throws() Failure' ;;
         10)
+            cp src/Fluxo/Transporte.cs "$work/transporte.cs"
+            sed -i '/^public sealed record Prova/,$s/\[property: System.Text.Json.Serialization.JsonRequired\] bool ComChave/bool ComChave/' src/Fluxo/Transporte.cs
+            negative ConciliacaoTests.LeituraExigeRespostaCompleta 'Assert.Equal() Failure'
+            cp "$work/transporte.cs" src/Fluxo/Transporte.cs
             sed -i 's/if (prova is null) return "incerto"/if (prova is null) return "concluido"/' src/Fluxo/Conciliar.cs
             negative ConciliacaoTests.ConsultaSemReenviar 'Assert.Equal() Failure' ;;
         11)
+            cp src/Fluxo/Contrato.cs "$work/contrato.cs"
+            sed -i 's/aviso.Id != esperado || !aviso.ComChave/aviso.Id != esperado/' src/Fluxo/Contrato.cs
+            negative TriagemTests.RecusaMantemOCorpoNaFilaDeErros 'Assert.Throws() Failure'
+            cp "$work/contrato.cs" src/Fluxo/Contrato.cs
             sed -i 's/Versao: 1/Versao: 2/' src/Fluxo/Contrato.cs
             negative TriagemTests.CampoNovoNaoMudaOContrato 'Evento incompatível.' ;;
         12)

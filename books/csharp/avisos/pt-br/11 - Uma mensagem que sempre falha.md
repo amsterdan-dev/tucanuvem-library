@@ -184,6 +184,15 @@ O operador deve investigar o motivo, corrigir o problema e verificar a validade 
     }
 ```
 
+Uma fila vazia também devolveria zero mensagens se a proteção estivesse quebrada. Para provar a recusa, coloque primeiro uma mensagem real na fila de erros da bancada. Faça duas perguntas separadas.
+
+| O identificador confere? | O envio tem chave? | Decisão |
+| --- | --- | --- |
+| Sim | Não | Recusar. O fornecedor pode repetir o efeito. |
+| Não | Sim | Recusar. Esse aviso pertence a outra investigação. |
+
+Em cada tentativa, feche o canal sem confirmar a mensagem recusada. Reabra a fila e procure o corpo original. Em seguida, confirme essa leitura para limpar o ensaio. A fila de trabalho precisa ter ficado vazia. O teste que encontra `vazio` sem mensagem continua útil para outra pergunta, a de saber se havia algo a examinar.
+
 **Arquivo `tests/Checks/TriagemTests.cs`**
 
 ```csharp
@@ -227,6 +236,26 @@ public class TriagemTests
         Assert.Throws<JsonException>(() => Contrato.Ler(JsonSerializer.Serialize(incompleto)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecusaMantemOCorpoNaFilaDeErros(bool chave)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var mq = await Corretor.Criar(ct);
+        var a = new Aviso(Guid.NewGuid(), "Consulta às nove", chave);
+        var corpo = JsonSerializer.Serialize(new Evento(1, a));
+        await mq.Fila.Publicar(mq.Fila.Erros, corpo, ct);
+        var esperado = chave ? Guid.NewGuid() : a.Id;
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new Triagem(mq.Fila).Reprocessar(esperado, ct));
+        await mq.Reabrir(ct);
+        Assert.Null(await mq.Fila.Obter(mq.Fila.Nome, ct));
+        var preservada = await mq.Esperar(ct, mq.Fila.Erros);
+        Assert.Equal(corpo, preservada.Corpo);
+        await mq.Fila.Confirmar(preservada, ct);
+    }
+
     private sealed class Falha : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) =>
@@ -268,7 +297,9 @@ public class TriagemTests
 ./m central repor 10000000-0000-0000-0000-000000000002
 ```
 
-Espere 46 testes. Na bancada das aulas, o último comando encontra `vazio`. O caso `ReporSoQuandoSeguro` exercita a reposição com um provedor que devolve 503, seguido da troca por um saudável. As filas desse caso são exclusivas do teste. Só a variante com chave chega à nova chamada.
+Espere 54 testes. Na bancada das aulas, o último comando encontra `vazio`. O caso `ReporSoQuandoSeguro` exercita a reposição com um provedor que devolve 503, seguido da troca por um saudável. As filas desse caso são exclusivas do teste. Só a variante com chave chega à nova chamada.
+
+**Limite da bancada.** Os produtores deste projeto enviam texto UTF-8 válido. A fila converte bytes em texto antes da triagem. Uma sequência inválida pode virar um caractere de substituição e ainda formar um JSON legível. A comparação acima comprova a preservação do texto recebido por esses produtores. Se o contrato exigir conservar qualquer sequência de bytes, preserve o corpo original antes de decodificar, recuse UTF-8 inválido e encaminhe os bytes originais para investigação.
 
 ## Recupere um aviso pela linha de comando
 

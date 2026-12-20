@@ -26,14 +26,25 @@ O `GET` precisa responder sobre o efeito de uma operação identificada. Acresce
         using var resposta = await http.GetAsync($"historico/{id}", ct);
         if (resposta.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         resposta.EnsureSuccessStatusCode();
-        return await resposta.Content.ReadFromJsonAsync<Prova>(ct);
+        var opcoes = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+        {
+            AllowDuplicateProperties = false
+        };
+        return await resposta.Content.ReadFromJsonAsync<Prova>(opcoes, ct)
+            ?? throw new System.Text.Json.JsonException("Histórico vazio.");
     }
 }
 
-public sealed record Prova(string Texto, bool ComChave, int Tentativas, int Efeitos);
+public sealed record Prova(string Texto,
+    [property: System.Text.Json.Serialization.JsonRequired] bool ComChave,
+    int Tentativas, int Efeitos);
 ```
 
-Nossa regra de conciliação só atua em reservas incertas. O histórico deve ter um efeito, o mesmo texto e o contrato sem chave. Qualquer divergência pede revisão. Repare que `revisar` é a orientação ao operador. O banco conserva `incerto` até obter uma prova suficiente.
+Nossa regra de conciliação só atua em reservas incertas. O histórico deve ter uma ou mais tentativas, um efeito, o mesmo texto e uma declaração explícita de que o envio ocorreu sem chave. Qualquer divergência pede revisão. Repare que `revisar` é a orientação ao operador. O banco conserva `incerto` até obter uma prova suficiente.
+
+Nina encontrou no histórico o texto certo e um efeito. A coluna “usou chave?” veio em branco. Ela pode preencher “não” por conta própria? Um `bool` sem valor informado pode receber `false` na leitura do JSON. Essa resposta parece servir como prova de um envio sem chave. O fornecedor, porém, nunca disse isso.
+
+Por esse motivo exigimos o campo com `JsonRequired`. Um histórico legível com `ComChave: false` pode sustentar a conclusão. Um corpo incompleto, nulo ou ilegível pede revisão. Uma busca que recebe `404` ainda não encontrou o histórico. Em ambos os casos de dúvida, conservamos a reserva e não repetimos a entrega. O teste usa um cliente que só aceita `GET` para deixar essa última condição visível.
 
 **Arquivo `src/Fluxo/Conciliar.cs`**
 
@@ -47,9 +58,11 @@ public sealed class Conciliar(Banco banco, Transporte transporte)
         var local = banco.Consultar(id);
         if (local is null) return "ausente";
         if (local.Estado != "incerto") return local.Estado;
-        var prova = await transporte.Consultar(id, ct);
+        Prova? prova;
+        try { prova = await transporte.Consultar(id, ct); }
+        catch (System.Text.Json.JsonException) { return "revisar"; }
         if (prova is null) return "incerto";
-        if (prova.Efeitos != 1 || prova.ComChave || prova.Texto != local.Aviso.Texto)
+        if (prova.Efeitos != 1 || prova.Tentativas < 1 || prova.ComChave || prova.Texto != local.Aviso.Texto)
             return "revisar";
         banco.Concluir(id);
         return "concluido";
@@ -90,6 +103,49 @@ using Xunit;
 
 public class ConciliacaoTests
 {
+    private sealed class Historico(string corpo) : HttpMessageHandler, IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) =>
+            new(this, false) { BaseAddress = new Uri("http://local/") };
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            var conteudo = new StringContent(corpo, System.Text.Encoding.UTF8, "application/json");
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = conteudo });
+        }
+    }
+
+    [Theory]
+    [InlineData("ausente", "revisar")]
+    [InlineData("invalido", "revisar")]
+    [InlineData("nulo", "revisar")]
+    [InlineData("duplicado", "revisar")]
+    [InlineData("explicito", "concluido")]
+    public async Task LeituraExigeRespostaCompleta(string forma, string esperado)
+    {
+        using var lab = new Laboratorio();
+        var a = lab.Novo(false);
+        Assert.Equal("enviar", lab.Banco.Reservar(a));
+        var corpo = forma switch
+        {
+            "invalido" => "{",
+            "nulo" => "null",
+            "duplicado" => System.Text.Json.JsonSerializer.Serialize(
+                new { a.Texto, Tentativas = 1, Efeitos = 1 })[..^1]
+                + ""","ComChave":true,"ComChave":false}""",
+            "ausente" => System.Text.Json.JsonSerializer.Serialize(
+                new { a.Texto, Tentativas = 1, Efeitos = 1 }),
+            _ => System.Text.Json.JsonSerializer.Serialize(
+                new { a.Texto, ComChave = false, Tentativas = 1, Efeitos = 1 })
+        };
+        using var fabrica = new Historico(corpo);
+        var servico = new Conciliar(lab.Banco, new Transporte(fabrica));
+        Assert.Equal(esperado, await servico.Executar(a.Id, TestContext.Current.CancellationToken));
+        Assert.Equal(esperado == "revisar" ? "incerto" : "concluido",
+            new Banco(lab.Caminho).Consultar(a.Id)!.Estado);
+    }
+
     [Theory]
     [InlineData(0, "incerto")]
     [InlineData(1, "concluido")]
@@ -145,7 +201,7 @@ id=10000000-0000-0000-0000-000000000002
 ./m central conciliar "$id"
 ```
 
-Espere 39 testes. A primeira leitura termina com 92. Na reentrega, `incerto` aparece no consumidor e na consulta local. A cópia pode sair da fila porque a necessidade de investigar já está durável na entrada. As duas conciliações devolvem `concluido`. Se a leitura inicial voltar `vazio` imediatamente após a queda, aguarde o broker perceber o fechamento e repita apenas `consumir`.
+Espere 45 testes. Em `LeituraExigeRespostaCompleta`, compare o corpo sem o campo com o corpo que declara `false`. O corpo `null` também não serve de recibo. Se aparecerem `true` e `false` para a mesma propriedade, escolher o último seria inventar uma certeza. Só avançamos com a indicação explícita e sem contradição. A primeira leitura termina com 92. Na reentrega, `incerto` aparece no consumidor e na consulta local. A cópia pode sair da fila porque a necessidade de investigar já está durável na entrada. As duas conciliações devolvem `concluido`. Se a leitura inicial voltar `vazio` imediatamente após a queda, aguarde o broker perceber o fechamento e repita apenas `consumir`.
 
 ## E se o provedor esquecer
 

@@ -17,11 +17,11 @@ export AVISOS_PORT=5580
 ./m dotnet --version
 ./m dotnet restore Avisos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 52
+./m test --no-build --minimum-expected-tests 60
 ./m provedor
 ```
 
-Espere SDK 10.0.405, 52 casos e o anúncio da porta interna 5580. O mapeamento da máquina fica no loopback. A primeira partida cria um `.env` com os IDs do usuário e do grupo e acrescenta uma chave de laboratório para o broker. Preserve o arquivo durante a vida do volume. Não o publique nem registre a configuração expandida nos logs.
+Espere SDK 10.0.405, 60 casos e o anúncio da porta interna 5580. O mapeamento da máquina fica no loopback. A primeira partida cria um `.env` com os IDs do usuário e do grupo e acrescenta uma chave de laboratório para o broker. Preserve o arquivo durante a vida do volume. Não o publique nem registre a configuração expandida nos logs.
 
 ## O envio interrompido
 
@@ -108,11 +108,11 @@ No exemplo, espere três casos. Para iniciar a prática do capítulo 8 em uma ba
 | 06 | 24 | Outbox | Omitir o commit |
 | 07 | 27 | Reentrega | Esconder a indicação do broker |
 | 08 | 30 | Saída vazia | Alegar uma publicação inexistente |
-| 09 | 35 | Reserva | Ignorar uma mudança no corpo |
-| 10 | 39 | Conciliação | Concluir sem recibo |
-| 11 | 46 | Contrato do evento | Trocar a versão aceita |
-| 12 | 50 | Métrica | Contar uma entrega duas vezes |
-| 13 | 52 | Saída e entrada juntas | Reenviar uma reserva concluída |
+| 09 | 36 | Reserva | Ignorar uma mudança no corpo |
+| 10 | 45 | Conciliação | Concluir sem recibo |
+| 11 | 54 | Contrato do evento | Trocar a versão aceita |
+| 12 | 58 | Métrica | Contar uma entrega duas vezes |
+| 13 | 60 | Saída e entrada juntas | Reenviar uma reserva concluída |
 
 ## Reconstrução editorial
 

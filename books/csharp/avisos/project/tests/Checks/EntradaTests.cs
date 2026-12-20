@@ -24,12 +24,37 @@ public class EntradaTests
         }));
         await mq.Reabrir(ct);
         var volta = new Consumidor(new Banco(lab.Caminho), mq.Fila, parceiro.Transporte);
-        Assert.NotEqual("vazio", await volta.Passo(ct));
+        using var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        prazo.CancelAfter(TimeSpan.FromSeconds(8));
+        while (await volta.Passo(prazo.Token) == "vazio")
+            await Task.Delay(50, prazo.Token);
         Assert.Equal("vazio", await volta.Passo(ct));
         Assert.Equal(estado, lab.Banco.Consultar(a.Id)!.Estado);
         var h = await parceiro.Conferir(a.Id, ct);
         Assert.Equal(tentativas, h.Tentativas);
         Assert.Equal(1, h.Efeitos);
+    }
+
+    [Fact]
+    public async Task UmaSoReservaSemChaveAutorizaEnvio()
+    {
+        using var lab = new Laboratorio();
+        var ct = TestContext.Current.CancellationToken;
+        var inicio = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var aviso = lab.Novo(false);
+        async Task<string> Reservar()
+        {
+            var banco = new Banco(lab.Caminho);
+            await inicio.Task.WaitAsync(ct);
+            return banco.Reservar(aviso);
+        }
+
+        var primeira = Reservar();
+        var segunda = Reservar();
+        inicio.SetResult();
+        var resultados = await Task.WhenAll(primeira, segunda);
+        Assert.Equal(new[] { "enviar", "incerto" }, resultados.Order(StringComparer.Ordinal));
+        Assert.Equal("incerto", new Banco(lab.Caminho).Reservar(aviso));
     }
 
     [Fact]

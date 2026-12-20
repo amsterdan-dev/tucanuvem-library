@@ -55,8 +55,15 @@ public sealed class Transporte(IHttpClientFactory fabrica)
         using var resposta = await http.GetAsync($"historico/{id}", ct);
         if (resposta.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         resposta.EnsureSuccessStatusCode();
-        return await resposta.Content.ReadFromJsonAsync<Prova>(ct);
+        var opcoes = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+        {
+            AllowDuplicateProperties = false
+        };
+        return await resposta.Content.ReadFromJsonAsync<Prova>(opcoes, ct)
+            ?? throw new System.Text.Json.JsonException("Histórico vazio.");
     }
 }
 
-public sealed record Prova(string Texto, bool ComChave, int Tentativas, int Efeitos);
+public sealed record Prova(string Texto,
+    [property: System.Text.Json.Serialization.JsonRequired] bool ComChave,
+    int Tentativas, int Efeitos);

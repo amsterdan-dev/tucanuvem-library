@@ -38,6 +38,26 @@ public class TriagemTests
         Assert.Throws<JsonException>(() => Contrato.Ler(JsonSerializer.Serialize(incompleto)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecusaMantemOCorpoNaFilaDeErros(bool chave)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var mq = await Corretor.Criar(ct);
+        var a = new Aviso(Guid.NewGuid(), "Consulta às nove", chave);
+        var corpo = JsonSerializer.Serialize(new Evento(1, a));
+        await mq.Fila.Publicar(mq.Fila.Erros, corpo, ct);
+        var esperado = chave ? Guid.NewGuid() : a.Id;
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new Triagem(mq.Fila).Reprocessar(esperado, ct));
+        await mq.Reabrir(ct);
+        Assert.Null(await mq.Fila.Obter(mq.Fila.Nome, ct));
+        var preservada = await mq.Esperar(ct, mq.Fila.Erros);
+        Assert.Equal(corpo, preservada.Corpo);
+        await mq.Fila.Confirmar(preservada, ct);
+    }
+
     private sealed class Falha : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) =>

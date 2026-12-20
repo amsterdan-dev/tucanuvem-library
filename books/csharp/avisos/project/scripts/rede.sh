@@ -9,6 +9,19 @@ cortar() {
     central "$@" || rc=$?
     test "$rc" = 92
 }
+reentrega() {
+    local resultado
+    for tentativa in {1..12}; do
+        resultado=$(central consumir)
+        if [[ $resultado != vazio ]]; then
+            printf '%s\n' "$resultado"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "A mensagem não voltou em doze consultas." >&2
+    return 1
+}
 conferir() {
     curl -fsS --max-time 5 "$base/historico/$1" |
         jq -e --argjson t "$2" --argjson e "$3" '.tentativas==$t and .efeitos==$e'
@@ -33,14 +46,14 @@ conferir "$id" 1 1
 novo com
 central publicar
 cortar consumir aceito
-central consumir | grep -Fx enviado
+reentrega | grep -Fx enviado
 central estado "$id" | grep -Fx concluido
 conferir "$id" 2 1
 
 novo sem
 central publicar
 cortar consumir aceito
-central consumir | grep -Fx incerto
+reentrega | grep -Fx incerto
 central estado "$id" | grep -Fx incerto
 central conciliar "$id" | grep -Fx concluido
 central estado "$id" | grep -Fx concluido
@@ -49,7 +62,7 @@ conferir "$id" 1 1
 novo com
 central publicar
 cortar consumir gravado
-central consumir | grep -Fx concluido
+reentrega | grep -Fx concluido
 central consumir | grep -Fx vazio
 conferir "$id" 1 1
 

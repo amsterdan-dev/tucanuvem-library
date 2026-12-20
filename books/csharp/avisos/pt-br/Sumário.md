@@ -39,11 +39,11 @@ Vamos olhar a lista da clínica e o caderno de quem entrega os avisos. Eles pode
 
 - [7. Duas confirmações para uma mensagem](07%20-%20Duas%20confirma%C3%A7%C3%B5es%20para%20uma%20mensagem.md) · Distinga o aceite do RabbitMQ do ACK do consumidor. **27 testes.**
 - [8. A queda entre duas gravações](08%20-%20A%20queda%20entre%20duas%20grava%C3%A7%C3%B5es.md) · Retome a publicação e conte as cópias que ficaram na fila. **30 testes.**
-- [9. Duas cópias chegam à recepção](09%20-%20Duas%20c%C3%B3pias%20chegam%20%C3%A0%20recep%C3%A7%C3%A3o.md) · Registre o resultado local e reconheça uma entrega repetida. **35 testes.**
+- [9. Duas cópias chegam à recepção](09%20-%20Duas%20c%C3%B3pias%20chegam%20%C3%A0%20recep%C3%A7%C3%A3o.md) · Registre o resultado local e reconheça uma entrega repetida. **36 testes.**
 
 ## Parte IV · Decisões do plantão
 
-- [10. O recibo que chegou tarde](10%20-%20O%20recibo%20que%20chegou%20tarde.md) · Resolva um envio incerto por consulta ao provedor. **39 testes.**
-- [11. Uma mensagem que sempre falha](11%20-%20Uma%20mensagem%20que%20sempre%20falha.md) · Valide versões, isole erros e reponha um evento sob supervisão. **46 testes.**
-- [12. Um turno inteiro sem apertar Enter](12%20-%20Um%20turno%20inteiro%20sem%20apertar%20Enter.md) · Execute um BackgroundService e leia métricas por resultado. **50 testes.**
-- [13. Cinco quedas no turno de Nina](13%20-%20Cinco%20quedas%20no%20turno%20de%20Nina.md) · Compare seis históricos em uma rede Docker isolada. **52 testes.**
+- [10. O recibo que chegou tarde](10%20-%20O%20recibo%20que%20chegou%20tarde.md) · Resolva um envio incerto por consulta ao provedor. **45 testes.**
+- [11. Uma mensagem que sempre falha](11%20-%20Uma%20mensagem%20que%20sempre%20falha.md) · Valide versões, isole erros e reponha um evento sob supervisão. **54 testes.**
+- [12. Um turno inteiro sem apertar Enter](12%20-%20Um%20turno%20inteiro%20sem%20apertar%20Enter.md) · Execute um BackgroundService e leia métricas por resultado. **60 testes.**
+- [13. Cinco quedas no turno de Nina](13%20-%20Cinco%20quedas%20no%20turno%20de%20Nina.md) · Compare seis históricos em uma rede Docker isolada. **58 testes.**
