@@ -30,6 +30,7 @@ Retome o capítulo 7. Cada execução vai criar um identificador de lista e uma 
 
 ```csharp
 using System.Collections.Concurrent;
+using System.Text.Json.Serialization;
 
 static class Interesses
 {
@@ -77,14 +78,18 @@ static class Interesses
             return Results.NoContent();
         });
     }
-    public record Escolha(int Livro, bool Avisar);
-    public record Aviso(bool Avisar);
+    public record Escolha(int Livro, [property: JsonRequired] bool Avisar);
+    public record Aviso([property: JsonRequired] bool Avisar);
 }
 ```
 
 Leia primeiro o POST. A identidade nasce **dentro** do tratamento do pedido. Um reenvio entra de novo nesse código e recebe outro identificador. No PUT a chave já faz parte do caminho escolhido pelo cliente. A primeira gravação responde 201 e identifica o recurso em `Location`. A segunda substitui a representação e responde 204 sem corpo.
 
-No PATCH, `with` fabrica uma cópia do registro com a mudança indicada. `TryUpdate` compara o estado observado com o atual antes de trocar. Se a comparação falhar, devolvemos conflito em vez de afirmar sucesso. Esta aula exige que o cliente envie o booleano explicitamente. Em um contrato público validaríamos campos obrigatórios para impedir que um campo omitido virasse `false`.
+No PATCH, `with` fabrica uma cópia do registro com a mudança indicada. `TryUpdate` compara o estado observado com o atual antes de trocar. Se a comparação falhar, devolvemos conflito em vez de afirmar sucesso.
+
+Lia ativou o aviso ontem. Hoje o aplicativo envia `{}` por engano. Ela pediu para desligar? Sem uma regra de presença, a leitura do JSON poderia preencher o `bool` com seu valor padrão, `false`. O servidor apagaria uma escolha sem receber a ordem.
+
+`JsonRequired` exige a presença de `avisar`. Em um registro com parâmetros no construtor, `property:` põe a exigência na propriedade criada pelo C#. O tipo `bool` também recusa `null`. Um pedido incompleto recebe `400` antes de entrar na função. Para desligar, Lia envia `{"avisar":false}`. Exigimos a mesma clareza na criação e na substituição de uma inscrição.
 
 O dicionário concorrente protege operações individuais em memória. `TryAdd` e uma atribuição posterior não são uma transação. A prova abaixo usa chamadas sequenciais e listas isoladas. Para lidar com edições concorrentes, seria preciso definir uma política, por exemplo comparar a versão lida pelo cliente com uma precondição `If-Match`. Para sobreviver a reinícios, também precisaríamos de persistência. A escolha do método HTTP não fornece nenhuma dessas garantias sozinha.
 
@@ -146,6 +151,18 @@ async function prova() {
         await enviar("PATCH", item, 204, { avisar: true })
     assert.deepEqual(await (await enviar("GET", item, 200)).json(),
         { livro: 42, avisar: true })
+    const ligado = { livro: 42, avisar: true }
+    for (const [metodo, caminho, pedido] of [
+        ["PATCH", item, {}], ["PATCH", item, { avisar: null }],
+        ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }]
+    ]) {
+        await enviar(metodo, caminho, 400, pedido)
+        await contar(1)
+        assert.deepEqual(await (await enviar("GET", item, 200)).json(), ligado)
+    }
+    await enviar("PATCH", item, 204, { avisar: false })
+    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
+    console.log("Omissão recusada, desligamento confirmado")
     await enviar("DELETE", item, 204)
     await enviar("DELETE", item, 404)
     await contar(0)
@@ -168,7 +185,9 @@ A prova preserva a primeira resposta apenas para conferir e remover o que criou.
 | Dois POSTs | 2 | As chaves geradas diferem |
 | Excluir ambas | 0 | Voltamos ao mesmo ponto de partida |
 | Dois PUTs no mesmo caminho | 1 | A chave existe no segundo pedido |
-| Dois PATCHs | 1 | O segundo valor já era verdadeiro |
+| Dois PATCHs com `true` | 1 | O segundo valor já era verdadeiro |
+| Quatro pedidos inválidos | 1 | Cada `400` mantém o aviso ligado e a lista com um único item |
+| PATCH com `false` | 1 | O livro continua na lista com o aviso desligado |
 | Dois DELETEs | 0 | A segunda tentativa encontra o item ausente |
 
 Procure `Reenvio de POST gerou dois interesses` e `DELETE 204/404, saldo 0`. O comando completo termina com zero. O 404 final é esperado. Se o teste cair antes da limpeza, recrie a feira. Isso apaga todas as listas fictícias desta instância.
@@ -200,7 +219,7 @@ Para Lia, salve a identidade da tentativa antes de enviar o pedido e reutilize-a
 
 ## Sua vez de defender a escolha
 
-1. Envie um PUT completo com `avisar: false` depois do PATCH. Que dado muda? Use uma leitura do item antes de removê-lo.
+1. Envie um PUT completo com `avisar: false` logo depois do segundo PATCH com `true`, antes dos pedidos inválidos. Que dado muda? Use uma leitura do item antes de removê-lo.
 2. Uma escola tem duas operações, “definir o limite de faltas para cinco” e “acrescentar uma falta”. Proponha dois contratos que suportem perda da resposta. Descreva o que continua arriscado se dois professores agirem ao mesmo tempo.
 
 ### Depois da tentativa

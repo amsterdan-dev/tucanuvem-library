@@ -156,7 +156,17 @@ def investigar(pasta, etapa):
         print('14: fases da primeira conexão, reuso, corpo e 404')
     if etapa == '15':
         exigir(node('plantao', 'prova'), 'Recuperado: livro', 'Recuperado: rota', 'Recuperado: porta')
-        print('15: três incidentes com controle incorreto e correção verificada na tela')
+        plantao = pasta / 'testes/plantao.cjs'
+        salvo = plantao.read_bytes()
+        try:
+            marca = 'assert.equal(await estado.isVisible()'
+            trocar(plantao, marca, 'await estado.evaluate(e => e.hidden = true)\n        ' + marca)
+            executar(pasta, 'node', 'testes/plantao.cjs', 'prova',
+                     codigo=1, sinal='o parágrafo está oculto')
+        finally:
+            plantao.write_bytes(salvo)
+        exigir(node('plantao', 'prova'), 'Recuperado: livro', 'Recuperado: rota', 'Recuperado: porta')
+        print('15: três incidentes, parágrafo oculto detectado e recuperação visível')
 
 
 def provar(pasta, etapa):
@@ -208,6 +218,31 @@ def provar(pasta, etapa):
         executar(pasta, 'dotnet', 'run', '--project', 'Sonda', '--', 'tcp', 'pronta',
                  sinal='Primeiro byte 2A')
         print('05: byte inválido detectado (14), restaurado e conferido')
+    if etapa in ('08', '09', '11'):
+        # Cada desvio viola uma só regra. Exija o sintoma correto e a recuperação.
+        casos = {
+            '08': ('Feira/Interesses.cs', 'Aviso([property: JsonRequired] bool Avisar)',
+                   'Aviso(bool Avisar)', 'metodos', ['PATCH', '204', '400'], 'Omissão recusada'),
+            '09': ('testes/contrato.cjs', 'livro?.id !== 42 || ', '',
+                   'contrato', ['Missing expected rejection'], 'contrato recuperado'),
+            '11': ('Feira/Mural.cs', '{idioma}-{versao}', '{versao}',
+                   'cache', ['304', '200'], 'cópia antiga substituída')
+        }
+        nome, original, desvio, teste, sinais, recuperado = casos[etapa]
+        alvo = pasta / nome
+        salvo = alvo.read_bytes()
+        comando = ['node', f'testes/{teste}.cjs']
+        try:
+            trocar(alvo, original, desvio)
+            with servir(pasta):
+                resultado = executar(pasta, *comando, codigo=1, sinal='ERR_ASSERTION')
+                if not all(s in resultado for s in sinais):
+                    raise ValueError(f'{etapa}: falha inesperada na contraprova')
+        finally:
+            alvo.write_bytes(salvo)
+        with servir(pasta):
+            executar(pasta, *comando, sinal=recuperado)
+        print(etapa, 'desvio detectado e versão original recuperada')
     if etapa == '01':
         programa = pasta / 'Feira/Program.cs'
         trocar(programa, 'fetch("/api/livros/{{id}}")', 'fetch("/api/livros/43")')

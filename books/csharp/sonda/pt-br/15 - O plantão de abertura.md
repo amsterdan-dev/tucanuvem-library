@@ -150,7 +150,10 @@ async function ver(url) {
         await aba.waitForFunction(() =>
             document.querySelector("#estado").textContent !== "Buscando",
             null, { timeout: 5000 })
-        const texto = await aba.locator("#estado").innerText()
+        assert.equal(aba.url(), url)
+        const estado = aba.locator("#estado")
+        assert.equal(await estado.isVisible(), true, "o parágrafo está oculto")
+        const texto = await estado.innerText()
         console.table(trilha)
         console.log("Tela:", texto)
         return { texto, trilha }
@@ -189,7 +192,7 @@ async function prova() {
             const depois = await ver(url)
             assert.equal(depois.texto, "A terceira margem")
             assert.ok(depois.trilha.some(([s, u, t]) =>
-                s === 200 && u.endsWith(":8080/api/livros/42") && t?.startsWith("application/json")))
+                s === 200 && u === "http://feira:8080/api/livros/42" && t?.startsWith("application/json")))
             assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }
@@ -269,6 +272,8 @@ docker compose run --rm -T dev node testes/plantao.cjs ver "$turno"
 echo "$?"
 ```
 
+Retome os relógios do capítulo 14. A Sonda pode concluir uma medição com código zero ao receber uma resposta 2xx. E se o corpo dessa resposta fosse a página HTML do atalho? Ainda faltaria o dado que Lia veio buscar. Volte ao teste do capítulo 9 e procure o tipo da resposta, o número 42 e um título legível antes de encerrar o chamado.
+
 Exija quatro sinais juntos. O documento original continua com 200. A chamada de dados aponta para `http://feira:8080/api/livros/42`. A resposta é JSON com 200. O título aparece na tela e o processo termina com zero. Se continuar em 25, registre a hipótese refutada. Volte à evidência antes de trocar outro campo.
 
 Após registrar o resultado, encerre a sua ficha de plantão e rode a prova dos três defeitos em casos novos. A saída de `prova` contém falhas deliberadas. O que importa é a sequência de cada caso e o retorno final.
@@ -302,6 +307,10 @@ Espere `Recuperado: livro`, `Recuperado: rota` e `Recuperado: porta`, com retorn
 ```
 
 Para repetir o plantão às cegas, use `turno=$(./m plantao novo)`, `./m plantao ver "$turno"` e `./m plantao ajustar "$turno" "$campo"` com sua decisão. Reveja o mesmo endereço antes de chamar `./m plantao encerrar "$turno"`.
+
+## A pessoa viu a mesma página?
+
+O Chromium pode ler o texto de um parágrafo que a folha de estilos escondeu. Foi assim que uma versão do ensaio anunciou três recuperações enquanto o título continuava invisível. Agora exigimos que o navegador permaneça no endereço sorteado, que o parágrafo esteja visível e que a resposta JSON venha do endereço completo da ficha. Experimente inserir `await estado.evaluate(e => e.hidden = true)` antes de `isVisible()`. Procure a falha “o parágrafo está oculto”. Retire a linha e repita a visita. Esse teste de visibilidade ainda não mede contraste ou legibilidade.
 
 ## Depois da tentativa
 

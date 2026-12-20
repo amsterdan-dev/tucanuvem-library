@@ -35,6 +35,18 @@ async function prova() {
         await enviar("PATCH", item, 204, { avisar: true })
     assert.deepEqual(await (await enviar("GET", item, 200)).json(),
         { livro: 42, avisar: true })
+    const ligado = { livro: 42, avisar: true }
+    for (const [metodo, caminho, pedido] of [
+        ["PATCH", item, {}], ["PATCH", item, { avisar: null }],
+        ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }]
+    ]) {
+        await enviar(metodo, caminho, 400, pedido)
+        await contar(1)
+        assert.deepEqual(await (await enviar("GET", item, 200)).json(), ligado)
+    }
+    await enviar("PATCH", item, 204, { avisar: false })
+    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
+    console.log("Omissão recusada, desligamento confirmado")
     await enviar("DELETE", item, 204)
     await enviar("DELETE", item, 404)
     await contar(0)

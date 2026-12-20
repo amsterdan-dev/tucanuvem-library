@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Serialization;
 
 static class Interesses
 {
@@ -46,6 +47,6 @@ static class Interesses
             return Results.NoContent();
         });
     }
-    public record Escolha(int Livro, bool Avisar);
-    public record Aviso(bool Avisar);
+    public record Escolha(int Livro, [property: JsonRequired] bool Avisar);
+    public record Aviso([property: JsonRequired] bool Avisar);
 }

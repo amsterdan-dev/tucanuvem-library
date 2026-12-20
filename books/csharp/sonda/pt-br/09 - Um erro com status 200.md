@@ -118,7 +118,11 @@ async function prova() {
     assert.equal(html.status, 200)
     assert.ok(html.redirected)
     await assert.rejects(lerFicha(html), /Tipo inesperado text\/html/)
-    await assert.rejects(lerFicha(Response.json({ id: 43 })), /Estrutura inesperada/)
+    for (const amostra of [
+        { id: 43, titulo: "A terceira margem" },
+        { id: 42 },
+        { id: 42, titulo: "   " }
+    ]) await assert.rejects(lerFicha(Response.json(amostra)), /Estrutura inesperada/)
     console.log("302 seguido de 200 HTML recusado")
 
     const falta = await pedir("/fichas/43")
@@ -148,7 +152,9 @@ docker compose run --rm -T dev node testes/contrato.cjs
 echo "$?"
 ```
 
-A linha `302 seguido de 200 HTML recusado` confirma que o segundo pedido teve sucesso e ainda assim entregou o documento errado para o programa. A resposta construída com `Response.json` é uma amostra local para testar a estrutura, enquanto os quatro códigos seguintes vieram da API. Procure `404 405 406 415 conferidos, contrato recuperado` e saída zero.
+A linha `302 seguido de 200 HTML recusado` confirma que o segundo pedido teve sucesso e ainda assim entregou o documento errado para o programa. As três respostas criadas por `Response.json` são amostras locais. A primeira tem título e pertence ao livro errado. Na segunda falta o título. Na terceira ele só contém espaços. Se enviássemos o livro 43 sem título, o programa poderia recusar pelo título ausente e nunca conferir o número. Mude uma coisa por vez para enxergar qual regra protegeu a gráfica.
+
+Os quatro códigos seguintes vieram da API. Procure `404 405 406 415 conferidos, contrato recuperado` e saída zero.
 
 Se quiser ver o teste proteger a decisão de negociação, numa cópia mude `ReturnHttpNotAcceptable` para `false` e recrie o servidor. A consulta que só aceita XML passa a receber 200 com a alternativa disponível. A asserção de 406 deve falhar. Restaure a configuração e execute de novo.
 

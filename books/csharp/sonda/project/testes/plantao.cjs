@@ -31,7 +31,10 @@ async function ver(url) {
         await aba.waitForFunction(() =>
             document.querySelector("#estado").textContent !== "Buscando",
             null, { timeout: 5000 })
-        const texto = await aba.locator("#estado").innerText()
+        assert.equal(aba.url(), url)
+        const estado = aba.locator("#estado")
+        assert.equal(await estado.isVisible(), true, "o parágrafo está oculto")
+        const texto = await estado.innerText()
         console.table(trilha)
         console.log("Tela:", texto)
         return { texto, trilha }
@@ -70,7 +73,7 @@ async function prova() {
             const depois = await ver(url)
             assert.equal(depois.texto, "A terceira margem")
             assert.ok(depois.trilha.some(([s, u, t]) =>
-                s === 200 && u.endsWith(":8080/api/livros/42") && t?.startsWith("application/json")))
+                s === 200 && u === "http://feira:8080/api/livros/42" && t?.startsWith("application/json")))
             assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }

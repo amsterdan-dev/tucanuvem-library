@@ -21,7 +21,11 @@ async function prova() {
     assert.equal(html.status, 200)
     assert.ok(html.redirected)
     await assert.rejects(lerFicha(html), /Tipo inesperado text\/html/)
-    await assert.rejects(lerFicha(Response.json({ id: 43 })), /Estrutura inesperada/)
+    for (const amostra of [
+        { id: 43, titulo: "A terceira margem" },
+        { id: 42 },
+        { id: 42, titulo: "   " }
+    ]) await assert.rejects(lerFicha(Response.json(amostra)), /Estrutura inesperada/)
     console.log("302 seguido de 200 HTML recusado")
 
     const falta = await pedir("/fichas/43")

@@ -42,6 +42,17 @@ async function prova() {
     assert.equal(igual.status, 304)
     assert.equal(igual.texto, "")
     assert.equal(igual.tag, inicial.tag)
+    const outro = await ler("validar", { ...condicao, "Accept-Language": "en" })
+    assert.equal(outro.status, 200)
+    assert.equal(outro.texto, "The third bank")
+    assert.ok(outro.tag)
+    assert.notEqual(outro.tag, inicial.tag)
+    const igualEn = await ler("validar", {
+        "Accept-Language": "en", "If-None-Match": outro.tag
+    })
+    assert.equal(igualEn.status, 304)
+    assert.equal(igualEn.texto, "")
+    assert.equal(igualEn.tag, outro.tag)
     assert.equal((await fetch(raiz, { method: "PUT" })).status, 204)
     const mudou = await ler("validar", condicao)
     assert.equal(mudou.status, 200)
@@ -50,6 +61,13 @@ async function prova() {
     assert.equal((await ler("publico")).texto, pt.texto)
     const novo = await ler("publico", { "Cache-Control": "no-cache" })
     assert.equal(novo.texto, mudou.texto)
+    const comum = await ler("publico")
+    assert.equal(comum.status, 200)
+    assert.equal(comum.texto, novo.texto)
+    assert.ok(novo.marca)
+    assert.notEqual(novo.marca, pt.marca)
+    assert.equal(comum.marca, novo.marca)
+    // A leitura sem instrução especial deve reutilizar a nova resposta.
     console.log("Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída")
 }
 prova().catch(e => { console.error(e); process.exitCode = 1 })

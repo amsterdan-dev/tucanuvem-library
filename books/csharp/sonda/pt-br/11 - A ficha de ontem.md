@@ -146,6 +146,17 @@ async function prova() {
     assert.equal(igual.status, 304)
     assert.equal(igual.texto, "")
     assert.equal(igual.tag, inicial.tag)
+    const outro = await ler("validar", { ...condicao, "Accept-Language": "en" })
+    assert.equal(outro.status, 200)
+    assert.equal(outro.texto, "The third bank")
+    assert.ok(outro.tag)
+    assert.notEqual(outro.tag, inicial.tag)
+    const igualEn = await ler("validar", {
+        "Accept-Language": "en", "If-None-Match": outro.tag
+    })
+    assert.equal(igualEn.status, 304)
+    assert.equal(igualEn.texto, "")
+    assert.equal(igualEn.tag, outro.tag)
     assert.equal((await fetch(raiz, { method: "PUT" })).status, 204)
     const mudou = await ler("validar", condicao)
     assert.equal(mudou.status, 200)
@@ -154,6 +165,13 @@ async function prova() {
     assert.equal((await ler("publico")).texto, pt.texto)
     const novo = await ler("publico", { "Cache-Control": "no-cache" })
     assert.equal(novo.texto, mudou.texto)
+    const comum = await ler("publico")
+    assert.equal(comum.status, 200)
+    assert.equal(comum.texto, novo.texto)
+    assert.ok(novo.marca)
+    assert.notEqual(novo.marca, pt.marca)
+    assert.equal(comum.marca, novo.marca)
+    // A leitura sem instrução especial deve reutilizar a nova resposta.
     console.log("Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída")
 }
 prova().catch(e => { console.error(e); process.exitCode = 1 })
@@ -174,10 +192,14 @@ Espere `Chromium reutilizou a resposta privada`, `Vary separou idiomas, 200 → 
 | Node, duas leituras públicas | Mesma marca | O middleware pôde responder sem executar a rota |
 | Consulta em inglês | Outra marca e outro texto | A variante anterior não serviu |
 | Validação sem edição | 304 e corpo vazio | Use a representação anterior |
+| Pedido em inglês com a etiqueta portuguesa | 200 e `The third bank` | A edição continua a mesma, o idioma mudou |
+| Pedido em inglês com a etiqueta inglesa | 304 e corpo vazio | A cópia em inglês pode ser reutilizada |
 | Validação após o PUT | 200 e outro ETag | Substitua a representação |
 | URL pública logo após o PUT | Texto antigo | Outra chave de cache ainda estava fresca |
 
-Por que a última linha é possível? O PUT ocorreu em `/mural/{lista}`. A outra URI termina em `/publico`. As [regras de invalidação da RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.4) não dão ao intermediário conhecimento de todas as páginas derivadas do mesmo dado. A leitura com `Cache-Control: no-cache` exige a ida adiante e recupera o título revisto. Alterar o valor na memória não é uma estratégia de invalidação.
+Imagine que a etiqueta levasse só o número da edição. O que apareceria para quem trocou o idioma? Um `304` mandaria aproveitar o único texto guardado, ainda em português. `Vary` orienta a seleção da cópia no cache. Ao receber o pedido de validação, a origem também precisa conferir qual representação o leitor tem.
+
+Por que a última linha é possível? O PUT ocorreu em `/mural/{lista}`. A outra URI termina em `/publico`. As [regras de invalidação da RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.4) não dão ao intermediário conhecimento de todas as páginas derivadas do mesmo dado. A leitura com `Cache-Control: no-cache` exige a ida adiante e recupera o título revisto. Ainda falta uma pergunta. A pessoa seguinte também recebe a correção sem pedir que a cópia seja conferida? Faça uma leitura comum e compare o título e a marca `X-Execucao`. O título mostra qual texto veio. A marca deve coincidir com a da recarga e diferir da primeira. Se cada visita refizesse o trabalho na origem, o título poderia continuar certo com uma marca nova.
 
 **Em `m`, substitua**
 
