@@ -33,6 +33,8 @@ export const options = {
   }
 }
 
+let original
+
 export default function () {
   const shipment = '11111111-1111-4111-8111-' + String(__VU).padStart(12, '0')
   const body = JSON.stringify({ shipment, grams: 501 })
@@ -46,8 +48,10 @@ export default function () {
       if (pair.some(r => r.status !== 200)) return false
       try {
         const [a, b] = pair.map(r => r.json())
-        return [a, b].every(item => item.shipment === shipment && item.grams === 501)
-          && Number.isInteger(a.number) && a.number > 0 && a.number === b.number
+        if (![a, b].every(item => item.shipment === shipment && item.grams === 501
+          && Number.isInteger(item.number) && item.number > 0)) return false
+        if (original === undefined) original = a.number
+        return a.number === original && b.number === original
       } catch {
         return false
       }
@@ -56,6 +60,10 @@ export default function () {
   sleep(0.1)
 }
 ```
+
+Um operador recebe `[7, 7]` na primeira volta e `[8, 8]` na segunda. Se cada volta comparar só os seus dois números, ambas serão aprovadas. Mas a remessa do operador continuou a mesma.
+
+Declaramos `original` fora da função que se repete. Pelo [ciclo de execução do k6](https://grafana.com/docs/k6/latest/using-k6/test-lifecycle/), cada usuário virtual tem sua própria cópia. Cada operador guarda o primeiro número válido e exige o mesmo nas voltas seguintes. Declarar a variável dentro da função faria o operador esquecer a etiqueta anterior.
 
 O `check` avalia um **par** de respostas e inclui a identidade da caixa. Uma resposta válida para a caixa errada também reprova. O bloco `thresholds` torna as [condições do k6](https://grafana.com/docs/k6/latest/using-k6/thresholds/) critérios de saída do processo. Uma simples contagem de verificações falhas no relatório poderia passar despercebida numa rotina automática.
 

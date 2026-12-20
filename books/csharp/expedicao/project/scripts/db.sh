@@ -27,14 +27,18 @@ dc up -d --build api
 dc run --rm --build -T client bash /proof/rede.sh http://api:8080
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=501')" = 1
 
-dc run --rm -T client python3 /proof/race.py
-test "$(sql -c 'SELECT count(*) FROM labels')" = 2
-test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=750')" = 1
+seen=$(dc run --rm -T client python3 /proof/race.py)
+stored=$(sql -c 'SELECT request,shipment,grams,number FROM labels WHERE grams=750 ORDER BY shipment')
+if [[ -z $seen || $seen != "$stored" ]]; then
+    echo 'A etiqueta impressa diverge da linha persistida.' >&2
+    exit 1
+fi
+test "$(sql -c 'SELECT count(*) FROM labels')" = 3
 echo 'OK — restrição, rollback e concorrência'
 dc up -d --build partner gateway
 bash scripts/faults.sh "exp-db-$$"
-test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 804')" = 4
-echo 'OK — quatro remessas, quatro registros'
+test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 805')" = 5
+echo 'OK — cinco remessas, cinco registros'
 dc up -d --wait broker
 bash scripts/messages.sh "exp-db-$$"
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=905')" = 1

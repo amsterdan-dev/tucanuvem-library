@@ -18,6 +18,7 @@ services:
     environment:
       ASPNETCORE_HTTP_PORTS: 8080
       Partner: http://partner:8090
+      PartnerSeconds: ${LAB_WINDOW:-4}
   partner:
     build: ./dev
     volumes:

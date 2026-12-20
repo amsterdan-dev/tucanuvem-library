@@ -6,7 +6,9 @@ public static class Partner
 {
     public static void MapPartner(this WebApplication app, Uri url)
     {
-        var client = new HttpClient { BaseAddress = url, Timeout = TimeSpan.FromSeconds(4) };
+        var seconds = app.Configuration.GetValue("PartnerSeconds", 4);
+        if (seconds is < 1 or > 90) throw new InvalidOperationException("Confira PartnerSeconds.");
+        var client = new HttpClient { BaseAddress = url, Timeout = TimeSpan.FromSeconds(seconds) };
         app.Lifetime.ApplicationStopped.Register(client.Dispose);
 
         app.MapPost("/despachos", async Task<IResult> (Parcel parcel, CancellationToken ct) =>

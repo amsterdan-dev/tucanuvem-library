@@ -79,6 +79,10 @@ claim=$(redis XAUTOCLAIM orders desks second 0 0-0 COUNT 1)
 mapfile -t rows <<<"$claim"
 again=$(deliver "${rows[1]}" "${rows[2]}" "${rows[3]}")
 test "$again" = "$number"
+saved=$(dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -c '
+    SELECT request,shipment,grams,number FROM labels WHERE grams=905')
+shipment=11111111-1111-4111-8111-111111111905
+test "$saved" = "$shipment|$shipment|905|$number"
 test "$(redis XACK orders desks "$message")" = 1
 pending=$(redis XPENDING orders desks)
 test "${pending%%$'\n'*}" = 0
@@ -89,16 +93,18 @@ echo "Reentrega $message como $again, sem pendências"
 
 A primeira entrega termina sem [XACK](https://redis.io/docs/latest/commands/xack/). A segunda precisa devolver o mesmo número e só então confirmar o ID. Essa confirmação remove a pendência do grupo. A entrada pode continuar no histórico do stream.
 
+A segunda entrega pode concordar com a primeira e ambas trazerem um número incorreto. Antes de confirmar o processamento ao Redis, o teste procura no PostgreSQL a combinação exata de chave, remessa, peso e número. A leitura direta é uma ferramenta da bancada. Em um serviço real, cada consumidor precisa de uma forma de confirmar o resultado compatível com a fronteira do serviço que emite etiquetas.
+
 **Em `scripts/db.sh`, substitua**
 
 ```bash
-echo 'OK — quatro remessas, quatro registros'
+echo 'OK — cinco remessas, cinco registros'
 ```
 
 **Por**
 
 ```bash
-echo 'OK — quatro remessas, quatro registros'
+echo 'OK — cinco remessas, cinco registros'
 dc up -d --wait broker
 bash scripts/messages.sh "exp-db-$$"
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=905')" = 1

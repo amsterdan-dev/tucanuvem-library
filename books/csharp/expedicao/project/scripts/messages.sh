@@ -31,6 +31,10 @@ claim=$(redis XAUTOCLAIM orders desks second 0 0-0 COUNT 1)
 mapfile -t rows <<<"$claim"
 again=$(deliver "${rows[1]}" "${rows[2]}" "${rows[3]}")
 test "$again" = "$number"
+saved=$(dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -c '
+    SELECT request,shipment,grams,number FROM labels WHERE grams=905')
+shipment=11111111-1111-4111-8111-111111111905
+test "$saved" = "$shipment|$shipment|905|$number"
 test "$(redis XACK orders desks "$message")" = 1
 pending=$(redis XPENDING orders desks)
 test "${pending%%$'\n'*}" = 0

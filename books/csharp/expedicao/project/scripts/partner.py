@@ -39,8 +39,12 @@ class Relay(BaseHTTPRequestHandler):
         if grams == 802:
             self.reply(b"{")
             return
+        if grams == 805:
+            wrong = dict(json.loads(result), grams=806)
+            self.reply(json.dumps(wrong).encode())
+            return
         if grams == 803 or (grams == 804 and first):
-            time.sleep(10)
+            time.sleep(10 if grams == 803 else 120)
             return
         self.reply(result)
 

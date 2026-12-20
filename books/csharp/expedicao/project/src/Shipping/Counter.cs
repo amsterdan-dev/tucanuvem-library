@@ -18,12 +18,13 @@ public static class Counter
         <script>
         const form = document.querySelector('form');
         const statusLine = document.querySelector('[role=status]');
+        const controls = form.querySelectorAll('input, button');
+        form.oninput = () => { statusLine.textContent = ''; };
         form.onsubmit = async event => {
           event.preventDefault();
           const parcel = { shipment: form.elements.shipment.value,
                            grams: form.elements.grams.valueAsNumber };
-          const button = form.querySelector('button');
-          button.disabled = true;
+          controls.forEach(control => { control.disabled = true; });
           statusLine.textContent = 'Enviando';
           try {
             const response = await fetch('/etiquetas', {
@@ -42,7 +43,7 @@ public static class Counter
           } catch {
             statusLine.textContent = 'Sem confirmação. Preserve a remessa.';
           } finally {
-            button.disabled = false;
+            controls.forEach(control => { control.disabled = false; });
           }
         };
         </script>

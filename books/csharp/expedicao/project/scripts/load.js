@@ -12,6 +12,8 @@ export const options = {
   }
 }
 
+let original
+
 export default function () {
   const shipment = '11111111-1111-4111-8111-' + String(__VU).padStart(12, '0')
   const body = JSON.stringify({ shipment, grams: 501 })
@@ -25,8 +27,10 @@ export default function () {
       if (pair.some(r => r.status !== 200)) return false
       try {
         const [a, b] = pair.map(r => r.json())
-        return [a, b].every(item => item.shipment === shipment && item.grams === 501)
-          && Number.isInteger(a.number) && a.number > 0 && a.number === b.number
+        if (![a, b].every(item => item.shipment === shipment && item.grams === 501
+          && Number.isInteger(item.number) && item.number > 0)) return false
+        if (original === undefined) original = a.number
+        return a.number === original && b.number === original
       } catch {
         return false
       }

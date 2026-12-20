@@ -85,7 +85,7 @@ Em `project/`, os scripts `contract` e `metrics` usam o SDK em `dev`. Os demais 
 ./m rehearse
 ```
 
-- A rotina `db` encerra à força apenas o serviço `gateway` do seu laboratório. É esperado ver o curl informar uma conexão encerrada no cenário de 804 g. Exija as confirmações posteriores e código de saída zero para aceitar a prova.
+- A rotina `db` encerra à força apenas o serviço `gateway` do seu laboratório. A tentativa de 803 g conserva os quatro segundos. Só na prova de queda de 804 g o roteiro recria o gateway com 90 segundos por tentativa, espera a confirmação da gravação e verifica o encerramento da conexão (curl 52 ou 56). Exija as confirmações posteriores e código de saída zero para aceitar a prova.
 - `metrics` monta uma cópia em uma pasta temporária e inclui o `Postage.cs` efetivo. Os diretórios de `labs/Metrics` são modelos. As porcentagens referem-se ao recorte MSTest da regra. O Stryker 5.2.0 indica que seu executor MTP está em prévia.
 - O banco começa vazio e a senha de laboratório nasce a cada partida. O encerramento normal ou por erro remove os volumes desse projeto temporário. Em caso de interrupção externa do Docker, confira o nome com `docker compose ls`. Identifique o ensaio pelo prefixo e pelo número do processo, confirme os recursos e limite qualquer limpeza àquele projeto. Não remova o volume de perfil da bancada de estudo.
 - Para usar a página manualmente, inicie `./m up` e `./m run`, abra `http://127.0.0.1:5097/balcao` e use uma remessa como `11111111-1111-4111-8111-111111111111`. As conferências privadas usam tíquetes criados dentro dos testes. A página de emissão não autentica usuários.
@@ -118,14 +118,14 @@ As etapas compilam separadamente. As falhas esperadas são inseridas apenas nas 
 | 07 | 28 e rede | Porta diferente da anunciada | `./m wire` detecta a indisponibilidade. O teste em memória não usa a porta |
 | 08 | 29 | Renomear o preço no JSON | `HttpTests` lê o tipo compartilhado e `SnapshotTests` rejeita o nome novo |
 | 09 | 29 e pacto | Gramas divididos por mil no servidor | A projeção do OpenAPI passa e o Pact acusa o valor errado |
-| 10 | 29 e banco | Dois envios simultâneos e um peso inválido | Restrição, rollback e dois números recebidos iguais |
-| 11 | 29 e parceiro | Resposta perdida, ilegível, atrasada ou interrompida | Sete confirmações e quatro linhas nas remessas de 801 a 804 g |
+| 10 | 29 e banco | Dois envios simultâneos e um peso inválido | Restrição, rollback e conferência do número no banco para duas caixas do mesmo peso |
+| 11 | 29 e parceiro | Resposta perdida, ilegível, atrasada ou interrompida | Oito confirmações, cinco linhas de 801 a 805 g e recusa da confirmação com peso adulterado |
 | 12 | 36 | Gravação escondida por uma recusa | `AccessTests` detecta efeito apesar do 404 correto |
 | 13 | 36 e broker | Falta de confirmação da mensagem | Uma pendência, reentrega, mesmo número e zero pendências |
 | 14 | 37 | Chamada HTTP no núcleo | `ArchitectureTests` aponta o construtor mesmo com `RetryTests` aprovado |
-| 15 | 37 e navegador | Mensagem de conflito trocada | Playwright espera a orientação depois de receber 409 |
+| 15 | 37 e navegador | Mensagem de conflito trocada | Playwright cobra o aviso do 409, bloqueio dos campos e retomada após queda |
 | 16 | 37 e medições | Soma vira subtração | O mutante sobrevive com 500 g e é detectado com 501 g |
-| 17 | 37 e carga | Peso esperado errado no cliente | A condição funcional falha mesmo com HTTP bem-sucedido |
+| 17 | 37 e carga | Peso esperado errado no cliente | O par e o primeiro número por operador devem concordar ao longo da execução |
 | 18 | 37 e migração | Perda de uma impressão | A reversão é bloqueada com a mensagem específica e o dado continua presente |
 
 ## Recupere uma única etapa

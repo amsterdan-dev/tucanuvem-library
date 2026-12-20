@@ -35,6 +35,45 @@ try {
   await send(502, 409)
   assert.equal(await send(501, 200), first)
   console.log('OK — emissão, repetição e conflito no navegador')
+
+  const grams = page.getByLabel('Gramas')
+  const parcel = page.getByLabel('Remessa')
+  const button = page.getByRole('button', { name: 'Emitir' })
+  const status = page.getByRole('status')
+  const next = randomUUID()
+  await parcel.fill(next)
+  assert.equal(await status.textContent(), '')
+  await grams.fill('760')
+  const release = Promise.withResolvers()
+  await page.route('**/etiquetas', async route => {
+    await release.promise
+    await route.abort()
+  }, { times: 1 })
+  const sending = page.waitForRequest('**/etiquetas')
+  await button.click()
+  assert.deepEqual((await sending).postDataJSON(), { shipment: next, grams: 760 })
+  try {
+    assert.equal(await status.textContent(), 'Enviando')
+    for (const input of [parcel, grams, button]) assert.ok(await input.isDisabled())
+    await page.keyboard.type('9')
+    assert.equal(await grams.inputValue(), '760')
+  } finally {
+    release.resolve()
+  }
+  await status.getByText('Sem confirmação. Preserve a remessa.', { exact: true }).waitFor()
+  for (const input of [parcel, grams, button]) assert.ok(await input.isEnabled())
+  assert.equal(await parcel.inputValue(), next)
+  assert.equal(await grams.inputValue(), '760')
+  const retry = page.waitForResponse('**/etiquetas')
+  await button.click()
+  const result = await retry
+  assert.equal(result.status(), 200)
+  const label = await result.json()
+  assert.equal(label.shipment, next)
+  assert.equal(label.grams, 760)
+  assert.ok(Number.isInteger(label.number) && label.number > 0)
+  await status.getByText('Etiqueta #' + label.number + ' · 760 g', { exact: true }).waitFor()
+  console.log('OK — campos protegidos durante o envio e recuperados após a falha')
 } finally {
   await browser.close()
 }

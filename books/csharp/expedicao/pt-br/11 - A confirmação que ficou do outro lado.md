@@ -28,7 +28,9 @@ public static class Partner
 {
     public static void MapPartner(this WebApplication app, Uri url)
     {
-        var client = new HttpClient { BaseAddress = url, Timeout = TimeSpan.FromSeconds(4) };
+        var seconds = app.Configuration.GetValue("PartnerSeconds", 4);
+        if (seconds is < 1 or > 90) throw new InvalidOperationException("Confira PartnerSeconds.");
+        var client = new HttpClient { BaseAddress = url, Timeout = TimeSpan.FromSeconds(seconds) };
         app.Lifetime.ApplicationStopped.Register(client.Dispose);
 
         app.MapPost("/despachos", async Task<IResult> (Parcel parcel, CancellationToken ct) =>
@@ -95,6 +97,7 @@ Escolhemos pesos como seletores **somente no simulador**. Cada peso identifica u
 | 802 | Entregar JSON incompleto | 502 após uma tentativa |
 | 803 | Segurar as duas respostas além do prazo | 504 apesar do registro |
 | 804 | Segurar apenas a primeira | Conexão perdida e sucesso após reinício |
+| 805 | Responder com um JSON válido que diz 806 g | 502 após uma tentativa |
 
 **Arquivo `scripts/partner.py`**
 
@@ -140,8 +143,12 @@ class Relay(BaseHTTPRequestHandler):
         if grams == 802:
             self.reply(b"{")
             return
+        if grams == 805:
+            wrong = dict(json.loads(result), grams=806)
+            self.reply(json.dumps(wrong).encode())
+            return
         if grams == 803 or (grams == 804 and first):
-            time.sleep(10)
+            time.sleep(10 if grams == 803 else 120)
             return
         self.reply(result)
 
@@ -167,6 +174,7 @@ O servidor aceita chamadas em outras threads enquanto uma delas espera. Um servi
     environment:
       ASPNETCORE_HTTP_PORTS: 8080
       Partner: http://partner:8090
+      PartnerSeconds: ${LAB_WINDOW:-4}
   partner:
     build: ./dev
     volumes:
@@ -194,34 +202,70 @@ ready() {
 post() {
     local grams=$1
     local data="{\"shipment\":\"11111111-1111-4111-8111-111111111$grams\",\"grams\":$grams}"
-    client curl --max-time 16 -sS -o /dev/null -w '%{http_code}' \
-        --json "$data" http://gateway:8080/despachos
+    client bash -ec '
+        status=$(curl --max-time 110 -sS -o /tmp/body -w "%{http_code}" \
+            --json "$1" http://gateway:8080/despachos)
+        if [[ $status != 200 ]]; then echo "$status"; exit 0; fi
+        jq -er --argjson sent "$1" "
+            select(.shipment==\$sent.shipment and .grams==\$sent.grams
+                and (.number|type)==\"number\" and .number>0)
+            | [.shipment,.shipment,.grams,.number] | join(\"|\")
+        " /tmp/body
+    ' -- "$data"
 }
 ready
 client curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://partner:8090
-test "$(post 801)" = 200
+first=$(post 801)
 test "$(post 802)" = 502
 test "$(post 803)" = 504
+test "$(post 805)" = 502
 
+export LAB_WINDOW=90
+dc up -d --no-deps --force-recreate gateway
+ready
 post 804 &
 pending=$!
-client bash -ec '
-for i in {1..100}; do
-    if curl -fsS http://partner:8090 | jq -e ".[\"804\"] == 1"; then exit 0; fi
+dc exec -T partner bash -ec '
+for i in {1..400}; do
+    if curl -fsS --max-time 2 http://localhost:8090 | jq -e ".[\"804\"] == 1"; then exit 0; fi
     sleep 0.05
 done
 exit 1'
 dc kill -s KILL gateway
-if wait "$pending"; then echo 'Cliente recebeu resposta antes da queda'; exit 1; fi
+if wait "$pending"; then
+    echo 'Cliente recebeu resposta antes da queda'; exit 1
+else
+    rc=$?
+    [[ $rc == 52 || $rc == 56 ]] || { echo "Falha inesperada no cliente: $rc"; exit 1; }
+fi
 dc start gateway
 ready
-test "$(post 804)" = 200
+again=$(post 804)
 client curl -fsS http://partner:8090 |
-    client jq -e '. == {"801":2,"802":1,"803":2,"804":2}'
+    client jq -e '. == {"801":2,"802":1,"803":2,"804":2,"805":1}'
+rows=$(dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -c '
+    SELECT request,shipment,grams,number FROM labels
+    WHERE grams BETWEEN 801 AND 805 ORDER BY grams')
+for weight in 801 802 803 804 805; do
+    id="11111111-1111-4111-8111-111111111$weight"
+    readout=
+    while IFS= read -r row; do
+        if [[ $row == "$id|$id|$weight|"* ]]; then readout=$row; fi
+    done <<<"$rows"
+    [[ -n $readout ]] || { echo "Confira a gravação de $weight g." >&2; exit 1; }
+    if [[ $weight == 801 ]]; then test "$readout" = "$first"; fi
+    if [[ $weight == 804 ]]; then test "$readout" = "$again"; fi
+done
 echo 'OK — perda, JSON inválido, prazo e queda'
 ```
 
-`&` deixa a requisição de 804 g em andamento. `$!` guarda o processo que esperamos depois. O sinal para derrubar é observar uma confirmação no intermediário. Esperar um segundo e torcer para o banco já ter respondido tornaria o resultado dependente do computador. Se o cliente terminar normalmente, a prova rejeita o ensaio. Em uma máquina sobrecarregada até a janela de quatro segundos pode passar. Investigue o contador e a ordem dos eventos antes de mudar um prazo.
+O caso de 803 g mede o prazo. As duas tentativas vencem em quatro segundos cada. O de 804 g pergunta outra coisa. Se o banco já confirmou a operação e o processo cair antes de avisar o balcão, será seguro pedir outra vez?
+
+Imagine que o Docker leve cinco segundos para abrir e encerrar o cliente que observa o contador. Com a mesma janela de quatro segundos, a segunda tentativa pode entregar a etiqueta antes da interrupção. O teste acabaria medindo a velocidade da máquina.
+
+Por isso recriamos só o `gateway` com uma janela de 90 segundos para este ensaio. O intermediário segura a primeira resposta por 120 segundos. A queda continua condicionada à confirmação no contador. A sondagem usa `exec` no próprio intermediário, sem criar outro contêiner. Não precisamos esperar os 90 segundos. A margem maior serve para dar tempo à orquestração.
+
+`&` deixa o pedido em andamento e `$!` guarda o processo que vamos aguardar. Aceitamos apenas a conexão fechada sem resposta ou a falha de recepção do `curl` (52 ou 56). Uma expiração no cliente, uma falha do Docker e até um `200` antes da hora invalidam o ensaio. Depois do reinício, outros dois indícios precisam concordar com a interrupção. O contador deve marcar exatamente duas chamadas de 804 g e a etiqueta recuperada precisa ter o mesmo número do banco.
 
 **Em `scripts/db.sh`, substitua**
 
@@ -235,8 +279,8 @@ echo 'OK — restrição, rollback e concorrência'
 echo 'OK — restrição, rollback e concorrência'
 dc up -d --build partner gateway
 bash scripts/faults.sh "exp-db-$$"
-test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 804')" = 4
-echo 'OK — quatro remessas, quatro registros'
+test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 805')" = 5
+echo 'OK — cinco remessas, cinco registros'
 ```
 
 ```bash
@@ -245,7 +289,11 @@ bash scripts/db.sh
 ./m db
 ```
 
-Espere uma conexão encerrada no caso de 804 g. Nesta bancada o curl informou `Empty reply from server`. O `000` indica ausência de status HTTP. Confira as mensagens de sucesso posteriores e o código final do script. O contador registra sete confirmações para quatro remessas. O banco deve conter quatro linhas nessa faixa.
+Espere uma conexão encerrada no caso de 804 g. O `curl` pode informar `Empty reply from server`. A requisição interrompida precisa terminar com falha de transporte. Não houve um código HTTP para o cliente interpretar. Confira as mensagens de sucesso posteriores e o código final do script. O contador registra oito confirmações para cinco remessas. O banco deve conter cinco linhas nessa faixa.
+
+**Por que guardar duas respostas e consultar cinco linhas?** Para 801 e 804 g o balcão acabou recebendo uma etiqueta. O cliente confere remessa e peso com o que enviou. Em seguida, compara o número com o que o banco gravou para aquela caixa. Para 802 e 805 g, a resposta veio quebrada ou descrevia outra pesagem. Para 803 g, o prazo se esgotou. Nesses três casos o cliente não recebeu uma etiqueta em que pudesse confiar. O ensaio consegue olhar o banco por fora e mostrar o que aconteceu. O atendente não tem como descobrir isso apenas pelo código HTTP.
+
+Experimente retirar a comparação do peso em `Partner.cs`. A resposta inválida do caso de 802 g continua recusada. A de 805 g agora passa pelo leitor de JSON. A prova deve falhar. Reponha a comparação e repita.
 
 ## Exercício · Posso devolver o dinheiro agora
 

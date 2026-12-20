@@ -106,24 +106,34 @@ gate = Barrier(2, timeout=10)
 parcel = dict(shipment=str(uuid.uuid4()), grams=750)
 
 
-def send():
+def send(parcel, wait=False):
     req = Request("http://api:8080/etiquetas", json.dumps(parcel).encode(),
                   {"Content-Type": "application/json"})
-    gate.wait()
+    if wait:
+        gate.wait()
     with urlopen(req, timeout=10) as response:
         label = json.load(response)
-    if label != dict(parcel, number=label["number"]) or label["number"] <= 0:
+    if (type(label["number"]) is not int or label["number"] <= 0
+            or label != dict(parcel, number=label["number"])):
         raise ValueError(label)
     return label["number"]
 
 
 with ThreadPoolExecutor(2) as pool:
-    a, b = [pool.submit(send) for _ in range(2)]
+    a, b = [pool.submit(send, parcel, True) for _ in range(2)]
     numbers = [a.result(), b.result()]
     if numbers[0] != numbers[1]:
         raise ValueError(numbers)
-    print("Etiquetas recebidas", numbers)
+
+other = dict(shipment=str(uuid.uuid4()), grams=750)
+another = send(other)
+if another == numbers[0]:
+    raise ValueError("Duas remessas diferentes receberam a mesma etiqueta.")
+for item, number in sorted([(parcel["shipment"], numbers[0]), (other["shipment"], another)]):
+    print(item, item, 750, number, sep="|")
 ```
+
+**Qual linha pertence à caixa?** Envie uma terceira solicitação depois da disputa. A caixa tem os mesmos 750 g e outro código. Se procurássemos somente pelo peso, poderíamos entregar a etiqueta da vizinha. O cliente imprime duas linhas ordenadas por remessa. Cada uma contém a chave da operação, o código da remessa, o peso e o número recebido. Neste serviço a chave é o código da própria remessa, por isso ele aparece duas vezes. O teste vai comparar as duas linhas com a saída do banco, campo por campo.
 
 A barreira aproxima as partidas. O escalonador ainda pode serializar a chegada ao banco. A restrição vale mesmo nessa situação. Para investigar uma espera por bloqueio, abra duas sessões e mantenha a transação da primeira aberta até observar a segunda esperando.
 
@@ -211,9 +221,13 @@ dc up -d --build api
 dc run --rm --build -T client bash /proof/rede.sh http://api:8080
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=501')" = 1
 
-dc run --rm -T client python3 /proof/race.py
-test "$(sql -c 'SELECT count(*) FROM labels')" = 2
-test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=750')" = 1
+seen=$(dc run --rm -T client python3 /proof/race.py)
+stored=$(sql -c 'SELECT request,shipment,grams,number FROM labels WHERE grams=750 ORDER BY shipment')
+if [[ -z $seen || $seen != "$stored" ]]; then
+    echo 'A etiqueta impressa diverge da linha persistida.' >&2
+    exit 1
+fi
+test "$(sql -c 'SELECT count(*) FROM labels')" = 3
 echo 'OK — restrição, rollback e concorrência'
 ```
 
@@ -261,14 +275,14 @@ HELP
 
 ## Exercício · Onde foram parar os números
 
-Uma execução mostrou `[6, 6]` e apenas duas linhas ao final, uma de 501 e outra de 750 g. Isso denuncia quatro etiquetas perdidas?
+Imagine que os dois clientes da barreira receberam a etiqueta 6. Na tabela há três linhas, uma de 501 g e duas de 750 g. Isso significa que perdemos etiquetas?
 
 **Resposta comentada.** A [sequência de identidade](https://www.postgresql.org/docs/18/functions-sequence.html) pode avançar até em uma transação desfeita ou em uma tentativa que encontra conflito. Conte efeitos por remessa e compare os números recebidos. Fixar o próximo número no teste misturaria a política da sequência com a promessa feita a Bia.
 
 ## O mesmo número em dois lugares
 
-Duas respostas trouxeram o mesmo número positivo. O banco contém uma linha com esse peso. Como provar que essa linha pertence às duas chamadas?
+Duas respostas trouxeram o mesmo número positivo. O banco contém duas linhas com esse peso. Como provar que essa linha pertence às duas chamadas?
 
-**Resposta comentada.** Guarde o identificador enviado pelos dois clientes. Compare a remessa, o número e o peso de cada resposta com a linha persistida para aquela chave. Só contar linhas com 750 g não permite separar duas caixas desse peso num banco reutilizado. O ensaio usa uma base própria para controlar os demais registros.
+**Resposta comentada.** Guarde o identificador enviado pelos dois clientes. Compare a remessa, o número e o peso de cada resposta com a linha persistida para aquela chave. Só contar linhas com 750 g não permite separar duas caixas desse peso num banco reutilizado. Na função `send`, experimente devolver `label["number"] + 1`. Os dois clientes ainda vão concordar entre si. Rode a prova e espere a mensagem que compara etiqueta e linha persistida. Restaure a função e repita com um banco novo.
 
 **A seguir** · [A confirmação que ficou do outro lado](11%20-%20A%20confirma%C3%A7%C3%A3o%20que%20ficou%20do%20outro%20lado.md)

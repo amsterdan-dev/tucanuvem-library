@@ -29,12 +29,13 @@ public static class Counter
         <script>
         const form = document.querySelector('form');
         const statusLine = document.querySelector('[role=status]');
+        const controls = form.querySelectorAll('input, button');
+        form.oninput = () => { statusLine.textContent = ''; };
         form.onsubmit = async event => {
           event.preventDefault();
           const parcel = { shipment: form.elements.shipment.value,
                            grams: form.elements.grams.valueAsNumber };
-          const button = form.querySelector('button');
-          button.disabled = true;
+          controls.forEach(control => { control.disabled = true; });
           statusLine.textContent = 'Enviando';
           try {
             const response = await fetch('/etiquetas', {
@@ -53,7 +54,7 @@ public static class Counter
           } catch {
             statusLine.textContent = 'Sem confirmação. Preserve a remessa.';
           } finally {
-            button.disabled = false;
+            controls.forEach(control => { control.disabled = false; });
           }
         };
         </script>
@@ -62,7 +63,7 @@ public static class Counter
 }
 ```
 
-A chave vem da caixa. Desabilitamos o botão enquanto esperamos e o reabilitamos inclusive na falha. Em caso de incerteza mantemos os dados no formulário. `textContent` trata a mensagem como texto. A região de status dá um destino estável ao anúncio da resposta.
+A chave vem da caixa. Imagine que Ana envia uma remessa de 501 g. Enquanto o serviço responde, ela já digita o código da próxima caixa. Quando o número aparece, a qual pacote ela deve colar a etiqueta? Desabilitar só o botão não resolve. Desabilitamos também os dois campos durante o envio e liberamos os três controles no `finally`. Uma edição depois da resposta limpa a mensagem antiga. Em caso de incerteza mantemos os dados no formulário. `textContent` trata a mensagem como texto. A região de status dá um destino estável ao anúncio da resposta.
 
 **Em `src/Shipping/Program.cs`, substitua**
 
@@ -127,6 +128,45 @@ try {
   await send(502, 409)
   assert.equal(await send(501, 200), first)
   console.log('OK — emissão, repetição e conflito no navegador')
+
+  const grams = page.getByLabel('Gramas')
+  const parcel = page.getByLabel('Remessa')
+  const button = page.getByRole('button', { name: 'Emitir' })
+  const status = page.getByRole('status')
+  const next = randomUUID()
+  await parcel.fill(next)
+  assert.equal(await status.textContent(), '')
+  await grams.fill('760')
+  const release = Promise.withResolvers()
+  await page.route('**/etiquetas', async route => {
+    await release.promise
+    await route.abort()
+  }, { times: 1 })
+  const sending = page.waitForRequest('**/etiquetas')
+  await button.click()
+  assert.deepEqual((await sending).postDataJSON(), { shipment: next, grams: 760 })
+  try {
+    assert.equal(await status.textContent(), 'Enviando')
+    for (const input of [parcel, grams, button]) assert.ok(await input.isDisabled())
+    await page.keyboard.type('9')
+    assert.equal(await grams.inputValue(), '760')
+  } finally {
+    release.resolve()
+  }
+  await status.getByText('Sem confirmação. Preserve a remessa.', { exact: true }).waitFor()
+  for (const input of [parcel, grams, button]) assert.ok(await input.isEnabled())
+  assert.equal(await parcel.inputValue(), next)
+  assert.equal(await grams.inputValue(), '760')
+  const retry = page.waitForResponse('**/etiquetas')
+  await button.click()
+  const result = await retry
+  assert.equal(result.status(), 200)
+  const label = await result.json()
+  assert.equal(label.shipment, next)
+  assert.equal(label.grams, 760)
+  assert.ok(Number.isInteger(label.number) && label.number > 0)
+  await status.getByText('Etiqueta #' + label.number + ' · 760 g', { exact: true }).waitFor()
+  console.log('OK — campos protegidos durante o envio e recuperados após a falha')
 } finally {
   await browser.close()
 }
@@ -135,6 +175,12 @@ try {
 O teste encontra os controles por rótulo ou função. Ele começa a ouvir a rede **antes** do clique. Se assinasse o evento depois, uma resposta rápida poderia escapar. Esperar só pelo texto da segunda emissão seria ainda mais perigoso. A primeira mensagem já contém exatamente o que queremos ler na segunda.
 
 Por isso a quarta chamada volta aos 501 g depois da recusa de 502 g. A tela ainda mostrava o aviso. Para passar, precisa sair desse estado, exibir o número original e recuperar o peso correto. Se o botão permanecer bloqueado após o conflito, o quarto clique também denunciará o problema. A resposta HTTP permite conferir a remessa mesmo que a tela só mostre peso e número.
+
+**Como observar o meio da operação?** Uma rede rápida pode concluir o pedido antes da inspeção. A [interceptação do Playwright](https://playwright.dev/docs/network#abort-requests) segura apenas o próximo envio. `release.promise` é a espera e `release.resolve()` dá o sinal de liberação. Enquanto a requisição está parada, exigimos os dois campos e o botão desabilitados. Ao liberar, simulamos uma interrupção da rede. O aviso de falha deve surgir sem apagar os dados. A repetição usa o serviço verdadeiro do laboratório, com a remessa e o peso que ficaram no formulário.
+
+Retire temporariamente `input, ` do seletor de `controls`. A prova das quatro respostas ainda pode passar. A de edição durante a espera deve falhar. Restaure o seletor antes de continuar.
+
+O envio interrompido foi bloqueado no navegador antes de sair para a rede. Ele testa a reação do formulário, sem reproduzir o caso em que o servidor gravou e a resposta se perdeu. Esse segundo caminho ficou a cargo do capítulo 11.
 
 A janela tem 360 pixels de largura. Conferimos o pedido efetivo e o texto depois da resposta. A identidade nasce no teste e passa pelo formulário. O número nasce no servidor e deve voltar ao mesmo operador. Um clique que não envia nada, um peso convertido para texto e uma mensagem errada produzem sintomas diferentes.
 
