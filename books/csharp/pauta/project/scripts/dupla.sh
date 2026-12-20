@@ -35,6 +35,25 @@ read_tag() {
 }
 tag=$(read_tag "$a")
 [[ -n $tag && $tag == "$(read_tag "$b")" ]]
+cmp "$work/a.json" "$work/last"
+nul='{"title":"A\u0000B","priority":"normal"}'
+for host in "$a" "$b"; do
+    for verb in POST PUT; do
+        target=/chamados
+        if [[ $verb == PUT ]]; then target=$path; fi
+        code=$(curl -sS --max-time 15 -o "$work/problem" -w '%{http_code}' \
+            -X "$verb" "$host$target" --json "$nul" -H "If-Match: $tag")
+        if [[ $code != 422 ]]; then
+            echo "$verb com NUL em $host retornou $code. Esperava 422." >&2
+            exit 1
+        fi
+        jq -e '.errors.title and (.errors | length == 1)' "$work/problem" >/dev/null
+        test "$(read_tag "$host")" = "$tag"
+        cmp "$work/a.json" "$work/last"
+    done
+    curl -fsS "$host/chamados?after=$id" | jq -e '.items==[]' >/dev/null
+done
+echo "OK — título com NUL recusado nas duas APIs, sem criar ou editar."
 ana='{"title":"Impressora","priority":"urgente"}'
 bruno='{"title":"Impressora B","priority":"normal"}'
 put() {
@@ -78,8 +97,52 @@ create "$b" replay
 grep -iq "^Location: $path[[:space:]]*$" "$work/replay.h"
 cmp "$work/a.json" "$work/replay.json"
 verify_saved
-test "$(curl -sS -o /dev/null -w '%{http_code}' "$a/chamados" --json "$bruno" \
-    -H "Idempotency-Key: $key")" = 409
-verify_saved
+for host in "$a" "$b"; do
+    for changed in "$ana" "$bruno"; do
+        status=$(curl -sS -o /dev/null -w '%{http_code}' "$host/chamados" --json "$changed" \
+            -H "Idempotency-Key: $key")
+        if [[ $status != 409 ]]; then
+            echo "A chave aceitou outro pedido ou falhou com HTTP $status." >&2
+            exit 1
+        fi
+        verify_saved
+    done
+    create "$host" repeated
+    grep -iq "^Location: $path[[:space:]]*$" "$work/repeated.h"
+    cmp "$work/a.json" "$work/repeated.json"
+    verify_saved
+    curl -fsS "$host/chamados?after=$id" | jq -e '.items==[]' >/dev/null
+done
 echo "OK — recibo original e edição preservada nos dois servidores."
 echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
+
+# Apenas neste laboratório, um terceiro processo isolado pode emitir a identidade.
+(
+    cd "$work"
+    cp /origem/global.json .
+    mkdir api
+    cp /origem/api/*.cs /origem/api/*.csproj api/
+    dotnet build api -o app -warnaserror
+    ASPNETCORE_ENVIRONMENT=Development dotnet app/Pauta.Api.dll \
+        --urls http://127.0.0.1:5097 > servidor.log 2>&1 &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
+    local_api=http://127.0.0.1:5097
+    curl -fsS --retry-connrefused --retry 20 --retry-delay 1 "$local_api$path" -o /dev/null
+    boss=$(curl -fsS -X POST "$local_api/laboratorio/sessoes/supervisor" | jq -er .accessToken)
+    close() {
+        test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$local_api$path/encerramento" \
+            -H "Authorization: Bearer $boss")" = 204
+    }
+    close
+    closed=$(read_tag "$a")
+    [[ -n $closed && $closed != "$saved" ]]
+    jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+    close
+    if [[ $(read_tag "$b") != "$closed" ]]; then
+        echo "A repetição do encerramento trocou a versão." >&2
+        exit 1
+    fi
+    jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+)
+echo "OK — dois encerramentos autorizados e uma única mudança de versão."

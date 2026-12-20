@@ -6,7 +6,11 @@ Trace uma linha entre **conseguir construir o objeto** e **aceitar a intenção*
 
 ## Comece pelas recusas que a equipe entende
 
-Um título só de espaços não identifica o incidente. A prioridade deve ser `normal` ou `urgente`, exatamente com essas grafias. O limite inicial de título é 80. Para poupar viagens de ida e volta, vamos devolver todos os campos que precisam de correção na mesma resposta.
+Um título só de espaços não identifica o incidente. A prioridade deve ser `normal` ou `urgente`, exatamente com essas grafias. Vamos medir o tamanho com [`string.Length`](https://learn.microsoft.com/en-us/dotnet/api/system.string.length?view=net-10.0). O limite inicial é 80 unidades UTF-16. A letra A ocupa uma unidade. O emoji 🐸 ocupa duas.
+
+Agora imagine que o importador mande `"A\u0000B"`. Ao ler o JSON, o programa encontra três unidades. Entre as letras há um caractere de código zero, chamado **NUL**. É diferente de omitir o título, enviar `null` ou digitar o algarismo `0`. A memória do programa consegue guardar esse caractere. A [coluna de texto do PostgreSQL](https://www.postgresql.org/docs/18/datatype-character.html) que vamos usar no capítulo 16 o recusa. O cliente precisa saber qual campo corrigir, seja qual for o lugar onde a ficha será guardada.
+
+Para poupar viagens de ida e volta, vamos devolver todos os campos que precisam de correção na mesma resposta.
 
 Nos próximos capítulos haverá mudanças pequenas em arquivos existentes. Em **Em …, substitua**, localize o bloco exibido e troque-o pelo bloco **Por** logo abaixo. Não cole ambos. **Arquivo** continua indicando o arquivo inteiro. Pare A antes de editar.
 
@@ -26,7 +30,9 @@ sealed class Rules(IOptions<Limits> options)
     {
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(edit.Title) || edit.Title.Length > options.Value.MaxTitle)
-            errors["title"] = [$"Informe um título com até {options.Value.MaxTitle} caracteres."];
+            errors["title"] = [$"Informe um título com até {options.Value.MaxTitle} unidades UTF-16."];
+        else if (edit.Title.Contains('\0'))
+            errors["title"] = ["Retire o caractere nulo do título."];
         if (edit.Priority is not ("normal" or "urgente"))
             errors["priority"] = ["Escolha normal ou urgente."];
         return errors.Count == 0 ? null : Results.ValidationProblem(errors, statusCode: 422);
@@ -173,6 +179,7 @@ curl -i "$u" -H 'Content-Type: text/plain' -d texto
 curl -i "$u" --json '{"title":'
 curl -i "$u" --json '{"id":9,"title":"Papel","priority":"normal"}'
 curl -i "$u" --json '{"title":"  ","priority":"alta"}'
+curl -i "$u" --json '{"title":"A\u0000B","priority":"normal"}'
 curl -i "$u" --json '{"title":"Papel","priority":"normal"}'
 ```
 
@@ -182,9 +189,10 @@ curl -i "$u" --json '{"title":"Papel","priority":"normal"}'
 | Documento truncado | 400 | O parser não completa o objeto |
 | Campo adicional | 400 | O contrato de leitura recusa o membro desconhecido |
 | Dois valores inadequados | 422 | `Check` encontrou duas falhas no mesmo objeto |
+| Título com NUL | 422 | `errors.title` pede que o cliente retire esse caractere |
 | Dados aceitos | 201 | É possível abrir a URL devolvida |
 
-Para comprovar a fronteira, acrescente temporariamente `Console.WriteLine("Validando");` como primeira instrução de `Check`. Repita a sequência e conte as ocorrências em A. Espere duas. Remova a linha.
+Para comprovar a fronteira, acrescente temporariamente `Console.WriteLine("Validando");` como primeira instrução de `Check`. Repita a sequência e conte as ocorrências em A. Espere três. Remova a linha. No pedido com NUL, as aspas simples preservam a barra invertida até o cliente enviar o texto. É o leitor de JSON na API que interpreta `\u0000`. Tente outra vez com `"A0B"` e confira o `201`.
 
 ## Exercício · O limite é inclusivo?
 

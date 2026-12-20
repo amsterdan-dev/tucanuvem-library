@@ -1,6 +1,4 @@
 **
 !global.json
-!src/
-!src/Pauta.Api/
 !src/Pauta.Api/*.cs
 !src/Pauta.Api/*.csproj

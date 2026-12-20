@@ -11,7 +11,9 @@ sealed class Rules(IOptions<Limits> options)
     {
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(edit.Title) || edit.Title.Length > options.Value.MaxTitle)
-            errors["title"] = [$"Informe um título com até {options.Value.MaxTitle} caracteres."];
+            errors["title"] = [$"Informe um título com até {options.Value.MaxTitle} unidades UTF-16."];
+        else if (edit.Title.Contains('\0'))
+            errors["title"] = ["Retire o caractere nulo do título."];
         if (edit.Priority is not ("normal" or "urgente"))
             errors["priority"] = ["Escolha normal ou urgente."];
         return errors.Count == 0 ? null : Results.Problem(

@@ -59,7 +59,7 @@ app.Use(async (context, next) =>
     finally
     {
         var duration = System.Diagnostics.Stopwatch.GetElapsedTime(start);
-        app.Logger.LogInformation("Saída {Id} HTTP {Status} em {Ms} ms. Cancelada {Aborted}",
+        app.Logger.LogInformation("Fim do trecho {Id} com status provisório {Status} em {Ms} ms. Cancelada {Aborted}",
             id, context.Response.StatusCode, duration.TotalMilliseconds,
             context.RequestAborted.IsCancellationRequested);
     }

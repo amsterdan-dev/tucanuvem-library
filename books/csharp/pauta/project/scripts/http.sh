@@ -39,6 +39,9 @@ test "$(field x-pauta-filtro)" = "$trace"
 rejected_id=$(field x-pauta-id)
 [[ -n $rejected_id && $rejected_id != "$first_id" && $rejected_id != "$bad_id" ]]
 jq -e '.errors.title and .errors.priority' "$body" >/dev/null
+nul='{"title":"A\u0000B","priority":"normal"}'
+call 422 POST /chamados --json "$nul"
+jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
 call 404 GET /chamados/0
 jq -e '.code=="chamado_ausente"' "$body" >/dev/null
 call 401 POST "$path/encerramento"
@@ -53,6 +56,10 @@ call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
 call 200 GET "$path"
 jq -e '.closed==true' "$body" >/dev/null
 closedTag=$(field etag)
+call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
+call 200 GET "$path"
+[[ -n $closedTag && $(field etag) == "$closedTag" ]]
+jq -e '.closed==true' "$body" >/dev/null
 call 409 PUT "$path" --json "$post" -H "If-Match: $closedTag"
 
 call 200 GET '/chamados?limit=1'
@@ -76,6 +83,12 @@ a=$(field etag)
 call 200 GET "$url"
 b=$(field etag)
 [[ -n $a && $a == "$b" ]]
+cp "$body" "$dir/unmodified"
+call 422 PUT "$url" -H "If-Match: $a" --json "$nul"
+jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
+call 200 GET "$url"
+test "$(field etag)" = "$a"
+cmp "$body" "$dir/unmodified"
 call 304 GET "$url" -H "If-None-Match: W/$a"
 test ! -s "$body"
 call 428 PUT "$url" --json "$ana"
@@ -120,7 +133,18 @@ cp "$body" "$dir/receipt"
 call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
 test "$(field location)" = "$first"
 cmp "$body" "$dir/receipt"
-call 409 POST /chamados --json "$ana" -H "Idempotency-Key: $key"
+call 200 GET "$first"
+saved_tag=$(field etag)
+test -n "$saved_tag"
+for different in '{"title":"Fila parada","priority":"urgente"}' '{"title":"Fila nova","priority":"normal"}'; do
+    call 409 POST /chamados --json "$different" -H "Idempotency-Key: $key"
+    call 200 GET "$first"
+    test "$(field etag)" = "$saved_tag"
+    cmp "$body" "$dir/receipt"
+done
+call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
+test "$(field location)" = "$first"
+cmp "$body" "$dir/receipt"
 echo 'OK — repetição recuperou o mesmo recibo.'
 
 curl -s --max-time 2 "$base/laboratorio/relatorio?ms=10000" -o /dev/null &

@@ -117,6 +117,10 @@ docker compose -p pauta-editorial -f compose.editorial.yaml down
 
 As etapas 01 a 03 usam `scripts/primeiras-etapas.sh`, 04 a 09 usam `scripts/recursos.sh` e 10 a 16 usam a versão de `scripts/contrato.sh` de cada capítulo. `scripts/dupla.sh` testa o banco compartilhado. A prova de duas escritas não garante que o escalonador sempre as sobreponha. A justificativa da segurança da atualização está no predicado SQL do capítulo final.
 
+## O que pode passar despercebido
+
+A aula 5 recusa NUL com `422`. Na prova, o POST recusado não pode deixar um novo ID acessível, e o PUT com etiqueta válida deve preservar corpo e versão. A chave de abertura protege título e prioridade de forma independente. As instâncias em Production não emitem identidades. Depois de validar o recibo, o cliente de testes compila um processo de Development acessível só no próprio container. Ele usa exclusivamente o banco descartável, encerra duas vezes o chamado novo e permite conferir a versão nos dois servidores. Retire a condição de encerramento descrita na aula 16 em uma cópia. Espere dois `204` e falha na segunda leitura da etiqueta. Restaure antes de repetir.
+
 ## Evidências locais de 17 de dezembro de 2026
 
 - Linux, Docker Engine 29.10.2 e Compose 5.8.1. As 16 etapas foram reconstruídas e testadas com SDK 10.0.405. Os 31 arquivos do percurso coincidiram com a referência. O experimento isolado de filtros também foi executado no SDK 11.0.101.

@@ -380,7 +380,7 @@ O `304` não traz corpo novo. O JSON exibido foi lido do arquivo do cliente. Se 
 
 ## Faça o teste exigir a causa correta
 
-O caso que espera `409` para um chamado encerrado precisa agora levar uma etiqueta. A última resposta em `scripts/http.sh` antes dessa tentativa é a leitura do chamado fechado. Capture o cabeçalho enquanto ainda pertence a essa resposta.
+O caso que espera `409` para um chamado encerrado precisa agora levar uma etiqueta. A última resposta em `scripts/http.sh` antes dessa tentativa é a leitura do chamado fechado. Capture o cabeçalho enquanto ainda pertence a essa resposta. Agora repita o encerramento e leia a ficha outra vez. Se uma confirmação repetida gerasse uma nova etiqueta, os dois pedidos ainda responderiam 204. A comparação das etiquetas é que revela esse trabalho a mais.
 
 **Em `scripts/http.sh`, substitua**
 
@@ -392,8 +392,14 @@ call 409 PUT "$path" --json "$post"
 
 ```bash
 closedTag=$(field etag)
+call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
+call 200 GET "$path"
+[[ -n $closedTag && $(field etag) == "$closedTag" ]]
+jq -e '.closed==true' "$body" >/dev/null
 call 409 PUT "$path" --json "$post" -H "If-Match: $closedTag"
 ```
+
+Na ficha aberta, tente salvar o título com NUL do capítulo 5, desta vez com a etiqueta correta. O `422` indica a recusa. Conferir os bytes da ficha e a etiqueta depois da resposta mostra se a tentativa deixou alguma mudança. Só então Ana e Bruno começam a disputa.
 
 Acrescente a disputa no fim do roteiro. São duas experiências. Na primeira, conhecemos a ordem dos pedidos. Na segunda, aceitamos qualquer vencedor. `$!` guarda o identificador de cada chamada em segundo plano e `wait` espera os dois resultados.
 
@@ -417,6 +423,12 @@ a=$(field etag)
 call 200 GET "$url"
 b=$(field etag)
 [[ -n $a && $a == "$b" ]]
+cp "$body" "$dir/unmodified"
+call 422 PUT "$url" -H "If-Match: $a" --json "$nul"
+jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
+call 200 GET "$url"
+test "$(field etag)" = "$a"
+cmp "$body" "$dir/unmodified"
 call 304 GET "$url" -H "If-None-Match: W/$a"
 test ! -s "$body"
 call 428 PUT "$url" --json "$ana"

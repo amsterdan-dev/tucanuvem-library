@@ -3,7 +3,7 @@ WORKDIR /work
 COPY global.json .
 COPY src/Pauta.Api/*.csproj src/Pauta.Api/
 RUN dotnet restore src/Pauta.Api
-COPY src/ src/
+COPY src/Pauta.Api/*.cs src/Pauta.Api/
 RUN dotnet publish src/Pauta.Api -c Release --no-restore -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16

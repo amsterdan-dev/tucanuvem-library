@@ -70,6 +70,9 @@ test "$(field x-pauta-filtro)" = "$trace"
 rejected_id=$(field x-pauta-id)
 [[ -n $rejected_id && $rejected_id != "$first_id" && $rejected_id != "$bad_id" ]]
 jq -e '.errors.title and .errors.priority' "$body" >/dev/null
+nul='{"title":"A\u0000B","priority":"normal"}'
+call 422 POST /chamados --json "$nul"
+jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
 call 404 GET /chamados/0
 jq -e '.code=="chamado_ausente"' "$body" >/dev/null
 call 401 POST "$path/encerramento"

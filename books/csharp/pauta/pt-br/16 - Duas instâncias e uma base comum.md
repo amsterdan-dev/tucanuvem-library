@@ -421,13 +421,13 @@ O Dockerfile de `dev` continua com o SDK, o editor de JSON e as ferramentas de t
 ```text
 **
 !global.json
-!src/
-!src/Pauta.Api/
 !src/Pauta.Api/*.cs
 !src/Pauta.Api/*.csproj
 ```
 
-As exceções depois de `**` admitem os arquivos necessários. O contexto não precisa levar configurações pessoais, cópias de capítulos ou binários de outra plataforma.
+Pense na pasta que você tem agora. Ao lado do código, a compilação do capítulo anterior deixou `bin` e `obj`. Dentro de `obj`, o arquivo `project.assets.json` registra onde a bancada encontrou as dependências. A imagem vai resolver essas dependências em outro lugar. O que acontece se copiarmos a pasta inteira por cima do resultado dessa segunda restauração?
+
+No [arquivo que delimita o contexto](https://docs.docker.com/build/concepts/context/#dockerignore-files), `**` exclui tudo de início. As exceções com `!` voltam a incluir só a versão do SDK, os fontes e o projeto. Observe que não abrimos uma exceção para a pasta `src` inteira.
 
 **Arquivo `Dockerfile`**
 
@@ -437,7 +437,7 @@ WORKDIR /work
 COPY global.json .
 COPY src/Pauta.Api/*.csproj src/Pauta.Api/
 RUN dotnet restore src/Pauta.Api
-COPY src/ src/
+COPY src/Pauta.Api/*.cs src/Pauta.Api/
 RUN dotnet publish src/Pauta.Api -c Release --no-restore -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
@@ -450,6 +450,8 @@ ENTRYPOINT ["dotnet", "Pauta.Api.dll"]
 ```
 
 Na primeira execução com a imagem mínima, os dois servidores conseguiram ler a ficha e ainda assim emitiram o aviso de biblioteca ausente para `libgssapi_krb5.so.2`. O pacote `libgssapi-krb5-2` fornece essa dependência nativa no ambiente de execução. Instalá-lo na primeira etapa do build deixaria o aviso intacto, pois só copiamos os arquivos publicados para a imagem que atende os pedidos. O exercício continua usando a credencial temporária do laboratório.
+
+Aqui os fontes estão diretamente em `src/Pauta.Api`. O [padrão de `COPY`](https://docs.docker.com/reference/dockerfile/#pattern-matching) seleciona só esses arquivos C#. Se criar subpastas no futuro, revise tanto essa lista quanto a do contexto. Com `COPY src/ src/` e uma exceção para a pasta inteira, a cópia podia sobrescrever os caminhos restaurados na imagem. Na nossa reprodução, `dotnet restore` terminou com sucesso e `dotnet publish --no-restore` falhou com `NETSDK1064`. Em uma pasta nova a falha sumia. Por isso vamos testar com os arquivos que sua bancada já gerou.
 
 A primeira etapa restaura os pacotes e publica o projeto em Release. Copiar a definição do projeto antes dos fontes permite aproveitar a camada de restauração quando só o C# muda. A segunda parte recebe a saída publicada. A API roda com o usuário sem privilégios da imagem de runtime. O SDK fica na etapa de construção.
 
@@ -492,7 +494,11 @@ services:
     build: ./dev
     init: true
     depends_on: [minimal, mvc]
+    environment:
+      ConnectionStrings__Pauta: Host=postgres;Database=pauta;Username=pauta;Password=${PAUTA_PG_PASSWORD:?Gere a senha do ensaio}
     volumes:
+      - ./global.json:/origem/global.json:ro
+      - ./src/Pauta.Api:/origem/api:ro
       - ./scripts:/work/scripts:ro
     command: ["bash", "scripts/dupla.sh"]
 volumes:
@@ -505,6 +511,14 @@ Leia o desenho da rede em voz alta. O cliente `testes` conversa com `minimal:808
 - O volume `db` usa o [diretório da imagem PostgreSQL 18](https://github.com/docker-library/docs/blob/master/postgres/README.md#pgdata). O arquivo de inicialização roda quando o diretório de dados está vazio. Editá-lo e reiniciar uma base existente não migra o esquema.
 - `pg_isready` observa a disponibilidade do servidor pela rede. Ainda precisamos verificar se o esquema existe, se a aplicação consegue consultar e se a rota responde.
 - O Compose exige uma senha gerada na máquina para cada banco novo. O nome do usuário e o nome da base são dados públicos do exercício. `Production` aqui seleciona o comportamento da aplicação no ensaio local. Não existe publicação. A emissão de identidades, os relatórios de ensaio e a rota do documento ficam desligados.
+
+### Quem pode encerrar o chamado nessa rede?
+
+Primeiro, ninguém. As duas APIs principais estão em `Production` e a nossa bancada ainda não tem um emissor externo de identidades. Um `401` comprova a recusa de uma pessoa sem credencial. O que nos daria confiança no caminho que grava o encerramento?
+
+Depois da disputa, vamos iniciar um processo temporário dentro de `testes`. Ele usa a conexão com o mesmo banco de exercício e atende somente em `127.0.0.1:5097`, no próprio container. Só esse processo executa a API em `Development` e emite a credencial de supervisor. O cliente e o processo que a emitiu ficam juntos. O que vai atravessar a rede é a consulta às duas APIs principais para verificar o que ficou gravado.
+
+Por isso montamos os fontes para leitura e damos ao container de ensaio acesso a **este banco descartável**. O script copia só os arquivos de projeto e os fontes C# para uma pasta temporária. Busca as dependências, compila a API e encerra o processo ao sair. Não aponte esse serviço de teste para uma base compartilhada.
 
 ## Faça uma instância fiscalizar a outra
 
@@ -550,6 +564,25 @@ read_tag() {
 }
 tag=$(read_tag "$a")
 [[ -n $tag && $tag == "$(read_tag "$b")" ]]
+cmp "$work/a.json" "$work/last"
+nul='{"title":"A\u0000B","priority":"normal"}'
+for host in "$a" "$b"; do
+    for verb in POST PUT; do
+        target=/chamados
+        if [[ $verb == PUT ]]; then target=$path; fi
+        code=$(curl -sS --max-time 15 -o "$work/problem" -w '%{http_code}' \
+            -X "$verb" "$host$target" --json "$nul" -H "If-Match: $tag")
+        if [[ $code != 422 ]]; then
+            echo "$verb com NUL em $host retornou $code. Esperava 422." >&2
+            exit 1
+        fi
+        jq -e '.errors.title and (.errors | length == 1)' "$work/problem" >/dev/null
+        test "$(read_tag "$host")" = "$tag"
+        cmp "$work/a.json" "$work/last"
+    done
+    curl -fsS "$host/chamados?after=$id" | jq -e '.items==[]' >/dev/null
+done
+echo "OK — título com NUL recusado nas duas APIs, sem criar ou editar."
 ana='{"title":"Impressora","priority":"urgente"}'
 bruno='{"title":"Impressora B","priority":"normal"}'
 put() {
@@ -593,16 +626,70 @@ create "$b" replay
 grep -iq "^Location: $path[[:space:]]*$" "$work/replay.h"
 cmp "$work/a.json" "$work/replay.json"
 verify_saved
-test "$(curl -sS -o /dev/null -w '%{http_code}' "$a/chamados" --json "$bruno" \
-    -H "Idempotency-Key: $key")" = 409
-verify_saved
+for host in "$a" "$b"; do
+    for changed in "$ana" "$bruno"; do
+        status=$(curl -sS -o /dev/null -w '%{http_code}' "$host/chamados" --json "$changed" \
+            -H "Idempotency-Key: $key")
+        if [[ $status != 409 ]]; then
+            echo "A chave aceitou outro pedido ou falhou com HTTP $status." >&2
+            exit 1
+        fi
+        verify_saved
+    done
+    create "$host" repeated
+    grep -iq "^Location: $path[[:space:]]*$" "$work/repeated.h"
+    cmp "$work/a.json" "$work/repeated.json"
+    verify_saved
+    curl -fsS "$host/chamados?after=$id" | jq -e '.items==[]' >/dev/null
+done
 echo "OK — recibo original e edição preservada nos dois servidores."
 echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
+
+# Apenas neste laboratório, um terceiro processo isolado pode emitir a identidade.
+(
+    cd "$work"
+    cp /origem/global.json .
+    mkdir api
+    cp /origem/api/*.cs /origem/api/*.csproj api/
+    dotnet build api -o app -warnaserror
+    ASPNETCORE_ENVIRONMENT=Development dotnet app/Pauta.Api.dll \
+        --urls http://127.0.0.1:5097 > servidor.log 2>&1 &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
+    local_api=http://127.0.0.1:5097
+    curl -fsS --retry-connrefused --retry 20 --retry-delay 1 "$local_api$path" -o /dev/null
+    boss=$(curl -fsS -X POST "$local_api/laboratorio/sessoes/supervisor" | jq -er .accessToken)
+    close() {
+        test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$local_api$path/encerramento" \
+            -H "Authorization: Bearer $boss")" = 204
+    }
+    close
+    closed=$(read_tag "$a")
+    [[ -n $closed && $closed != "$saved" ]]
+    jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+    close
+    if [[ $(read_tag "$b") != "$closed" ]]; then
+        echo "A repetição do encerramento trocou a versão." >&2
+        exit 1
+    fi
+    jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+)
+echo "OK — dois encerramentos autorizados e uma única mudança de versão."
 ```
 
 As duas criações começam com a mesma chave. Comparamos a resposta, o ID e o endereço. A leitura de versão confirma que as duas APIs enxergam a mesma ficha. O teste aceita qualquer ordem de chegada dos PUTs. Escolhido o vencedor pelos status, lê os campos nos dois servidores, exige uma etiqueta nova e força outra tentativa com a versão antiga. Depois confere a etiqueta e o conteúdo novamente.
 
 No final, repetimos a abertura mesmo depois de uma edição. A resposta deve continuar igual ao recibo inicial. Reaproveitar a chave para dados diferentes deve produzir `409`. Cada caso apanha um erro que uma mera contagem de respostas de sucesso deixaria passar.
+
+### Três perguntas para ler o resultado
+
+1. **Quem recusou o título?** `A\u0000B` é o mesmo caso do capítulo 5. Com a regra comum, os dois servidores respondem `422` tanto para abrir quanto para editar. Sem a verificação, a versão em memória aceitava as duas operações e o banco recusava a gravação com `22021`. Na nossa execução o cliente recebia `500`. Observe a etiqueta e o corpo após a recusa. Como o ensaio controla todas as criações, também pode verificar se apareceu uma ficha indevida depois do último ID aceito.
+2. **Qual pedido a chave identifica?** Ana conserva o título e troca só a prioridade. Bruno conserva a prioridade e troca só o título. O protocolo original precisa sobreviver aos dois conflitos, mesmo que o conteúdo atual da ficha coincida com o pedido de quem venceu a disputa.
+3. **Dois sucessos significam duas mudanças?** O supervisor encerra a ficha duas vezes. Depois da primeira chamada, compare a nova etiqueta com a anterior e confira que apenas `closed` mudou no corpo. Consulte a ficha pelo outro servidor depois da repetição. Se a etiqueta mudar de novo, o segundo pedido invalidou cópias de uma ficha que já estava fechada.
+
+**Experimente um defeito.** Em `PgTickets.Close`, retire só o `AND NOT closed` do `UPDATE`. Não toque na condição de `Replace`. Preveja quais códigos o supervisor receberá e qual observação denunciará o defeito. Rode o ensaio abaixo com essa mudança, restaure a linha e rode de novo em banco novo.
+
+**Conferência.** As duas respostas continuam sendo `204`. Sem a condição, o segundo `UPDATE` troca `version` mais uma vez. O roteiro interrompe a execução com `A repetição do encerramento trocou a versão.` A comparação das fichas sem as etiquetas deixaria o erro passar.
 
 ## A primeira resposta e a ficha de hoje
 
@@ -635,7 +722,10 @@ A primeira linha usa a imagem que já escolhemos para o banco, mas troca o progr
 
 ```text
 OK — criação simultânea devolveu o mesmo chamado 43.
+OK — título com NUL recusado nas duas APIs, sem criar ou editar.
+OK — recibo original e edição preservada nos dois servidores.
 OK — duas instâncias, um 204, um 412 e o mesmo vencedor.
+OK — dois encerramentos autorizados e uma única mudança de versão.
 ```
 
 O ID acima é um exemplo. A prova usa o que recebeu. `down --volumes` remove o banco descartável desse projeto. `--rmi local` remove as imagens de serviço sem etiqueta personalizada. Confira as referências de [início](https://docs.docker.com/reference/cli/docker/compose/up/) e [encerramento](https://docs.docker.com/reference/cli/docker/compose/down/) do Compose.
@@ -706,10 +796,10 @@ export PAUTA_PG_PASSWORD
 docker compose -p pauta-pratica -f compose.pg.yaml up -d --build minimal mvc
 docker compose -p pauta-pratica -f compose.pg.yaml run --build --rm -T testes
 docker compose -p pauta-pratica -f compose.pg.yaml exec -T postgres \
-  psql -U pauta -d pauta -c 'SELECT id,title,priority,initial_priority FROM tickets ORDER BY id;'
+  psql -U pauta -d pauta -c 'SELECT id,title,priority,initial_priority,closed FROM tickets ORDER BY id;'
 ```
 
-Anote o último ID e o conteúdo vencedor. Neste exemplo ele foi 43. Ajuste `id` para o valor observado. `--no-deps` aproveita os serviços existentes. O último `curl` dá tempo para a API voltar a aceitar conexões.
+Anote o último ID, o conteúdo vencedor e o estado de encerramento. O chamado novo deve estar fechado, e o 42 continua aberto. Neste exemplo ele foi 43. Ajuste `id` para o valor observado. `--no-deps` aproveita os serviços existentes. O último `curl` dá tempo para a API voltar a aceitar conexões.
 
 ```bash
 # Máquina
@@ -738,7 +828,7 @@ Volte à pergunta de Ana e Bruno. A primeira versão do Pauta respondia sucesso 
 
 Você também sabe distinguir três perguntas. A versão que li ainda serve? Esse pedido de abertura já foi aceito? O servidor parou de trabalhar quando desisti? As respostas vêm, respectivamente, da versão, do recibo e da observação da operação. Nenhum desses mecanismos resolve os outros dois problemas sozinho.
 
-**Limites da entrega.** A rede é de estudo. Leitura, abertura e edição continuam públicas dentro dela. O encerramento exige autorização e o ensaio em Production comprova a recusa anônima. O fluxo autorizado foi exercitado com as identidades locais de Development. Faltam um emissor real, políticas por recurso, gestão de segredos, migrações, retenção de recibos, recuperação da base e testes de carga antes de considerar uma implantação real.
+**Limites da entrega.** A rede é de estudo. Leitura, abertura e edição continuam públicas dentro dela. O encerramento exige autorização e o ensaio em Production comprova a recusa anônima. O encerramento autorizado usou o processo temporário em Development. As duas instâncias em Production apenas leram o resultado. Faltam um emissor real, políticas por recurso, gestão de segredos, migrações, retenção de recibos, recuperação da base e testes de carga antes de considerar uma implantação real.
 
 ## Decisão de engenharia
 

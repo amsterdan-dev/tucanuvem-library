@@ -180,11 +180,24 @@ cp "$body" "$dir/receipt"
 call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
 test "$(field location)" = "$first"
 cmp "$body" "$dir/receipt"
-call 409 POST /chamados --json "$ana" -H "Idempotency-Key: $key"
+call 200 GET "$first"
+saved_tag=$(field etag)
+test -n "$saved_tag"
+for different in '{"title":"Fila parada","priority":"urgente"}' '{"title":"Fila nova","priority":"normal"}'; do
+    call 409 POST /chamados --json "$different" -H "Idempotency-Key: $key"
+    call 200 GET "$first"
+    test "$(field etag)" = "$saved_tag"
+    cmp "$body" "$dir/receipt"
+done
+call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
+test "$(field location)" = "$first"
+cmp "$body" "$dir/receipt"
 echo 'OK — repetição recuperou o mesmo recibo.'
 ```
 
 Execute `./m test`. A função `field` lê o último cabeçalho recebido. Salvamos `Location` e copiamos o corpo antes que a chamada seguinte sobrescreva esses arquivos. `cmp` termina com sucesso quando os arquivos são idênticos. Não exigimos igualdade do identificador de rastreamento. Há dois pedidos HTTP mesmo quando uma única ficha foi aberta.
+
+**Qual campo o servidor comparou?** Se mudarmos título e prioridade juntos, até uma implementação que só compara o título devolverá `409`. Por isso a primeira tentativa muda só a prioridade e a segunda muda só o título. Depois de cada recusa, releia a ficha. Por fim, repita a abertura original. Assim você observa separadamente se a ficha e o recibo sobreviveram.
 
 ## Exercício · Um recibo desatualizado
 

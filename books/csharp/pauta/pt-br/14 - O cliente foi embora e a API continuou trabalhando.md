@@ -122,7 +122,7 @@ Como as rotas de observação e de relatório só aparecem em Development, os do
     finally
     {
         var duration = System.Diagnostics.Stopwatch.GetElapsedTime(start);
-        app.Logger.LogInformation("Saída {Id} HTTP {Status} em {Ms} ms. Cancelada {Aborted}",
+        app.Logger.LogInformation("Fim do trecho {Id} com status provisório {Status} em {Ms} ms. Cancelada {Aborted}",
             id, context.Response.StatusCode, duration.TotalMilliseconds,
             context.RequestAborted.IsCancellationRequested);
     }
@@ -132,9 +132,20 @@ Use o ID para ligar os registros de entrada e saída. `Stopwatch` mede tempo dec
 
 **Cuidado com o status.** Se uma exceção atravessar esse `finally`, o tratador instalado antes poderá escolher o status depois. Em um cancelamento é possível ver um `200` ainda padrão sem que o cliente tenha recebido sequer os cabeçalhos. Observe também `Cancelada`, o evento do relatório e o resultado do segundo pedido.
 
+### De qual resposta veio o 200?
+
+Em A, inicie `./m run`. Abra B com `./m shell`. Retome a falha intencional do capítulo 6.
+
+```bash
+# dev B
+curl -sS -w '\nHTTP recebido: %{http_code}\n' http://127.0.0.1:5094/laboratorio/falha
+```
+
+Procure o `requestId` da resposta nos registros de A. Na nossa execução, o cliente recebeu `500` e o registro do mesmo pedido mostrou `status provisório 200`. Quando a exceção atravessou o `finally`, ninguém havia mudado o valor inicial. Só depois o manipulador externo preparou a resposta de erro. Se alguém contar sucessos por essa linha do log, vai incluir uma chamada que falhou.
+
 ## Faça o segundo cliente chegar a tempo
 
-Em A inicie `./m run`. Abra B com `./m shell`. Cole o bloco seguinte inteiro. O primeiro `curl` roda em segundo plano, e o mesmo terminal continua disponível para o segundo cliente.
+Mantenha os dois terminais abertos. Em B, cole o bloco seguinte inteiro. O primeiro `curl` roda em segundo plano, e o mesmo terminal continua disponível para o segundo cliente.
 
 ```bash
 # dev B

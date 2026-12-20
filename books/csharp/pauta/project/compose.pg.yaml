@@ -34,7 +34,11 @@ services:
     build: ./dev
     init: true
     depends_on: [minimal, mvc]
+    environment:
+      ConnectionStrings__Pauta: Host=postgres;Database=pauta;Username=pauta;Password=${PAUTA_PG_PASSWORD:?Gere a senha do ensaio}
     volumes:
+      - ./global.json:/origem/global.json:ro
+      - ./src/Pauta.Api:/origem/api:ro
       - ./scripts:/work/scripts:ro
     command: ["bash", "scripts/dupla.sh"]
 volumes:
