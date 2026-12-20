@@ -2,11 +2,14 @@ k apply -f k8s/isolado.yaml
 k wait --for=condition=Ready pod/avulso --timeout=120s
 antes=$(k get pod avulso -o jsonpath='{.metadata.uid}')
 k delete pod avulso --timeout=60s
-[[ -z $(k get pod avulso --ignore-not-found -o name) ]]
+[[ -n $antes ]]
+restou=$(k get pod avulso --ignore-not-found -o name)
+[[ -z $restou ]]
 registrar "a placa avulsa não tem controlador"
 k apply -f k8s/isolado.yaml
 k wait --for=condition=Ready pod/avulso --timeout=120s
-[[ $(k get pod avulso -o jsonpath='{.metadata.uid}') != "$antes" ]]
+depois=$(k get pod avulso -o jsonpath='{.metadata.uid}')
+[[ -n $depois && $depois != "$antes" ]]
 iniciou(){ k logs avulso | grep -q 'início avulso Praia v1'; }
 esperar iniciou
 k delete pod avulso --timeout=60s

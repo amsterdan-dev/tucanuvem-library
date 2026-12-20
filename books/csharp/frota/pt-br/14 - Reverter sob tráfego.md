@@ -22,7 +22,9 @@ destinos
 voltar
 concluir
 k rollout history deployment/linha
-placa; echo
+ultima=$(placa)
+pertence "$ultima" Praia "$(<"$trilha/finais")"
+echo "$ultima"
 ```
 
 ```bash
@@ -33,6 +35,8 @@ docker compose run --rm -T dev bash ensaio 14 erro
 ./m erro 14
 ./m validar 14
 ```
+
+A última leitura ocorre depois que a coleta terminou. Ela também precisa trazer v1 e um dos nomes da lista final. A contagem de acertos anterior não autoriza ignorar uma resposta ruim agora. Se o processo parar antes de `voltar`, examine a revisão e os destinos no laboratório. A saída encerra a sonda, mas não desfaz a publicação. Use o recuo da aula 13 e confirme a versão de cada réplica antes de repetir o teste. Não anuncie recuperação só porque o terminal voltou.
 
 ## Confira uma execução real
 

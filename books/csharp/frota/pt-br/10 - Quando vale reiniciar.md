@@ -17,16 +17,23 @@ base
 p=$(destinos | head -n 1)
 antes=$(reinicios "$p")
 uid=$(k get pod "$p" -o jsonpath='{.metadata.uid}')
+[[ -n $uid ]]
 k exec "$p" -- touch /tmp/travado
-reiniciou(){ (( $(reinicios "$p") > antes )); }
+reiniciou(){
+  local atual
+  atual=$(reinicios "$p") || return 1
+  (( atual > antes ))
+}
 esperar reiniciou
 registrar "a sonda de vida forçou outro processo"
 limpar(){ k exec "$p" -- rm -f /tmp/travado; }
 esperar limpar
 k wait --for=condition=Ready "pod/$p" --timeout=120s
-esperar contar 2
+estavel 2
 [[ $(k get pod "$p" -o jsonpath='{.metadata.uid}') == "$uid" ]]
-echo "Mesmo pod $p, reinícios de $antes para $(reinicios "$p")"
+depois=$(reinicios "$p")
+(( depois > antes ))
+echo "Mesmo pod $p, reinícios de $antes para $depois"
 ```
 
 ```bash

@@ -12,9 +12,11 @@ bloquear(){
     echo "A revisão indevida avançou" >&2
     exit 1
   fi
-  grep -i 'timed out' /tmp/entrega.log
+  grep -Fi 'timed out waiting for the condition' /tmp/entrega.log
   contar 2
-  [[ $(destinos) != *"$candidato"* ]]
+  local prontos
+  prontos=$(destinos)
+  [[ -n $prontos && $prontos != *"$candidato"* ]]
   responde Praia
   registrar "revisão iniciada sem prontidão"
 }
@@ -22,7 +24,11 @@ voltar(){
   k rollout undo deployment/linha
   estavel 2
   [[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}') == v1 ]]
-  sumiu(){ [[ -z $(k get pod "$candidato" -o name --ignore-not-found) ]]; }
+  sumiu(){
+    local nome
+    nome=$(k get pod "$candidato" -o name --ignore-not-found) || return 1
+    [[ -z $nome ]]
+  }
   esperar sumiu
   destinos
 }

@@ -29,9 +29,11 @@ bloquear(){
     echo "A revisão indevida avançou" >&2
     exit 1
   fi
-  grep -i 'timed out' /tmp/entrega.log
+  grep -Fi 'timed out waiting for the condition' /tmp/entrega.log
   contar 2
-  [[ $(destinos) != *"$candidato"* ]]
+  local prontos
+  prontos=$(destinos)
+  [[ -n $prontos && $prontos != *"$candidato"* ]]
   responde Praia
   registrar "revisão iniciada sem prontidão"
 }
@@ -39,7 +41,11 @@ voltar(){
   k rollout undo deployment/linha
   estavel 2
   [[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}') == v1 ]]
-  sumiu(){ [[ -z $(k get pod "$candidato" -o name --ignore-not-found) ]]; }
+  sumiu(){
+    local nome
+    nome=$(k get pod "$candidato" -o name --ignore-not-found) || return 1
+    [[ -z $nome ]]
+  }
   esperar sumiu
   destinos
 }
@@ -68,7 +74,7 @@ O comando `rollout status` espera cinco segundos depois que encontramos a candid
 
 ## Qual relógio venceu?
 
-O prazo do comando diz quanto o observador ficou esperando. O campo `progressDeadlineSeconds` do Deployment está em noventa segundos e acompanha o progresso da entrega. A execução curta não demonstra que o controlador marcou a condição `ProgressDeadlineExceeded`. E mesmo esse aviso não deve ser confundido com uma reversão automática. A função `voltar` solicita explicitamente a revisão anterior. Compare com a [documentação de atualizações de Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/).
+Uma demora para falar com a API também pode conter as palavras `timed out`. Procuramos a mensagem específica de espera pela condição e voltamos a consultar o cluster. O prazo do comando diz quanto o observador ficou esperando. O campo `progressDeadlineSeconds` do Deployment está em noventa segundos e acompanha o progresso da entrega. A execução curta não demonstra que o controlador marcou a condição `ProgressDeadlineExceeded`. E mesmo esse aviso não deve ser confundido com uma reversão automática. A função `voltar` solicita explicitamente a revisão anterior. Compare com a [documentação de atualizações de Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/).
 
 Depois da recuperação, acompanhe o número de revisões. O histórico pode ganhar uma revisão nova ao voltar para um modelo antigo. Conferimos o valor de `EDICAO`, os destinos e a retirada do candidato, em vez de exigir que o número diminua.
 

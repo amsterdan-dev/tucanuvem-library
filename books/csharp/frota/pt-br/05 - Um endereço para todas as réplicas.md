@@ -35,12 +35,15 @@ Escreva `aulas/05`. A função `base` aplica configuração, Deployment e Servic
 
 ```sh
 base
-if curl -fsS --max-time 2 http://no:29999/placa 2>/dev/null; then exit 1; fi
+rc=0
+codigo=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://no:29999/placa 2>/dev/null) || rc=$?
+[[ $codigo == 000 && ( $rc == 7 || $rc == 28 ) ]]
 registrar "a porta 29999 não responde"
 k get service placa
 texto=$(placa)
 echo "$texto"
-[[ $texto == "Praia v1 linha-"* ]]
+lista=$(destinos)
+pertence "$texto" Praia "$lista"
 ```
 
 ```bash
@@ -52,7 +55,7 @@ docker compose run --rm -T dev bash ensaio 05 erro
 ./m validar 05
 ```
 
-A chamada errada falha antes de obter uma resposta válida da aplicação. A correta deve começar com `Praia v1 linha-`. Uma resposta 404 ao errar `/placa` seria uma situação diferente. Nesse caso há alguém atendendo ao pedido HTTP.
+Na porta fechada exigimos ausência de status HTTP e a saída 7 de conexão recusada ou 28 de prazo esgotado. Qualquer resposta HTTP, mesmo de erro, mostra que algo respondeu. Um erro de resolução do nome também interrompe o exercício. A correta deve começar com `Praia v1 linha-`. Uma resposta 404 ao errar `/placa` seria uma situação diferente. Nesse caso há alguém atendendo ao pedido HTTP.
 
 ## Desenhe uma publicação externa
 

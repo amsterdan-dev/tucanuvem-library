@@ -5,8 +5,14 @@ modo=${2:-aula}
 [[ $n =~ ^(0[1-9]|1[0-4])$ && ( $modo == erro || $modo == aula ) ]] || exit 2
 export KUBECONFIG=/cliente/entrada
 [[ $(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}') == https://no:6443 ]]
-[[ $(kubectl get nodes -o name) == node/estacao ]]
-k(){ kubectl -n default "$@"; }
+[[ $(kubectl --request-timeout=10s get nodes -o name) == node/estacao ]]
+k(){
+  if [[ $1 == get ]]; then
+    kubectl --request-timeout=10s -n default "$@"
+  else
+    kubectl -n default "$@"
+  fi
+}
 esperar(){
   local fim=$((SECONDS+150))
   until "$@"; do
@@ -24,21 +30,53 @@ placa(){ curl -fsS --max-time 3 http://no:30080/placa; }
 destinos(){
   k get endpointslice -l kubernetes.io/service-name=placa \
     -o 'jsonpath={range .items[*].endpoints[*]}{.targetRef.name}={.conditions.ready}{"\n"}{end}' |
-    awk -F= '$2=="true" {print $1}' | sort
+    awk -F= '$2=="true" {if ($1 !~ /^linha-[a-z0-9-]+$/ || vistos[$1]++) exit 1; print $1}' | sort
 }
-contar(){ [[ $(destinos | wc -l) == "$1" ]]; }
-responde(){ [[ $(placa 2>/dev/null) == "$1 v1 linha-"* ]]; }
+contar(){
+  local total
+  total=$(destinos | wc -l) || return 1
+  [[ $total == "$1" ]]
+}
+pertence(){
+  local pod
+  while IFS= read -r pod; do
+    if [[ -n $pod && $1 == "$2 v1 $pod" ]]; then return 0; fi
+  done <<< "$3"
+  return 1
+}
+responde(){
+  local texto lista
+  texto=$(placa 2>/dev/null) || return 1
+  lista=$(destinos) || return 1
+  pertence "$texto" "$1" "$lista"
+}
+conferir_placas(){
+  local lista pod texto
+  lista=$(destinos) || return 1
+  [[ -n $lista && $(wc -l <<< "$lista") == "$1" ]] || return 1
+  while IFS= read -r pod; do
+    texto=$(kubectl --request-timeout=10s get --raw \
+      "/api/v1/namespaces/default/pods/$pod:8080/proxy/placa") || return 1
+    [[ $texto == "$2 v1 $pod" ]] || return 1
+  done <<< "$lista"
+}
 estavel(){
   k rollout status deployment/linha --timeout=150s
   esperar contar "$1"
   esperar responde "${2:-Praia}"
+  esperar conferir_placas "$1" "${2:-Praia}"
 }
 base(){
   k apply -f k8s/config.yaml -f k8s/linha.yaml -f k8s/placa.yaml
   k scale deployment/linha --replicas=2
   estavel 2
 }
-reinicios(){ k get pod "$1" -o 'jsonpath={.status.containerStatuses[0].restartCount}'; }
+reinicios(){
+  local total
+  total=$(k get pod "$1" -o 'jsonpath={.status.containerStatuses[0].restartCount}') || return 1
+  [[ $total =~ ^[0-9]+$ ]] || return 1
+  echo "$total"
+}
 source "aulas/$n"
 [[ -n $falha ]]
 if [[ $modo == erro ]]; then echo "FALHA $n $falha" >&2; exit 42; fi

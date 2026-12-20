@@ -1,7 +1,11 @@
 base
 k patch service placa --type=merge -p '{"spec":{"selector":{"app":"outra"}}}'
 esperar contar 0
-sem_rota(){ ! placa >/dev/null 2>&1; }
+sem_rota(){
+  local codigo rc=0
+  codigo=$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' http://no:30080/placa 2>/dev/null) || rc=$?
+  [[ $codigo == 000 && $rc =~ ^(7|28|52|56)$ ]]
+}
 esperar sem_rota
 registrar "serviço sem destinos prontos"
 k apply -f k8s/placa.yaml

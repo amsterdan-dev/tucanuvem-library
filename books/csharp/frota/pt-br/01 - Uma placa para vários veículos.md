@@ -24,6 +24,8 @@ export COMPOSE_PROJECT_NAME=frota_estudo
 
 A imagem é obtida antes da extração. Somente a pasta de trabalho fica montada nesse contêiner de extração. O processo recebe seus identificadores de usuário e grupo para que você possa editar os arquivos. Em outro diretório faça uma segunda extração para consulta. Repita o `export` no início de cada terminal. Escolha um nome exclusivo se mantiver dois laboratórios.
 
+Começamos com uma bancada já montada. Preserve os arquivos extraídos. Mesmo antes de estudar `compose.yaml` na segunda aula, precisamos dele para o primeiro ensaio. O executor `ensaio` e os manifestos em `k8s` também vêm prontos. A cada aula, refaça o arquivo indicado dentro dessa estrutura. A aula 6 abre as funções de verificação que já usamos e a aula 7 explica a origem do valor `Praia`.
+
 ## Defina o que a placa conta
 
 Escreva em `Program.cs` uma resposta com três partes. A primeira é o destino. A segunda identifica a edição em uso. A terceira mostra qual computador respondeu. Vamos usá-la na bancada para seguir as trocas. Reveja a exposição dessa informação antes de desenhar uma API externa.

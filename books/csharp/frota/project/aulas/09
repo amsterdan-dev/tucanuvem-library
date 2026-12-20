@@ -3,10 +3,11 @@ p=$(destinos | head -n 1)
 antes=$(reinicios "$p")
 k exec "$p" -- touch /tmp/espera
 esperar contar 1
-[[ $(destinos) != "$p" && $(reinicios "$p") == "$antes" ]]
+ativa=$(destinos)
+[[ -n $ativa && $ativa != "$p" && $ativa != *$'\n'* && $(reinicios "$p") == "$antes" ]]
 registrar "réplica viva fora da escala de atendimento"
 esperar responde Praia
 k exec "$p" -- rm -f /tmp/espera
-esperar contar 2
+estavel 2
 [[ $(reinicios "$p") == "$antes" ]]
 destinos

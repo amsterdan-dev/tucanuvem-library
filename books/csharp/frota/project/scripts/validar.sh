@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd /livro
+bash scripts/testar-trafego.sh
 export LC_ALL=C
 d=$(mktemp -d)
 pacote=/pt-br/arquivos/frota.tar.gz

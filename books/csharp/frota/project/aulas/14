@@ -7,4 +7,6 @@ destinos
 voltar
 concluir
 k rollout history deployment/linha
-placa; echo
+ultima=$(placa)
+pertence "$ultima" Praia "$(<"$trilha/finais")"
+echo "$ultima"

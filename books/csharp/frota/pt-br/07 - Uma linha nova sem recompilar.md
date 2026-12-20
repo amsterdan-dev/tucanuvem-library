@@ -33,6 +33,7 @@ base
 k patch configmap itinerario --type=merge -p '{"data":{"linha":"Museu"}}'
 [[ $(k get configmap itinerario -o jsonpath='{.data.linha}') == Museu ]]
 responde Praia
+conferir_placas 2 Praia
 registrar "a placa manteve Praia após mudar a configuração"
 k rollout restart deployment/linha
 estavel 2 Museu
@@ -50,6 +51,8 @@ docker compose run --rm -T dev bash ensaio 07 erro
 ./m erro 07
 ./m validar 07
 ```
+
+Depois de alterar apenas o ConfigMap, exigimos Praia nas duas réplicas originais. Depois do reinício, `estavel 2 Museu` consulta o serviço e cada réplica pronta. A última etapa faz o caminho inverso. Se a primeira placa já mudou e a segunda continua antiga, um único pedido ao serviço poderia aprovar a troca cedo demais.
 
 ## Essa troca pode mostrar duas linhas?
 

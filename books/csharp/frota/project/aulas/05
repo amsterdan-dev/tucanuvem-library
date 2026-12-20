@@ -1,7 +1,10 @@
 base
-if curl -fsS --max-time 2 http://no:29999/placa 2>/dev/null; then exit 1; fi
+rc=0
+codigo=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://no:29999/placa 2>/dev/null) || rc=$?
+[[ $codigo == 000 && ( $rc == 7 || $rc == 28 ) ]]
 registrar "a porta 29999 não responde"
 k get service placa
 texto=$(placa)
 echo "$texto"
-[[ $texto == "Praia v1 linha-"* ]]
+lista=$(destinos)
+pertence "$texto" Praia "$lista"

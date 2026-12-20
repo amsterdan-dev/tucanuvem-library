@@ -50,11 +50,14 @@ k apply -f k8s/isolado.yaml
 k wait --for=condition=Ready pod/avulso --timeout=120s
 antes=$(k get pod avulso -o jsonpath='{.metadata.uid}')
 k delete pod avulso --timeout=60s
-[[ -z $(k get pod avulso --ignore-not-found -o name) ]]
+[[ -n $antes ]]
+restou=$(k get pod avulso --ignore-not-found -o name)
+[[ -z $restou ]]
 registrar "a placa avulsa não tem controlador"
 k apply -f k8s/isolado.yaml
 k wait --for=condition=Ready pod/avulso --timeout=120s
-[[ $(k get pod avulso -o jsonpath='{.metadata.uid}') != "$antes" ]]
+depois=$(k get pod avulso -o jsonpath='{.metadata.uid}')
+[[ -n $depois && $depois != "$antes" ]]
 iniciou(){ k logs avulso | grep -q 'início avulso Praia v1'; }
 esperar iniciou
 k delete pod avulso --timeout=60s
@@ -70,6 +73,8 @@ docker compose run --rm -T dev bash ensaio 03 erro
 ```
 
 A segunda ocorrência recebeu o mesmo nome e um identificador diferente. Fomos nós que a solicitamos. Não há neste arquivo um controlador incumbido de manter uma cópia depois da exclusão do objeto. Reiniciar um processo de um pod existente é uma responsabilidade diferente de criar outro pod depois que o objeto deixou de existir.
+
+A leitura que procura o objeto é uma decisão à parte. Primeiro confirme que `kubectl` terminou com sucesso. Só então uma saída vazia com `--ignore-not-found` prova ausência. Na recriação, os dois identificadores precisam estar preenchidos e ser diferentes. Se o servidor estiver inacessível, não temos uma resposta sobre o pod.
 
 ## Transfira para uma fila de trabalho
 
