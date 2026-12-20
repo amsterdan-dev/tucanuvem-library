@@ -126,3 +126,7 @@ Use cada linha para conferir a previsão do estudante e exigir uma explicação 
 ## Duas observações da origem
 
 Compare [a desistência e a limpeza](diagramas/dois-instantes.mmd). Nas aulas 8 e 15, a prova exige na ordem as fontes, o motivo, a origem e a limpeza. Invertemos as duas últimas expectativas como controle. `local` e `usuario` têm o mesmo solicitante, mas só o segundo propaga o sinal ao transporte.
+
+## Revisão de 20/12/2026
+
+Aula 10. O modo `vaga trocar` inclui uma segunda simulação com [`System.Threading.Lock`](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/lock) no .NET 10. A cópia com a escrita do nome após esgotar o saldo deve devolver 25. A restauração deve devolver zero. A prova confere a identidade do vencedor e não pressupõe ordem de aquisição.

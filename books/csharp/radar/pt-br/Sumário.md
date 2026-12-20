@@ -21,6 +21,7 @@ Tenha um editor, Bash e Docker com Compose para contêineres Linux. A primeira e
 - Comece em uma pasta vazia. Crie os diretórios pelo editor. **Arquivo** traz o arquivo inteiro. **Em …, substitua** e **Por** indicam uma troca exata, preservando o restante. Use UTF-8 e finais de linha LF.
 - **Máquina A** é o Bash na pasta do projeto. **dev** é o terminal dentro do contêiner. Execute primeiro a forma extensa. Depois monte o atalho em `m`. A CLI continua livre por `./m dotnet` e `./m shell`.
 - Faça os defeitos em cópias separadas. Anote previsão, observação, hipótese descartada e limite da conclusão. Restaure a versão funcional e repita antes de avançar. Use sempre a mesma carga ao comparar tempos.
+- Guarde em outra pasta os arquivos da última aula aprovada e anote a cota de CPU que o programa encontrou. Ao retomar, repita a prova de correção antes de medir. A mesma versão pode levar tempos diferentes em contêineres com cotas distintas.
 
 ## Parte I · Descobrir onde o tempo passa
 

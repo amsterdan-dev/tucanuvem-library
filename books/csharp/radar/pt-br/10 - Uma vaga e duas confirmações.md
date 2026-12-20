@@ -21,6 +21,8 @@ Nenhuma leitura precisou enxergar metade de um número. Nenhuma gravação isola
 
 No projeto do capítulo 9, faça as duas tentativas pararem depois da leitura. Repare na diferença entre o título de posse da vaga e uma simples observação do saldo.
 
+No modo `trocar`, depois da experiência com o número, vamos reabrir a oficina em uma segunda simulação. Desta vez a confirmação traz o nome do comprador. Se o saldo cair para zero, só podemos entregar a vaga a quem aparece no comprovante. Antes de escrever, encontre no código onde os dois caixas esperam e onde um deles precisa avançar sozinho.
+
 **Arquivo `Radar/Reserva.cs`**
 
 ```csharp
@@ -46,7 +48,35 @@ static class Reserva
         var aceites = await Task.WhenAll(Tentar(), Tentar());
         int vendas = aceites.Count(sim => sim);
         Console.WriteLine($"leituras={leituras} vendas={vendas} livres={livres}");
-        return leituras == 2 && vendas == 1 && livres == 0 ? 0 : 25;
+        if (leituras != 2 || vendas != 1 || livres != 0) return 25;
+        return await ComTitular() ? 0 : 25;
+    }
+
+    static async Task<bool> ComTitular()
+    {
+        var trava = new System.Threading.Lock();
+        var abrir = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int prontas = 0, saldo = 1;
+        string? titular = null;
+
+        async Task<string?> Pedir(string nome)
+        {
+            if (Interlocked.Increment(ref prontas) == 2) abrir.SetResult();
+            await abrir.Task.WaitAsync(TimeSpan.FromSeconds(4));
+            lock (trava)
+            {
+                if (saldo == 0) return null;
+                titular = nome;
+                saldo--;
+                return nome;
+            }
+        }
+
+        var respostas = await Task.WhenAll(Pedir("Lia"), Pedir("Davi"));
+        var recibos = respostas.Where(nome => nome is not null).ToArray();
+        bool confere = recibos.Length == 1 && recibos[0] == titular;
+        Console.WriteLine($"recibos={recibos.Length} saldo={saldo} titular correto={confere}");
+        return saldo == 0 && confere;
     }
 }
 ```
@@ -91,7 +121,7 @@ docker compose run --rm -T dev dotnet run --project Radar -c Release -- vaga tro
 echo "$?"
 ```
 
-A versão `ler` deve produzir `leituras=2 vendas=2 livres=0` e saída 25. Na versão `trocar`, procure `leituras=2 vendas=1 livres=0` e saída 0. A mesma linha de saldo aparece nas duas saídas. Volte à pergunta da abertura. Não havia consulta ao saldo atual capaz de distinguir os históricos.
+A versão `ler` deve produzir `leituras=2 vendas=2 livres=0` e saída 25. Na versão `trocar`, procure `leituras=2 vendas=1 livres=0` e saída 0. Em `trocar` haverá ainda uma segunda linha, `recibos=1 saldo=0 titular correto=True`. Compare só a primeira linha por enquanto. O saldo disponível é igual nos dois modos. Volte à pergunta da abertura. Não havia consulta ao saldo atual capaz de distinguir os históricos.
 
 **Em `m`, substitua**
 
@@ -116,7 +146,13 @@ echo "$?"
 
 ## Escolha a unidade de proteção
 
-Suponha que a confirmação também precise gravar o documento do comprador em uma lista local. Se o processo ficar sem memória depois da troca, quem ocupa a vaga? Um número protegido não torna atômica a atualização de uma segunda estrutura. Uma região crítica curta sob uma chave comum pode ser mais legível para um estado composto mantido em memória. Defina o que fazer se a segunda operação lançar uma exceção. A exclusão mútua por si só não desfaz alterações.
+Volte a `ComTitular`. A chamada `Pedir` devolve um nome a quem ganhou e `null` a quem perdeu. As duas esperam pelo mesmo portão. Depois da abertura, a primeira a entrar em `lock` verifica a vaga, registra o nome e consome o saldo. A outra só consegue entrar depois que a primeira sair, quando encontrará zero. A leitura final acontece depois de `WhenAll`, quando já não há escritores. Se o painel lesse durante a disputa, também precisaria da mesma trava para ler o par de dados.
+
+Para essa seção curta e síncrona usamos uma instância dedicada de [`System.Threading.Lock`, recomendada desde C# 13 e .NET 9](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/lock). O compilador reconhece o tipo da variável e usa `EnterScope` para liberar a trava mesmo no `return`. Criar uma trava dentro de cada chamada de `Pedir` deixaria cada caixa proteger apenas a si mesmo. Já esperar o portão dentro da região impediria o outro caixa de avançar se ele precisasse da mesma trava para abri-lo. A linguagem proíbe `await` no corpo do `lock`.
+
+Faça uma previsão na cópia de treino. Troque `if (saldo == 0) return null;` por `if (saldo == 0) { titular = nome; return null; }`. Execute `./m vaga trocar` e confira o código de saída com `echo "$?"`. A trava ainda funciona. Há um único recibo e o saldo final é zero, mas a última pessoa sobrescreveu o nome da primeira. Espere `titular correto=False` e saída 25. Restaure a guarda e procure `True` e saída zero. Evite exigir que Lia ganhe. O compromisso vale para qualquer ordem de entrada.
+
+Suponha agora que a confirmação também precise gravar o documento do comprador em uma lista local. Se o processo ficar sem memória depois da troca, quem ocupa a vaga? Um número protegido não torna atômica a atualização de uma segunda estrutura. Uma região crítica curta sob uma chave comum pode ser mais legível para um estado composto mantido em memória. Defina o que fazer se a segunda operação lançar uma exceção. A exclusão mútua por si só não desfaz alterações.
 
 Para duas réplicas com estado durável, a memória de cada uma é independente. Uma condição de escrita no armazenamento comum, uma restrição de unicidade e uma transação podem ser necessárias conforme a regra. Evite segurar uma trava local enquanto espera um serviço externo. As outras réplicas nem enxergam essa trava.
 

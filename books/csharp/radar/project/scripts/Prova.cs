@@ -273,7 +273,13 @@ static async Task Conferir(string[] args)
         if (etapa is 10 or 15)
         {
             await Cli("vaga ler", 25, "leituras=2 vendas=2 livres=0");
-            await Cli("vaga trocar", 0, "leituras=2 vendas=1 livres=0");
+            await Cli("vaga trocar", 0, "leituras=2 vendas=1 livres=0",
+                "recibos=1 saldo=0 titular correto=True");
+            if (etapa == 10)
+                await Desvio("Reserva.cs", "if (saldo == 0) return null;",
+                    "if (saldo == 0) { titular = nome; return null; }",
+                    "vaga trocar", 25, "recibos=1 saldo=0 titular correto=False",
+                    "recibos=1 saldo=0 titular correto=True");
         }
         if (etapa is 11 or 15)
         {
