@@ -45,3 +45,9 @@ O [material de estudo](arquivos/placar.tar.gz) contém as quinze etapas. Use um 
 13. [Construir sem interromper a partida](13%20-%20Construir%20sem%20interromper%20a%20partida.md)
 14. [O ponto que chegou durante a reconstrução](14%20-%20O%20ponto%20que%20chegou%20durante%20a%20reconstru%C3%A7%C3%A3o.md)
 15. [A final com o painel apagado](15%20-%20A%20final%20com%20o%20painel%20apagado.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Dois atletas no mesmo segundo](Montagem%20A%20-%20Dois%20atletas%20no%20mesmo%20segundo.md)
