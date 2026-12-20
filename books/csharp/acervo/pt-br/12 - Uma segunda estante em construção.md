@@ -50,11 +50,41 @@ static partial class Acervo
     }
     static async Task<bool> Igual(NpgsqlConnection db, string nome)
     {
-        var fonte = await Ler(db, int.MaxValue);
-        var lista = await Buscar(nome, new { size = 20, version = true, sort = new[] { "codigo" } });
-        return lista.Count == fonte.Count && lista.Zip(fonte).All(par =>
-            Id(par.First) == par.Second.f.codigo && (int)par.First!["_version"]! == par.Second.v
-            && par.First["_source"]!.Deserialize<Ficha>() == par.Second.f);
+        var faltam = (await Ler(db, int.MaxValue)).ToDictionary(x => x.f.codigo, StringComparer.Ordinal);
+        int esperado = faltam.Count;
+        var aberto = await Enviar("POST", nome +
+            "/_search/point_in_time?keep_alive=1m&allow_partial_pit_creation=false");
+        var id = (string)aberto["pit_id"]!;
+        JsonNode? cursor = null;
+        try
+        {
+            do
+            {
+                var corpo = new JsonObject {
+                    ["pit"] = new JsonObject { ["id"] = id, ["keep_alive"] = "1m" },
+                    ["sort"] = new JsonArray("codigo"), ["size"] = 2,
+                    ["version"] = true, ["track_total_hits"] = true
+                };
+                if (cursor != null) corpo["search_after"] = cursor;
+                var doc = await Enviar("POST", "_search?allow_partial_search_results=false", corpo);
+                id = (string?)doc["pit_id"] ?? id;
+                var total = doc["hits"]!["total"]!;
+                if ((bool)doc["timed_out"]! || (string?)total["relation"] != "eq" ||
+                    (long)total["value"]! != esperado) return false;
+                var pagina = doc["hits"]!["hits"]!.AsArray();
+                if (pagina.Count == 0) return faltam.Count == 0;
+                foreach (var item in pagina)
+                    if (!faltam.Remove(Id(item), out var linha) ||
+                        (long)item!["_version"]! != linha.v ||
+                        item["_source"]!.Deserialize<Ficha>() != linha.f) return false;
+                cursor = pagina.Last()!["sort"]!.DeepClone();
+            } while (faltam.Count > 0);
+            return true;
+        }
+        finally
+        {
+            await Enviar("DELETE", "_search/point_in_time", new { pit_id = new[] { id } });
+        }
     }
     static async Task Preparar(NpgsqlConnection db, bool atrasar = false)
     {
@@ -83,6 +113,28 @@ static partial class Acervo
         var ok = await Igual(db, "nova");
         Console.WriteLine($"antiga={await Igual(db,"antiga")} nova={ok}");
         Exigir(ok && await Igual(db, "antiga"), "alcançar a correção pendente");
+
+        await using var ensaio = await db.BeginTransactionAsync();
+        await Novo("folhas", Modelo());
+        try
+        {
+            for (int v = 6; v <= 21; v++)
+                await Registrar(db, v, new Ficha($"P-{v:D2}", "Foto", "Rua"));
+            await Copiar(db, "folhas", 0, 21);
+            Exigir(await Igual(db, "folhas"), "vinte fichas");
+            var sobra = new Ficha("Z-99", "Outra", "Rua");
+            await Projetar("folhas", sobra, 22);
+            await Enviar("POST", "folhas/_refresh");
+            Exigir(!await Igual(db, "folhas"), "sobra na última página");
+            await Registrar(db, 22, sobra);
+            Exigir(await Igual(db, "folhas"), "última página incompleta");
+            Console.WriteLine("20 iguais, sobra recusada, 21 iguais");
+        }
+        finally
+        {
+            await ensaio.RollbackAsync();
+            await Enviar("DELETE", "folhas");
+        }
     }
 }
 ```
@@ -109,7 +161,19 @@ docker compose exec -T db psql -U postgres -d fichas -v ON_ERROR_STOP=1 -c "sele
 ./m sql -c "select v,codigo,ficha->>'descricao' from diario order by v"
 ```
 
-M-03 aparece nas versões 3 e 5. Na última a descrição é “Ponte do cais”. Sem a segunda passagem, `antiga=True nova=False`. Os dois índices têm quatro documentos. `Igual` ordena por código e confere identidade, versão e conteúdo. O limite de vinte é suficiente para quatro. Num catálogo maior precisaríamos percorrer todas as páginas em recorte estável.
+M-03 aparece nas versões 3 e 5. Na última a descrição é “Ponte do cais”. Sem a segunda passagem, `antiga=True nova=False`. Os dois índices têm quatro documentos. `Igual` ordena por código e confere identidade, versão e conteúdo. A comparação inclui a carta de acesso restrito. Este é um controle interno da cópia inteira. A consulta pública da aula 07 continua protegida pelo filtro de visibilidade.
+
+## A vigésima primeira ficha muda o veredito
+
+Imagine consultar uma página de vinte fichas e comparar cada uma com o diário de vinte. O índice contém ainda Z-99, uma sobra que aparece depois de todas as demais na ordenação. Que veredito daria o teste de uma só página? O tamanho e as vinte comparações estariam corretos.
+
+Em `Igual`, abrimos um [PIT com paginação por `search_after`](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/) e pedimos duas fichas por vez para exercitar a passagem entre páginas mesmo no cenário mínimo. Com [`track_total_hits`](https://docs.opensearch.org/latest/api-reference/search-apis/search/) pedimos o total exato. A relação `eq` confirma que o número representa igualdade. Um limite inferior seria insuficiente para aprovar a troca.
+
+O total permite rejeitar a sobra cedo. Para detectar a troca de um mapa por outro mantendo o total, criamos um dicionário das fichas que faltam conferir. Cada acerto remove uma entrada. Um código desconhecido ou já visitado não tem entrada para remover. Para o código presente, conferimos ainda a versão e a ficha desserializada. Só aprovamos a candidata quando o dicionário esvazia. Essa comparação evita depender de o PostgreSQL e o OpenSearch ordenarem textos da mesma maneira.
+
+Repita `./m aula 12` e localize `20 iguais, sobra recusada, 21 iguais`. A montagem acrescenta dezesseis códigos aos quatro iniciais. Primeiro deixamos Z-99 só no índice `folhas`. Depois acrescentamos a mesma versão ao diário, sem mexer no índice. Agora a décima primeira página precisa entregar um item. No fim, desfazemos os acréscimos no PostgreSQL e removemos o índice de treino separadamente. A reversão no banco não alcançaria o motor de busca.
+
+Na cópia de estudo, retire apenas `|| (long)total["value"]! != esperado` da condição, preservando a checagem da relação. O laço encerrará assim que eliminar os vinte itens do dicionário e deixará passar a sobra. Procure `FALHA 12 sobra na última página` e restaure a comparação. O dicionário ainda ocupa memória proporcional à fonte. Para volumes muito grandes, outra saída é percorrer duas sequências com uma ordenação idêntica comprovada. O PIT estabiliza apenas a leitura no motor. A coordenação do corte com o diário continua a cargo de quem faz a troca.
 
 ## Qual é a condição escondida?
 

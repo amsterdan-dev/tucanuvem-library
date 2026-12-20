@@ -33,11 +33,41 @@ static partial class Acervo
     }
     static async Task<bool> Igual(NpgsqlConnection db, string nome)
     {
-        var fonte = await Ler(db, int.MaxValue);
-        var lista = await Buscar(nome, new { size = 20, version = true, sort = new[] { "codigo" } });
-        return lista.Count == fonte.Count && lista.Zip(fonte).All(par =>
-            Id(par.First) == par.Second.f.codigo && (int)par.First!["_version"]! == par.Second.v
-            && par.First["_source"]!.Deserialize<Ficha>() == par.Second.f);
+        var faltam = (await Ler(db, int.MaxValue)).ToDictionary(x => x.f.codigo, StringComparer.Ordinal);
+        int esperado = faltam.Count;
+        var aberto = await Enviar("POST", nome +
+            "/_search/point_in_time?keep_alive=1m&allow_partial_pit_creation=false");
+        var id = (string)aberto["pit_id"]!;
+        JsonNode? cursor = null;
+        try
+        {
+            do
+            {
+                var corpo = new JsonObject {
+                    ["pit"] = new JsonObject { ["id"] = id, ["keep_alive"] = "1m" },
+                    ["sort"] = new JsonArray("codigo"), ["size"] = 2,
+                    ["version"] = true, ["track_total_hits"] = true
+                };
+                if (cursor != null) corpo["search_after"] = cursor;
+                var doc = await Enviar("POST", "_search?allow_partial_search_results=false", corpo);
+                id = (string?)doc["pit_id"] ?? id;
+                var total = doc["hits"]!["total"]!;
+                if ((bool)doc["timed_out"]! || (string?)total["relation"] != "eq" ||
+                    (long)total["value"]! != esperado) return false;
+                var pagina = doc["hits"]!["hits"]!.AsArray();
+                if (pagina.Count == 0) return faltam.Count == 0;
+                foreach (var item in pagina)
+                    if (!faltam.Remove(Id(item), out var linha) ||
+                        (long)item!["_version"]! != linha.v ||
+                        item["_source"]!.Deserialize<Ficha>() != linha.f) return false;
+                cursor = pagina.Last()!["sort"]!.DeepClone();
+            } while (faltam.Count > 0);
+            return true;
+        }
+        finally
+        {
+            await Enviar("DELETE", "_search/point_in_time", new { pit_id = new[] { id } });
+        }
     }
     static async Task Preparar(NpgsqlConnection db, bool atrasar = false)
     {
@@ -66,5 +96,27 @@ static partial class Acervo
         var ok = await Igual(db, "nova");
         Console.WriteLine($"antiga={await Igual(db,"antiga")} nova={ok}");
         Exigir(ok && await Igual(db, "antiga"), "alcançar a correção pendente");
+
+        await using var ensaio = await db.BeginTransactionAsync();
+        await Novo("folhas", Modelo());
+        try
+        {
+            for (int v = 6; v <= 21; v++)
+                await Registrar(db, v, new Ficha($"P-{v:D2}", "Foto", "Rua"));
+            await Copiar(db, "folhas", 0, 21);
+            Exigir(await Igual(db, "folhas"), "vinte fichas");
+            var sobra = new Ficha("Z-99", "Outra", "Rua");
+            await Projetar("folhas", sobra, 22);
+            await Enviar("POST", "folhas/_refresh");
+            Exigir(!await Igual(db, "folhas"), "sobra na última página");
+            await Registrar(db, 22, sobra);
+            Exigir(await Igual(db, "folhas"), "última página incompleta");
+            Console.WriteLine("20 iguais, sobra recusada, 21 iguais");
+        }
+        finally
+        {
+            await ensaio.RollbackAsync();
+            await Enviar("DELETE", "folhas");
+        }
     }
 }

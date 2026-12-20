@@ -3,7 +3,7 @@ static partial class Acervo
     public static async Task Aula08(bool erro, string[] args)
     {
         await Semear("paginas");
-        var aberto = await Enviar("POST", "paginas/_search/point_in_time?keep_alive=1m");
+        var aberto = await Enviar("POST", "paginas/_search/point_in_time?keep_alive=1m&allow_partial_pit_creation=false");
         var id = (string)aberto["pit_id"]!;
         async Task<JsonArray> Pagina(JsonNode? cursor, bool viva = false)
         {

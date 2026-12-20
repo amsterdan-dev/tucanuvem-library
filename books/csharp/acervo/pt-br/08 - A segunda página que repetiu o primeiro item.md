@@ -14,6 +14,8 @@ Há duas decisões distintas. Como marcar a fronteira? E sobre qual edição do 
 
 Crie o recorte e ordene por um código único. Se ordenasse por nota, acrescente o código como desempate. Copie o vetor `sort` que o servidor devolveu, na ordem e nos tipos originais. `DeepClone` permite colocá-lo em outra árvore JSON sem arrancá-lo da resposta anterior.
 
+Há duas oportunidades de receber só parte do catálogo. Na [criação do PIT](https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/), `allow_partial_pit_creation=false` recusa abrir um recorte se faltar uma das partes do índice. Na pesquisa, `allow_partial_search_results=false` recusa uma resposta parcial. Um recorte pode ser perfeitamente estável e ter nascido incompleto. Na bancada o índice tem uma única parte, por isso não simulamos a perda de uma entre várias.
+
 Na versão que usa o recorte, a requisição vai à rota de pesquisa sem nome do índice. A identidade da vista segue no corpo. Na variante com deslocamento, consultamos a edição corrente do índice. Deixamos o PIT aberto nas duas execuções para manter os demais passos iguais.
 
 ```csharp
@@ -22,7 +24,7 @@ static partial class Acervo
     public static async Task Aula08(bool erro, string[] args)
     {
         await Semear("paginas");
-        var aberto = await Enviar("POST", "paginas/_search/point_in_time?keep_alive=1m");
+        var aberto = await Enviar("POST", "paginas/_search/point_in_time?keep_alive=1m&allow_partial_pit_creation=false");
         var id = (string)aberto["pit_id"]!;
         async Task<JsonArray> Pagina(JsonNode? cursor, bool viva = false)
         {
