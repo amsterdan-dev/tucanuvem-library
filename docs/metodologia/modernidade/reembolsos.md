@@ -1,0 +1,5 @@
+# Reembolsos
+
+**Tentativa independente.** Comecei pela ficha e pelo material em português, sem o projeto privado. Apliquei em memória os blocos de arquivo e as substituições das 13 aulas. Obtive 47 arquivos. Os 28 da aula 6 e os 35 da aula 10 coincidiam com os pacotes públicos, que ainda incluem o aviso MIT. Segui a 41 de Lia pelo POST e pelo arquivo até o lançamento e o carimbo. A segunda via passa pela consulta do titular, mas uma cópia intermediária pode responder antes dessa consulta. Não encontrei política explícita de armazenamento HTTP para o extrato e o comprovante.
+
+**Confronto e correção.** Os 47 arquivos montados coincidiam com a referência. A aula 13 agora separa autorização do titular e armazenamento da resposta. O teste pede o extrato, a via de Lia e a mesma via como Rui. O defeito de controle troca `no-store` por `private`, preservando os códigos de resposta. A recuperação restaura a diretiva na API. A prova cobre o cabeçalho, não o comportamento real de um intermediário nem uma identidade autenticada.

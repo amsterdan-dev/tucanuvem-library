@@ -8,6 +8,14 @@ Faça a conta antes de olhar a automação. Lia registra a 41 pelo celular. O ar
 
 Inclua uma rota de prontidão para o ensaio identificar o servidor. A aplicação já prepara o banco ao iniciar. Esta rota indica que o processo responde. Ela não exercita todas as dependências a cada consulta.
 
+### Quem responde se o servidor nem receber o pedido?
+
+Lia abre a segunda via da 41 e sai do computador compartilhado. Rui digita o mesmo endereço. Suponha que uma cópia ainda válida possa ser usada só pela combinação de método e endereço. Quem vai perguntar ao banco de quem é a 41? A ordem inversa também interessa. Se Rui consultar primeiro, um 404 armazenado pode esconder a segunda via de Lia. O cabeçalho fictício `X-Operador` não tem as regras especiais de `Authorization`.
+
+A [RFC 9111, seção 5.2.2.5](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.5) define `no-store` na resposta. Escolhemos abrir mão do reaproveitamento em caches HTTP privados e compartilhados. `private` ainda permitiria guardar no navegador, e `no-cache` permitiria guardar e pedir validação antes de reutilizar. Para um catálogo de preços público essa segunda opção poderia economizar tráfego. Aqui preferimos pagar uma leitura a cada consulta.
+
+Essa decisão pertence à API. Acrescente uma função que roda antes do destino da requisição. `StartsWithSegments` cobre o extrato e os comprovantes abaixo dele. O código define o cabeçalho antes que a resposta comece e chama `proximo` para a consulta seguir. A importação e o caso de uso continuam sem conhecer HTTP.
+
 **Em `src/Api/Program.cs`, substitua**
 
 ```csharp
@@ -22,6 +30,13 @@ app.MapPost("/despesas/{codigo:int}/reembolsos", (int codigo, HttpRequest req, S
 ```csharp
     Results.Problem(statusCode: 500, title: "Falha ao processar a operação.")
         .ExecuteAsync(contexto)));
+
+app.Use(async (contexto, proximo) =>
+{
+    if (contexto.Request.Path.StartsWithSegments("/meus-reembolsos"))
+        contexto.Response.Headers.CacheControl = "no-store";
+    await proximo(contexto);
+});
 
 app.MapGet("/pronto", () => new { servico = "reembolsos" });
 
@@ -48,6 +63,26 @@ public class ContratoTests
     }
 
     [Fact]
+    public async Task LeiturasPessoaisRecusamArmazenamento()
+    {
+        using var host = new Cenario();
+        using var lia = host.Cliente();
+        using var rui = host.Cliente("rui");
+        var ct = TestContext.Current.CancellationToken;
+        using var pedido = await lia.PostAsync("/despesas/41/reembolsos", null, ct);
+        pedido.EnsureSuccessStatusCode();
+        const string rota = "/meus-reembolsos/41/comprovante";
+        using var extrato = await lia.GetAsync("/meus-reembolsos", ct);
+        using var via = await lia.GetAsync(rota, ct);
+        using var alheia = await rui.GetAsync(rota, ct);
+        Assert.Equal(System.Net.HttpStatusCode.OK, extrato.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.OK, via.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, alheia.StatusCode);
+        foreach (var r in new[] { extrato, via, alheia })
+            Assert.True(r.Headers.CacheControl?.NoStore is true);
+    }
+
+    [Fact]
     public async Task CorpoNaoAlteraValor()
     {
         using var host = new Cenario();
@@ -66,10 +101,12 @@ public class ContratoTests
 # Máquina
 ./m only ContratoTests
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 68
+./m test --no-build --minimum-expected-tests 69
 ```
 
-Dois casos novos completam 68. O POST recebe a identidade simulada pelo cabeçalho e o código pela rota. Não usa o corpo, mesmo se alguém mandar outro valor. O arquivo, por sua vez, recusa campos desconhecidos. As entradas têm políticas de formato distintas e protegem o mesmo valor de negócio. Se o contrato HTTP precisar rejeitar explicitamente qualquer corpo, acrescente essa exigência ao adaptador e ajuste o teste de contrato.
+Três casos novos completam 69. Na sua cópia de treino, mude apenas `"no-store"` para `"private"` e repita `./m only ContratoTests`. Os códigos 200, 200 e 404 continuam certos. A verificação de `NoStore` deve falhar. Restaure o valor e repita. Você provou o que a API instrui um cache a fazer. A fábrica de testes não reproduz um navegador, e essa diretiva não apaga cópias anteriores nem impede capturas de tela. Qualquer pessoa ainda pode assumir o nome de Lia neste laboratório.
+
+O POST recebe a identidade simulada pelo cabeçalho e o código pela rota. Não usa o corpo, mesmo se alguém mandar outro valor. O arquivo, por sua vez, recusa campos desconhecidos. As entradas têm políticas de formato distintas e protegem o mesmo valor de negócio. Se o contrato HTTP precisar rejeitar explicitamente qualquer corpo, acrescente essa exigência ao adaptador e ajuste o teste de contrato.
 
 ## Publique dois executáveis para o ensaio local
 

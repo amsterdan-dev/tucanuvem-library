@@ -25,7 +25,7 @@ Comece em uma pasta vazia. Você vai precisar de um editor, Bash e Docker com Co
 - **Arquivo** indica um arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Faça as substituições em sequência.
 - **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal dentro do container. A e B distinguem sessões simultâneas. Ensinamos cada comando completo antes de automatizá-lo em `./m`. O atalho `./m dotnet` mantém a CLI livre.
 - Os capítulos se acumulam. Antes de conferir uma resposta, anote sua previsão e execute o exemplo. Restaure cada experiência antes de avançar. O número indicado em cada capítulo é o total de casos até aquele ponto.
-- Se tiver acesso à pasta `project/`, seu README explica como extrair o fim de qualquer capítulo. Todo o código necessário para o estudo está aqui.
+- Quando os testes passarem, guarde uma cópia dos arquivos de código e configuração da aula em outra pasta, sem o `.env` nem os dados da bancada. Se perder uma etapa, os dois pacotes a seguir ajudam a encurtar a retomada.
 
 O sistema trabalha com despesas fictícias previamente aprovadas. Neste livro, “reembolsar” significa registrar o lançamento interno. Não há transferência bancária. A identidade dos participantes é simulada. Use apenas dados fictícios em ambiente local.
 
@@ -67,4 +67,4 @@ Confira 37 casos no primeiro pacote e 50 no segundo. Comece pelo capítulo segui
 - [10. Quanto Lia tem a receber](10%20-%20Quanto%20Lia%20tem%20a%20receber.md) · Compare uma leitura direta com uma escrita protegida. **50 testes.**
 - [11. A segunda via](11%20-%20A%20segunda%20via.md) · Separe a emissão do comprovante da autorização de acesso. **56 testes.**
 - [12. Quanto custa mudar um recibo](12%20-%20Quanto%20custa%20mudar%20um%20recibo.md) · Troque o formato, meça o impacto e viole uma fronteira de propósito. **66 testes.**
-- [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md) · Execute os dois programas publicados numa rede isolada. **68 testes.**
+- [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md) · Execute os dois programas publicados numa rede isolada. **69 testes.**

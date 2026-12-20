@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 11 15 20 31 37 40 43 47 50 56 66 68)
+counts=(0 4 11 15 20 31 37 40 43 47 50 56 66 69)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -104,6 +104,10 @@ for key in {01..13}; do
             sed -i '/<ItemGroup>/a\    <ProjectReference Include="../Infra/Infra.csproj" />' src/Importacao/Importacao.csproj
             negative MapaTests.DeclaracoesDoProjeto 'Assert.Equal() Failure' ;;
         13)
+            cp src/Api/Program.cs "$work/api.cs"
+            sed -i 's/"no-store"/"private"/' src/Api/Program.cs
+            negative ContratoTests.LeiturasPessoaisRecusamArmazenamento 'Assert.True() Failure'
+            cp "$work/api.cs" src/Api/Program.cs
             sed -i 's/IEmissor, DecimalBrasileiro/IEmissor, Simples/' src/Api/Program.cs
             negative FormatoTests.HostEscolheuNovoFormato 'Assert.Equal() Failure' ;;
     esac

@@ -17,12 +17,12 @@ export REEMBOLSOS_PORT=5570
 ./m dotnet --version
 ./m dotnet restore Reembolsos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 68
+./m test --no-build --minimum-expected-tests 69
 ./m mapa
 ./m watch
 ```
 
-Confira o SDK 10.0.405, 68 casos no conjunto e seis verificações do mapa. A bancada cria um `.env` com os IDs de usuário e grupo se ele ainda não existir. O último comando mantém a API em execução. Ela aparece no loopback do computador. A porta interna continua sendo 5570 mesmo ao alterar a porta da máquina.
+Confira o SDK 10.0.405, 69 casos no conjunto e seis verificações do mapa. A bancada cria um `.env` com os IDs de usuário e grupo se ele ainda não existir. O último comando mantém a API em execução. Ela aparece no loopback do computador. A porta interna continua sendo 5570 mesmo ao alterar a porta da máquina.
 
 ## Envie a mesma despesa pelos dois canais
 
@@ -136,7 +136,7 @@ A rotina recusa um destino existente. Para preservar alterações, mantenha sua 
 | 10 | 50 | Excluir do extrato pagamentos anteriores à auditoria |
 | 11 | 56 | Receber o titular sem usá-lo no filtro |
 | 12 | 66 | Acrescentar uma referência de Importacao para Infra |
-| 13 | 68 | Ligar o emissor antigo ao servidor |
+| 13 | 69 | Ligar o emissor antigo ao servidor |
 
 ## Reconstrução editorial
 
@@ -182,3 +182,7 @@ A bancada usou Linux amd64, Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.405, AS
 - O comando completo de rede e `./m wire` reconheceram a segunda tentativa nos dois sentidos. O extrato de Lia conservou dois lançamentos, um por canal, com total de R$ 51,50.
 - A reconstrução editorial compilou as 13 etapas, conferiu os totais exatos em cada uma e detectou os 13 defeitos pelos testes previstos.
 - O leitor local passou nos 14 testes com acesso ao R2 desativado. Conferimos a busca, o sumário, os 13 capítulos e os 26 links internos em Chromium com largura de 360 px. Os 191 blocos renderizados coincidiram com o Markdown. O primeiro bloco de cada capítulo também foi copiado e comparado com a origem.
+
+## Revisão de 20/12/2026
+
+ASP.NET Core 10, aula 13. O caso `LeiturasPessoaisRecusamArmazenamento` exige a política da [RFC 9111, seção 5.2.2.5](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.5) no extrato e no comprovante, inclusive no 404 de outro titular. A contraprova mantém os status e troca a política por `private`. A inspeção termina nos cabeçalhos do servidor de teste.

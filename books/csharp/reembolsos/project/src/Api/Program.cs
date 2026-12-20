@@ -18,6 +18,13 @@ app.UseExceptionHandler(falha => falha.Run(contexto =>
     Results.Problem(statusCode: 500, title: "Falha ao processar a operação.")
         .ExecuteAsync(contexto)));
 
+app.Use(async (contexto, proximo) =>
+{
+    if (contexto.Request.Path.StartsWithSegments("/meus-reembolsos"))
+        contexto.Response.Headers.CacheControl = "no-store";
+    await proximo(contexto);
+});
+
 app.MapGet("/pronto", () => new { servico = "reembolsos" });
 
 app.MapPost("/despesas/{codigo:int}/reembolsos", (int codigo, HttpRequest req, Solicitar caso) =>
