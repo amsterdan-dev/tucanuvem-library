@@ -112,6 +112,14 @@ No caminho novo, leia os três efeitos na ordem em que aparecem. A presença é 
 
 A trava ampla facilita o raciocínio, mas também põe pedidos diferentes do mesmo turno na mesma fila. A conta de leitura não precisa passar por ela para consultar um relatório. O limite de espera evita deixar uma solicitação bloqueada indefinidamente. Uma falha técnica não vira uma decisão de negócio permanente.
 
+## E se o banco recusar a última linha?
+
+Lia pediu para sair. A presença já mudou e o banco já aceitou o recibo dentro da transação. Falta gravar o pedido. No método `UltimaGravacao` vamos passar uma chave vazia diretamente ao serviço para atingir a restrição da tabela. Na aula 15 o balcão vai rejeitar essa entrada mais cedo.
+
+Primeiro confira a origem da falha. O código `23514` tem de vir da tabela `pedido`. Agora pare antes de ler o restante do teste. Se o programa tivesse confirmado a transação logo depois do recibo, qual pessoa continuaria na lista?
+
+Queremos encontrar **Lia e Rui**, sem recibos nem pedidos. Uma conexão aberta depois do erro confere os três efeitos. A preparação da rodada seguinte só ocorre na próxima execução do comando. Dentro desta execução, Lia ainda poderá sair justamente porque a transação foi desfeita.
+
 ## Perca só a resposta
 
 No experimento conhecemos a verdade para poder verificar a recuperação. Depois que `Sair` conclui, vamos impedir a entrega do resultado ao chamador. Uma exceção específica sinaliza esse defeito. Uma queda do servidor ou perda de pacotes no meio do protocolo pode gerar outros resultados. Aqui controlamos o caso em que a operação foi confirmada e a mensagem de sucesso se perdeu.
@@ -125,6 +133,25 @@ static class Retorno
 {
     sealed class RespostaPerdida : Exception { }
 
+    static async Task<bool> UltimaGravacao(NpgsqlDataSource fonte)
+    {
+        try
+        {
+            await Pedidos.Sair(fonte, "caixa", "Lia", "");
+            return false;
+        }
+        catch (PostgresException e) when (e.SqlState == "23514" && e.TableName == "pedido")
+        {
+            await using var c = await fonte.OpenConnectionAsync();
+            await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='caixa'", c);
+            int pedidos = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            int recibos = await Dados.Contar(c, "caixa", true);
+            string ativas = await Relatorio.Lista(c, "caixa");
+            Console.WriteLine($"última=23514 ativas=[{ativas}] recibos={recibos} pedidos={pedidos}");
+            return ativas == "Lia, Rui" && recibos == 0 && pedidos == 0;
+        }
+    }
+
     static async Task Enviar(NpgsqlDataSource fonte)
     {
         var primeira = await Pedidos.Sair(fonte, "caixa", "Lia", "p1");
@@ -136,6 +163,7 @@ static class Retorno
     public static async Task<int> Simular(NpgsqlDataSource fonte, string modo)
     {
         await Pedidos.Preparar(fonte, "caixa");
+        if (!await UltimaGravacao(fonte)) return 36;
         try
         {
             await Enviar(fonte);
@@ -191,14 +219,17 @@ echo "$?"
 ```
 
 ```text
+última=23514 ativas=[Lia, Rui] recibos=0 pedidos=0
 cliente=sem-resposta
 resposta=inativa repetida=False pedidos=2
 cobertura=1 recibos=1
 34
+última=23514 ativas=[Lia, Rui] recibos=0 pedidos=0
 cliente=sem-resposta
 resposta=chave-incompativel repetida=False pedidos=1
 cobertura=1 recibos=1
 35
+última=23514 ativas=[Lia, Rui] recibos=0 pedidos=0
 cliente=sem-resposta
 resposta=liberada repetida=True pedidos=1
 cobertura=1 recibos=1

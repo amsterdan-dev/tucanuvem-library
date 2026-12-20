@@ -52,6 +52,38 @@ static class Plantao
         }
     }
 
+    static async Task<bool> ConferirDecisao(NpgsqlDataSource fonte, HttpClient http,
+        string a, string b)
+    {
+        var eva = new Solicitacao("Eva", "pedido-eva");
+        if ((await Enviar(http, a, eva with { Pessoa = "E\0va" })).Status != 400 ||
+            (await Enviar(http, b, eva with { Chave = "p\0" })).Status != 400) return false;
+        await using var c = await fonte.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='final'", c);
+        if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 0 ||
+            await Dados.Contar(c, "final", true) != 0 ||
+            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+        var inicial = await Enviar(http, a, eva);
+        await Dados.Gravar(c, "INSERT INTO presenca(turno,pessoa) VALUES ('final','Eva')");
+        var deNovo = await Enviar(http, b, eva);
+        if (inicial != new Leitura(404, new Resposta("ausente", false)) ||
+            deNovo != new Leitura(404, new Resposta("ausente", true)) ||
+            await Dados.Contar(c, "final") != 3 ||
+            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1) return false;
+        var novo = await Enviar(http, b, eva with { Chave = "nova-eva" });
+        if (novo != new Leitura(200, new Resposta("liberada", false)) ||
+            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 2 ||
+            await Dados.Contar(c, "final", true) != 1 ||
+            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+        var saiu = await Enviar(http, a, eva with { Chave = "depois-eva" });
+        if (saiu != new Leitura(409, new Resposta("inativa", false)) ||
+            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 3 ||
+            await Dados.Contar(c, "final", true) != 1 ||
+            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+        Console.WriteLine("U+0000=400,400 Eva=404,404 nova=200 inativa=409");
+        return true;
+    }
+
     static async Task<int> Provar(NpgsqlDataSource fonte, string a, string b)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
@@ -67,6 +99,8 @@ static class Plantao
                 catch (HttpRequestException) when (i < 30) { await Task.Delay(200); }
             }
         }
+        if (!await ConferirDecisao(fonte, http, a, b)) return 45;
+        await Pedidos.Preparar(fonte, "final");
         var lia = new Solicitacao("Lia", "pedido-1");
         var rui = new Solicitacao("Rui", "pedido-2");
         var sem = await Enviar(http, a, lia with { Chave = "" });

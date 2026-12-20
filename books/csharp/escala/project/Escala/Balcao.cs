@@ -15,7 +15,9 @@ static class Balcao
         app.MapPost("/turnos/final/saidas", async (Solicitacao pedido) =>
         {
             if (string.IsNullOrWhiteSpace(pedido.Pessoa) || pedido.Pessoa.Length > 60 ||
-                string.IsNullOrWhiteSpace(pedido.Chave) || pedido.Chave.Length > 80)
+                pedido.Pessoa.Contains('\0') ||
+                string.IsNullOrWhiteSpace(pedido.Chave) || pedido.Chave.Length > 80 ||
+                pedido.Chave.Contains('\0'))
                 return Results.BadRequest();
             try
             {

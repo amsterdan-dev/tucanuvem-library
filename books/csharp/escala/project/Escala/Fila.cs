@@ -20,6 +20,44 @@ static class Fila
         return (bool)(await cmd.ExecuteScalarAsync())!;
     }
 
+    static async Task<bool> Fechar(NpgsqlConnection a, NpgsqlConnection b,
+        NpgsqlConnection fiscal, bool confirmar)
+    {
+        const string nome = "ensaio-fechamento";
+        await Dados.Gravar(a, """
+            INSERT INTO turno(nome) VALUES ($1)
+            ON CONFLICT (nome) DO UPDATE SET aberto=true
+            """, nome);
+        await Dados.Gravar(a, "DELETE FROM presenca WHERE turno=$1 AND pessoa='Eva'", nome);
+        await using var tx = await a.BeginTransactionAsync();
+        await Dados.Gravar(a, "UPDATE turno SET aberto=false WHERE nome=$1", nome);
+        var entrada = Dados.Gravar(b, "INSERT INTO presenca(turno,pessoa) VALUES ($1,'Eva')", nome);
+        bool esperando = false;
+        var prazo = Stopwatch.StartNew();
+        while (!entrada.IsCompleted && prazo.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            if (await Espera(fiscal, a.ProcessID, b.ProcessID))
+            {
+                esperando = true;
+                break;
+            }
+            await Task.Delay(20);
+        }
+        if (confirmar) await tx.CommitAsync();
+        else await tx.RollbackAsync();
+        bool recusada = false;
+        try { await entrada; }
+        catch (PostgresException e) when (e.SqlState == "23514" && e.ConstraintName == "turno_aberto")
+        {
+            recusada = true;
+        }
+        int inscritas = await Dados.Contar(fiscal, nome);
+        Console.WriteLine($"esperou={esperando} fechou={confirmar} inscritas={inscritas}");
+        await Dados.Gravar(a, "DELETE FROM presenca WHERE turno=$1 AND pessoa='Eva'", nome);
+        await Dados.Gravar(a, "DELETE FROM turno WHERE nome=$1", nome);
+        return esperando && recusada == confirmar && inscritas == (confirmar ? 0 : 1);
+    }
+
     public static async Task<int> Observar(NpgsqlDataSource fonte, bool correta)
     {
         await using var a = await fonte.OpenConnectionAsync();
@@ -62,6 +100,8 @@ static class Fila
         int real = await Dados.Contar(b, "norte");
         await nova.CommitAsync();
         Console.WriteLine($"bloqueada={vista} B={resultado} releitura={real}");
+        if (correta && (!await Fechar(a, b, fiscal, true) ||
+                        !await Fechar(a, b, fiscal, false))) return 29;
         return (vista, resultado, real) switch
         {
             (false, "viu-2", 1) => 28,

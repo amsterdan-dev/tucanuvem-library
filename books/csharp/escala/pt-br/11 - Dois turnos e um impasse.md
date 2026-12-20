@@ -115,7 +115,7 @@ Console.Error.WriteLine("Uso: acesso papel | inscricao repetir|nova | saida solt
 
 ## Preveja dois momentos diferentes
 
-Faça uma tabela para cada vítima possível. Anote primeiro quem já mudou de turno no instante do erro e depois quem deve estar em cada portão após a recuperação. O programa imprime a primeira contagem de confirmações antes de repetir.
+Faça uma tabela para cada vítima possível. Anote primeiro quem mudou de turno ao fim das duas primeiras tentativas, antes de repetir e depois quem deve estar em cada portão após a recuperação. O programa imprime a primeira contagem de confirmações antes de repetir.
 
 ```bash
 # Máquina A

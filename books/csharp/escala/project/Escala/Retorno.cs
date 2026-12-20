@@ -4,6 +4,25 @@ static class Retorno
 {
     sealed class RespostaPerdida : Exception { }
 
+    static async Task<bool> UltimaGravacao(NpgsqlDataSource fonte)
+    {
+        try
+        {
+            await Pedidos.Sair(fonte, "caixa", "Lia", "");
+            return false;
+        }
+        catch (PostgresException e) when (e.SqlState == "23514" && e.TableName == "pedido")
+        {
+            await using var c = await fonte.OpenConnectionAsync();
+            await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='caixa'", c);
+            int pedidos = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            int recibos = await Dados.Contar(c, "caixa", true);
+            string ativas = await Relatorio.Lista(c, "caixa");
+            Console.WriteLine($"última=23514 ativas=[{ativas}] recibos={recibos} pedidos={pedidos}");
+            return ativas == "Lia, Rui" && recibos == 0 && pedidos == 0;
+        }
+    }
+
     static async Task Enviar(NpgsqlDataSource fonte)
     {
         var primeira = await Pedidos.Sair(fonte, "caixa", "Lia", "p1");
@@ -15,6 +34,7 @@ static class Retorno
     public static async Task<int> Simular(NpgsqlDataSource fonte, string modo)
     {
         await Pedidos.Preparar(fonte, "caixa");
+        if (!await UltimaGravacao(fonte)) return 36;
         try
         {
             await Enviar(fonte);

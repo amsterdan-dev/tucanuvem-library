@@ -54,6 +54,44 @@ static class Fila
         return (bool)(await cmd.ExecuteScalarAsync())!;
     }
 
+    static async Task<bool> Fechar(NpgsqlConnection a, NpgsqlConnection b,
+        NpgsqlConnection fiscal, bool confirmar)
+    {
+        const string nome = "ensaio-fechamento";
+        await Dados.Gravar(a, """
+            INSERT INTO turno(nome) VALUES ($1)
+            ON CONFLICT (nome) DO UPDATE SET aberto=true
+            """, nome);
+        await Dados.Gravar(a, "DELETE FROM presenca WHERE turno=$1 AND pessoa='Eva'", nome);
+        await using var tx = await a.BeginTransactionAsync();
+        await Dados.Gravar(a, "UPDATE turno SET aberto=false WHERE nome=$1", nome);
+        var entrada = Dados.Gravar(b, "INSERT INTO presenca(turno,pessoa) VALUES ($1,'Eva')", nome);
+        bool esperando = false;
+        var prazo = Stopwatch.StartNew();
+        while (!entrada.IsCompleted && prazo.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            if (await Espera(fiscal, a.ProcessID, b.ProcessID))
+            {
+                esperando = true;
+                break;
+            }
+            await Task.Delay(20);
+        }
+        if (confirmar) await tx.CommitAsync();
+        else await tx.RollbackAsync();
+        bool recusada = false;
+        try { await entrada; }
+        catch (PostgresException e) when (e.SqlState == "23514" && e.ConstraintName == "turno_aberto")
+        {
+            recusada = true;
+        }
+        int inscritas = await Dados.Contar(fiscal, nome);
+        Console.WriteLine($"esperou={esperando} fechou={confirmar} inscritas={inscritas}");
+        await Dados.Gravar(a, "DELETE FROM presenca WHERE turno=$1 AND pessoa='Eva'", nome);
+        await Dados.Gravar(a, "DELETE FROM turno WHERE nome=$1", nome);
+        return esperando && recusada == confirmar && inscritas == (confirmar ? 0 : 1);
+    }
+
     public static async Task<int> Observar(NpgsqlDataSource fonte, bool correta)
     {
         await using var a = await fonte.OpenConnectionAsync();
@@ -96,6 +134,8 @@ static class Fila
         int real = await Dados.Contar(b, "norte");
         await nova.CommitAsync();
         Console.WriteLine($"bloqueada={vista} B={resultado} releitura={real}");
+        if (correta && (!await Fechar(a, b, fiscal, true) ||
+                        !await Fechar(a, b, fiscal, false))) return 29;
         return (vista, resultado, real) switch
         {
             (false, "viu-2", 1) => 28,
@@ -109,6 +149,14 @@ static class Fila
 Veja a diferença entre iniciar uma tarefa e aguardar sua conclusão. `var pedido = Travar(...)` dá a B a oportunidade de enviar o comando. Aguardá-lo imediatamente impediria o fiscal de trabalhar durante a espera. Por isso ele usa uma conexão própria e recebe os identificadores das duas sessões. A função [pg_blocking_pids](https://www.postgresql.org/docs/18/functions-info.html) devolve os bloqueadores da sessão consultada. `ANY` testa se A está entre eles.
 
 A pequena pausa de 20 ms limita a frequência de observação. Ela não cria a disputa. Quem a sustenta é a transação de A, que espera o desfecho de B para confirmar. O fiscal tem uma janela de 1,5 segundo. Mesmo quando ele encontra a dependência, ainda precisamos aguardar `pedido` e tratar o resultado. Um teste que só medisse dois segundos decorridos também aceitaria uma máquina sobrecarregada como prova de bloqueio.
+
+## Ainda dá tempo de inscrever Eva?
+
+No capítulo 7 Bia chegou depois do fechamento. Eva chega **durante** a decisão. A primeira conexão acabou de escrever que as inscrições fecharam, mas ainda pode desistir. Na segunda, o gatilho da inscrição tenta ler a mesma linha com `FOR SHARE`. Essa leitura precisa esperar o desfecho.
+
+Em `Fechar`, uma terceira conexão consulta quem bloqueia a inscrição. Só depois dessa observação é que encerramos a primeira transação. Se ela confirmar o fechamento, o gatilho deve recusar a entrada pela regra `turno_aberto`. Se a primeira conexão desistir, a inscrição deve terminar. Uma resposta rápida, sozinha, não diz qual versão foi lida.
+
+A bancada reserva o turno `ensaio-fechamento` para essas duas experiências e o remove ao fim. O prazo de três segundos limita a observação. Se o fiscal não flagrar a espera, o resultado é inconclusivo mesmo quando o total parece certo.
 
 ## Limite a espera sem esconder a causa
 
@@ -143,6 +191,8 @@ echo "$?"
 bloqueada=False B=viu-2 releitura=1
 28
 bloqueada=True B=55P03 releitura=1
+esperou=True fechou=True inscritas=0
+esperou=True fechou=False inscritas=1
 0
 ```
 

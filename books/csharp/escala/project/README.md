@@ -150,6 +150,14 @@ Se o Docker esgotar as faixas automáticas, verifique com o responsável pela m�
 
 [Transações no Npgsql](https://www.npgsql.org/doc/basic-usage.html#transactions) · [Restrições](https://www.postgresql.org/docs/18/ddl-constraints.html) · [Níveis de isolamento](https://www.postgresql.org/docs/18/transaction-iso.html) · [Tratamento de falhas de serialização](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html) · [Travas](https://www.postgresql.org/docs/18/explicit-locking.html) · [Pontos de recuperação](https://www.postgresql.org/docs/18/sql-savepoint.html) · [WAL](https://www.postgresql.org/docs/18/wal-intro.html) · [Respostas de Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses?view=aspnetcore-10.0)
 
+## Decisões sob disputa
+
+`./m fila turno` também acompanha a inscrição de Eva enquanto outra conexão decide se confirma o fechamento. Compare a confirmação com a reversão. Nos dois ensaios, a sessão fiscal precisa observar a espera antes da decisão.
+
+Em `./m retorno mesma`, a primeira chamada interna usa chave vazia para falhar apenas na tabela de pedidos. A leitura seguinte exige Lia e Rui ativos, nenhum recibo e nenhum pedido. Na API esse erro de entrada é recusado antes de chamar o serviço.
+
+Com os dois balcões, procure `U+0000=400,400 Eva=404,404 nova=200 inativa=409`. Uma recusa anterior continua valendo para aquela chave, mesmo depois que Eva se inscreve. A bancada reabre o turno com os dados de Lia e Rui antes de testar os pedidos simultâneos.
+
 ## Confira as duas garantias
 
 Reproduza [as duas ordens de leitura](diagramas/portao.mmd). Na etapa 5 o verificador ainda troca o nome do comprovante numa cópia do emissor. A saída serial deve denunciar dois pares incorretos mesmo com uma presença e um recibo. Recompilamos o emissor original antes de seguir.

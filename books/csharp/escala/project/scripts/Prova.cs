@@ -200,7 +200,8 @@ if (etapa == 5)
         await Cli("editar versao", 0, "A=1 B=0 fim=17 mudou=True");
         if (etapa < 10) return;
         await Cli("fila errada", 28, "bloqueada=False B=viu-2 releitura=1");
-        await Cli("fila turno", 0, "bloqueada=True B=55P03 releitura=1");
+        await Cli("fila turno", 0, "bloqueada=True B=55P03 releitura=1",
+            "esperou=True fechou=True inscritas=0", "esperou=True fechou=False inscritas=1");
         if (etapa < 11) return;
         await Cli("troca inversa", 30, "impasses=1 confirmadas=1", "norte=[Ivo, Rui] sul=[Bia, Lia]");
         await Cli("troca ordenada", 0, "impasses=0 confirmadas=2", "norte=[Ivo, Rui] sul=[Bia, Lia]");
@@ -212,13 +213,14 @@ if (etapa == 5)
             "cobertura=1 recibos=1");
         await Cli("retorno troca", 35, "resposta=chave-incompativel repetida=False pedidos=1",
             "cobertura=1 recibos=1");
-        await Cli("retorno mesma", 0, "resposta=liberada repetida=True pedidos=1",
+        await Cli("retorno mesma", 0, "última=23514 ativas=[Lia, Rui] recibos=0 pedidos=0",
+            "resposta=liberada repetida=True pedidos=1",
             "cobertura=1 recibos=1");
         if (etapa < 14) return;
         await Cli("memoria marcar", 0, "reiniciou=False fsync=on synchronous_commit=on tipo=p", "cobertura=1 recibos=1");
         await Cli("memoria conferir", 37, "reiniciou=False", "cobertura=1 recibos=1");
         if (etapa < 15) return;
-        await Cli("prova local", 0, "balcões=A,B inválida=400 espera=503",
+        await Cli("prova local", 0, "U+0000=400,400 Eva=404,404 nova=200 inativa=409", "balcões=A,B inválida=400 espera=503",
             "fila=2 HTTP=200,409 repetições=2 troca=409", "pedidos=2 ficou=", "cobertura=1 recibos=1");
     }
 }

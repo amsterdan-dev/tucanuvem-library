@@ -22,7 +22,7 @@ O terminal envia `POST /turnos/final/saidas` com `Content-Type: application/json
 
 | Situação | HTTP | Decisão do terminal |
 | --- | --- | --- |
-| Pessoa ou chave em branco, ou além do tamanho permitido | 400 | Corrigir o pedido |
+| Pessoa ou chave em branco, com U+0000 ou além do tamanho permitido | 400 | Corrigir o pedido |
 | Pessoa ausente no turno | 404 | Conferir a inscrição |
 | Saída confirmada ou confirmação recuperada | 200 | Exibir a autorização |
 | Sem cobertura, presença inativa ou chave incompatível | 409 | Ler o motivo antes de propor outra ação |
@@ -66,7 +66,9 @@ static class Balcao
         app.MapPost("/turnos/final/saidas", async (Solicitacao pedido) =>
         {
             if (string.IsNullOrWhiteSpace(pedido.Pessoa) || pedido.Pessoa.Length > 60 ||
-                string.IsNullOrWhiteSpace(pedido.Chave) || pedido.Chave.Length > 80)
+                pedido.Pessoa.Contains('\0') ||
+                string.IsNullOrWhiteSpace(pedido.Chave) || pedido.Chave.Length > 80 ||
+                pedido.Chave.Contains('\0'))
                 return Results.BadRequest();
             try
             {
@@ -103,7 +105,11 @@ A operação assíncrona só devolve a decisão depois da confirmação. Repare 
 
 ## Construa um teste que possa discordar de você
 
-O cliente terá quatro responsabilidades. Leia o próximo arquivo em quatro passagens, começando por `Provar` se quiser acompanhar a ordem dos acontecimentos.
+Antes da disputa, separe duas situações que podem parecer a mesma recusa. O JSON permite representar o caractere de código zero, U+0000, com `\u0000`. A coluna de texto do PostgreSQL não o armazena. Por isso o balcão valida a pessoa e a chave antes de chamar o serviço. Depois dos dois `400`, procure a lista intacta, sem pedidos nem recibos.
+
+O pedido de Eva é bem formado, mas ela ainda não está na escala. O `404` agora registra uma decisão. Inscreva Eva. Antes de reenviar ao outro balcão, escolha o que quer saber. **O que aconteceu com o primeiro pedido?** Repita a chave e procure a recusa original, marcada como repetição. **Eva pode sair agora?** Use uma nova chave. A segunda decisão deve liberar Eva. E se ela tentar sair outra vez? Use uma terceira chave e volte ao primeiro balcão. Espere um `409` com o motivo `inativa`. Conte três decisões e um único recibo de saída. A prova confere os registros antes de preparar de novo o turno para a disputa.
+
+Na disputa, o cliente terá quatro responsabilidades. Leia o próximo arquivo em quatro passagens, começando por `Provar` se quiser acompanhar a ordem dos acontecimentos.
 
 1. **Oriente os endereços.** `Testar` prepara o turno uma vez. No modo local, inicia dois servidores Kestrel dentro do processo de teste. Na rede, aponta para dois serviços Compose. `Provar` consulta a identidade de cada balcão. Testar duas vezes a mesma URL não exercitaria as duas instâncias.
 2. **Crie uma espera que termine em erro.** Uma chave vazia deve produzir 400. Em seguida, uma conexão de controle segura o turno. Enviamos uma tentativa válida e esperamos 503. O programa conserva a mesma chave válida para o reenvio. Esperar a ocorrência natural do conflito tornaria o teste imprevisível.
@@ -167,6 +173,38 @@ static class Plantao
         }
     }
 
+    static async Task<bool> ConferirDecisao(NpgsqlDataSource fonte, HttpClient http,
+        string a, string b)
+    {
+        var eva = new Solicitacao("Eva", "pedido-eva");
+        if ((await Enviar(http, a, eva with { Pessoa = "E\0va" })).Status != 400 ||
+            (await Enviar(http, b, eva with { Chave = "p\0" })).Status != 400) return false;
+        await using var c = await fonte.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='final'", c);
+        if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 0 ||
+            await Dados.Contar(c, "final", true) != 0 ||
+            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+        var inicial = await Enviar(http, a, eva);
+        await Dados.Gravar(c, "INSERT INTO presenca(turno,pessoa) VALUES ('final','Eva')");
+        var deNovo = await Enviar(http, b, eva);
+        if (inicial != new Leitura(404, new Resposta("ausente", false)) ||
+            deNovo != new Leitura(404, new Resposta("ausente", true)) ||
+            await Dados.Contar(c, "final") != 3 ||
+            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1) return false;
+        var novo = await Enviar(http, b, eva with { Chave = "nova-eva" });
+        if (novo != new Leitura(200, new Resposta("liberada", false)) ||
+            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 2 ||
+            await Dados.Contar(c, "final", true) != 1 ||
+            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+        var saiu = await Enviar(http, a, eva with { Chave = "depois-eva" });
+        if (saiu != new Leitura(409, new Resposta("inativa", false)) ||
+            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 3 ||
+            await Dados.Contar(c, "final", true) != 1 ||
+            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+        Console.WriteLine("U+0000=400,400 Eva=404,404 nova=200 inativa=409");
+        return true;
+    }
+
     static async Task<int> Provar(NpgsqlDataSource fonte, string a, string b)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
@@ -182,6 +220,8 @@ static class Plantao
                 catch (HttpRequestException) when (i < 30) { await Task.Delay(200); }
             }
         }
+        if (!await ConferirDecisao(fonte, http, a, b)) return 45;
+        await Pedidos.Preparar(fonte, "final");
         var lia = new Solicitacao("Lia", "pedido-1");
         var rui = new Solicitacao("Rui", "pedido-2");
         var sem = await Enviar(http, a, lia with { Chave = "" });
@@ -261,6 +301,7 @@ echo "$?"
 ```
 
 ```text
+U+0000=400,400 Eva=404,404 nova=200 inativa=409
 balcões=A,B inválida=400 espera=503
 fila=2 HTTP=200,409 repetições=2 troca=409
 pedidos=2 ficou=Rui
@@ -393,6 +434,7 @@ O tempo limite inicial não gerou uma terceira decisão. Repetir os pedidos tamb
 | Retorno | Onde começar |
 | --- | --- |
 | 39 | Confira se `/pronto` identifica A e B em endereços distintos. |
+| 45 | Confira os dois campos com U+0000, a negativa de Eva antes e depois da inscrição e as duas decisões seguintes, primeiro liberar e depois recusar uma nova saída. |
 | 40 | Verifique a validação da chave e o limite de espera da transação. |
 | 41 | Leia `fila` e os dois resultados. Confira o texto da consulta observada, o banco e a margem de tempo. |
 | 42 | Confira a busca do pedido original e a comparação de pessoa antes da releitura da ficha. |
