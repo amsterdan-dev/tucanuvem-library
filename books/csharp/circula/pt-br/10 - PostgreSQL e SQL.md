@@ -132,11 +132,13 @@ Com duas transações, a segunda inserção no mesmo índice pode aguardar a pri
 
 ## O que sobrevive ao container?
 
-Crie uma pequena área descartável no banco de desenvolvimento, derrube os containers preservando o volume e suba o banco novamente. Faça isso antes de iniciar a API.
+Crie uma pequena área descartável no banco de desenvolvimento, derrube os containers preservando o volume e suba o banco novamente. Faça isso antes de iniciar a API. Se uma ficha com o número 42 já estiver em uma área de outro exercício, ela precisa continuar lá. Por isso o primeiro comando exige um nome livre. Cole o bloco inteiro, incluindo os parênteses.
 
 ```bash
 # Máquina
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
+(
+set -e
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --single-transaction -U circula -d circula \
   -c 'CREATE SCHEMA laboratorio_persistencia' \
   -c 'CREATE TABLE laboratorio_persistencia.exemplares (id integer PRIMARY KEY)' \
   -c 'INSERT INTO laboratorio_persistencia.exemplares VALUES (1)' < /dev/null
@@ -146,8 +148,13 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
   -c 'SELECT id FROM laboratorio_persistencia.exemplares' \
   -c 'DROP TABLE laboratorio_persistencia.exemplares' \
   -c 'DROP SCHEMA laboratorio_persistencia' < /dev/null
+)
 ```
 
-O `SELECT` ainda encontra o ID `1`. Aquele registro foi gravado em uma tabela comum e está no volume. Já as tabelas temporárias do primeiro experimento eram da sessão de SQL e foram descartadas. Para repetir o teste, use o mesmo projeto Compose e o mesmo volume. Mudar a pasta ou o nome do projeto pode levar a outro volume.
+**Por que há duas proteções?** Se o nome já existir, `ON_ERROR_STOP` faz o [cliente psql](https://www.postgresql.org/docs/18/app-psql.html) parar com erro. O terminal ainda poderia executar os próximos comandos, inclusive a limpeza. Os parênteses abrem um ambiente separado do Bash. Nesse grupo, [`set -e`](https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html) interrompe a sequência no primeiro comando que falhar. A opção `--single-transaction` reúne a criação e a inserção numa transação. Se a inserção falhar, o grupo não deixa uma área pela metade.
+
+Se o nome estiver ocupado, pare e identifique a origem. Para uma nova tentativa, escolha um nome livre e troque todas as ocorrências de `laboratorio_persistencia` no bloco. Se a interrupção vier depois da criação, confira primeiro o projeto, o volume e os dados que ficaram. Evite executar o trecho de limpeza isoladamente.
+
+Em uma rodada bem-sucedida, o `SELECT` ainda encontra o ID `1`. Aquele registro foi gravado em uma tabela comum e está no volume. Já as tabelas temporárias do primeiro experimento eram da sessão de SQL e foram descartadas. Para repetir o teste, use o mesmo projeto Compose e o mesmo volume. Mudar a pasta ou o nome do projeto pode levar a outro volume.
 
 [Índices parciais no PostgreSQL 18](https://www.postgresql.org/docs/18/indexes-partial.html) · [Imagem Docker do PostgreSQL](https://hub.docker.com/_/postgres)

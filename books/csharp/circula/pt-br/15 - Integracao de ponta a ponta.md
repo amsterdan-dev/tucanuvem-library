@@ -12,7 +12,46 @@ Os testes xUnit continuaram rápidos porque carregam apenas as partes internas. 
 
 ## Separe os dados de estudo dos dados de teste
 
-Imagine que o seu catálogo já tenha cem livros. Se o teste começar cadastrando outros dois, como saber se um colega conseguiria reproduzir a disputa com um banco vazio? Use um projeto Compose separado. Antes de executar os testes, anote o nome de um exemplar do catálogo de estudo para poder conferi-lo depois.
+Imagine que o seu catálogo já tenha cem livros. Se o teste começar cadastrando outros dois, como saber se um colega conseguiria reproduzir a disputa com um banco vazio? Use um projeto Compose separado. Antes de executar os testes, vamos guardar o número e o título de um exemplar real da nossa bancada. Uma consulta à lista, sozinha, seria enganosa. O servidor poderia devolver outro livro com o mesmo título.
+
+### Consulta do catálogo de estudo
+
+Se terminou o laboratório do emissor no capítulo 14, você já encerrou a API e descartou as variáveis daquela sessão. Vamos retomar o ambiente de desenvolvimento. Abra dois terminais na pasta do projeto. Comece em B, na máquina.
+
+```bash
+# Máquina B
+docker compose up -d --wait dev postgres
+docker compose exec dev bash
+```
+
+Em B, crie uma credencial de leitura **antes** de iniciar a API. O comando do SDK grava a configuração necessária à validação. Deixe B aberto e guarde a credencial só na variável local.
+
+```bash
+# dev B
+READ_TOKEN=$(dotnet user-jwts create --project src/Circula.Api --name reader --audience circula-local --output token)
+BASE=http://127.0.0.1:5086
+```
+
+Em A, na máquina, inicie a API. Escolha o comando completo ou o atalho, uma única vez.
+
+```bash
+# Máquina A
+docker compose exec dev dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
+# Alternativa para a mesma operação
+# ./m run
+```
+
+Depois de `Now listening on`, em B, identifique a cópia. Para retomar uma verificação de outro dia, substitua a primeira atribuição por `ID_ESTUDO='…'` com o identificador anotado em vez das reticências.
+
+```bash
+# dev B
+ID_ESTUDO=$(curl -fsS -H "Authorization: Bearer $READ_TOKEN" "$BASE/books?limit=1" | jq -er '.[0].id')
+curl -fsS -w '\nHTTP %{http_code}\n' -H "Authorization: Bearer $READ_TOKEN" "$BASE/books/$ID_ESTUDO"
+```
+
+Espere `200`. Anote o ID e o título fora do terminal. Nunca anote o token. Se não houver exemplar, a primeira consulta não obterá um ID. Nesse caso, faça primeiro um cadastro autorizado como no capítulo 14. Se o serviço não conseguir abrir as tabelas, confira as migrations do capítulo 11. Encerre a API com Ctrl+C em A. Em B rode `unset READ_TOKEN` e depois `exit`. O banco continua no volume de estudo.
+
+### Uma instalação só para o ensaio
 
 **Arquivo `compose.test.yaml`**
 
@@ -50,9 +89,50 @@ O banco de teste mantém seus arquivos em `tmpfs`. Ao parar esse container, os d
 
 O banco recebe o nome `banco-teste`. Os dois servidores ASP.NET Core rodam como **processos separados** dentro de `testes`. Cada um tem seu próprio estado em memória. O cliente também roda ali e usa `127.0.0.1` para falar com os servidores. Quem precisa atravessar a rede do Docker para acessar o PostgreSQL são os dois servidores.
 
+## Quem realmente levou o livro?
+
+A API omite o código de quem levou o exemplar. Isso protege o campo na resposta, mas também impede o cliente de perceber um erro possível. Se o sistema gravar sempre o código da primeira pessoa da fila, todos os recibos ainda poderão parecer corretos.
+
+Separe duas verificações. O cliente vai conferir respostas e repetir operações. Um programa de conferência, exclusivo do banco descartável do teste, vai comparar as gravações com os três pedidos aceitos. Os códigos são fictícios. Nenhum deles precisa aparecer no recibo ou no log.
+
+Crie a pasta `scripts`. Retome o programa de arquivo único do capítulo 2. A [diretiva `#:project`](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps) aponta para o projeto que já usa Npgsql. Assim a pequena conferência pode consultar o PostgreSQL sem instalar o cliente na máquina.
+
+**Arquivo `scripts/Conferir.cs`**
+
+```csharp
+#:project ../src/Circula.Infrastructure/Circula.Infrastructure.csproj
+using Npgsql;
+
+var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Circula");
+await using var db = new NpgsqlConnection(connection);
+await db.OpenAsync();
+await using var cmd = new NpgsqlCommand("""
+    select count(*) = 3
+       and count(*) filter (where returned_at is null) = $6
+       and count(*) filter (where id = $1 and book_id = $5 and member_code = $2 and returned_at is not null) = 1
+       and count(*) filter (where id = $3 and book_id = $7 and member_code = 'LEITOR-63') = 1
+       and count(*) filter (where id = $4 and book_id = $5 and member_code = 'LEITOR-84') = 1
+    from loans where book_id in ($5, $7)
+    """, db);
+cmd.Parameters.AddWithValue(Guid.Parse(args[0]));
+cmd.Parameters.AddWithValue(args[1]);
+cmd.Parameters.AddWithValue(Guid.Parse(args[2]));
+cmd.Parameters.AddWithValue(Guid.Parse(args[3]));
+cmd.Parameters.AddWithValue(Guid.Parse(args[4]));
+cmd.Parameters.AddWithValue(int.Parse(args[5]));
+cmd.Parameters.AddWithValue(Guid.Parse(args[6]));
+if (await cmd.ExecuteScalarAsync() is not true)
+    throw new InvalidOperationException("Confira o leitor e o estado de cada empréstimo.");
+Console.WriteLine($"Banco conferido. Três retiradas, {args[5]} em aberto.");
+```
+
+Os argumentos do programa começam no índice zero. Os parâmetros posicionais do SQL começam em `$1`. O primeiro par identifica o recibo vencedor e o código de quem venceu. `$3` é o recibo do verde, `$4` é a nova retirada do azul e `$5` e `$7` identificam os dois exemplares. `$6` traz o total esperado de empréstimos ativos. Os identificadores dos exemplares limitam a conferência à rodada atual.
+
+Conte nos dedos. A primeira saída já foi devolvida. O verde e a segunda saída do azul continuam fora. São três linhas e duas ativas. Depois das últimas devoluções, ainda são três linhas, agora sem nenhuma ativa. Um total de três por si só também aceitaria dois códigos de leitor trocados. Por isso cada `FILTER` conta uma combinação específica.
+
 ## Escreva o teste como um cliente
 
-Crie a pasta `scripts`. Antes de ler a solução, escolha qual código HTTP deve aparecer uma única vez na disputa e qual campo precisa permanecer intacto depois de duas devoluções.
+Antes de ler a solução, escolha qual código HTTP deve aparecer uma única vez na disputa e qual campo precisa permanecer intacto depois de duas devoluções.
 
 **Arquivo `scripts/smoke.sh`**
 
@@ -90,13 +170,23 @@ reader=(-H "Authorization: Bearer $READ_TOKEN")
 writer=(-H "Authorization: Bearer $WRITE_TOKEN")
 json=(-H 'Content-Type: application/json')
 new_loan='{"memberCode":"LEITOR-42"}'
+rival='{"memberCode":"LEITOR-87"}'
+verde='{"memberCode":"LEITOR-63"}'
+seguinte='{"memberCode":"LEITOR-84"}'
+
+catalog() {
+    curl -fsS --max-time 15 "${reader[@]}" "$1/books?offset=$2&limit=$3" |
+        jq -ceS 'map({id,title})'
+}
 
 expect 200 "$BASE/health/live"
 expect 200 "$SECOND_BASE/health/live"
 expect 401 "$BASE/books"
 expect 401 -H 'Authorization: Bearer invalido' "$BASE/books"
 expect 404 "${reader[@]}" "$BASE/books/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+prior=$(catalog "$BASE" 0 100)
 expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/books"
+test "$prior" = "$(catalog "$SECOND_BASE" 0 100)"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"   "}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
 
@@ -108,21 +198,22 @@ if [[ $created != 201 ]]; then
 fi
 book=$(jq -er '.id' "$TMP/book.json")
 tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
-expect 200 "${reader[@]}" "$SECOND_BASE/books/$book"
+curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/books/$book" |
+    jq -e --arg book "$book" '.id == $book and .title == "Exemplar do teste"' > /dev/null
 expect 400 "${reader[@]}" "$BASE/books?limit=101"
 expect 400 "${reader[@]}" "$BASE/books?offset=x"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
 expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
 
 borrow() {
-    local instance=$1 label=$2
+    local instance=$1 label=$2 pedido=$3
     curl -sS --max-time 15 -o "$TMP/$label.json" -w '%{http_code}\n' \
-        "${writer[@]}" "${json[@]}" -d "$new_loan" "$instance/books/$book/loans" > "$TMP/$label.status"
+        "${writer[@]}" "${json[@]}" -d "$pedido" "$instance/books/$book/loans" > "$TMP/$label.status"
 }
 
-borrow "$BASE" a &
+borrow "$BASE" a "$new_loan" &
 pid_a=$!
-borrow "$SECOND_BASE" b &
+borrow "$SECOND_BASE" b "$rival" &
 pid_b=$!
 wait "$pid_a"
 wait "$pid_b"
@@ -134,9 +225,11 @@ if [[ $codes != '201 409' ]]; then
 fi
 
 winner=a
+winner_code=LEITOR-42
 loser=b
 if [[ $(cat "$TMP/b.status") == 201 ]]; then
     winner=b
+    winner_code=LEITOR-87
     loser=a
 fi
 jq -e '.status == 409 and .detail == "O exemplar já saiu."' "$TMP/$loser.json" > /dev/null
@@ -150,8 +243,20 @@ old_loan=$(jq -er '.id' "$TMP/$winner.json")
 other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
     -d '{"title":"Exemplar do teste"}' "$SECOND_BASE/books" | jq -er '.id')
 test "$book" != "$other_book"
+expected_page=$(jq -cS --arg a "$book" --arg b "$other_book" '
+    . + [($a,$b) | {id:., title:"Exemplar do teste"}] | sort_by(.id)' <<<"$prior")
+actual_page=$(catalog "$BASE" 0 100)
+if [[ "$actual_page" != "$expected_page" ]]; then
+    echo 'O catálogo perdeu ou alterou um exemplar.' >&2
+    exit 1
+fi
+pages=$( { catalog "$BASE" 0 1; catalog "$SECOND_BASE" 1 1; } | jq -csS 'add')
+if [[ "$pages" != "$(jq -cS '.[:2]' <<<"$expected_page")" ]]; then
+    echo 'Confira a ordem e os limites das duas páginas.' >&2
+    exit 1
+fi
 other_loan=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
-    -d "$new_loan" "$BASE/books/$other_book/loans" | jq -er '.id')
+    -d "$verde" "$BASE/books/$other_book/loans" | jq -er '.id')
 test "$other_loan" != "$old_loan"
 expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
 
@@ -167,22 +272,41 @@ other_before=$(receipt "$BASE" "$other_loan" "$other_book")
 jq -e '.returnedAt == null' <<<"$other_before" > /dev/null
 
 expect 403 -X PUT "${reader[@]}" "$BASE/loans/$old_loan/return"
+if [[ "$(receipt "$SECOND_BASE" "$old_loan" "$book")" != "$(jq -cS . "$TMP/$winner.json")" ]]; then
+    echo 'O recibo mudou depois da devolução recusada.' >&2
+    exit 1
+fi
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
 first_return=$(receipt "$BASE" "$old_loan" "$book")
 jq -e '.returnedAt | type == "string"' <<<"$first_return" > /dev/null
 
-new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$new_loan" "$BASE/books/$book/loans" | jq -er '.id')
+new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$seguinte" "$BASE/books/$book/loans" | jq -er '.id')
 test "$new_id" != "$old_loan"
 test "$new_id" != "$other_loan"
 before=$(receipt "$BASE" "$new_id" "$book")
 jq -e '.returnedAt == null' <<<"$before" > /dev/null
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
-test "$first_return" = "$(receipt "$BASE" "$old_loan" "$book")"
-test "$before" = "$(receipt "$SECOND_BASE" "$new_id" "$book")"
-test "$other_before" = "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")"
+if [[ "$first_return" != "$(receipt "$BASE" "$old_loan" "$book")" ]]; then
+    echo 'Confira a primeira devolução do azul.' >&2
+    exit 1
+fi
+if [[ "$before" != "$(receipt "$SECOND_BASE" "$new_id" "$book")" ]]; then
+    echo 'Confira a nova retirada do azul.' >&2
+    exit 1
+fi
+if [[ "$other_before" != "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")" ]]; then
+    echo 'Confira o recibo e o exemplar verde.' >&2
+    exit 1
+fi
 expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+audit() {
+    dotnet run --file scripts/Conferir.cs -- "$old_loan" "$winner_code" "$other_loan" \
+        "$new_id" "$book" "$1" "$other_book"
+}
+audit 2
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$new_id/return"
 expect 204 -X PUT "${writer[@]}" "$BASE/loans/$other_loan/return"
+audit 0
 
 printf 'OK — dois exemplares, três recibos e devolução repetida\n'
 ```
@@ -197,11 +321,17 @@ Cubra as últimas linhas do script. O balcão A registrou uma retirada do exempl
 | Azul voltou e saiu outra vez | Fechado | Aberto | Aberto |
 | A devolução antiga chega de novo | Mesmo fechamento | Ainda aberto | Ainda aberto |
 
+O balcão A tenta emprestar para `LEITOR-42` e B para `LEITOR-87`. O teste descobre quem venceu pelo status e espera esse código na gravação. `LEITOR-63` leva a outra cópia e `LEITOR-84` faz a segunda retirada do azul. Não confunda a pessoa que recebe o livro com a funcionária autorizada a registrar a saída.
+
+**Por que conferir o recibo logo após o 403?** Suponha que o sistema registrasse a devolução e só então devolvesse uma recusa. Uma segunda devolução autorizada retornaria 204 de qualquer maneira. Se esperássemos até esse momento para consultar o recibo, o defeito passaria despercebido. Por isso o teste exige o recibo original inteiro entre as duas chamadas.
+
+Antes dos cadastros, `prior` guarda a página inicial. O catálogo de teste começa vazio e recebe dois exemplares em cada uma das duas rodadas. A página de cem itens cobre todos eles neste ensaio isolado. Somamos à fotografia os dois cadastros esperados e ordenamos pelos identificadores. Em seguida comparamos os dois primeiros registros dessa previsão com duas páginas de um item, pedidas a servidores diferentes. Se o servidor ignorar `offset`, a primeira cópia aparecerá duas vezes.
+
 O seletor `receipt` confere o número do recibo e o exemplar solicitado. `jq -cS` escreve o objeto em uma linha com as chaves em ordem. Assim podemos comparar os campos inteiros antes e depois sem depender da ordem em que foram escritos. `-e` faz a consulta falhar se não encontrar a combinação pedida.
 
 **Tente derrubar a prova.** Na última comparação do verde, passe `"$book"` em vez de `"$other_book"`. Preveja a primeira condição que falhará. Rode o ensaio descrito abaixo. Depois restaure o argumento e repita.
 
-**Diagnóstico.** O servidor ainda devolve um recibo com sucesso. A consulta encontra o identificador do verde, mas o campo `bookId` não aponta para o azul. Um teste que só lesse `returnedAt == null` aceitaria essa troca. A tentativa adicional de retirar o azul deve continuar recebendo 409. Ela mede o que o próximo leitor consegue fazer.
+**Diagnóstico.** O servidor ainda devolve um recibo com sucesso. Procure `Confira o recibo e o exemplar verde.` na saída de `testes`. A consulta encontra o identificador do verde, mas o campo `bookId` não aponta para o azul. Um teste que só lesse `returnedAt == null` aceitaria essa troca. A tentativa adicional de retirar o azul deve continuar recebendo 409. Ela mede o que o próximo leitor consegue fazer.
 
 ## Prepare a rodada
 
@@ -303,10 +433,11 @@ O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) 
 
 | Verificação | O que ela prova |
 | --- | --- |
-| `401` sem token e com token inválido, e `403` como leitor tentando escrever | A política foi aplicada antes da operação |
+| `401` sem token e com token inválido, e `403` como leitor tentando escrever | As chamadas foram recusadas. Compare também o estado antes e depois da tentativa |
 | `400` com título vazio e `404` para ID ausente | O contrato distingue validação de ausência |
 | Conferir `Location`, limites de página e código do leitor | O cadastro indica onde ler o recurso e a API recusa entradas inválidas |
-| Tentar retirar e devolver como leitor, depois consultar o recibo | As três escritas exigem permissão e o recibo omite `memberCode` |
+| Tentar retirar e devolver como leitor, depois consultar o recibo | Após o PUT recusado o recibo continua aberto. O GET omite `memberCode` |
+| Consultar o banco após a repetição e no fim | Os três códigos pertencem aos recibos certos e o total ativo muda de dois para zero |
 | Criar no servidor A e ler no B | Os processos compartilham a base no teste |
 | Receber `201` e `409` para o mesmo exemplar | Um pedido foi aceito e o outro recusado. Confira também o motivo e o estado dos recibos |
 | Repetir a devolução antiga sem alterar a nova retirada | A operação usa a identidade do empréstimo e mantém o primeiro instante |
@@ -317,11 +448,15 @@ O teste passa mesmo se, em certa máquina, o escalonador despachar uma requisiç
 
 ## Se falhar
 
+Separe a saída de `banco-teste` da saída de `testes`. Num banco vazio, uma consulta a `__EFMigrationsHistory` pode chegar antes da criação da tabela. Confira se depois as duas migrations foram aplicadas. Durante a disputa, uma mensagem `duplicate key` no índice de empréstimos ativos pode ser justamente a segunda tentativa. Confira se a API converteu aquele conflito em `409` e se o roteiro chegou ao fim. Se faltar a confirmação seguinte, investigue o erro.
+
+Se o Docker informar que esgotou as faixas de endereços (`address pools`) antes de criar a rede, nenhum teste começou. Cada projeto precisa de uma rede. Se você pode interromper a bancada de estudo desta pasta, encerre a API e saia das sessões de `dev`. Rode `./m down` na máquina, sem `--volumes`. Assim você libera a rede e mantém o banco. Repita o comando do ensaio. Se ainda faltar espaço, verifique com quem administra o Docker quais redes podem ser usadas. Preserve os projetos dos colegas.
+
 Se a chamada `offset=x` ou o JSON incompleto resultar em `500`, confira `ThrowOnBadRequest` no host do capítulo 14. Se obtiver `401` nas duas instâncias, confira a geração de tokens antes do build e o ambiente `Development`. Se só a escrita falhar com `403`, procure a role do segundo token. Se o servidor B devolver `404` para o exemplar criado em A, confirme a conexão com `banco-teste` em ambos.
 
 Para experimentar uma regressão, pense no que aconteceria se o teste repetisse a devolução com `new_id` no lugar de `old_loan`. A chamada ainda poderia retornar `204`. É a consulta do recibo seguinte que revelaria o erro.
 
-Remova os containers e a rede do ensaio. O projeto de estudo continua disponível. Repita a consulta ao exemplar que você escolheu no início.
+Remova os containers e a rede do ensaio. Se precisou desligar a bancada de estudo, rode `./m up` depois da limpeza abaixo. Em seguida, repita a seção “Consulta do catálogo de estudo” com o ID que guardou. Gere outro token local. Compare o título e o ID retornados com suas anotações. Os exemplares criados no ensaio não pertencem ao catálogo de estudo.
 
 ```bash
 # Máquina

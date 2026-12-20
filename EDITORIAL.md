@@ -24,7 +24,7 @@ A [fila](docs/colecao-dotnet.md) reúne propostas. O [ciclo](AGENTS.md#ciclo-de-
 2. Volte à primeira pequena vitória. Na pasta vazia, a pessoa deve conseguir observar um fenômeno e fazer uma previsão. Se a introdução pede três novas ferramentas para chegar até aí, ensine o papel de cada uma ou adie a integração.
 3. Construa um capítulo e seu estado executável juntos. Aplique o [percurso didático](docs/didatica.md). Identifique o ponto de partida, desenhe o caminho dos dados, introduza a mudança e volte ao incidente. Cada seção deve alterar uma previsão, uma escolha ou uma forma de medir.
 4. Dê autonomia aos poucos. Primeiro resolva em voz alta, depois ofereça uma pista, por fim mude o domínio. Coloque a resposta depois da tentativa. Admita soluções distintas e diga quais evidências tornariam cada uma aceitável.
-5. Refaça a passagem com os arquivos disponíveis ao estudante. Se precisou espiar a solução privada, faltou uma ponte. Corrija a aula e repita a partir da etapa anterior. Guarde resultado, erro e recuperação no projeto. A [biblioteca comentada](docs/metodologia/exemplos.md) ajuda a calibrar a revisão.
+5. Refaça a passagem com os arquivos disponíveis ao estudante. Use a [auditoria independente](.agents/skills/margem-audit/SKILL.md) para separar o que a pessoa montou do que recebeu pronto. Se precisou espiar a solução privada, faltou uma ponte. Corrija a aula e repita a partir da etapa anterior. Guarde resultado, erro e recuperação no projeto. A [biblioteca comentada](docs/metodologia/exemplos.md) ajuda a calibrar a revisão.
 
 ## O que significa aprofundar
 

@@ -12,15 +12,18 @@ Dois balcões veem o mesmo exemplar disponível. Ambos enviam o `POST`. Cada req
 
 A devolução é um segundo exemplo. Imagine que o banco já gravou `returned_at`, mas o cliente perdeu a resposta HTTP. Quando ele repete a mesma URL, o UPDATE afeta zero linhas e a API encontra o registro devolvido. O resultado é `204` novamente. Se outra retirada aconteceu nesse intervalo, ela tem outro identificador. A repetição da antiga devolução não afeta o empréstimo novo.
 
+**Uma linha ativa e uma história sem sobreposição são a mesma coisa?** O relógio do balcão B marca 10h05 quando ele prepara um pedido. A requisição demora a chegar ao banco. Às 10h06, A confirma a devolução anterior. Se a nova inserção chegar às 10h07, o índice encontra espaço livre. No histórico, porém, o novo empréstimo começou às 10h05. Há um minuto de aparente sobreposição. O índice controla a quantidade de linhas sem devolução. A restrição de datas compara instantes dentro de uma linha. Se os intervalos de linhas diferentes também precisarem concordar, será preciso decidir onde obter a hora e como conferir a sequência de operações por exemplar.
+
 Uma criação com POST tem outro contrato. Se a resposta de criação se perder, repetir a retirada recebe `409` enquanto o empréstimo original está ativo. Se ele for devolvido antes da repetição, o mesmo POST pode criar outro empréstimo. Por isso a exclusividade do empréstimo ativo e o reconhecimento de uma tentativa repetida são garantias distintas. Uma evolução possível é aceitar uma chave idempotente por cliente e operação, guardar a chave e a identidade ou hash da entrada na mesma transação da escrita, e recuperar o recibo na repetição compatível. Uma repetição com a mesma chave e entrada diferente deve ser sinalizada como conflito. O índice atual protege a regra do negócio mesmo enquanto uma política de retry é discutida.
 
 ## Observe a espera em dois terminais
 
-Use um banco de laboratório, como o do capítulo 10, com a API parada. Crie uma tabela pequena compartilhada pelas duas sessões. Uma tabela temporária serviria para uma sessão só, então usamos um schema descartável.
+Use um banco de laboratório, como o do capítulo 10, com a API parada. Crie uma tabela pequena compartilhada pelas duas sessões. Uma tabela temporária serviria para uma sessão só, então usamos um schema descartável. Só continue para as duas sessões se o bloco inteiro terminar com sucesso. Se o nome já existir, não rode as inserções nem a limpeza abaixo. Reserve um nome livre e use-o em todas as sessões e no encerramento deste exercício.
 
 ```bash
 # Máquina
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula <<'SQL'
+BEGIN;
 CREATE SCHEMA laboratorio_concorrencia;
 CREATE TABLE laboratorio_concorrencia.retiradas (
     id integer PRIMARY KEY,
@@ -29,6 +32,7 @@ CREATE TABLE laboratorio_concorrencia.retiradas (
 );
 CREATE UNIQUE INDEX ix_laboratorio_retirada_ativa
     ON laboratorio_concorrencia.retiradas (exemplar) WHERE devolvido_em IS NULL;
+COMMIT;
 SQL
 ```
 
@@ -133,14 +137,17 @@ public sealed class CirculationTests
         var useCases = new CirculationUseCases(store, new FixedClock());
         var bookId = Guid.NewGuid();
 
-        var result = await useCases.BorrowAsync(bookId, " LEITOR-42 ", CancellationToken.None);
+        var result = await useCases.BorrowAsync(bookId, " LEITOR-87 ", CancellationToken.None);
 
         var received = Assert.IsType<Loan>(store.Received);
-        Assert.Equal("LEITOR-42", received.MemberCode);
+        Assert.Equal("LEITOR-87", received.MemberCode);
         Assert.Equal(bookId, received.BookId);
         Assert.Equal(BorrowStatus.Created, result.Status);
         Assert.Equal(Now, received.BorrowedAt);
         Assert.Equal(Now, result.Receipt?.BorrowedAt);
+
+        await useCases.BorrowAsync(Guid.NewGuid(), "LEITOR-42", CancellationToken.None);
+        Assert.Equal("LEITOR-42", store.Received?.MemberCode);
     }
 
     private sealed class FixedClock : TimeProvider
@@ -175,7 +182,7 @@ dotnet list src/Circula.Application/Circula.Application.csproj reference
 dotnet list src/Circula.Api/Circula.Api.csproj reference
 ```
 
-Somados aos cinco testes de domínio, devem passar sete casos. Para conferir se o teste de precisão tem utilidade, troque temporariamente `return utc.AddTicks(-(utc.Ticks % 10));` por `return utc;` em `GetCurrentTime`. Repita o teste e procure os sete ticks a mais. Restaure o ajuste antes de prosseguir.
+Somados aos cinco testes de domínio, devem passar sete casos. O segundo teste de aplicação envia duas retiradas. Se o programa usasse `LEITOR-87` para todos os pedidos, acertaria a primeira comparação e falharia na segunda. Remova o segundo pedido por um instante e observe qual erro poderia passar despercebido. Restaure a verificação. Para conferir se o teste de precisão tem utilidade, troque temporariamente `return utc.AddTicks(-(utc.Ticks % 10));` por `return utc;` em `GetCurrentTime`. Repita o teste e procure os sete ticks a mais. Restaure o ajuste antes de prosseguir.
 
 Na máquina, `./m test` verifica o comportamento. Para descobrir as dependências de um único projeto, repita a consulta com `./m dotnet list src/Circula.Application/Circula.Application.csproj reference`. Qual saída mudaria se alguém adicionasse ao projeto de aplicação uma referência à infraestrutura sem usá-la em nenhuma classe?
 

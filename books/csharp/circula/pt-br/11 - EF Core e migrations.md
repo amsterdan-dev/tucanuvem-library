@@ -211,6 +211,8 @@ dotnet ef migrations list --project src/Circula.Infrastructure --startup-project
 dotnet test Circula.slnx
 ```
 
+**Uma armadilha depois de gerar a migration.** O primeiro comando compila a aplicação para descobrir o modelo e, em seguida, escreve novos arquivos C#. A DLL dessa compilação ainda não conhece os arquivos que acabaram de nascer. Se você acrescentar `--no-build` à atualização logo depois de `migrations add`, poderá consultar uma versão que nem contém `InitialCreate`. Antes de tentar gerar a migration de novo, procure os arquivos em `Migrations` e repita o `database update` completo, com compilação. Confira a lista e o histórico. No segundo índice vale o mesmo cuidado.
+
 ### Qual projeto o EF usa?
 
 O EF precisa localizar as migrations e construir a aplicação para obter a configuração. `--project` aponta para o projeto que recebe os arquivos. `--startup-project` escolhe o host que registra o contexto. Confira o histórico mais uma vez, agora a partir da máquina.
@@ -243,7 +245,7 @@ Em um banco vazio, o primeiro `database update` pode registrar um erro ao consul
 
 No projeto de referência, restaure a ferramenta com `dotnet tool restore` e execute a linha `dotnet ef database update` do bloco acima. O serviço `dev` já fornece o ambiente `Development`. Para observar uma mudança por vez, construa a versão deste capítulo em outra pasta e use um banco separado.
 
-A primeira execução gera a migration e o snapshot em `src/Circula.Infrastructure/Migrations`. Revise os arquivos gerados e adicione-os ao Git do projeto do Circula. Repetir a construção em outro checkout com os arquivos preservados requer `dotnet tool restore` e `database update`. Use `migrations add` para criar uma mudança nova de schema. Aplicar a mesma migration duas vezes consulta o histórico e evita duplicar o trabalho. O host Web não migra o banco no startup. Em produção o deploy controla esse passo separadamente.
+Na montagem do zero, `migrations add InitialCreate` gera a migration e o snapshot em `src/Circula.Infrastructure/Migrations`. Revise os arquivos gerados e adicione-os ao Git do projeto do Circula. Repetir a construção em outro checkout com os arquivos preservados requer `dotnet tool restore` e `database update`. Use `migrations add` para criar uma mudança nova de schema. Aplicar a mesma migration duas vezes consulta o histórico e evita duplicar o trabalho. O host Web não migra o banco no startup. Em produção o deploy controla esse passo separadamente.
 
 Em **dev A**, inicie a API.
 

@@ -1,0 +1,46 @@
+# Auditoria independente dos 32 livros
+
+Em 19/12/2026, o autor autorizou reconstruir e revisar os 32 livros e projetos, corrigir as falhas comprovadas, validar em Docker, fazer um commit por obra e publicar cada correção. O primeiro livro é Circula. Avisar o autor na conversa a cada entrega verificada. O pedido não inclui novas obras.
+
+Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria independente](../../../.agents/skills/margem-audit/SKILL.md) e o [ciclo de entrega](../memoria.md#como-acompanhar-cada-ciclo). Os 32 sumários e 486 páginas além dos sumários incluem capítulos subdivididos e apêndices.
+
+- **START** delimita os materiais permitidos e a tarefa do estudante.
+- **A** reconstrói sem a solução, compara e investiga causas técnicas e pedagógicas.
+- **B** corrige o projeto e comprova o comportamento com uma falha discriminante.
+- **C** corrige o livro, repete os passos, valida anexos e confere a prévia.
+- **END** confirma a entrega do commit no domínio. O registro é atualizado após a confirmação. Se a versão publicada já estiver correta, registre o escopo das provas e o motivo de preservar o material.
+
+| Ordem | Livro pelo projeto | Etapa | Parecer e entrega |
+| --- | --- | --- | --- |
+| 01 | [Circula](../../../books/csharp/circula/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](circula.md) |
+| 02 | [Pauta](../../../books/csharp/pauta/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 03 | [Almoxarifado](../../../books/csharp/almoxarifado/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 04 | [Expedição](../../../books/csharp/expedicao/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 05 | [Arquivo](../../../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 06 | [Tarifa](../../../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 07 | [Cotador](../../../books/csharp/cotador/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 08 | [Oficina](../../../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 09 | [Reembolsos](../../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 10 | [Avisos](../../../books/csharp/avisos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 11 | [Vitrine](../../../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 12 | [Ingressos](../../../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 13 | [Sonda](../../../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 14 | [Radar](../../../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 18 | [Esteira](../../../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 19 | [Conector](../../../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 20 | [Condomínio](../../../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 21 | [Viagem](../../../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 22 | [Central](../../../books/csharp/central/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 23 | [Placar](../../../books/csharp/placar/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 24 | [Acervo](../../../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 25 | [Galeria](../../../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 26 | [Frota](../../../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 27 | [Razão](../../../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 28 | [Legado](../../../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 29 | [Balcão](../../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 30 | [Encontros](../../../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 31 | [Pátio](../../../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 32 | [Travessa](../../../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

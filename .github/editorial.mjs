@@ -20,10 +20,10 @@ function links(file) {
     }
   }
 }
-for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/marca.md', ...['plano','memoria','exemplos','ensaios'].map(p => 'docs/metodologia/' + p + '.md')])
+for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/marca.md', ...['plano','memoria','exemplos','ensaios','auditoria-32/README'].map(p => 'docs/metodologia/' + p + '.md')])
   links(file)
 
-const skills = 'book plan research writing naming project cover review publish'.split(' ')
+const skills = 'book plan research writing naming project cover review audit publish'.split(' ')
 for (const nome of skills) {
   const id = 'margem-' + nome
   const file = '.agents/skills/' + id + '/SKILL.md'
@@ -46,7 +46,7 @@ for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d =
 
   const idioma = base + '/pt-br/'
   const indice = ler(idioma + 'Sumário.md')
-  const arquivos = readdirSync(idioma).filter(n => /^\d+ .*\.md$/.test(n)).sort()
+  const arquivos = readdirSync(idioma).filter(n => /^\d+[a-z]? .*\.md$/.test(n)).sort()
   assert(arquivos.length, 'capítulos ' + base)
   const ordem = [...indice.matchAll(/\]\(([^)]+\.md)\)/g)].map(m=>decodeURIComponent(m[1]))
   for (const nome of arquivos) assert(ordem.includes(nome), 'sumário ' + base + '/' + nome)

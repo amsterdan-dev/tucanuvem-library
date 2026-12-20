@@ -73,19 +73,32 @@ curl -i http://127.0.0.1:5086/health/live
 curl -i http://127.0.0.1:5086/health/ready
 ```
 
-Com o banco disponível, ambos respondem `200`. Na máquina, pare só o serviço do PostgreSQL e repita as duas chamadas em B.
+**Primeiro, consiga uma leitura saudável.** A primeira conexão pode demorar. No nosso ensaio, mesmo com o banco em funcionamento, uma primeira consulta passou dos três segundos da verificação e deu `503`. Se você derrubar o banco agora, como saberá qual foi a causa do próximo `503`?
+
+Em B, espere o primeiro `200` da prontidão com [tentativas limitadas do curl](https://curl.se/docs/manpage.html#--retry).
+
+```bash
+# dev B
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --retry-max-time 30 --max-time 15 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5086/health/ready
+```
+
+O programa pode tentar de novo até oito vezes se a conexão for recusada ou vier um `503`. Deixa um segundo entre as tentativas. O limite de 30 segundos vale para iniciar novas tentativas. Cada chamada pode durar até 15 segundos. A opção `-w` mostra o código da última resposta. Com `-fsS`, você ainda pode ver avisos de conexão recusada e de `503` antes do `200` final. Na primeira subida da imagem, observamos os dois avisos antes de a API ficar pronta. Se não chegar a `200`, pare aqui. Confira os logs em A, o nome do banco e a aplicação das migrations.
+
+Quando as duas rotas estiverem respondendo `200`, pare só o serviço do PostgreSQL na máquina e repita em B o primeiro par de chamadas, sem tentar de novo automaticamente.
 
 ```bash
 # Máquina
 docker compose stop postgres
 ```
 
-O processo atende em `/health/live` com `200`, mas `/health/ready` responde `503`. Recupere o banco e tente de novo. A prontidão deve voltar a `200` sem reiniciar a API. Pare o servidor em A com Ctrl+C.
+O processo atende em `/health/live` com `200`, mas `/health/ready` responde `503`. Recupere o banco na máquina.
 
 ```bash
 # Máquina
 docker compose up -d --wait postgres
 ```
+
+Em B, repita a espera limitada e as duas consultas. A prontidão deve voltar a `200` sem reiniciar a API. Depois pare o servidor em A com Ctrl+C.
 
 ## Da saída do build à imagem
 
@@ -159,8 +172,8 @@ Em `dev`, o nome do serviço e a porta interna formam `http://api:8080`. No nave
 
 ```bash
 # dev B
-curl -i http://api:8080/health/live
-curl -i http://api:8080/health/ready
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --retry-max-time 30 --max-time 15 -o /dev/null -w '%{http_code}\n' http://api:8080/health/live
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --retry-max-time 30 --max-time 15 -o /dev/null -w '%{http_code}\n' http://api:8080/health/ready
 curl -i http://api:8080/books
 ```
 

@@ -31,13 +31,23 @@ reader=(-H "Authorization: Bearer $READ_TOKEN")
 writer=(-H "Authorization: Bearer $WRITE_TOKEN")
 json=(-H 'Content-Type: application/json')
 new_loan='{"memberCode":"LEITOR-42"}'
+rival='{"memberCode":"LEITOR-87"}'
+verde='{"memberCode":"LEITOR-63"}'
+seguinte='{"memberCode":"LEITOR-84"}'
+
+catalog() {
+    curl -fsS --max-time 15 "${reader[@]}" "$1/books?offset=$2&limit=$3" |
+        jq -ceS 'map({id,title})'
+}
 
 expect 200 "$BASE/health/live"
 expect 200 "$SECOND_BASE/health/live"
 expect 401 "$BASE/books"
 expect 401 -H 'Authorization: Bearer invalido' "$BASE/books"
 expect 404 "${reader[@]}" "$BASE/books/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+prior=$(catalog "$BASE" 0 100)
 expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/books"
+test "$prior" = "$(catalog "$SECOND_BASE" 0 100)"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"   "}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
 
@@ -49,21 +59,22 @@ if [[ $created != 201 ]]; then
 fi
 book=$(jq -er '.id' "$TMP/book.json")
 tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
-expect 200 "${reader[@]}" "$SECOND_BASE/books/$book"
+curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/books/$book" |
+    jq -e --arg book "$book" '.id == $book and .title == "Exemplar do teste"' > /dev/null
 expect 400 "${reader[@]}" "$BASE/books?limit=101"
 expect 400 "${reader[@]}" "$BASE/books?offset=x"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
 expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
 
 borrow() {
-    local instance=$1 label=$2
+    local instance=$1 label=$2 pedido=$3
     curl -sS --max-time 15 -o "$TMP/$label.json" -w '%{http_code}\n' \
-        "${writer[@]}" "${json[@]}" -d "$new_loan" "$instance/books/$book/loans" > "$TMP/$label.status"
+        "${writer[@]}" "${json[@]}" -d "$pedido" "$instance/books/$book/loans" > "$TMP/$label.status"
 }
 
-borrow "$BASE" a &
+borrow "$BASE" a "$new_loan" &
 pid_a=$!
-borrow "$SECOND_BASE" b &
+borrow "$SECOND_BASE" b "$rival" &
 pid_b=$!
 wait "$pid_a"
 wait "$pid_b"
@@ -75,9 +86,11 @@ if [[ $codes != '201 409' ]]; then
 fi
 
 winner=a
+winner_code=LEITOR-42
 loser=b
 if [[ $(cat "$TMP/b.status") == 201 ]]; then
     winner=b
+    winner_code=LEITOR-87
     loser=a
 fi
 jq -e '.status == 409 and .detail == "O exemplar já saiu."' "$TMP/$loser.json" > /dev/null
@@ -91,8 +104,20 @@ old_loan=$(jq -er '.id' "$TMP/$winner.json")
 other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
     -d '{"title":"Exemplar do teste"}' "$SECOND_BASE/books" | jq -er '.id')
 test "$book" != "$other_book"
+expected_page=$(jq -cS --arg a "$book" --arg b "$other_book" '
+    . + [($a,$b) | {id:., title:"Exemplar do teste"}] | sort_by(.id)' <<<"$prior")
+actual_page=$(catalog "$BASE" 0 100)
+if [[ "$actual_page" != "$expected_page" ]]; then
+    echo 'O catálogo perdeu ou alterou um exemplar.' >&2
+    exit 1
+fi
+pages=$( { catalog "$BASE" 0 1; catalog "$SECOND_BASE" 1 1; } | jq -csS 'add')
+if [[ "$pages" != "$(jq -cS '.[:2]' <<<"$expected_page")" ]]; then
+    echo 'Confira a ordem e os limites das duas páginas.' >&2
+    exit 1
+fi
 other_loan=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
-    -d "$new_loan" "$BASE/books/$other_book/loans" | jq -er '.id')
+    -d "$verde" "$BASE/books/$other_book/loans" | jq -er '.id')
 test "$other_loan" != "$old_loan"
 expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
 
@@ -108,21 +133,40 @@ other_before=$(receipt "$BASE" "$other_loan" "$other_book")
 jq -e '.returnedAt == null' <<<"$other_before" > /dev/null
 
 expect 403 -X PUT "${reader[@]}" "$BASE/loans/$old_loan/return"
+if [[ "$(receipt "$SECOND_BASE" "$old_loan" "$book")" != "$(jq -cS . "$TMP/$winner.json")" ]]; then
+    echo 'O recibo mudou depois da devolução recusada.' >&2
+    exit 1
+fi
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
 first_return=$(receipt "$BASE" "$old_loan" "$book")
 jq -e '.returnedAt | type == "string"' <<<"$first_return" > /dev/null
 
-new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$new_loan" "$BASE/books/$book/loans" | jq -er '.id')
+new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$seguinte" "$BASE/books/$book/loans" | jq -er '.id')
 test "$new_id" != "$old_loan"
 test "$new_id" != "$other_loan"
 before=$(receipt "$BASE" "$new_id" "$book")
 jq -e '.returnedAt == null' <<<"$before" > /dev/null
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
-test "$first_return" = "$(receipt "$BASE" "$old_loan" "$book")"
-test "$before" = "$(receipt "$SECOND_BASE" "$new_id" "$book")"
-test "$other_before" = "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")"
+if [[ "$first_return" != "$(receipt "$BASE" "$old_loan" "$book")" ]]; then
+    echo 'Confira a primeira devolução do azul.' >&2
+    exit 1
+fi
+if [[ "$before" != "$(receipt "$SECOND_BASE" "$new_id" "$book")" ]]; then
+    echo 'Confira a nova retirada do azul.' >&2
+    exit 1
+fi
+if [[ "$other_before" != "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")" ]]; then
+    echo 'Confira o recibo e o exemplar verde.' >&2
+    exit 1
+fi
 expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+audit() {
+    dotnet run --file scripts/Conferir.cs -- "$old_loan" "$winner_code" "$other_loan" \
+        "$new_id" "$book" "$1" "$other_book"
+}
+audit 2
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$new_id/return"
 expect 204 -X PUT "${writer[@]}" "$BASE/loans/$other_loan/return"
+audit 0
 
 printf 'OK — dois exemplares, três recibos e devolução repetida\n'

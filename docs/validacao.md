@@ -51,7 +51,7 @@ O leitor tem sua própria validação de tipos, build, catálogo e testes. Confi
 
 Para mudanças em edições públicas, rode a [conferência de direitos](direitos/README.md) e revise os arquivos de origem antes de atualizar a lista de recursos.
 
-Na raiz do acervo com Node 26, `node .github/editorial.mjs` lê também os rascunhos da coleção. Confere os destinos dos guias, as nove skills, a identidade, o projeto e os capítulos numerados no sumário. No Cofre compara também assinatura, navegação e montagem de cada etapa. Rode [a conferência de capas](capas/README.md#verificar-uma-edição-sem-gravar-no-acervo). O job de validação executa ambos antes do leitor fixado. Para o site, `npm run check` inclui `tests/metodologia.test.mjs`. Quando só existe uma amostra de livros sem o registro do acervo, a comparação com a fauna fica explicitamente dispensada.
+Na raiz do acervo com Node 26, `node .github/editorial.mjs` lê também os rascunhos da coleção. Confere os destinos dos guias, as dez skills, a identidade, o projeto e os capítulos numerados no sumário. No Cofre compara também assinatura, navegação e montagem de cada etapa. Rode [a conferência de capas](capas/README.md#verificar-uma-edição-sem-gravar-no-acervo). O job de validação executa ambos antes do leitor fixado. Para o site, `npm run check` inclui `tests/metodologia.test.mjs`. Quando só existe uma amostra de livros sem o registro do acervo, a comparação com a fauna fica explicitamente dispensada.
 
 Asserções estruturais não medem clareza da explicação, força do contraexemplo, autorização de uso, silhuetas parecidas ou gestos interrompidos. Para esses pontos, use [os exemplos](metodologia/exemplos.md) e [os ensaios](metodologia/ensaios.md).
 

@@ -36,7 +36,7 @@ Uma bibliotecária devolveu o exemplar e perdeu a conexão antes de ver a respos
 3. Escolha o que ler depois para provar que B continuou ativo e que A manteve a data original.
 4. Localize as condições correspondentes em `Loan.Return`, `MemoryCatalog.ReturnAsync` e `PostgresLoanStore.ReturnAsync`. O que mudaria se o filtro usasse só o ID do exemplar?
 
-**Conferência.** O terminal repete `PUT /loans/{A}/return` e recebe `204`. Consulte os dois recibos. Compare o `returnedAt` de A com a primeira devolução e confirme que o de B continua nulo. Se o comando procurasse o empréstimo ativo pelo exemplar, poderia encerrar B. A identidade na URL é parte da proteção. No capítulo 15, procure as comparações de `first_return`, `second_return` e `new_id`.
+**Conferência.** O terminal repete `PUT /loans/{A}/return` e recebe `204`. Consulte os dois recibos. Compare o `returnedAt` de A com a primeira devolução e confirme que o de B continua nulo. Se o comando procurasse o empréstimo ativo pelo exemplar, poderia encerrar B. A identidade na URL é parte da proteção. No capítulo 15, procure `first_return`. Essa é a fotografia de A logo após a primeira devolução. O script chama `receipt` de novo com `old_loan` e compara os campos com essa fotografia. Para B, procure `before` e a nova leitura de `new_id`. A terceira comparação, com `other_before`, protege a outra cópia do mesmo título.
 
 ## Diagnóstico das etapas de backend
 
@@ -66,8 +66,10 @@ Uma bibliotecária devolveu o exemplar e perdeu a conexão antes de ver a respos
 ## Retome o trabalho no dia seguinte
 
 1. Saia dos terminais de `dev` com `exit`. Na máquina, use `docker compose down`. Seus arquivos continuam na pasta do editor.
-2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres` e abra `docker compose exec dev bash`.
-3. Em `dev`, rode `dotnet test Circula.slnx`. Inicie o serviço do capítulo 16. Gere credenciais de desenvolvimento como no capítulo 14 se as anteriores tiverem expirado. Consulte um ID anotado antes da pausa.
+2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres`. Na máquina, rode `./m test`. Confira os sete testes.
+3. Siga a [consulta do catálogo de estudo](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) em dois terminais. Gere em B uma credencial de leitura antes de executar `./m run` em A. Faça o GET em B com o ID anotado antes da pausa. Espere `200` e confira o título. Encerre a API com Ctrl+C em A e remova a credencial com `unset READ_TOKEN` em B.
+
+A API que queremos agora usa o ambiente de desenvolvimento dentro de `dev`. A imagem publicada localmente no capítulo 16 usa outra configuração de emissor. Apontar para ela com o token local pode fazer você investigar um problema de autenticação antes mesmo de consultar o catálogo.
 
 Se o ID desapareceu, compare o nome do projeto Compose e o volume do banco. Os dados da integração do capítulo 15 pertencem a outro projeto e são descartáveis.
 

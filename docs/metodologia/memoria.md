@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Auditoria de 32 livros e projetos.** Começar pelo Circula. Consulte a [fila de auditoria, alcance e evidências](auditoria-32/README.md). O autor autorizou agentes independentes, testes apenas em Docker, correções e publicação individual. Avise a cada END.
+
 **Volumes 14 a 24 · 11 de 11 · END.** A autorização de 19/12/2026 foi cumprida. Os onze livros, de Esteira a Legado, estão em produção. As [edições e provas do lote](volumes-14-24.md) registram os commits do leitor e do acervo, as execuções e a conferência no domínio público. Os volumes 12 e 13 já estavam publicados. Aguarde nova definição de escopo do autor para continuar a coleção.
 
 **Tucanuvem · entrega autorizada em 19/12/2026.** O responsável aprovou o endereço [tucanuvem.vercel.app](https://tucanuvem.vercel.app), a identificação pública, o contato e as licenças do [inventário](../direitos/README.md). A assinatura editorial é Tucanuvem. Preserve avisos e créditos de terceiros. O registro de marca e a compra de domínio próprio ficam fora da entrega. A entrega da marca foi confirmada na [Vercel](https://github.com/caranguejo-mg/books/actions/runs/50525895063) e no [R2](https://github.com/caranguejo-mg/margem-library/actions/runs/50526011640).
@@ -81,6 +83,7 @@ Comece pelo pedido. Abra os arquivos mesmo que a ferramenta não faça descobert
 | Entender um título em curso | [margem-book](../../.agents/skills/margem-book/SKILL.md) | Última prova, restrição vigente e decisão que falta |
 | Propor ou planejar | [margem-plan](../../.agents/skills/margem-plan/SKILL.md) e [margem-naming](../../.agents/skills/margem-naming/SKILL.md) | Promessa, par título e projeto, cena e mapa |
 | Transformar uma dúvida em aula | [margem-research](../../.agents/skills/margem-research/SKILL.md) e [margem-writing](../../.agents/skills/margem-writing/SKILL.md) | Afirmação sustentada, exemplo e variação independente |
+| Reconstruir sem a referência | [margem-audit](../../.agents/skills/margem-audit/SKILL.md) | Tentativa isolada, comparação, correção e nova prova |
 | Ensaiar e revisar | [margem-project](../../.agents/skills/margem-project/SKILL.md) e [margem-review](../../.agents/skills/margem-review/SKILL.md) | Comando, dados, erro específico e passagem recuperada |
 | Criar a identidade | [margem-cover](../../.agents/skills/margem-cover/SKILL.md), `margem-design` e `margem-motion` | Registro, painel e gesto avaliados em repouso e em ação |
 | Separar prévia de publicação | [margem-publish](../../.agents/skills/margem-publish/SKILL.md) e `margem-deploy` | Provas locais ou, se autorizado, SHA e verificação real no destino |

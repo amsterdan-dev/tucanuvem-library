@@ -27,14 +27,17 @@ public sealed class CirculationTests
         var useCases = new CirculationUseCases(store, new FixedClock());
         var bookId = Guid.NewGuid();
 
-        var result = await useCases.BorrowAsync(bookId, " LEITOR-42 ", CancellationToken.None);
+        var result = await useCases.BorrowAsync(bookId, " LEITOR-87 ", CancellationToken.None);
 
         var received = Assert.IsType<Loan>(store.Received);
-        Assert.Equal("LEITOR-42", received.MemberCode);
+        Assert.Equal("LEITOR-87", received.MemberCode);
         Assert.Equal(bookId, received.BookId);
         Assert.Equal(BorrowStatus.Created, result.Status);
         Assert.Equal(Now, received.BorrowedAt);
         Assert.Equal(Now, result.Receipt?.BorrowedAt);
+
+        await useCases.BorrowAsync(Guid.NewGuid(), "LEITOR-42", CancellationToken.None);
+        Assert.Equal("LEITOR-42", store.Received?.MemberCode);
     }
 
     private sealed class FixedClock : TimeProvider

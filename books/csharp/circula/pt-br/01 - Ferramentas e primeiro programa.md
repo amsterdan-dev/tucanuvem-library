@@ -129,10 +129,12 @@ dotnet new globaljson --sdk-version 10.0.405 --roll-forward latestFeature
 dotnet --version
 dotnet new sln --name Circula
 dotnet new gitignore
-printf '\n.env\n*.key\n/laboratorio/keycloak/issuer.crt\n' >> .gitignore
+printf '\n# Saídas locais dos laboratórios\n/lote-invalido.txt\n/circula-migrate.sql\n.env\n.env.*\n*.key\n*.pfx\n__pycache__/\n/laboratorio/keycloak/issuer.crt\n/etapas/\n' >> .gitignore
 dotnet new console --framework net10.0 --output src/Circula.Cli
 dotnet sln Circula.slnx add src/Circula.Cli/Circula.Cli.csproj
 ```
+
+O comando `dotnet new gitignore` cria uma lista de arquivos que o Git deve deixar de fora quando você adicionar trabalho novo. O `printf` acrescenta os nomes de arquivos locais que vamos gerar, como o lote de teste e o script de banco. O sinal `>>` conserva a lista inicial. Se você usar Git, confira o que entrou no commit. A lista não protege um arquivo que já estava no histórico.
 
 A solução `Circula.slnx` agrupa projetos. O `.csproj` de cada projeto contém o framework de destino, referências e opções de compilação. A solução ajuda a compilar e testar o conjunto. A execução seleciona o projeto executável. O `global.json` pede o SDK 10.0.405 ou uma versão disponível compatível no mesmo nível major/minor. O `net10.0` é o alvo do projeto e controla as APIs que o compilador disponibiliza.
 
