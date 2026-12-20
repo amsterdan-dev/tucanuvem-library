@@ -25,6 +25,12 @@ var conexao = new NpgsqlConnectionStringBuilder("GSS Encryption Mode=Disable")
     Password = File.ReadAllText("/run/secrets/senha").Trim()
 };
 b.Services.AddSingleton(_ => NpgsqlDataSource.Create(conexao.ConnectionString));
+b.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.AllowDuplicateProperties = false;
+    o.SerializerOptions.UnmappedMemberHandling =
+        System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;
+});
 var app = b.Build();
 app.Urls.Add("http://0.0.0.0:" + (b.Configuration["PORTA"] ?? "8080"));
 var opcoes = new ForwardedHeadersOptions

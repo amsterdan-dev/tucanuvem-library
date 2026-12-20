@@ -5,7 +5,12 @@ a=http://127.0.0.1:18081
 b=http://127.0.0.1:18082
 http() { curl --max-time 10 --netrc-file /lab/login -fsS "$@"; }
 gravar() {
-  http -H 'Content-Type: application/json' -d "{\"nome\":\"$2\",\"categoria\":\"Barro\"}" "$1/api/itens"
+  local arquivo status
+  arquivo=$(mktemp)
+  status=$(http -o "$arquivo" -w '%{http_code}' -H 'Content-Type: application/json' \
+    -d "{\"nome\":\"$2\",\"categoria\":\"Barro\"}" "$1/api/itens")
+  test "$status" = 201
+  cat "$arquivo"
 }
 case "$1" in
   inicio)
@@ -13,8 +18,16 @@ case "$1" in
     test "$(curl -so /dev/null -w '%{http_code}' "$b/")" = 401
     test "$(curl -fsS "$a/api/pronta" | grep -c tarefas)" = 1
     test "$(http -o /dev/null -w '%{http_code}' "$a/api/inexistente" || true)" = 404
-    gravar "$a" "Queimar lote" | grep -F '"id":1'
-    gravar "$b" "Jarra azul" | grep -F '"id":1'
+    for corpo in '{"nome":"Copo","nome":"Jarra","categoria":"Barro"}' \
+                 '{"nome":"Jarra","categoria":"Barro","quantidade":12}'; do
+      status=$(curl --netrc-file /lab/login --max-time 10 -sS -o /dev/null -w '%{http_code}' \
+        -H 'Content-Type: application/json' -d "$corpo" "$a/api/itens")
+      test "$status" = 400
+      http "$a/api/itens" | grep -Fq '"itens":[]'
+    done
+    echo 'JSON ambíguo e campo desconhecido recusados sem gravar'
+    gravar "$a" "Queimar lote" | grep -Fx '{"id":1}'
+    gravar "$b" "Jarra azul" | grep -Fx '{"id":1}'
     printf 'foto-sintetica-17' | http -X PUT -H 'Content-Type: application/octet-stream' --data-binary @- "$b/api/itens/1/arquivo" ;;
   verificar)
     http "$a/api/itens" | grep -q 'Queimar lote'

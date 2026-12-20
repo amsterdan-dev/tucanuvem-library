@@ -103,3 +103,5 @@ Aplique o mesmo padrão a `./m dotnet restore --locked-mode` e `./m dotnet build
 ## O primeiro cadastro depois da perda
 
 Veja [a recuperação](diagramas/desenho-07.mmd). A comparação é feita antes das novas escritas. Depois dos testes de permissões, `laboratorio/testar.sh retorno` exige os dois cadastros na cópia, sem presumir o próximo ID exato. A restauração do laboratório agora deixa um registro de teste adicional em cada destino. Os desenhos editáveis estão em `diagramas/`. O verificador do acervo compara o conjunto e o conteúdo dos arquivos.
+
+A primeira subida também envia JSON com nome duplicado e campo extra pela entrada autenticada. Cada recusa exige 400 e lista vazia antes do primeiro 201. Consulte a decisão de compatibilidade no capítulo 6.

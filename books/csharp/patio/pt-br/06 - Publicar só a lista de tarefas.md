@@ -95,6 +95,27 @@ bash scripts/conferir catalogo v1
 
 O script exige exatamente 200 de `/api/pronta` com aplicação, HTTPS e revisão esperados, 401 tanto na página quanto em `/api/itens` sem credencial, e ainda verifica o HTML e a revisão no servidor web interno. Na VM sem TLS use os testes por `Host` do capítulo 4 para os dois nomes e inspecione a página via máquina confiável. Na publicação real, abra cada página autenticada e crie uma peça sintética. Uma sonda verde não prova permissão de escrita.
 
+## A imagem nova sabe recusar uma promessa falsa?
+
+A oficina encomendou doze jarras. Imagine que a tela nova envie `{"nome":"Jarra","categoria":"Barro","quantidade":12}` para a API antiga. Ela só sabe cadastrar um item. Se ignorar o último campo e responder 201, a pessoa pode fechar a tela acreditando que registrou a dúzia. Uma entrega saudável para o monitor acabou de perder parte do pedido.
+
+Há outra ambiguidade. Em `{"nome":"Copo","nome":"Jarra","categoria":"Barro"}`, qual nome vale? Recusamos os dois pedidos. Veja em `api/Program.cs` o trecho anterior a `b.Build()`.
+
+```csharp
+b.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.AllowDuplicateProperties = false;
+    o.SerializerOptions.UnmappedMemberHandling =
+        System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;
+});
+```
+
+O ASP.NET Core lê o corpo para montar `Entrada` antes de chamar a função de `MapPost`. A primeira opção impede [nomes repetidos](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). A segunda rejeita [campos sem destino](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/missing-members). Uma falha de leitura aqui produz 400. Essa decisão vale para o JSON das Minimal APIs desta aplicação. O arquivo binário do anexo tem validação própria.
+
+Na primeira subida da bancada do capítulo 3, `laboratorio/testar.sh` envia esses textos pela entrada autenticada. Procure `JSON ambíguo e campo desconhecido recusados sem gravar`. Após **cada** recusa o cliente consulta a lista e exige que continue vazia. Só então o pedido correto precisa devolver 201 e o corpo exato `{"id":1}`. Procurar só o começo do identificador também aceitaria 10. Para repetir essa etapa, use uma nova bancada com nome livre conforme o capítulo 3. A ação `testar` verifica os dados já criados. Serializar um objeto já montado em lugar do texto com dois nomes poderia apagar a ambiguidade antes do teste.
+
+Essa escolha exige ordem na publicação. Se a oficina precisar de quantidades, primeiro ensine a API a aceitar, armazenar e devolver o valor. Mantenha o pedido antigo válido e só depois libere o campo na tela. Se precisar voltar a API, desative primeiro o envio do campo novo. Em um cliente que apenas lê respostas, tolerar campos extras pode ser desejável para que uma versão antiga continue funcionando. A pergunta é quem arca com a informação descartada.
+
 ## Faça e desfaça uma mudança na bancada
 
 ```bash
