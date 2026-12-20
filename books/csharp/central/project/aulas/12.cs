@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
@@ -44,8 +45,14 @@ static partial class Central
         await using var app = Replica(p);
         using var http = await Cliente(app);
         await using var c = Conectar(http.BaseAddress!, p.Bia);
-        var sinal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        c.On("Mudou", () => { sinal.TrySetResult(); });
+        var sinais = Channel.CreateBounded<bool>(1);
+        var tres = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int avisos = 0;
+        c.On("Mudou", () =>
+        {
+            sinais.Writer.TryWrite(true);
+            if (Interlocked.Increment(ref avisos) == 3) tres.TrySetResult();
+        });
         await c.StartAsync();
         var tela = new Tela("azul");
         if (!erro) await c.InvokeAsync("Entrar", "azul");
@@ -54,11 +61,19 @@ static partial class Central
         if (erro) await c.InvokeAsync("Entrar", "azul");
         try
         {
-            await sinal.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await sinais.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+            var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
+            // A leitura terminou no servidor. A tela ainda não aplicou o lote.
+            await c.InvokeAsync<long>("Dizer", "azul", "c", "Preciso de ajuda");
+            await c.InvokeAsync<long>("Dizer", "azul", "d", "Pedido 7");
+            await tres.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            foreach (var m in lote) tela.Receber(m);
+            if (tela.Ate != 2 || !sinais.Reader.TryRead(out _) || sinais.Reader.TryRead(out _))
+                throw new Exception("não agrupou os avisos");
             await Atualizar(c, tela);
         }
         catch (TimeoutException) { }
         Console.WriteLine($"na tela={tela.Visiveis.Count}");
-        Exigir(tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei"]), "janela na entrada");
+        Exigir(tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei","Preciso de ajuda","Pedido 7"]), "janela na entrada");
     }
 }

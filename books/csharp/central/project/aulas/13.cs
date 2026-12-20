@@ -17,6 +17,8 @@ static partial class Central
                 o.Transports = HttpTransportType.WebSockets;
             })
             .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(1)]).Build();
+        var aviso = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        c.On("Mudou", () => { aviso.TrySetResult(); });
         c.Reconnected += _ => { voltou.TrySetResult(); return Task.CompletedTask; };
         await c.StartAsync();
         await c.InvokeAsync("Entrar", "azul");
@@ -32,5 +34,11 @@ static partial class Central
         if (!erro) await Atualizar(c, tela);
         Console.WriteLine($"conexão mudou={inicio != atual} visíveis={tela.Visiveis.Count}");
         Exigir(inicio != atual && tela.Ate == 2, "retorno sem histórico");
+        await c.InvokeAsync<long>("Dizer", "azul", "c", "Ainda está aí?");
+        await aviso.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Atualizar(c, tela);
+        if (tela.Ate != 3 || tela.Visiveis.Last().Texto != "Ainda está aí?")
+            throw new Exception("grupo não retomado");
+        Console.WriteLine("posição após o aviso=3");
     }
 }

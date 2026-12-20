@@ -34,11 +34,13 @@ static partial class Central
     {
         var tela = new Tela("azul");
         foreach (var n in new[] { 0, 2, 3 }) tela.Receber(Historico[n], erro);
+        tela.Receber(Historico[3] with { Posicao = 2 }, erro);
         var parcial = tela.Ate;
         tela.Receber(Historico[1], erro);
+        var antesDaRepeticao = tela.Ate;
         tela.Receber(Historico[2], erro);
         Console.WriteLine($"antes={parcial} depois={tela.Ate} total={tela.Visiveis.Count}");
-        Exigir(parcial == 1 && tela.Visiveis.SequenceEqual(Historico.Take(3)), "lacuna aceita");
+        Exigir(parcial == 1 && antesDaRepeticao == 3 && tela.Visiveis.SequenceEqual(Historico.Take(3)), "lacuna aceita");
         return Task.CompletedTask;
     }
 }
@@ -53,7 +55,7 @@ docker compose run --rm -T dev bash montar 10 erro
 docker compose run --rm -T dev bash validar 10
 ```
 
-Acompanhe os índices do vetor. `0` corresponde à posição 1, `2` corresponde à posição 3 e `3` traz uma mensagem da sala verde. A sala verde é descartada. Após os três recebimentos, a posição visível ainda deve ser 1. A posição 2 permite retirar duas entradas da espera. A segunda cópia da 3 não cria outro item.
+Acompanhe os índices do vetor. `0` corresponde à posição 1, `2` corresponde à posição 3 e `3` traz uma mensagem da sala verde. O primeiro recado verde tem posição 1. Nossa tela já chegou ali e poderia ignorá-lo mesmo se faltasse o filtro. Por isso enviamos também uma posição 2 verde. Ela ocuparia justamente o espaço da frase azul que falta. A posição visível ainda deve ser 1. A posição 2 permite retirar duas entradas da espera. Antes de repetir a 3, confira se a tela já chegou até ela. O reenvio poderia esconder que a primeira cópia se perdeu. A segunda cópia da 3 não cria outro item.
 
 O caminho errado escolhe a maior posição recebida e perde o 2. A tela pode acabar indicando `depois=3` nos dois modos. Compare o conjunto de mensagens, a ordem e o estado parcial. Essa combinação detecta uma lacuna mesmo quando o último número parece perfeito.
 

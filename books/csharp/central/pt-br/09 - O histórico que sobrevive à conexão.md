@@ -68,9 +68,17 @@ static partial class Central
         var gravadas = await Task.WhenAll(Registrar("azul", "a", "Oi"),
             Registrar("azul", erro ? "c" : "a", "Oi"), Registrar("azul", "b", "Olá"));
         var linhas = await Ler("azul", 0);
+        // Primeiro confira a disputa entre as duas intenções.
         Console.WriteLine($"posições={string.Join(",", gravadas)} linhas={linhas.Length}");
         Exigir(gravadas[0] == gravadas[1] && gravadas[0] != gravadas[2] &&
                linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "posição duplicada");
+        try { await Registrar("azul", "a", "Outro texto"); throw new Exception("pedido reaproveitado"); }
+        catch (PostgresException e) when (e.SqlState == "23505" &&
+                                           e.ConstraintName == "mensagens_sala_pedido_key") { }
+        if (!(await Ler("azul", 0)).SequenceEqual(linhas) ||
+            await Registrar("azul", "d", "Depois") != 3 ||
+            await Registrar("verde", "a", "Outra sala") != 1)
+            throw new Exception("posição ou sala alterada");
     }
 }
 ```
@@ -90,6 +98,10 @@ As três chamadas concorrem. Os dois pedidos `a` precisam retornar o mesmo núme
 docker compose exec -T db psql -U postgres -d conversas -v ON_ERROR_STOP=1 -c 'SELECT sala,posicao,pedido,texto FROM mensagens ORDER BY sala,posicao'
 ./m sql -c 'SELECT sala,posicao,pedido,texto FROM mensagens ORDER BY sala,posicao'
 ```
+
+Ao consultar o banco depois da execução correta, você verá também uma terceira mensagem azul e a primeira verde. A linha `linhas=2` conta o que existia no fim da disputa inicial. Agora tente mandar o pedido `a` com outro texto. Na mesma sala ele precisa esbarrar na restrição do par sala e pedido. Até a posição que a transação tentou reservar volta a ficar disponível para “Depois”. Em outra sala, o mesmo identificador inicia uma conversa diferente.
+
+Conferimos o código `23505` e o nome da restrição criada neste esquema. Uma colisão da posição também daria `23505` e teria outra causa. Um servidor exposto ao cliente precisa traduzir o conflito de intenção para uma resposta compreensível sem divulgar detalhes do banco.
 
 ## O custo de uma ordem estrita
 

@@ -27,15 +27,29 @@ static partial class Central
         await Registrar("azul", "b", Historico[1].Texto);
         await Registrar("azul", "c", Historico[2].Texto);
         await using var nova = Conectar(hb.BaseAddress!, p.Bia);
+        var avisoB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        nova.On("Mudou", () => { avisoB.TrySetResult(); });
         await nova.StartAsync();
         await nova.InvokeAsync("Entrar", "azul");
         bool proibida = await Negada(() => nova.InvokeAsync<Mensagem[]>("Depois", "verde", 0L));
+        bool escritaAlheia = await Negada(() =>
+            nova.InvokeAsync<long>("Dizer", "verde", "y", "Indevida"));
         var recebidas = await nova.InvokeAsync<Mensagem[]>("Depois", "azul", erro ? 2L : tela.Ate);
         foreach (var m in recebidas) tela.Receber(m);
         var ate = tela.Ate;
         await Atualizar(nova, tela);
+        if (await nova.InvokeAsync<long>("Dizer", "azul", "c", Historico[2].Texto) != 3)
+            throw new Exception("pedido repetido em outra posição");
+        await avisoB.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Atualizar(nova, tela);
         p.Ativa = false;
         bool revogada = await Negada(() => nova.InvokeAsync<Mensagem[]>("Depois", "azul", 0L));
+        bool escritaRevogada = await Negada(() =>
+            nova.InvokeAsync<long>("Dizer", "azul", "d", "Tarde demais"));
+        if (!escritaAlheia || !escritaRevogada ||
+            !(await Ler("azul", 0)).SequenceEqual(Historico.Take(3)) ||
+            !(await Ler("verde", 0)).SequenceEqual(Historico.Skip(3).Take(1)))
+            throw new Exception("escrita sem permissão");
         Console.WriteLine($"primeira volta={ate} final={tela.Ate} outra negada={proibida} revogada={revogada}");
         Exigir(ha.BaseAddress != hb.BaseAddress && proibida && revogada && ate == 3 &&
             recebidas.SequenceEqual(Historico.Skip(1).Take(2)) &&

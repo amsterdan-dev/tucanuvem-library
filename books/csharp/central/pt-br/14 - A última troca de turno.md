@@ -42,15 +42,29 @@ static partial class Central
         await Registrar("azul", "b", Historico[1].Texto);
         await Registrar("azul", "c", Historico[2].Texto);
         await using var nova = Conectar(hb.BaseAddress!, p.Bia);
+        var avisoB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        nova.On("Mudou", () => { avisoB.TrySetResult(); });
         await nova.StartAsync();
         await nova.InvokeAsync("Entrar", "azul");
         bool proibida = await Negada(() => nova.InvokeAsync<Mensagem[]>("Depois", "verde", 0L));
+        bool escritaAlheia = await Negada(() =>
+            nova.InvokeAsync<long>("Dizer", "verde", "y", "Indevida"));
         var recebidas = await nova.InvokeAsync<Mensagem[]>("Depois", "azul", erro ? 2L : tela.Ate);
         foreach (var m in recebidas) tela.Receber(m);
         var ate = tela.Ate;
         await Atualizar(nova, tela);
+        if (await nova.InvokeAsync<long>("Dizer", "azul", "c", Historico[2].Texto) != 3)
+            throw new Exception("pedido repetido em outra posição");
+        await avisoB.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Atualizar(nova, tela);
         p.Ativa = false;
         bool revogada = await Negada(() => nova.InvokeAsync<Mensagem[]>("Depois", "azul", 0L));
+        bool escritaRevogada = await Negada(() =>
+            nova.InvokeAsync<long>("Dizer", "azul", "d", "Tarde demais"));
+        if (!escritaAlheia || !escritaRevogada ||
+            !(await Ler("azul", 0)).SequenceEqual(Historico.Take(3)) ||
+            !(await Ler("verde", 0)).SequenceEqual(Historico.Skip(3).Take(1)))
+            throw new Exception("escrita sem permissão");
         Console.WriteLine($"primeira volta={ate} final={tela.Ate} outra negada={proibida} revogada={revogada}");
         Exigir(ha.BaseAddress != hb.BaseAddress && proibida && revogada && ate == 3 &&
             recebidas.SequenceEqual(Historico.Skip(1).Take(2)) &&
@@ -68,9 +82,13 @@ docker compose run --rm -T dev bash montar 14 erro
 docker compose run --rm -T dev bash validar 14
 ```
 
+A consulta de histórico pode funcionar mesmo se a nova conexão nunca entrar no grupo. Para separar os dois efeitos, Bia envia a mesma intenção `c` pela réplica B. O histórico continua com três posições azuis. Observe em `Dizer` que o aviso sai também nas repetições. Se você retirar só a entrada em B, a consulta recupera as frases e a espera pelo aviso termina por prazo. Reponha a entrada.
+
 Leia `primeira volta=3 final=3 outra negada=True revogada=True`. O primeiro número é o que foi possível exibir **na primeira recuperação**. O segundo vem depois de uma reconciliação adicional. O teste compara ainda o lote bruto recebido da rede antes de confiar na tela.
 
 A contraprova envia 2 como cursor embora Bia só tenha recebido 1. A frase 3 chega e fica na espera. A posição contínua ainda é 1. Uma segunda consulta feita com o marcador verdadeiro recupera a lacuna. A tela final fica idêntica nas duas execuções. A pessoa que dependia da primeira resposta teria ficado esperando sem motivo. É por isso que medimos os dois instantes.
+
+Bia não consegue ler a sala verde. Isso prova que também não pode escrever ali? Tentamos enviar um texto pela mesma conexão. Depois retiramos seu vínculo com a azul e tentamos escrever outra vez. Exigimos a recusa de permissão nas duas chamadas. Uma desconexão ou um erro qualquer não responde à pergunta. Por fim, lemos as duas salas no banco para conferir que nenhuma mensagem indevida entrou antes de a recusa chegar à tela.
 
 ## Confira a fonte e escolha o transporte
 

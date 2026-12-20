@@ -30,6 +30,8 @@ static partial class Central
                 o.Transports = HttpTransportType.WebSockets;
             })
             .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(1)]).Build();
+        var aviso = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        c.On("Mudou", () => { aviso.TrySetResult(); });
         c.Reconnected += _ => { voltou.TrySetResult(); return Task.CompletedTask; };
         await c.StartAsync();
         await c.InvokeAsync("Entrar", "azul");
@@ -45,6 +47,12 @@ static partial class Central
         if (!erro) await Atualizar(c, tela);
         Console.WriteLine($"conexão mudou={inicio != atual} visíveis={tela.Visiveis.Count}");
         Exigir(inicio != atual && tela.Ate == 2, "retorno sem histórico");
+        await c.InvokeAsync<long>("Dizer", "azul", "c", "Ainda está aí?");
+        await aviso.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Atualizar(c, tela);
+        if (tela.Ate != 3 || tela.Visiveis.Last().Texto != "Ainda está aí?")
+            throw new Exception("grupo não retomado");
+        Console.WriteLine("posição após o aviso=3");
     }
 }
 ```
@@ -61,6 +69,8 @@ docker compose run --rm -T dev bash validar 13
 A primeira chamada registra a pergunta e confirma a posição 1. A resposta é gravada **depois de o transporte voltar e antes da nova entrada na sala**. Escolhemos esse intervalo porque podemos reproduzi-lo sem disputar milissegundos com a reconexão. O próximo capítulo cobre uma escrita com a cliente totalmente desconectada.
 
 `conexão mudou=True visíveis=2` demonstra a nova ligação e a recomposição do texto. O defeito também reconecta e entra na sala. Sem a releitura, exibe só a pergunta. Se o teste verificasse apenas o evento `Reconnected`, ele passaria nos dois caminhos.
+
+A segunda posição também chegaria por consulta direta se esquecêssemos a nova entrada no grupo. Por isso há uma terceira fala. As duas primeiras foram gravadas diretamente no banco, sem sinal do hub. Só depois de recuperar o histórico chamamos `Dizer` e aguardamos o aviso antes da próxima consulta. Retire apenas a segunda chamada a `Entrar`. A tela ainda chega a duas mensagens, mas a espera pelo aviso expira. Restaure a inscrição e procure `posição após o aviso=3`.
 
 ## Quanto esforço a biblioteca pode poupar?
 

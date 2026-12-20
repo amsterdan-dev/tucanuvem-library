@@ -10,9 +10,10 @@ Coloque em ordem três cartões. Ler as mensagens anteriores. Gravar uma nova me
 
 Instale o receptor, faça a conexão entrar na sala e aguarde a confirmação da entrada. Só então consulte o histórico. Uma escrita anterior à entrada aparecerá na consulta. Uma escrita posterior pode aparecer no histórico e no aviso. A tela que sabe eliminar repetições tem como resolver esse excesso. Ela não tem como adivinhar uma frase que nenhuma fonte entregou.
 
-Em `aulas/12.cs` o método `Dizer` grava o texto antes de emitir `Mudou`. O sinal não transporta a frase. `Depois` verifica a permissão e busca o lote. `Cortar` será usado exclusivamente para o incidente do próximo capítulo. Remova esse método de teste em qualquer aplicação real.
+Em `aulas/12.cs` o método `Dizer` grava o texto antes de emitir `Mudou`. O sinal não transporta a frase. `Depois` verifica a permissão e busca o lote. `Cortar` será usado nos incidentes das aulas 13 e 14. Remova esse método de teste em qualquer aplicação real.
 
 ```csharp
+using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
@@ -59,8 +60,14 @@ static partial class Central
         await using var app = Replica(p);
         using var http = await Cliente(app);
         await using var c = Conectar(http.BaseAddress!, p.Bia);
-        var sinal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        c.On("Mudou", () => { sinal.TrySetResult(); });
+        var sinais = Channel.CreateBounded<bool>(1);
+        var tres = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int avisos = 0;
+        c.On("Mudou", () =>
+        {
+            sinais.Writer.TryWrite(true);
+            if (Interlocked.Increment(ref avisos) == 3) tres.TrySetResult();
+        });
         await c.StartAsync();
         var tela = new Tela("azul");
         if (!erro) await c.InvokeAsync("Entrar", "azul");
@@ -69,12 +76,20 @@ static partial class Central
         if (erro) await c.InvokeAsync("Entrar", "azul");
         try
         {
-            await sinal.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await sinais.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+            var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
+            // A leitura terminou no servidor. A tela ainda não aplicou o lote.
+            await c.InvokeAsync<long>("Dizer", "azul", "c", "Preciso de ajuda");
+            await c.InvokeAsync<long>("Dizer", "azul", "d", "Pedido 7");
+            await tres.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            foreach (var m in lote) tela.Receber(m);
+            if (tela.Ate != 2 || !sinais.Reader.TryRead(out _) || sinais.Reader.TryRead(out _))
+                throw new Exception("não agrupou os avisos");
             await Atualizar(c, tela);
         }
         catch (TimeoutException) { }
         Console.WriteLine($"na tela={tela.Visiveis.Count}");
-        Exigir(tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei"]), "janela na entrada");
+        Exigir(tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei","Preciso de ajuda","Pedido 7"]), "janela na entrada");
     }
 }
 ```
@@ -88,13 +103,15 @@ docker compose run --rm -T dev bash montar 12 erro
 docker compose run --rm -T dev bash validar 12
 ```
 
-Observe que a própria cliente provoca uma segunda escrita para controlar o instante do teste. A sala já está inscrita no caminho correto. O sinal pode chegar antes de o método de publicação retornar. O objeto que representa a espera já existe e conserva a conclusão. Ao receber o sinal, a tela volta ao banco e mostra as duas frases.
+A própria cliente escreve “Cheguei”. O aviso pode chegar antes de a chamada terminar. O canal de uma posição, criado antes da conexão, conserva esse aviso até a leitura. Depois de retirar o sinal, buscamos o lote, mas ainda não o aplicamos à tela. Nesse intervalo chegam “Preciso de ajuda” e “Pedido 7”.
 
 No modo de erro, a nova inscrição só ocorre depois de `Dizer` terminar. O prazo se esgota e `na tela=1` denuncia a janela. Aumentar a espera para dez segundos não cria uma segunda emissão daquele aviso.
 
 ## Troque uma única vez por um ciclo
 
-O `TaskCompletionSource` representa um despertar no ensaio. Para continuar recebendo, mantenha um consumidor serial e um indicador de atualização pendente. Uma fila de uma posição funciona para sinais indistinguíveis de “consulte de novo”. Enquanto lê um lote, um sinal novo precisa deixar a próxima leitura pendente. Limpar o indicador depois da consulta pode apagar justamente essa novidade.
+O `TaskCompletionSource` comprova a chegada dos três sinais no ensaio. As duas últimas mensagens chegaram enquanto a cliente ainda tratava o lote anterior. `TryWrite` encontra espaço uma vez e falha na segunda tentativa. Continuamos com uma consulta pendente. Depois de aplicar o primeiro lote, a tela está na posição 2. Uma nova busca por posição recupera os dois textos, na ordem. Confira `na tela=4`.
+
+Em um consumidor contínuo, uma única rotina pode esperar sinais e aplicar cada lote antes de consultar de novo. A contraprova move a entrada para depois da gravação. Se você a deslocar para depois da consulta, mas ainda antes da gravação, o ensaio também pode passar. Ele só observa a janela quando alguém escreve dentro dela. O canal transporta apenas o pedido de consulta. Se contivesse os textos, descartar o sinal excedente teria perdido a quarta fala. E se nenhum aviso chegar, ainda será preciso consultar o histórico na retomada ou em intervalos previstos.
 
 Em um histórico grande, substitua `Ler` por lotes limitados. Continue a partir do último item aplicado até alcançar o limite do recorte e processe os sinais acumulados. A autorização precisa acompanhar cada lote. Limite ainda tamanho e frequência das entradas de `Dizer` antes de expor a operação.
 

@@ -46,8 +46,16 @@ static partial class Central
         var gravadas = await Task.WhenAll(Registrar("azul", "a", "Oi"),
             Registrar("azul", erro ? "c" : "a", "Oi"), Registrar("azul", "b", "Olá"));
         var linhas = await Ler("azul", 0);
+        // Primeiro confira a disputa entre as duas intenções.
         Console.WriteLine($"posições={string.Join(",", gravadas)} linhas={linhas.Length}");
         Exigir(gravadas[0] == gravadas[1] && gravadas[0] != gravadas[2] &&
                linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "posição duplicada");
+        try { await Registrar("azul", "a", "Outro texto"); throw new Exception("pedido reaproveitado"); }
+        catch (PostgresException e) when (e.SqlState == "23505" &&
+                                           e.ConstraintName == "mensagens_sala_pedido_key") { }
+        if (!(await Ler("azul", 0)).SequenceEqual(linhas) ||
+            await Registrar("azul", "d", "Depois") != 3 ||
+            await Registrar("verde", "a", "Outra sala") != 1)
+            throw new Exception("posição ou sala alterada");
     }
 }
