@@ -1341,7 +1341,8 @@
       "opentelemetry.io",
       "tucanuvem.vercel.app",
       "www.postgresql.org",
-      "www.rabbitmq.com"
+      "www.rabbitmq.com",
+      "www.rfc-editor.org"
     ],
     "recursos": {
       "imagens/capa.webp": {
@@ -1366,7 +1367,7 @@
       },
       "arquivos/viagem.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "571796d7c038c87eede1b97e4a481b11383e6d2def29c772f57e7e1664fa2ad5"
+        "sha256": "619ed969197f2b76376c1bab1f90edc8be88d4f0a3ad3c6bee17f2256b79f2e0"
       }
     }
   },
