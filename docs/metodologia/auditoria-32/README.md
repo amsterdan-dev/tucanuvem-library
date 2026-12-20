@@ -1,8 +1,12 @@
 # Auditoria independente dos 32 livros
 
-Em 19/12/2026, o autor autorizou reconstruir e revisar os 32 livros e projetos, corrigir as falhas comprovadas, validar em Docker, fazer um commit por obra e publicar cada correção. O primeiro livro é Circula. Avisar o autor na conversa a cada entrega verificada. O pedido não inclui novas obras.
+**32 de 32 em produção · 20/12/2026.** Cada linha da tabela liga o parecer ao commit, à execução do GitHub Actions e ao sumário público. Após cada publicação, comparamos o HTML dos artigos e os arquivos servidos pelo site com a prévia. Ao todo conferimos 518 páginas e 204 recursos. Em cada perfil do Chromium, claro a 360 px e escuro a 1280 px, conferimos 3.792 blocos, 2.452 links internos e 488 cópias por teclado. Comparamos cada bloco renderizado com o texto do livro e copiamos o primeiro de cada página com código. O alcance da execução de código está descrito em cada parecer.
 
-Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria independente](../../../.agents/skills/margem-audit/SKILL.md) e o [ciclo de entrega](../memoria.md#como-acompanhar-cada-ciclo). Os 32 sumários e 486 páginas além dos sumários incluem capítulos subdivididos e apêndices.
+Após a [última publicação ab86d03](https://github.com/caranguejo-mg/margem-library/actions/runs/50592967887), repetimos a busca por um trecho novo e exclusivo de cada obra. Com Ctrl+K e Enter, cada um dos 32 resultados levou ao capítulo esperado, com âncora e texto presentes na [Tucanuvem](https://tucanuvem.vercel.app/). A prévia passou pelo mesmo ensaio.
+
+Em 19/12/2026, o autor autorizou reconstruir e revisar os 32 livros e projetos, corrigir as falhas comprovadas, validar em Docker, fazer um commit por obra e publicar cada correção. Começamos pelo Circula e encerramos na Travessa. A autorização cobriu este lote.
+
+Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicamos a [auditoria independente](../../../.agents/skills/margem-audit/SKILL.md) e o [ciclo de entrega](../memoria.md#como-acompanhar-cada-ciclo). As 518 páginas incluem 32 sumários e 486 páginas de leitura, entre capítulos, subdivisões e apêndices.
 
 - **START** delimita os materiais permitidos e a tarefa do estudante.
 - **A** reconstrói sem a solução, compara e investiga causas técnicas e pedagógicas.
@@ -43,4 +47,23 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 29 | [Balcão](../../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](eshop-on-web.md) · [4110e13](https://github.com/caranguejo-mg/margem-library/actions/runs/50586767715) · [Ler](https://tucanuvem.vercel.app/livros/do-catalogo-ao-checkout-com-asp-net-core-1-edicao-2026-12-15/pt-br/sumario) |
 | 30 | [Encontros](../../../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](mymeetings.md) · [ff77bee](https://github.com/caranguejo-mg/margem-library/actions/runs/50589553583) · [Ler](https://tucanuvem.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) |
 | 31 | [Pátio](../../../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](patio.md) · [12fc78d](https://github.com/caranguejo-mg/margem-library/actions/runs/50592629702) · [Ler](https://tucanuvem.vercel.app/livros/minha-primeira-vps-em-producao-1-edicao-2026-12-18/pt-br/sumario) |
-| 32 | [Travessa](../../../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](travessa.md) |
+| 32 | [Travessa](../../../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](travessa.md) · [ab86d03](https://github.com/caranguejo-mg/margem-library/actions/runs/50592967887) · [Ler](https://tucanuvem.vercel.app/livros/infraestrutura-distribuida-no-meu-linux-1-edicao-2026-12-18/pt-br/sumario) |
+
+## Como interpretar as provas
+
+Os agentes fizeram 64 tentativas independentes, duas por livro, a partir dos materiais de estudo. Os pareceres identificam os trechos executados, as intervenções necessárias, o que mudou depois da última tentativa e as provas que ficaram a cargo da bancada editorial. Quem fez a revisão técnica pôde consultar o projeto de referência. Os agentes no papel de estudantes trabalharam em pastas separadas, com o material liberado em cada etapa. A experiência ainda merece uma leitura-piloto com uma pessoa que esteja aprendendo.
+
+Os pontos de partida variam. Em [Circula](circula.md), o estudante monta o programa com o texto. [Balcão](eshop-on-web.md) e [Encontros](mymeetings.md) distribuem incrementos e mantêm aplicações de referência separadas. [Pátio](patio.md) e [Travessa](travessa.md) ensinam a operar um kit. Nesses dois, a igualdade do pacote verifica a distribuição. O aprendizado é testado na operação, incluindo falha e recuperação.
+
+### Quatro perguntas para a próxima revisão
+
+| Pergunta | Uma experiência que vale repetir |
+| --- | --- |
+| O exercício anterior deixou os dados que o próximo espera? | Na [Travessa](travessa.md), faça o exercício manual do capítulo 5 antes de usar o atalho do 7. Os dois precisam conservar anexos diferentes. |
+| Quem recebeu o efeito da ação? | No [Cofre](cofre.md), dispute a última vaga com conteúdos diferentes. Use o identificador da resposta vencedora para conferir a dona e o conteúdo do documento. |
+| A interrupção ocorreu enquanto o trabalho estava em curso? | Na [Virada](virada.md), observe a requisição em andamento antes do desligamento. Uma resposta pronta antes do sinal esconderia a falha. |
+| A restauração permite continuar trabalhando? | No [Pátio](patio.md), preserve as linhas e atrase a sequência de identificadores. Uma nova gravação deve expor a colisão. |
+
+### Alcance da validação
+
+Os ensaios locais, incluindo as duas larguras do Chromium, usaram Docker e dados de laboratório. O fluxo de publicação do acervo ainda executa verificações adicionais com Node e .NET nos executores hospedados. A prova de K3s da [Frota](frota.md) usou o executor descartável do Actions. Nos ensaios de infraestrutura, usamos laboratórios isolados, sem contratar VPS, alterar DNS ou iniciar máquinas virtuais no computador do autor. Os pareceres distinguem experimentos locais, simulações e serviços verificados em produção.

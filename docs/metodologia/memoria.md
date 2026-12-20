@@ -4,7 +4,7 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Auditoria de 32 livros e projetos.** Começar pelo Circula. Consulte a [fila de auditoria, alcance e evidências](auditoria-32/README.md). O autor autorizou agentes independentes, testes apenas em Docker, correções e publicação individual. Avise a cada END.
+**Auditoria dos 32 livros e projetos · 32 de 32 · END.** Em 20/12/2026, confirmamos a última entrega no domínio. O [registro por livro](auditoria-32/README.md) contém os commits, as execuções e os pareceres das reconstruções independentes, de Circula a Travessa. A edição final deste lote é `ab86d03`, com o leitor `224f8b0`. A busca pública encontrou os 32 trechos novos. A autorização deste lote foi cumprida. As leituras-piloto humanas de Balcão e Encontros permanecem em aberto.
 
 **Volumes 14 a 24 · 11 de 11 · END.** A autorização de 19/12/2026 foi cumprida. Os onze livros, de Esteira a Legado, estão em produção. As [edições e provas do lote](volumes-14-24.md) registram os commits do leitor e do acervo, as execuções e a conferência no domínio público. Os volumes 12 e 13 já estavam publicados. Aguarde nova definição de escopo do autor para continuar a coleção.
 
