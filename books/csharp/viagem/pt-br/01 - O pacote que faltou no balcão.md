@@ -10,6 +10,8 @@ Começaremos em um único programa. A hospedagem responde pelo quarto, a viaçã
 
 ## Prepare a mesa de trabalho
 
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20A%20reserva%20vista%20do%20balc%C3%A3o.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
+
 Guarde o [pacote de Viagem](arquivos/viagem.tar.gz) como `viagem.tar.gz` em uma pasta vazia. Abra um terminal Bash nesse diretório. Se estiver no Windows, use o Bash do WSL com a integração do Docker habilitada. Separe um editor de texto e Docker com Compose. O SDK e os serviços ficarão nos contêineres. Para construir a bancada pela primeira vez, tenha acesso à internet.
 
 ```bash
@@ -18,6 +20,11 @@ docker compose version
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/estudo" -w /estudo mcr.microsoft.com/dotnet/sdk:10.0.405 \
   tar xzf viagem.tar.gz
+```
+
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+
+```bash
 export COMPOSE_PROJECT_NAME=viagem_estudo
 docker compose build dev
 docker compose up -d --wait db broker painel
@@ -25,7 +32,7 @@ docker compose ps
 docker compose run --rm -T dev dotnet --version
 ```
 
-O Docker baixa a imagem antes da extração. `--network none` deixa o processo de extração sem rede. `--user` mantém os arquivos editáveis pelo seu usuário. `-v` mostra a pasta ao contêiner e `-w` escolhe onde começar. Extraia outra cópia em uma pasta de referência e volte à de estudo. Assim você consegue resolver cada exercício antes de consultar a resposta. Repita a definição de `COMPOSE_PROJECT_NAME` quando abrir outro terminal. Use Compose 2.20.2 ou posterior para a verificação inicial da fila. Use um nome diferente para cada instalação simultânea.
+O Docker baixa a imagem antes da extração. `--network none` deixa o processo de extração sem rede. `--user` mantém os arquivos editáveis pelo seu usuário. `-v` mostra a pasta ao contêiner e `-w` escolhe onde começar. Se escolheu o pacote, extraia uma segunda cópia para consulta e volte à de estudo. Se montou à mão, use o bloco C# de cada aula como referência e crie o arquivo quando a aula pedir que o abra. Tente resolver o exercício antes de consultar a resposta. Repita a definição de `COMPOSE_PROJECT_NAME` quando abrir outro terminal. Use Compose 2.20.2 ou posterior para a verificação inicial da fila. Use um nome diferente para cada instalação simultânea.
 
 A imagem `dev` traz o SDK 10.0.405. O `Dockerfile` restaura as dependências pelas versões do arquivo de trava. `--wait` espera os serviços com teste de saúde ficarem prontos. Se houver falha, confira `docker compose ps` e o serviço indicado. O código de estudo fica montado para leitura em `/livro`. A compilação acontece em uma pasta temporária.
 

@@ -46,3 +46,9 @@ O [projeto completo](arquivos/viagem.tar.gz) traz as dezesseis etapas para estud
 14. [O caminho da solicitação no Aspire](14%20-%20O%20caminho%20da%20solicita%C3%A7%C3%A3o%20no%20Aspire.md)
 15. [O que o plantão precisa distinguir](15%20-%20O%20que%20o%20plant%C3%A3o%20precisa%20distinguir.md)
 16. [Uma viagem interrompida duas vezes](16%20-%20Uma%20viagem%20interrompida%20duas%20vezes.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · A reserva vista do balcão](Montagem%20A%20-%20A%20reserva%20vista%20do%20balc%C3%A3o.md)
