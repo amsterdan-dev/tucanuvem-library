@@ -50,3 +50,9 @@ Separe um editor, Bash e Docker com Compose. O [material de estudo](arquivos/con
 14. [Devolver os dados à loja certa](14%20-%20Devolver%20os%20dados%20%C3%A0%20loja%20certa.md)
 15. [A despedida sem apagar a vizinha](15%20-%20A%20despedida%20sem%20apagar%20a%20vizinha.md)
 16. [Um plantão com as duas portas abertas](16%20-%20Um%20plant%C3%A3o%20com%20as%20duas%20portas%20abertas.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · O apartamento que aparece duas vezes](Montagem%20A%20-%20O%20apartamento%20que%20aparece%20duas%20vezes.md)

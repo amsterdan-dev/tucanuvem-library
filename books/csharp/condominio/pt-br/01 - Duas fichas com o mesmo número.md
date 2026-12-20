@@ -15,7 +15,9 @@ Os nomes visíveis podem mudar. Usaremos `ipe` e `mare` como identificadores est
 
 A empresa que fornece o programa cuida das instalações e das atualizações. As oficinas usam o serviço. É uma forma de oferecer software como serviço, ou SaaS. Quando uma mesma solução serve várias organizações e precisa respeitar os limites de cada uma, encontramos o problema de *multi-tenancy*. Chamaremos cada organização atendida de empresa ou oficina. Nas referências em inglês você encontrará a palavra *tenant*. As pessoas que trabalham na oficina são outra coisa. Uma mesma pessoa poderá trabalhar para duas empresas.
 
-## Prepare duas cópias do material
+## Prepare o ambiente de estudo
+
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20O%20apartamento%20que%20aparece%20duas%20vezes.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
 
 Baixe o [projeto de Condomínio](arquivos/condominio.tar.gz) como `condominio.tar.gz` numa pasta vazia e abra o Bash nela. No Windows use o Bash do WSL integrado ao Docker. Precisamos apenas de editor, terminal e Docker com Compose. A construção inicial usa internet para baixar as imagens e as bibliotecas.
 
@@ -25,6 +27,11 @@ docker compose version
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/oficina" -w /oficina mcr.microsoft.com/dotnet/sdk:10.0.405 \
   tar xzf condominio.tar.gz
+```
+
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+
+```bash
 export COMPOSE_PROJECT_NAME=condominio_estudo
 docker compose build dev
 docker compose up -d --wait db
@@ -32,7 +39,7 @@ docker compose ps
 docker compose run --rm -T dev dotnet --version
 ```
 
-O Docker obtém a imagem antes de extrair. `--network none` isola o processo de extração. `-v` mostra ao contêiner a pasta em que você está e `-w` inicia o comando dentro dela. `--user` preserva sua possibilidade de editar os arquivos. Faça outra extração numa pasta de referência para confrontar a solução depois de tentar. Volte à pasta de estudo para os próximos comandos. Ao reabrir o terminal, repita a definição de `COMPOSE_PROJECT_NAME`. Para usar outra bancada simultânea, dê a ela outro nome.
+O Docker obtém a imagem antes de extrair. `--network none` isola o processo de extração. `-v` mostra ao contêiner a pasta em que você está e `-w` inicia o comando dentro dela. `--user` preserva sua possibilidade de editar os arquivos. Se baixou o pacote, extraia uma cópia de consulta em outra pasta. Se começou do zero, a referência é o bloco C# da própria aula. Volte à pasta de estudo para os próximos comandos. Ao reabrir o terminal, repita a definição de `COMPOSE_PROJECT_NAME`. Para usar outra bancada simultânea, dê a ela outro nome.
 
 A imagem `dev` traz o SDK 10.0.405. Consulte o `Dockerfile`. A restauração com versões travadas deixa as dependências no ambiente de trabalho. A pasta do livro é montada para leitura em `/livro`. A compilação usa uma cópia temporária. O PostgreSQL 18 recebe um volume próprio. `--wait` aguarda o teste de saúde do banco. Se o serviço não ficar pronto, consulte `docker compose logs db`.
 
