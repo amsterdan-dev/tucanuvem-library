@@ -10,6 +10,7 @@ static class Amostra
         };
         req.Headers.ConnectionClose = true;
         req.Headers.Add("X-Grupo", grupo);
+        Console.WriteLine($"TENTATIVA {p.Id} {p.Cliente} {p.Horario:O}");
         using var r = await http.SendAsync(req);
         string cor = r.Headers.GetValues("X-Balcao").Single();
         if (r.IsSuccessStatusCode && await r.Content.ReadFromJsonAsync<Pedido>() != p)

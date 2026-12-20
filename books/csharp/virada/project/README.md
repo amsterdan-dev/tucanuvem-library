@@ -138,6 +138,10 @@ O agendamento é pontual. Não modelamos a duração da manutenção. O teste co
 
 **Autoria.** Texto e projeto originais da Tucanuvem. A cena da capa foi gerada para o volume e está registrada na [direção das ilustrações](../../../../docs/capas/ilustracoes.md). As referências técnicas aparecem junto das decisões nos capítulos. Ainda não houve leitura-piloto humana.
 
+## Identidade entre versões
+
+O laboratório da etapa 3 exige `nome=409 instante=200 outro=409 segundo=400`. A ponte da etapa 11 compara meio-dia UTC com nove horas a UTC−03 e recusa a troca de cliente em ambos os sentidos. A etapa 15 comprova por HTTPS o destino dos dois grupos em conexões novas antes de admitir a primeira dupla da amostra. Uma tentativa precede cada resposta na trilha. O vínculo entre essas linhas verifica inclusive a identidade de recusas que nunca geram reservas.
+
 ## O que o banco não conta
 
-Confira [as duas medidas](diagramas/trilha.mmd) da etapa 15. Em `scripts/plantao.sh`, o recuo passa por três controles adicionais. Omitir só uma recusa, repetir a amostra ou corromper o identificador deve devolver 27. A trilha inteira volta a passar. O total pressupõe dez pares de amostra e dois pedidos por volta completa da carga.
+Confira [as duas medidas](diagramas/trilha.mmd) da etapa 15. Em `scripts/plantao.sh`, o recuo passa por quatro controles adicionais. Omitir só uma recusa, repetir a amostra, corromper o identificador ou trocar apenas o número de uma resposta 503 por outro identificador válido deve devolver 27. A trilha inteira volta a passar. O total pressupõe dez pares de amostra e dois pedidos por volta completa da carga.

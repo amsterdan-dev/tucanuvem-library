@@ -230,6 +230,10 @@ Há três perguntas operacionais. `/viva` comprova que o processo atende. `/vers
 
 ## A mesma prova de dois lugares
 
+Dora quer usar o número do pedido aceito, no mesmo horário. Se conferirmos só o número e o instante, ela receberá uma reserva de outra pessoa. Por isso o ensaio muda só o nome para provocar um `409`. Um nome em branco responderia a outra pergunta. Ele já é inválido antes de conferir a reserva.
+
+Agora faça o contrário. Mantenha o nome e escreva o meio-dia UTC como nove da manhã no deslocamento UTC−03. `ToOffset` muda a representação e preserva o instante. Repetir o identificador deve recuperar a reserva. Um novo identificador tenta ocupar o mesmo horário e recebe `409`. Acrescente um segundo com um identificador novo. Desta vez o próprio horário viola a regra de minutos inteiros e deve receber `400`.
+
 **Arquivo `Virada/Ensaio.cs`**
 
 ```csharp
@@ -275,7 +279,14 @@ static class Ensaio
         var alterar = await Enviar(aceito with { Horario = turno.AddHours(1) });
         var invalido = await Enviar(aceito with { Cliente = "" });
         Console.WriteLine($"repetir={repetir} alterar={alterar} inválido={invalido}");
-        return (repetir, alterar, invalido) == (200, 409, 400) ? 0 : 15;
+        if ((repetir, alterar, invalido) != (200, 409, 400)) return 15;
+        var nome = await Enviar(aceito with { Cliente = "Dora" });
+        var local = aceito with { Horario = turno.ToOffset(TimeSpan.FromHours(-3)) };
+        int mesmo = await Enviar(local);
+        int outro = await Enviar(local with { Id = Guid.NewGuid() });
+        int segundo = await Enviar(aceito with { Id = Guid.NewGuid(), Horario = turno.AddSeconds(1) });
+        Console.WriteLine($"nome={nome} instante={mesmo} outro={outro} segundo={segundo}");
+        return (nome, mesmo, outro, segundo) == (409, 200, 409, 400) ? 0 : 15;
     }
 }
 ```
@@ -354,6 +365,7 @@ A primeira subida prepara o banco. A segunda substitui somente a API com `--no-d
 ```text
 Bia=409 Caio=201
 repetir=200 alterar=409 inválido=400
+nome=409 instante=200 outro=409 segundo=400
 ```
 
 ## Interrompa a dependência

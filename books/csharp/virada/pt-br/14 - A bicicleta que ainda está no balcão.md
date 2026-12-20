@@ -15,10 +15,16 @@ static class Pausa
 {
     public static int Ocupados;
 
-    public static async Task Aguardar(CancellationToken ct)
+    public static async Task Aguardar(CancellationToken parada, CancellationToken ct)
     {
         Interlocked.Increment(ref Ocupados);
-        try { await Task.Delay(TimeSpan.FromSeconds(12), ct); }
+        try
+        {
+            var sinal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registro = parada.Register(() => sinal.TrySetResult());
+            await sinal.Task.WaitAsync(TimeSpan.FromSeconds(40), ct);
+            await Task.Delay(TimeSpan.FromSeconds(12), ct);
+        }
         finally { Interlocked.Decrement(ref Ocupados); }
     }
 
@@ -27,7 +33,7 @@ static class Pausa
         var p = new Pedido(Guid.NewGuid(), Guid.NewGuid(), "Bia",
             new DateTimeOffset(2030, 1, 5, 12, 0, 0, TimeSpan.Zero));
         Console.WriteLine($"oficina={p.Oficina}");
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(58) };
         http.DefaultRequestHeaders.Add("X-Pausa", "1");
         using var r = await http.PostAsJsonAsync(Amostra.Entrada + "/agendamentos", p);
         Console.WriteLine($"primeira={(int)r.StatusCode}");
@@ -39,6 +45,10 @@ static class Pausa
     }
 }
 ```
+
+Quando começam os doze segundos? Na primeira versão do ensaio, começavam logo depois da gravação. Em uma máquina ocupada, a troca de rota demorou tanto que o cliente recebeu 201 antes de pedirmos a parada de um segundo. Assim nem chegamos a testar a interrupção.
+
+Agora a bancada aguarda `ApplicationStopping`. Esse sinal informa que o host começou a encerrar. O registro só libera a tarefa. A espera do trabalho simulado acontece fora da função que recebe o sinal. Já `ct` vem da requisição e pode cancelar o ensaio se o cliente for embora. Se ninguém pedir a parada em 40 segundos, a montagem falha. O cliente reserva 58 para acomodar a preparação e a pausa. Essa combinação serve para o laboratório com `SIMULAR` ativo. Um pedido normal não deve depender da parada do servidor para terminar.
 
 O contador usa operações atômicas porque diferentes requisições podem alterar o mesmo valor. `finally` devolve o contador mesmo quando a espera é cancelada. `Volatile.Read` permite ao diagnóstico consultar o valor observado naquele processo. Ele conta somente pedidos nessa pausa artificial. Não representa todas as conexões, filas ou tarefas de uma aplicação.
 
@@ -166,7 +176,10 @@ O cliente repete exatamente o mesmo pedido com uma nova conexão. Mesmo quando o
         if (await gravar.ExecuteNonQueryAsync(ct) == 1)
         {
             if (cfg["SIMULAR"] == "1" && req.Headers["X-Pausa"] == "1")
-                await Pausa.Aguardar(ct);
+            {
+                var vida = req.HttpContext.RequestServices.GetRequiredService<IHostApplicationLifetime>();
+                await Pausa.Aguardar(vida.ApplicationStopping, ct);
+            }
             return Results.Json(p, statusCode: 201);
         }
 ```
@@ -349,7 +362,7 @@ networks:
         - subnet: ${VIRADA_REDE:-10.219.42}.0/24
 ```
 
-Há uma pausa de doze segundos na aplicação. O [host do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/generic-host?view=aspnetcore-10.0) recebe um orçamento de vinte para encerrar seus serviços. O [Compose](https://docs.docker.com/reference/compose-file/services/) permite vinte e cinco antes de forçar a parada. Esses prazos começam em momentos diferentes. O prazo do host abrange o encerramento coordenado, não um crédito individual para cada pedido. O cliente e o proxy também podem desistir antes de o servidor terminar.
+Com a parada anunciada, ainda faltam doze segundos de trabalho simulado. O [host do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/generic-host?view=aspnetcore-10.0) recebe um orçamento de vinte para encerrar seus serviços. O [Compose](https://docs.docker.com/reference/compose-file/services/) permite vinte e cinco antes de forçar a parada. Esses prazos começam em momentos diferentes. O prazo do host abrange o encerramento coordenado, não um crédito individual para cada pedido. O cliente e o proxy também podem desistir antes de o servidor terminar.
 
 Ao receber o sinal de parada, o host inicia o encerramento gracioso. A intenção é parar de aceitar trabalho novo e dar ao trabalho em andamento a oportunidade de terminar. Se o contêiner for morto à força, nenhum bloco de limpeza tem garantia de execução. Uma fila de trabalho importante precisa ter a própria política de recuperação.
 
@@ -379,7 +392,7 @@ wait "$cliente"
 echo "$?"
 ```
 
-Observe o contador logo depois da troca. Ele ainda deve valer 1. Se aparecer zero, o pedido pode já ter terminado e a experiência não mediu a drenagem. Retire a carga extra da máquina e repita. Ao terminar, espere `primeira=201` e uma linha com `azul 200`, com o cliente devolvendo zero.
+Observe o contador logo depois da troca. Ele ainda deve valer 1. Se aparecer zero, confira o prazo da preparação e a conexão do cliente. Uma interrupção antes do sinal invalida a medição. Repita a montagem e guarde o resultado da nova rodada. Ao terminar, espere `primeira=201` e uma linha com `azul 200`, com o cliente devolvendo zero.
 
 ## Force o prazo a vencer
 

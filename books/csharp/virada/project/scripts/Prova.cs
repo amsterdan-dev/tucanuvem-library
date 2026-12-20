@@ -164,7 +164,7 @@ static async Task Conferir(string[] args)
         if (etapa >= 3)
         {
             string prova = await Cli("provar", 0, "pronta=200", "esperada=dev recebida=dev",
-                "repetir=200 alterar=409 inválido=400");
+                "repetir=200 alterar=409 inválido=400", "nome=409 instante=200 outro=409 segundo=400");
             if (!Regex.IsMatch(prova, "Bia=201 Caio=409|Bia=409 Caio=201"))
                 throw new Exception("Dupla inválida");
             Console.WriteLine(prova.TrimEnd());

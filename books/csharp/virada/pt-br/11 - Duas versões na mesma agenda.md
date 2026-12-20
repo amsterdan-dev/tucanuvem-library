@@ -105,9 +105,14 @@ static class Ponte
         var p = new Pedido(Guid.NewGuid(), Guid.NewGuid(), "Bia",
             new DateTimeOffset(2030, 1, 5, 12, 0, 0, TimeSpan.Zero));
         using var criar = await http.PostAsJsonAsync(primeira + "/agendamentos", p);
-        using var repetir = await http.PostAsJsonAsync(segunda + "/agendamentos", p);
+        var local = p with { Horario = p.Horario.ToOffset(TimeSpan.FromHours(-3)) };
+        using var repetir = await http.PostAsJsonAsync(segunda + "/agendamentos", local);
+        using var nome = await http.PostAsJsonAsync(segunda + "/agendamentos",
+            local with { Cliente = "Dora" });
+        Console.WriteLine($"troca de cliente={(int)nome.StatusCode}");
         Console.WriteLine($"{p.Oficina} {primeira}={(int)criar.StatusCode} {segunda}={(int)repetir.StatusCode}");
         return (int)criar.StatusCode == 201 && (int)repetir.StatusCode == 200 &&
+            (int)nome.StatusCode == 409 &&
             await criar.Content.ReadFromJsonAsync<Pedido>() == p &&
             await repetir.Content.ReadFromJsonAsync<Pedido>() == p ? 0 : 18;
     }
@@ -170,6 +175,8 @@ docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml 
 ```
 
 O primeiro comando usa uma sessão administrativa local ao contêiner do banco para alterar o esquema. A conta `balcao` da API continua sem poderes de migração. `ON_ERROR_STOP` evita que o cliente prossiga depois de uma falha. Não entregue essa sessão administrativa ao servidor web.
+
+Procure `troca de cliente=409` nos dois sentidos. Mudamos a forma de escrever o horário antes de repetir. A outra versão tem de reconhecer o mesmo instante e, na terceira tentativa, recusar a troca de Bia por Dora.
 
 Anote os dois identificadores de oficina. Na primeira direção espere `azul:8080=201` e `verde:8080=200`. Na segunda, `verde:8080=201` e `azul:8080=200`. A saída SQL deve mostrar uma linha por identificador, primeiro com `balcao` para quem criou na azul e `web` para quem criou na verde. A ordem exibida é a dos identificadores. O ensaio sai com 18 se o par de respostas ou o recibo divergir.
 

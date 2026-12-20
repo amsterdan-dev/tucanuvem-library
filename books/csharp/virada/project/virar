@@ -28,6 +28,21 @@ for i in {1..80}; do
 done
 grep -qx 'EM CURSO' "$pasta/carga"
 ./m palco exec -T porta sh /rota.sh "$1"
+# Confirme a recarga por fora do processo da porta antes de criar a amostra.
+./m palco run --rm --no-deps -T cliente sh -ec '
+  cor() {
+    curl -fsS --max-time 3 --cacert /publica/raiz.crt -H "X-Grupo: $1" \
+      https://oficina.test:8443/versao
+  }
+  for i in 1 2 3 4 5 6 7 8; do
+    if [ "$(cor controle)" = azul ] && [ "$(cor piloto)" = verde ]; then
+      echo "rotas confirmadas"
+      exit 0
+    fi
+    sleep 1
+  done
+  exit 22
+'
 codigo=0
 ./m fiscal comparar "$oficina" > "$pasta/amostra" || codigo=$?
 tail -1 "$pasta/amostra"

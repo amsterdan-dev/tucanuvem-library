@@ -77,7 +77,10 @@ static class Agenda
         if (await gravar.ExecuteNonQueryAsync(ct) == 1)
         {
             if (cfg["SIMULAR"] == "1" && req.Headers["X-Pausa"] == "1")
-                await Pausa.Aguardar(ct);
+            {
+                var vida = req.HttpContext.RequestServices.GetRequiredService<IHostApplicationLifetime>();
+                await Pausa.Aguardar(vida.ApplicationStopping, ct);
+            }
             return Results.Json(p, statusCode: 201);
         }
 

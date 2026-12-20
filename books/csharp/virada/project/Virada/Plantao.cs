@@ -40,6 +40,7 @@ static class Plantao
     {
         var aceitos = new Dictionary<Guid, (string Nome, DateTime Hora, string Canal)>();
         var todos = new HashSet<Guid>();
+        var pendentes = new Dictionary<Guid, (string Cliente, string Hora)>();
         const int tentativasDaAmostra = 2 * 10;
         int carga = 0;
         int recusas = 0;
@@ -51,6 +52,14 @@ static class Plantao
                     || carga is < 6 or > 1200 || carga % 2 != 0) return 27;
                 continue;
             }
+            if (linha.StartsWith("TENTATIVA "))
+            {
+                var t = linha.Split(' ');
+                if (t.Length != 4 || !Guid.TryParseExact(t[1], "D", out var chave) ||
+                    chave == Guid.Empty || todos.Contains(chave) ||
+                    !pendentes.TryAdd(chave, (t[2], t[3]))) return 27;
+                continue;
+            }
             if (!linha.StartsWith("PEDIDO ")) continue;
             var c = linha.Split(' ');
             if (c.Length != 6 || c[4] is not ("azul" or "verde")) return 27;
@@ -58,11 +67,16 @@ static class Plantao
                 return 27;
             if (!DateTimeOffset.TryParseExact(c[3], "O", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var hora)) return 27;
+            if (!pendentes.Remove(id, out var enviada) || enviada != (c[2], c[3]))
+            {
+                Console.WriteLine("Resposta sem tentativa correspondente");
+                return 27;
+            }
             if (c[5] == "503" && c[4] == "verde") { recusas++; continue; }
             if (c[5] != "201") return 27;
             aceitos.Add(id, (c[2], hora.UtcDateTime, c[4] == "azul" ? "balcao" : "web"));
         }
-        if (carga == 0 || todos.Count != carga + tentativasDaAmostra)
+        if (pendentes.Count != 0 || carga == 0 || todos.Count != carga + tentativasDaAmostra)
         {
             Console.WriteLine("Total de pedidos divergente");
             return 27;

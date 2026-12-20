@@ -26,8 +26,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 12 | [Ingressos](../../../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](ingressos.md) · [44c57bc](https://github.com/caranguejo-mg/margem-library/actions/runs/50574470236) · [Ler](https://tucanuvem.vercel.app/livros/cqrs-e-event-sourcing-com-c-e-postgresql-1-edicao-2026-12-17/pt-br/sumario) |
 | 13 | [Sonda](../../../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](sonda.md) · [4b653d9](https://github.com/caranguejo-mg/margem-library/actions/runs/50576160431) · [Ler](https://tucanuvem.vercel.app/livros/redes-de-computadores-e-http-para-quem-desenvolve-apis-1-edicao-2026-12-17/pt-br/sumario) |
 | 14 | [Radar](../../../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](radar.md) · [e1c460c](https://github.com/caranguejo-mg/margem-library/actions/runs/50576828120) · [Ler](https://tucanuvem.vercel.app/livros/processadores-concorrencia-e-paralelismo-com-c-1-edicao-2026-12-18/pt-br/sumario) |
-| 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](escala.md) |
-| 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](escala.md) · [c40b936](https://github.com/caranguejo-mg/margem-library/actions/runs/50577373014) · [Ler](https://tucanuvem.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) |
+| 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](virada.md) |
 | 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 18 | [Esteira](../../../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 19 | [Conector](../../../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

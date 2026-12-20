@@ -54,6 +54,7 @@ A prova simula um incidente conhecido. Uma flag faz a candidata devolver 503 **a
 ```csharp
         req.Headers.ConnectionClose = true;
         req.Headers.Add("X-Grupo", grupo);
+        Console.WriteLine($"TENTATIVA {p.Id} {p.Cliente} {p.Horario:O}");
         using var r = await http.SendAsync(req);
         string cor = r.Headers.GetValues("X-Balcao").Single();
         if (r.IsSuccessStatusCode && await r.Content.ReadFromJsonAsync<Pedido>() != p)
@@ -148,6 +149,7 @@ static class Plantao
     {
         var aceitos = new Dictionary<Guid, (string Nome, DateTime Hora, string Canal)>();
         var todos = new HashSet<Guid>();
+        var pendentes = new Dictionary<Guid, (string Cliente, string Hora)>();
         const int tentativasDaAmostra = 2 * 10;
         int carga = 0;
         int recusas = 0;
@@ -159,6 +161,14 @@ static class Plantao
                     || carga is < 6 or > 1200 || carga % 2 != 0) return 27;
                 continue;
             }
+            if (linha.StartsWith("TENTATIVA "))
+            {
+                var t = linha.Split(' ');
+                if (t.Length != 4 || !Guid.TryParseExact(t[1], "D", out var chave) ||
+                    chave == Guid.Empty || todos.Contains(chave) ||
+                    !pendentes.TryAdd(chave, (t[2], t[3]))) return 27;
+                continue;
+            }
             if (!linha.StartsWith("PEDIDO ")) continue;
             var c = linha.Split(' ');
             if (c.Length != 6 || c[4] is not ("azul" or "verde")) return 27;
@@ -166,11 +176,16 @@ static class Plantao
                 return 27;
             if (!DateTimeOffset.TryParseExact(c[3], "O", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var hora)) return 27;
+            if (!pendentes.Remove(id, out var enviada) || enviada != (c[2], c[3]))
+            {
+                Console.WriteLine("Resposta sem tentativa correspondente");
+                return 27;
+            }
             if (c[5] == "503" && c[4] == "verde") { recusas++; continue; }
             if (c[5] != "201") return 27;
             aceitos.Add(id, (c[2], hora.UtcDateTime, c[4] == "azul" ? "balcao" : "web"));
         }
-        if (carga == 0 || todos.Count != carga + tentativasDaAmostra)
+        if (pendentes.Count != 0 || carga == 0 || todos.Count != carga + tentativasDaAmostra)
         {
             Console.WriteLine("Total de pedidos divergente");
             return 27;
@@ -205,6 +220,10 @@ static class Plantao
 Leia primeiro `Carga`. O laço executa dois pedidos e espera o par antes de iniciar o intervalo seguinte. Se o servidor ficar lento, a taxa de chegada cai. Essa limitação é importante em testes de desempenho. Aqui o que importa é manter pedidos chegando nos dois lados da troca. O marcador `EM CURSO` só aparece após três pares completos. A rotina externa então pode expor a candidata.
 
 O diretório de sinais é montado para leitura. Quando aparece `fim`, seu conteúdo indica a cor que deveria estar ativa. A carga exige três pares adicionais atendidos nesse destino. O limite de seiscentas iterações protege contra um coordenador que nunca sinaliza. Não é uma garantia de duração máxima em segundos.
+
+Há uma armadilha na contagem. Troque o identificador de uma recusa por outro válido que ninguém usou. O total continua igual, e a consulta das reservas aceitas não encontra a troca. Quem pode dizer qual pedido saiu do cliente?
+
+Antes de enviar, escrevemos `TENTATIVA` com identificador, cliente e horário. A resposta `PEDIDO` precisa retirar exatamente essa tentativa do conjunto de pendências, inclusive para um `503`. Se alguém retirar só uma resposta, sobra uma pendência. Se inventar uma resposta com outro identificador, ela chega sem tentativa. Usamos nomes fictícios sem espaços, uma limitação deste formato de ensaio.
 
 Agora leia `Auditar` de baixo para cima. A consulta recupera todas as linhas da oficina da execução. Para cada uma, removemos do dicionário o recibo correspondente e conferimos identidade, nome, instante e canal. Uma linha sem recibo é erro. Um recibo que ficou sem linha também é erro. Uma segunda ocorrência da mesma chave na trilha é recusada antes de consultar o banco. Duas tabelas com a mesma contagem podem conter pessoas diferentes. É por isso que fazemos a comparação pedido a pedido.
 
@@ -355,6 +374,21 @@ for i in {1..80}; do
 done
 grep -qx 'EM CURSO' "$pasta/carga"
 ./m palco exec -T porta sh /rota.sh "$1"
+# Confirme a recarga por fora do processo da porta antes de criar a amostra.
+./m palco run --rm --no-deps -T cliente sh -ec '
+  cor() {
+    curl -fsS --max-time 3 --cacert /publica/raiz.crt -H "X-Grupo: $1" \
+      https://oficina.test:8443/versao
+  }
+  for i in 1 2 3 4 5 6 7 8; do
+    if [ "$(cor controle)" = azul ] && [ "$(cor piloto)" = verde ]; then
+      echo "rotas confirmadas"
+      exit 0
+    fi
+    sleep 1
+  done
+  exit 22
+'
 codigo=0
 ./m fiscal comparar "$oficina" > "$pasta/amostra" || codigo=$?
 tail -1 "$pasta/amostra"
@@ -377,6 +411,8 @@ if [[ $destino == azul ]]; then exit 23; fi
 ```
 
 Antes de rodar, percorra o caminho de falha com um dedo. O coordenador verifica a azul, abre uma oficina, inicia o fluxo contínuo e aguarda o primeiro sinal. O diretório temporário guarda uma trilha para cada fluxo. Uma janela sem pedidos válidos não autoriza promover nada.
+
+Pedir a recarga do NGINX e já iniciar a medição deixava uma corrida. A geração anterior ainda podia atender o primeiro par. Antes de enviar as reservas da amostra, o cliente agora faz dois pedidos de versão em conexões novas, com o certificado do laboratório. Ele precisa observar azul no controle e verde no piloto. Há oito tentativas, cada chamada tem um limite de três segundos. Sem confirmação, o código 22 dispara o recuo. Os pedidos de versão não entram na contagem das reservas. A confirmação vale para os pedidos observados. O fiscal continua verificando o destino de cada envio.
 
 A variável `codigo` guarda o retorno da comparação. Se o resultado for 23, o script volta à azul sem esperar que alguém leia o painel. O sinal de encerramento só é publicado depois da troca observada. O arquivo é renomeado já completo para o cliente não tentar ler um destino vazio. O `wait` confere que o gerador completou os últimos pares.
 
@@ -485,7 +521,17 @@ cat "$pasta/carga" "$pasta/amostra" |
 echo "$?"
 ```
 
-**Resposta comentada.** Espere `Total de pedidos divergente` e retorno 27. A trilha completa deve passar com zero. Esse zero atesta que a auditoria da rodada confere. A decisão da rodada continua sendo recuar. Se a própria fonte mentir sobre quantos pedidos fez e omitir as mesmas linhas, o teste pode ser enganado. Guarde evidências independentes quando essa garantia for necessária.
+E se o número de linhas continuar igual? Com os mesmos arquivos da rodada que recuou, troque o identificador de uma única resposta 503. O comando `awk` preserva o registro da tentativa e os demais campos.
+
+```bash
+# Máquina
+cat "$pasta/carga" "$pasta/amostra" |
+  awk '/^PEDIDO .* 503$/ && !mudou {$2="11111111-1111-4111-8111-111111111111"; mudou=1} {print}' |
+  ./m palco run --rm --no-deps -T auditor auditar "$id" azul
+echo "$?"
+```
+
+**Resposta comentada.** Na troca, procure `Resposta sem tentativa correspondente` e retorno 27. No ensaio que remove uma linha, espere `Total de pedidos divergente` e retorno 27. A trilha completa deve passar com zero. Esse zero atesta que a auditoria da rodada confere. A decisão da rodada continua sendo recuar. Se a própria fonte mentir sobre quantos pedidos fez e omitir as mesmas linhas, o teste pode ser enganado. Guarde evidências independentes quando essa garantia for necessária.
 
 Ao terminar, se desejar voltar ao início, execute `./m trocar azul`. Para suspender os serviços use `./m palco down`. Isso preserva os volumes, mas uma nova partida da porta assume azul e a porta publicada do registro pode mudar. Guarde a referência aprovada e os relatórios. Remova apenas os arquivos temporários da sua execução quando terminar a análise.
 

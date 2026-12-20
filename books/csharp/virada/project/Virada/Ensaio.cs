@@ -40,6 +40,13 @@ static class Ensaio
         var alterar = await Enviar(aceito with { Horario = turno.AddHours(1) });
         var invalido = await Enviar(aceito with { Cliente = "" });
         Console.WriteLine($"repetir={repetir} alterar={alterar} inválido={invalido}");
-        return (repetir, alterar, invalido) == (200, 409, 400) ? 0 : 15;
+        if ((repetir, alterar, invalido) != (200, 409, 400)) return 15;
+        var nome = await Enviar(aceito with { Cliente = "Dora" });
+        var local = aceito with { Horario = turno.ToOffset(TimeSpan.FromHours(-3)) };
+        int mesmo = await Enviar(local);
+        int outro = await Enviar(local with { Id = Guid.NewGuid() });
+        int segundo = await Enviar(aceito with { Id = Guid.NewGuid(), Horario = turno.AddSeconds(1) });
+        Console.WriteLine($"nome={nome} instante={mesmo} outro={outro} segundo={segundo}");
+        return (nome, mesmo, outro, segundo) == (409, 200, 409, 400) ? 0 : 15;
     }
 }

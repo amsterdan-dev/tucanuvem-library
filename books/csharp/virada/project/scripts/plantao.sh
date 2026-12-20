@@ -71,6 +71,9 @@ awk '/^PEDIDO .* 503$/ && !tirou {tirou=1; next} {print} END {if (!tirou) exit 1
 esperar 27 auditar < "$dir/uma-recusa-a-menos" | grep 'Total de pedidos divergente'
 sed -E 's/^(PEDIDO )[^ ]+ /\1invalido /' "$dir/completa" > "$dir/id-invalido"
 esperar 27 auditar < "$dir/id-invalido"
+awk '/^PEDIDO .* 503$/ && !mudou {$2="11111111-1111-4111-8111-111111111111"; mudou=1} {print} END {if (!mudou) exit 1}' \
+    "$dir/completa" > "$dir/recusa-trocada"
+esperar 27 auditar < "$dir/recusa-trocada" | grep 'Resposta sem tentativa correspondente'
 cat "$dir/completa" "$perto/amostra" > "$dir/repetida"
 esperar 27 auditar < "$dir/repetida"
 auditar < "$dir/completa"
