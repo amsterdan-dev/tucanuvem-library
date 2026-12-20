@@ -141,3 +141,7 @@ docker compose -f compose.yaml -f compose.oidc.yaml -f compose.api.yaml down
 ## Dois exemplares e três empréstimos
 
 Na [aula 15](../pt-br/15%20-%20Integracao%20de%20ponta%20a%20ponta.md), execute o ensaio de integração acima. As duas rodadas precisam informar `OK — dois exemplares, três recibos e devolução repetida`. A cópia de mesmo título deve ficar disponível para outro empréstimo enquanto a primeira está fora. A devolução atrasada preserva os três recibos, incluindo o horário original. Trocar o exemplar esperado pelo do outro recibo provoca falha mesmo se o GET responder 200. A disputa pode acontecer em sequência. A prova de contenção com duas sessões fica na aula 13. [Fonte do desenho da aula 9B](diagramas/balcoes.mmd).
+
+### Leitura de um pedido ambíguo · revisão de 20/12/2026
+
+No .NET 10, os capítulos 14 e 15 configuram [AllowDuplicateProperties](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) e exercitam dois códigos válidos no mesmo corpo em `./m test integration`. A contraprova com `true` deve aceitar a retirada indevida. A recuperação exige `400`, disputa `201/409` e três linhas conferidas no banco. A prova cobre a leitura desse campo nas Minimal APIs.

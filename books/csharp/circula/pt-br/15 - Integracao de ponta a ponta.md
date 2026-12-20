@@ -204,6 +204,7 @@ expect 400 "${reader[@]}" "$BASE/books?limit=101"
 expect 400 "${reader[@]}" "$BASE/books?offset=x"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
 expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"LEITOR-42","memberCode":"LEITOR-87"}' "$SECOND_BASE/books/$book/loans"
 
 borrow() {
     local instance=$1 label=$2 pedido=$3
@@ -310,6 +311,12 @@ audit 0
 
 printf 'OK — dois exemplares, três recibos e devolução repetida\n'
 ```
+
+### Uma recusa que pode enganar
+
+Antes da disputa, a segunda instância recebe os dois códigos no mesmo corpo. Os dois são válidos e a credencial permite escrever. Com um token de leitura, `403` esconderia a questão. Com o exemplar já fora, `409` também poderia esconder a gravação que o programa tentou fazer.
+
+Na cópia de ensaio, experimente mudar apenas `AllowDuplicateProperties` para `true` no capítulo 14 e execute a rodada descrita abaixo. Procure o primeiro desvio em `/loans`, com `201` no lugar de `400`. Restaure `false` e repita em banco novo. A disputa logo em seguida ainda precisa ter um vencedor. Se a resposta foi `400` mas o banco guardou uma retirada, os dois balcões vão encontrar o exemplar ocupado. A contagem final também denunciaria uma linha extra.
 
 ## Uma resposta certa para o livro errado
 

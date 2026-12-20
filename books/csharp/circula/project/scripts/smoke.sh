@@ -65,6 +65,7 @@ expect 400 "${reader[@]}" "$BASE/books?limit=101"
 expect 400 "${reader[@]}" "$BASE/books?offset=x"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
 expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"LEITOR-42","memberCode":"LEITOR-87"}' "$SECOND_BASE/books/$book/loans"
 
 borrow() {
     local instance=$1 label=$2 pedido=$3

@@ -23,6 +23,8 @@ if (!development && (!Uri.TryCreate(authority, UriKind.Absolute, out var issuer)
 }
 
 builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.AllowDuplicateProperties = false);
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<CirculaDb>(options => options.UseNpgsql(connection));

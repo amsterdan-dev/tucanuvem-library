@@ -53,6 +53,8 @@ if (!development && (!Uri.TryCreate(authority, UriKind.Absolute, out var issuer)
 }
 
 builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.AllowDuplicateProperties = false);
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<CirculaDb>(options => options.UseNpgsql(connection));
@@ -131,6 +133,14 @@ app.Run();
 ```
 
 O middleware de autenticação roda antes do de autorização. Os dois grupos de rotas exigem identidade, e os três comandos de escrita exigem a policy. Sem identidade válida, o cliente vê `401` e pode ler `WWW-Authenticate` para identificar o esquema. Com identidade válida e sem a role exigida, recebe `403`. As condições de titularidade por recurso, quando necessárias, devem ser avaliadas com o recurso carregado. Uma role de escrita por si só descreve apenas o acesso ao conjunto de operações.
+
+### Dois leitores no mesmo pedido
+
+Imagine que o balcão envie `{"memberCode":"LEITOR-42","memberCode":"LEITOR-87"}`. Os dois códigos passam pela regra de formato. Qual dos dois você escreveria no empréstimo? O risco aparece antes de `Borrow`. Se uma ferramenta de conferência guardar o primeiro valor e a API escolher o último, as duas vão divergir sobre o responsável pelo livro.
+
+A [seção 4 da RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-4) recomenda nomes únicos e explica por que programas podem discordar diante de repetições. O [System.Text.Json do .NET 10](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) aceita nomes repetidos por padrão. Escolhemos recusar esse corpo em todas as rotas da API. Com `AllowDuplicateProperties = false`, a leitura do objeto lança `JsonException`. A [conversão do corpo em parâmetros da Minimal API](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding?view=aspnetcore-10.0) falha com `400` antes da chamada ao caso de uso. A regra de formato continua necessária para quem envia um único código inválido.
+
+Essa escolha pode quebrar um cliente antigo que repetia o campo até quando os valores coincidiam. Antes de aplicá-la a uma API em uso, teste amostras sintéticas dos formatos aceitos com os clientes. Reenviar a requisição inteira é outro problema. Cada corpo pode estar bem formado e ainda assim disputar o mesmo exemplar.
 
 ## Siga uma chamada protegida
 
@@ -284,7 +294,7 @@ services:
         cat /tls/issuer.crt
 
   issuer:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.3
     volumes:
       - tls:/tls:ro
       - ./laboratorio/keycloak/circula-realm.json:/opt/keycloak/data/import/circula-realm.json:ro
