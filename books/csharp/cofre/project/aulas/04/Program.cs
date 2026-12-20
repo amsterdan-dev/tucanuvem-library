@@ -56,6 +56,16 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    string Limite(string titulo, string texto) =>
+        System.Text.Json.JsonSerializer.Serialize(new Recibo(titulo, texto));
+    await Http(ana, "POST", "/validar", 204, "titulo exato",
+        Limite(new string('a', 58) + "🐾", "linha"), ta);
+    await Http(ana, "POST", "/validar", 422, "titulo excedente",
+        Limite(new string('a', 59) + "🐾", "linha"), ta);
+    await Http(ana, "POST", "/validar", 204, "quebra no corpo",
+        Limite("via", "linha 1\nlinha 2"), ta);
+    await Http(ana, "POST", "/validar", 422, "quebra no titulo",
+        Limite("via\nextra", "linha"), ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
     await Http(ana, "POST", "/validar", 400, "url", remoto, ta);
     await Http(ana, "POST", "/validar", 413, "transporte", Corpo(17000), ta);

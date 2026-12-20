@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using static Checar;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Antiforgery;
@@ -130,16 +131,23 @@ try
     await Http(ana, "POST", "/documentos", 400, "origem gravacao", bom);
     await Http(ana, "POST", "/documentos", 422, "tamanho gravacao", Corpo(513), ta);
     Exigir(await banco.Contar() == (1L, 0L) && await objetos.Contar() == 1, "recusas");
-    async Task<int> Disputar()
+    async Task<(int Status, Guid Id, string Texto)> Disputar(string texto)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "/documentos");
         req.Headers.Add("X-Cofre", ta);
-        req.Content = new StringContent(bom, System.Text.Encoding.UTF8, "application/json");
+        req.Content = JsonContent.Create(new Recibo("segunda via", texto));
         using var r = await ana.SendAsync(req);
-        return (int)r.StatusCode;
+        var recebido = (int)r.StatusCode == 201
+            ? await r.Content.ReadFromJsonAsync<Guid>() : Guid.Empty;
+        return ((int)r.StatusCode, recebido, texto);
     }
-    var disputa = await Task.WhenAll(Disputar(), Disputar());
-    Exigir(disputa.Order().SequenceEqual(new[] { 201, 409 }), "ultima vaga");
+    var disputa = await Task.WhenAll(Disputar("entrega da manhã"), Disputar("entrega da tarde"));
+    Exigir(disputa.Select(x => x.Status).Order().SequenceEqual(new[] { 201, 409 }), "ultima vaga");
+    var vencedor = disputa.Single(x => x.Status == 201);
+    Exigir(vencedor.Id != Guid.Empty && vencedor.Id != id &&
+        await banco.Titulo(vencedor.Id, "ana") == "segunda via", "id do vencedor");
+    Exigir(await Http(ana, "GET", $"/documentos/{vencedor.Id}", 200, "segunda via")
+        == vencedor.Texto, "conteudo do vencedor");
     await Http(ana, "POST", "/documentos", 409, "cota", bom, ta);
     Exigir(await banco.Contar() == (2L, 1L) && await objetos.Contar() == 2, "depois da cota");
     var passe = await Http(anonima, "GET", "/ficha", 200, "passe");
@@ -171,16 +179,50 @@ try
         return ids;
     }
     var originais = await Documentos();
-    Exigir(originais.Count == 2 && originais.Contains(id) &&
+    Exigir(originais.SetEquals(new[] { id, vencedor.Id }) &&
         originais.SetEquals(await objetos.Identificadores()), "inventario inicial");
     var trocados = new HashSet<Guid>(originais);
     trocados.Remove(id);
     trocados.Add(Guid.Empty);
     Exigir(trocados.Count == originais.Count && !originais.SetEquals(trocados), "mesmo total");
 
-    deposito.SimularInterrupcao = true;
-    await Http(bia, "POST", "/documentos", 503, "falha conhecida", textoBia, tb);
-    deposito.SimularInterrupcao = false;
+    // O mesmo bloqueio de Ana deve suspender só o envio de Ana.
+    await using (var guarda = await banco.Fonte.OpenConnectionAsync())
+    await using (var tx = await guarda.BeginTransactionAsync())
+    {
+        await using var fechar = new Npgsql.NpgsqlCommand(
+            "SELECT pg_advisory_xact_lock(hashtext('ana'))", guarda);
+        await fechar.ExecuteNonQueryAsync();
+        var pendente = Http(ana, "POST", "/documentos", 409, "cota apos espera", bom, ta);
+        try
+        {
+            await using var fiscal = banco.Fonte.CreateCommand("""
+                SELECT EXISTS (SELECT FROM pg_stat_activity
+                  WHERE datname=current_database() AND usename=current_user
+                  AND wait_event_type='Lock' AND $1=ANY(pg_blocking_pids(pid)))
+                """);
+            fiscal.Parameters.AddWithValue(guarda.ProcessID);
+            var prazo = System.Diagnostics.Stopwatch.StartNew();
+            bool esperou = false;
+            while (!pendente.IsCompleted && prazo.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                if ((bool)(await fiscal.ExecuteScalarAsync())!) { esperou = true; break; }
+                await Task.Delay(20);
+            }
+            Exigir(esperou, "espera individual");
+            deposito.SimularInterrupcao = true;
+            await Http(bia, "POST", "/documentos", 503, "falha conhecida", textoBia, tb)
+                .WaitAsync(TimeSpan.FromSeconds(10));
+            Exigir(!pendente.IsCompleted, "cotas independentes");
+        }
+        finally
+        {
+            deposito.SimularInterrupcao = false;
+            await tx.RollbackAsync();
+            await pendente;
+        }
+    }
+    Console.WriteLine("Ana esperou, Bia chegou ao ponto de compensação");
     Exigir(await banco.Contar() == (2L, 1L) && await objetos.Contar() == 2, "compensacao");
 
     Exigir(originais.SetEquals(await Documentos()) &&

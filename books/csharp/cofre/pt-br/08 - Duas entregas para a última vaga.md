@@ -46,7 +46,7 @@ Execute `./m erro 08`. Na cópia, o limite subiu para três. Duas respostas de s
 
 ## Oficina de contabilidade
 
-Na aula 08, verifique se um envio de Ana criou registro em nome de outra pessoa. Antes de abrir a ficha `passe`, faça uma consulta independente usando o mesmo estilo de parâmetros do capítulo 5.
+Na aula 08, verifique se um envio de Ana criou um documento em nome de Bia. Consulte a coluna `dona` de `documentos`. Por enquanto, deixe a autoria dos eventos de `trilha` para a conciliação da aula 10. Antes de abrir a ficha `passe`, faça uma consulta independente usando o mesmo estilo de parâmetros do capítulo 5.
 
 ```csharp
 await using var contaBia = banco.Fonte.CreateCommand(

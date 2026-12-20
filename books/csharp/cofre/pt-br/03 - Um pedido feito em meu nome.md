@@ -47,7 +47,7 @@ O cliente de bancada vê o corpo das duas leituras. Ele envia `Origin` e inspeci
 
 ## Oficina de origem
 
-No `Program.cs` da aula 03, implemente mais uma linha da matriz. Reutilize o cliente de Bia com sua ficha autenticada para chamar `/confirmar`. Só depois troque a ficha pela de Ana. Mantenha os outros argumentos. Coloque estas linhas depois da chamada “confirmacao” e confira sua versão.
+No `Program.cs` da aula 03, implemente mais uma linha da matriz. Reutilize o cliente de Bia com sua ficha autenticada para chamar `/confirmar`. Só depois troque a ficha pela de Ana. Preserve o cliente, o verbo e o endereço. Antes de escrever os dois resultados esperados, preveja em qual chamada o servidor deve aceitar a confirmação. Dê nomes diferentes aos casos para conseguir distingui-los quando um falhar. Coloque estas linhas depois da chamada “confirmacao” e confira sua versão.
 
 ```csharp
 await Http(bia, "POST", "/confirmar", 204, "bia confirma", token: tb);

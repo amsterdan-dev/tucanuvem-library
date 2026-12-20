@@ -50,7 +50,7 @@ Pelo atalho, `./m aula 05` executa a mesma prova. Procure `OK 05 · transação,
 
 ## Oficina de persistência
 
-Refaça a leitura depois da confirmação trocando apenas o identificador. Em `Program.cs`, coloque esta asserção logo após “uma linha”. Ela complementa a leitura de Bia.
+Refaça a leitura bem-sucedida de Ana depois da confirmação. Mantenha Ana como dona e troque apenas o identificador por outro, recém-criado. O que deveria voltar no lugar do título? Em `Program.cs`, coloque esta asserção logo após “uma linha”. Ela complementa a leitura de Bia.
 
 ```csharp
 Exigir(await banco.Titulo(Guid.NewGuid(), "ana") == null, "outro numero");

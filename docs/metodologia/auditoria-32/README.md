@@ -27,8 +27,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 13 | [Sonda](../../../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](sonda.md) · [4b653d9](https://github.com/caranguejo-mg/margem-library/actions/runs/50576160431) · [Ler](https://tucanuvem.vercel.app/livros/redes-de-computadores-e-http-para-quem-desenvolve-apis-1-edicao-2026-12-17/pt-br/sumario) |
 | 14 | [Radar](../../../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](radar.md) · [e1c460c](https://github.com/caranguejo-mg/margem-library/actions/runs/50576828120) · [Ler](https://tucanuvem.vercel.app/livros/processadores-concorrencia-e-paralelismo-com-c-1-edicao-2026-12-18/pt-br/sumario) |
 | 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](escala.md) · [c40b936](https://github.com/caranguejo-mg/margem-library/actions/runs/50577373014) · [Ler](https://tucanuvem.vercel.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) |
-| 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](virada.md) |
-| 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 16 | [Virada](../../../books/csharp/virada/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](virada.md) · [0cfd7cc](https://github.com/caranguejo-mg/margem-library/actions/runs/50578167883) · [Ler](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario) |
+| 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](cofre.md) |
 | 18 | [Esteira](../../../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 19 | [Conector](../../../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 20 | [Condomínio](../../../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

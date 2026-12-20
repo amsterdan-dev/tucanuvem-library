@@ -69,4 +69,6 @@ docker compose run --rm -T -v "$PWD/../pt-br:/pt-br:ro" -v "$PWD/scripts:/editor
 
 ## O mesmo número de caixas
 
+No capítulo 4, o título com 58 letras e uma pegada cabe nas 60 unidades UTF-16. Outra letra ultrapassa o limite. A quebra de linha é permitida no texto e recusada no título. No capítulo 10, duas entregas com conteúdo diferente disputam uma vaga. O identificador vencedor deve recuperar a própria via. Uma conexão de guarda retém a trava de Ana enquanto Bia alcança a falha prevista.
+
 O plantão usa [o desenho da recuperação](diagramas/recibos.mmd) e duas leituras independentes. `Documentos` consulta os números no PostgreSQL e `Identificadores` lê o pequeno depósito do ensaio. A prova mantém a recusa por quantidade e verifica também a identidade dos dois recibos preservados e do terceiro criado.

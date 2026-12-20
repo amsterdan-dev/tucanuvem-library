@@ -17,3 +17,5 @@ Dois agentes montaram a aplicação pelo livro. Os 30 arquivos ensinados coincid
 Na prova final em rede isolada, o registro foi local. A versão parada foi recusada com 20. O piloto defeituoso falhou em 10 de 10 pedidos contra zero no controle. O sistema voltou à azul, com 117 aceitos, 49 recusas e 117 linhas. Com a candidata saudável os dois grupos tiveram zero falhas. A verde assumiu com 112 aceitos, 112 linhas e nenhuma ausência. Todas as quantidades de carga são observações desta rodada.
 
 O inventário permaneceu igual. Passaram os 32 testes do leitor. O Chromium percorreu 16 páginas e dois recursos, com 178 blocos, 60 links e 15 cópias por teclado em cada configuração, clara a 360 px e escura a 1280 px.
+
+**Entrega confirmada.** [Acervo 0cfd7cc](https://github.com/caranguejo-mg/margem-library/actions/runs/50578167883) · [Leitura pública](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario). 16 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `d858f90978c797a927fb19c82efaf3f3c30345adbb4821faae6167d5982be376`. 5 objetos enviados, 4 páginas indexadas, 31 edições reutilizadas.

@@ -43,6 +43,14 @@ Pelo atalho, `./m aula 04` executa a mesma prova. Procure `OK 04 · campos, URL,
 
 A resposta 204 da prévia não reserva espaço e não concede licença para gravar depois. A rota de gravação precisará repetir a política. Teste o desvio de dois bytes com `./m erro 04`. O limite passa temporariamente para 1.026 e a entrada de 513 letras escapa. Veja `regra bytes esperado 422 obtido 204` e refaça `./m aula 04`.
 
+## O mesmo símbolo, duas medidas
+
+Em `aulas/04/Program.cs`, localize `Limite`. Antes de rodar a aula outra vez, cubra os códigos de resposta de `titulo exato` e `titulo excedente`. A primeira etiqueta leva 58 letras a e o símbolo 🐾. A segunda leva 59 e o mesmo símbolo. Qual delas passa?
+
+O símbolo ocupa duas unidades UTF-16. Os comprimentos medidos por `Length` são 60 e 61. A primeira passa com `204` e a segunda recebe `422`. O leitor vê apenas uma pegada no fim de cada sequência. Especificar “sessenta caracteres” no formulário deixaria a equipe sem saber como reproduzir a medida.
+
+Agora procure `quebra no corpo`. Um texto pode ocupar duas linhas. Um título que carregamos para uma única linha da lista não admite essa quebra. A bancada troca o lugar do mesmo caractere de controle, o LF, e exige `204` no texto e `422` no título. O limite de bytes do corpo continua valendo nas duas situações.
+
 ## Oficina de fronteiras
 
 A prova de 513 letras saltou de 1.024 para 1.026 bytes. Imagine que uma implementação aceite até 1.025. Crie um caso que revele esse erro e acrescente-o depois de `Corpo(513)` no programa da aula 04. Use uma letra de um byte para não saltar a fronteira.

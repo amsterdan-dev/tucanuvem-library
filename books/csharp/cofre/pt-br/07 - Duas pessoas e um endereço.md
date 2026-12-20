@@ -45,7 +45,7 @@ Se a rota devolvesse sempre 404, Bia não perceberia a diferença. Ana perceberi
 
 ## Oficina de representação
 
-Em `Program.cs` da aula 07, o teste de saída verifica que o navegador recebe um anexo. Torne explícita também a escolha de nome. Depois de “saida”, acrescente a comparação.
+Em `Program.cs` da aula 07, o teste de saída verifica que o navegador recebe um anexo. Torne explícita também a escolha de nome. No cabeçalho `Content-Disposition`, procure a propriedade `FileName`. O nome pode vir entre aspas. Retire só as aspas das extremidades antes de comparar com `recibo.txt`. Depois de “saida”, acrescente a comparação.
 
 ```csharp
 var nome = leitura.Content.Headers.ContentDisposition?.FileName?.Trim('"');

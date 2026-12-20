@@ -35,6 +35,15 @@ A tabela `trilha` registra aceites com identificador, pessoa e ação. Uma chave
 
 Para as respostas 404 em `/documentos`, o middleware usa um contador de processo. `Interlocked.Increment` mantém a atualização atômica entre pedidos do mesmo processo. O contador mostra duas recusas anteriores e uma terceira no sentido inverso, sem copiar para o log título, endereço completo, cookie ou texto. Não informa se uma pessoa digitou um número errado. Não sobreviveria a um reinício. Para uma operação real, especifique histórico protegido de recusas, correlação, horário, acesso mínimo, prazo de retenção e destino separado. A [orientação da OWASP sobre logs](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) ajuda a revisar tanto as ausências quanto o excesso de informação.
 
+## Por que Bia consegue avançar enquanto Ana espera?
+
+A aula 8 contou os aceites de Ana. Uma fila única para todas as pessoas também passaria naquele teste. Agora queremos observar o custo dessa escolha. Em `aulas/10/Program.cs`, marque a abertura de `guarda` e a linha que desfaz a transação. Entre essas duas linhas, uma conexão independente mantém ocupada a trava usada para a cota de Ana.
+
+1. Ana já preencheu as duas vagas. O novo envio só pode receber `409` depois que o serviço conseguir entrar na seção que confere a cota.
+2. A conexão fiscal procura no PostgreSQL uma sessão bloqueada pela conexão de guarda. Se o envio de Ana já terminou, ou se o fiscal não viu a espera dentro do prazo, pare. Encontrar dois documentos no fim ainda permitiria uma fila errada.
+3. Com Ana parada, Bia envia a nota. Ativamos a falha conhecida depois da escrita do objeto. Bia recebe `503` e Ana ainda aguarda. **Neste ensaio o erro de Bia é evidência de que ela avançou.** Uma fila geral presa atrás de Ana impediria Bia de chegar a esse ponto.
+4. O `finally` libera a trava mesmo se a verificação falhar. Agora a resposta de Ana deve confirmar que a cota já estava completa. Procure `Ana esperou, Bia chegou ao ponto de compensação`. O experimento mede essas duas identidades num banco isolado. Ele não estabelece justiça na fila nem garante que pessoas diferentes jamais compartilhem um valor de hash.
+
 ## Refaça o plantão
 
 Primeiro veja o defeito. `./m erro 10` omite a retirada do objeto na montagem temporária. Procure `regra compensacao` e saída 42. Os números do banco continuam certos. O terceiro objeto é a diferença que uma prova só de status perderia. Os recursos exclusivos da execução são liberados ao encerrar a bancada. A medição acontece antes da limpeza.
@@ -62,13 +71,15 @@ Feche a coluna dos totais. Digamos que os recibos guardados sejam 12 e 19. Bia e
 
 **Resposta comentada.** Continuam duas. A dona do 12 perdeu o próprio texto. A comparação que interessa agora é entre os números `{12, 19}` e `{19, 26}`. O 12 falta. O 26 sobrou. Contar as caixas responderia “duas” antes e depois.
 
-No programa da aula 10, procure `originais`. Antes da falha, lemos os identificadores no banco e no depósito. Em `trocados` simulamos a substituição de um número só numa cópia em memória. `SetEquals` recusa a troca mesmo com a mesma quantidade. Depois do 503 exigimos os dois números originais em ambos os serviços. Depois do 201 acrescentamos exatamente o número que Bia recebeu.
+No programa da aula 10, procure `vencedor`. As duas entregas de Ana disputam a segunda vaga com textos diferentes. A resposta `201` precisa identificar uma via nova. Consultamos esse número como Ana e comparamos o texto recuperado com o envio vencedor. Se o servidor repetir o primeiro número ou guardar o texto do outro pedido, a contagem sozinha não acusará o erro.
+
+Agora procure `originais`. Antes da falha, lemos os identificadores no banco e no depósito. Em `trocados` simulamos a substituição de um número só numa cópia em memória. `SetEquals` recusa a troca mesmo com a mesma quantidade. Depois do 503 exigimos os dois números originais em ambos os serviços. Depois do 201 acrescentamos exatamente o número que Bia recebeu.
 
 Essa prova ainda aceitaria um texto alterado sob o mesmo número. Por isso também abrimos a via de Bia e comparamos o texto. E há um limite de escala. O depósito do ensaio cabe numa resposta de listagem. Num inventário maior precisaríamos percorrer todas as páginas e definir como lidar com mudanças durante a contagem.
 
 ## Oficina de conciliação
 
-O número três é confortador. Ele ainda permitiria um aceite em nome de uma pessoa errada e outro fora do prazo. Escolha uma propriedade que possa provar com o esquema atual. Depois da asserção “paridade”, acrescente uma verificação por documento, além da contagem da tabela.
+Há três documentos, três objetos e dois aceites. Mesmo com esses totais, um aceite poderia estar em nome de uma pessoa errada. E se você também precisasse comprovar o instante em que o aceite aconteceu? Escolha uma propriedade que possa provar com o esquema atual. Depois da asserção “paridade”, acrescente uma verificação por documento, além da contagem da tabela.
 
 ```csharp
 await using var reciboBia = banco.Fonte.CreateCommand(
