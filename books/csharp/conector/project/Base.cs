@@ -24,7 +24,7 @@ static partial class Conector
     static async Task<HttpClient> Cliente(WebApplication app)
     {
         await app.StartAsync();
-        return new HttpClient
+        return new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
             BaseAddress = new Uri(app.Urls.Single()), Timeout = TimeSpan.FromSeconds(8)
         };

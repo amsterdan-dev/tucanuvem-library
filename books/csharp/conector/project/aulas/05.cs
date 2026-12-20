@@ -27,6 +27,14 @@ static partial class Conector
         await using var app = Servidor();
         Listar(app, erro);
         app.MapGet("/ciclo", () => Results.Ok(new Pagina([], "/ciclo")));
+        int visitas = 0;
+        app.MapGet("/desvio", () => Results.Ok(new Pagina([], "/outra")));
+        app.MapGet("/mudou", () => Results.Redirect("/outra"));
+        app.MapGet("/outra", () =>
+        {
+            Interlocked.Increment(ref visitas);
+            return Results.Ok(new Pagina([], null));
+        });
         using var http = await Cliente(app);
         async Task<List<int>> Percorrer(string? url)
         {
@@ -36,6 +44,10 @@ static partial class Conector
             while (url is not null)
             {
                 if (!vistas.Add(url)) throw new InvalidDataException("ciclo");
+                // A tela escolhe a primeira rota. Todas as demais vêm da resposta.
+                if (vistas.Count > 1 && !url.StartsWith("/v1/vendas?", StringComparison.Ordinal))
+                    throw new InvalidDataException("continuação fora do contrato");
+                if (vistas.Count > Diario.Length + 1) throw new InvalidDataException("páginas demais");
                 var pagina = (await http.GetFromJsonAsync<Pagina>(url, prazo.Token))!;
                 resultado.AddRange(pagina.Itens);
                 url = pagina.Proxima;
@@ -43,6 +55,12 @@ static partial class Conector
             }
             return resultado;
         }
+        try { await Percorrer("/desvio"); throw new Exception("seguiu outra rota"); }
+        catch (InvalidDataException e) when (e.Message == "continuação fora do contrato") {}
+        try { await Percorrer("/mudou"); throw new Exception("seguiu o redirecionamento"); }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Found) {}
+        Exigir(visitas == 0, "destino indevido");
+        Console.WriteLine($"visitas fora da consulta={visitas}");
         try { await Percorrer("/ciclo"); throw new Exception("não detectou o ciclo"); }
         catch (InvalidDataException e) when (e.Message == "ciclo") {}
         foreach (var consulta in new[] { "limite=0", "limite=51", "limite=2&minuto=610", "limite=2&id=3" })

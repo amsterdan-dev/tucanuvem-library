@@ -250,6 +250,7 @@
     "projeto": "Conector",
     "paginas": 17,
     "referencias": [
+      "cheatsheetseries.owasp.org",
       "creativecommons.org",
       "docs.docker.com",
       "docs.github.com",
@@ -285,7 +286,7 @@
       },
       "arquivos/conector.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "fbe8245d292ecd715c4dc41542e572dd4e6d781bacbd62054efe15d33affe299"
+        "sha256": "109487aade9323f8f91c3c4f83a7e304ed212d8c99b3a19b86d0b5da5243a858"
       }
     }
   },

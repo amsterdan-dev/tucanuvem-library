@@ -50,6 +50,14 @@ static partial class Conector
         await using var app = Servidor();
         Listar(app, erro);
         app.MapGet("/ciclo", () => Results.Ok(new Pagina([], "/ciclo")));
+        int visitas = 0;
+        app.MapGet("/desvio", () => Results.Ok(new Pagina([], "/outra")));
+        app.MapGet("/mudou", () => Results.Redirect("/outra"));
+        app.MapGet("/outra", () =>
+        {
+            Interlocked.Increment(ref visitas);
+            return Results.Ok(new Pagina([], null));
+        });
         using var http = await Cliente(app);
         async Task<List<int>> Percorrer(string? url)
         {
@@ -59,6 +67,10 @@ static partial class Conector
             while (url is not null)
             {
                 if (!vistas.Add(url)) throw new InvalidDataException("ciclo");
+                // A tela escolhe a primeira rota. Todas as demais vêm da resposta.
+                if (vistas.Count > 1 && !url.StartsWith("/v1/vendas?", StringComparison.Ordinal))
+                    throw new InvalidDataException("continuação fora do contrato");
+                if (vistas.Count > Diario.Length + 1) throw new InvalidDataException("páginas demais");
                 var pagina = (await http.GetFromJsonAsync<Pagina>(url, prazo.Token))!;
                 resultado.AddRange(pagina.Itens);
                 url = pagina.Proxima;
@@ -66,6 +78,12 @@ static partial class Conector
             }
             return resultado;
         }
+        try { await Percorrer("/desvio"); throw new Exception("seguiu outra rota"); }
+        catch (InvalidDataException e) when (e.Message == "continuação fora do contrato") {}
+        try { await Percorrer("/mudou"); throw new Exception("seguiu o redirecionamento"); }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Found) {}
+        Exigir(visitas == 0, "destino indevido");
+        Console.WriteLine($"visitas fora da consulta={visitas}");
         try { await Percorrer("/ciclo"); throw new Exception("não detectou o ciclo"); }
         catch (InvalidDataException e) when (e.Message == "ciclo") {}
         foreach (var consulta in new[] { "limite=0", "limite=51", "limite=2&minuto=610", "limite=2&id=3" })
@@ -100,6 +118,18 @@ A versão que deixa apenas o minuto avançar imprime `vendas=1,3`. A outra produ
 O servidor devolve zero vendas e aponta de novo para a mesma página. Quantas chamadas seriam necessárias para o total de vendas ultrapassar quatro? Nenhuma soma de zeros chega lá. Na rota de ensaio `/ciclo`, guardamos o endereço lido e recusamos a segunda visita. O prazo cobre o percurso inteiro, inclusive respostas que mudem de endereço a cada vez. A continuação deste exemplo vem de um servidor local sob nosso controle.
 
 Agora peça só as vendas pendentes, com o limite máximo de 50. O diário deve devolver a venda 2. Se o filtro fosse sempre verdadeiro, a primeira consulta às vendas confirmadas poderia parecer perfeita. Confira também a recusa de 51 e do par incompleto de minuto e identificador.
+
+## Quem escolheu o próximo destino?
+
+A tela pede vendas. Uma página vazia traz `"/outra"` como continuação. Essa resposta chegaria depressa, sem repetir endereço e sem exceder quatro vendas. Qual das verificações anteriores impediria a visita? Agora compare a mesma indicação enviada como cabeçalho `Location` em uma resposta HTTP 302.
+
+Na primeira situação, o nosso laço decide. [`BaseAddress`](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.baseaddress?view=net-10.0) serve para resolver endereços relativos. Sozinha, essa propriedade não restringe o que passamos ao cliente. A tela escolhe a consulta inicial entre caminhos conhecidos. Para as demais aceitamos apenas o prefixo literal `/v1/vendas?` deste contrato. O ponto de interrogação marca o fim do caminho. Um endereço absoluto ou outra operação fica de fora. Se a API evoluir para várias rotas, uma alternativa é receber apenas o cursor e construir o caminho localmente.
+
+Na segunda situação, a decisão pode acontecer antes de o laço receber a resposta. Em `Base.cs`, o cliente usa [`AllowAutoRedirect = false`](https://learn.microsoft.com/dotnet/api/system.net.http.httpclienthandler.allowautoredirect?view=net-10.0). Assim, o 302 chega à operação de leitura de JSON, que exige sucesso e sinaliza a falha. A [orientação da OWASP para chamadas feitas por servidores](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) explica por que controlar redirecionamentos faz parte da escolha do destino.
+
+Na própria bancada, `/desvio` devolve a primeira indicação e `/mudou` devolve a segunda. Repita `./m aula 05`. Procure `visitas fora da consulta=0` e também `vendas=1,3,4`. A recusa de toda continuação falharia na consulta correta. Na cópia de estudo, habilite temporariamente o redirecionamento em `Base.cs` e rode só essa aula. O destino local responderá com uma página válida e o teste acusará `seguiu o redirecionamento`. Restaure `false`.
+
+O conjunto de endereços também ocupa memória. Limitamos a visita a uma página por venda do diário mais uma página de encerramento. Isso interrompe sequências de páginas vazias com endereços sempre diferentes mesmo em uma rede rápida. O orçamento é uma decisão deste cliente. A rota ainda precisa autorizar o parceiro, validar os parâmetros e manter o filtro acordado.
 
 ## Até onde essa ordem protege
 
