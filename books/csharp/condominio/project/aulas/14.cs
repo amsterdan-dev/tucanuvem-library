@@ -11,11 +11,16 @@ static partial class Condominio
     {
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
+        await Escrever(db, empresa, servico);
+        await tx.CommitAsync();
+    }
+
+    static async Task Escrever(NpgsqlConnection db, string empresa, string servico)
+    {
         await Travar(db, empresa);
         var f = new Ficha(empresa, 7, servico);
         int n = await Alterar(db, "UPDATE fichas SET servico=$1,anexo=$2 WHERE numero=7", servico, Recibo(f));
         if (n != 1) throw new InvalidOperationException("ficha ausente");
-        await tx.CommitAsync();
     }
 
     static async Task<Item?> Consultar(string empresa)
@@ -54,6 +59,7 @@ static partial class Condominio
     public static async Task Aula14(bool erro, string[] args)
     {
         await Bancada();
+        await IncluirOitava();
         var copia = await Exportar("ipe");
         await Gravar("ipe", "Engano");
         try
@@ -62,12 +68,29 @@ static partial class Condominio
             throw new Exception("destino aceito");
         }
         catch (ArgumentException e) when (e.Message == "cópia inválida") { }
+        try
+        {
+            var parcial = copia with { Itens = copia.Itens[..1] };
+            await Restaurar("ipe", parcial, () => throw new Exception("chegou a apagar"));
+            throw new Exception("pacote parcial aceito");
+        }
+        catch (ArgumentException e) when (e.Message == "cópia inválida") { }
+        var preservada = await Exportar("ipe");
+        if (preservada.Quantidade != 2 || preservada.Itens[0].Ficha.Servico != "Engano" ||
+            preservada.Itens[1].Ficha != Oitava) throw new Exception("perda antes da troca");
         await Restaurar("ipe", copia, () => Task.CompletedTask, true, erro);
         var antes = await Consultar("ipe");
         Console.WriteLine($"após interrupção={antes?.Ficha.Servico ?? "ausente"}");
         Exigir(antes?.Ficha.Servico == "Engano", "troca incompleta");
+        var intervalo = await Exportar("ipe");
+        if (intervalo.Quantidade != 2 || intervalo.Itens[0].Ficha != preservada.Itens[0].Ficha ||
+            intervalo.Itens[1].Ficha != Oitava)
+            throw new Exception("perda durante a interrupção");
         await Restaurar("ipe", copia, () => Task.CompletedTask);
         var depois = await Consultar("ipe");
+        var completa = await Exportar("ipe");
+        if (completa.Quantidade != 2 || completa.Itens[1].Ficha != Oitava)
+            throw new Exception("perda depois da troca");
         Exigir(depois?.Ficha == Iniciais[0] && depois.Recibo.SequenceEqual(Recibo(Iniciais[0]))
                && (await Consultar("mare"))?.Ficha == Iniciais[1], "troca incompleta");
     }

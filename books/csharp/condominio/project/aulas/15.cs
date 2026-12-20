@@ -5,6 +5,10 @@ static partial class Condominio
     public static async Task Aula15(bool erro, string[] args)
     {
         await Bancada();
+        await Exportar("ipe");
+        await Exportar("mare");
+        var vizinha = Path.Combine(Pasta("mare"), "copia.json");
+        var bytes = await File.ReadAllBytesAsync(vizinha);
         using var memoria = new MemoryCache(new MemoryCacheOptions());
         foreach (var f in Iniciais) Ler(memoria, f, 1);
         var pendente = new Ordem("ipe", "lia", 7, 1);
@@ -28,9 +32,12 @@ static partial class Condominio
                        File.Exists(Path.Combine(pasta, "recibo.txt")) ||
                        File.Exists(Path.Combine(pasta, "copia.json"));
         Console.WriteLine($"resíduo={restou} ordem antiga={Vigente(pendente, ativos, 2)}");
-        Exigir(!restou && !Vigente(pendente, ativos, 2) && !Vigente(pendente, Equipe, 2) &&
+        Exigir(!restou && Vigente(pendente, Equipe, 1) && !Vigente(pendente, ativos, 1) && !Vigente(pendente, Equipe, 2) &&
                await Consultar("ipe") is null && (await Consultar("mare"))?.Ficha == Iniciais[1] &&
                memoria.TryGetValue(new Chave("mare", 7, 1), out _) &&
-               File.Exists(Path.Combine(Pasta("mare"), "recibo.txt")), "resíduo após saída");
+               File.Exists(vizinha) && Enumerable.SequenceEqual(bytes, await File.ReadAllBytesAsync(vizinha)) &&
+               Enumerable.SequenceEqual(Recibo(Iniciais[1]),
+                   await File.ReadAllBytesAsync(Path.Combine(Pasta("mare"), "recibo.txt"))),
+               "resíduo após saída");
     }
 }

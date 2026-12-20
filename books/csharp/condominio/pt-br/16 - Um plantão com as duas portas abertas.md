@@ -53,21 +53,43 @@ static partial class Condominio
             return liberar.Task.WaitAsync(TimeSpan.FromSeconds(20));
         });
         await pausa.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await using var local = await Abrir();
+        await using var tx = await local.BeginTransactionAsync();
+        await using var observador = await Abrir();
+        var escrita = Escrever(local, "ipe", "Ensaio");
         bool durante;
         try
         {
+            var tempo = Stopwatch.StartNew();
+            while (await Valor(observador, """
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_locks
+                    WHERE pid=$1 AND locktype='advisory' AND NOT granted
+                      AND cardinality(pg_blocking_pids(pid)) > 0)
+                """, local.ProcessID) is not true)
+            {
+                if (escrita.IsCompleted || tempo.Elapsed > TimeSpan.FromSeconds(5))
+                    throw new Exception("não observou espera pela empresa");
+                await Task.Delay(25);
+            }
+            Console.WriteLine("escrita da Ipê espera pela trava");
             var leituras = await Task.WhenAll(Ver("ipe"), Ver("mare"));
             using var sem = await Chamar(http, "x", "ipe", "ipe");
             using var indevida = await Chamar(http, "lia", "mare", "mare", HttpMethod.Put);
+            var intermediaria = await Consultar("mare");
+            bool intacta = await Ver("mare") == "Revisão" && intermediaria?.Ficha == Iniciais[1]
+                           && intermediaria.Recibo.SequenceEqual(Recibo(Iniciais[1]));
             using var autorizada = await Chamar(http, "rui", "mare", "mare", HttpMethod.Put);
             string entregue = await Ver("mare");
-            durante = leituras.SequenceEqual(["Engano", "Revisão"]) && (int)sem.StatusCode == 401
-                && (int)indevida.StatusCode == 403 && (int)autorizada.StatusCode == 204
+            durante = !escrita.IsCompleted && leituras.SequenceEqual(["Engano", "Revisão"]) && (int)sem.StatusCode == 401
+                && (int)indevida.StatusCode == 403 && intacta && (int)autorizada.StatusCode == 204
                 && entregue == "Entregue";
             Console.WriteLine($"antes={inicial} intervalo={string.Join("/", leituras)} envio={entregue}");
         }
         finally { liberar.TrySetResult(); }
         await volta;
+        await escrita.WaitAsync(TimeSpan.FromSeconds(10));
+        await tx.RollbackAsync();
         string a = await Ver("ipe"), b = await Ver("mare");
         var final = Iniciais[1] with { Servico = "Entregue" };
         Console.WriteLine($"Ipê={a} Maré={b}");
@@ -100,6 +122,10 @@ Compare a execução correta com o quadro. O servidor aceita apenas conexões lo
 | Maré ainda dentro da pausa | Entregue |
 | Depois de confirmar a troca | Pintura e Entregue |
 
+Um pedido de escrita da própria Ipê entra durante a pausa. Como saber se apenas demorou a ser agendado? Anotamos o processo da conexão e perguntamos ao PostgreSQL se há um bloqueador e uma trava consultiva pendente nesse processo. A espera por uma linha apagada também poderia atrasar o pedido, por isso olhamos o tipo da trava. O limite de cinco segundos serve para denunciar a falta dessa evidência, sem assumir que uma pausa fixa prova o bloqueio.
+
+Ainda com a Ipê esperando, Rui consegue gravar na Maré. Liberamos a restauração e esperamos a escrita local terminar dentro da transação de ensaio. Desfazemos só essa escrita para conseguir ler o serviço restaurado. Se confirmássemos “Ensaio”, ele seria uma alteração legítima posterior à restauração.
+
 O defeito final usa a oficina errada na leitura. As escritas podem até estar certas no banco. O programa entrega a resposta errada para a pessoa certa. Essa diferença explica por que o plantão precisa de uma conferência pela porta do cliente e outra diretamente nos dados.
 
 ```bash
@@ -114,6 +140,8 @@ docker compose run --rm -T dev bash validar
 docker compose down
 ./m down
 ```
+
+Leia a ficha e o recibo depois da recusa de Lia, antes de Rui agir. Imagine que o servidor grave Entregue e só então devolva 403. O pedido autorizado de Rui escreve exatamente a mesma coisa. A leitura final sozinha aprovaria o acesso indevido.
 
 ## O parecer que eu levaria à reunião
 

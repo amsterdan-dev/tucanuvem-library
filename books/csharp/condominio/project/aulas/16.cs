@@ -38,21 +38,43 @@ static partial class Condominio
             return liberar.Task.WaitAsync(TimeSpan.FromSeconds(20));
         });
         await pausa.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await using var local = await Abrir();
+        await using var tx = await local.BeginTransactionAsync();
+        await using var observador = await Abrir();
+        var escrita = Escrever(local, "ipe", "Ensaio");
         bool durante;
         try
         {
+            var tempo = Stopwatch.StartNew();
+            while (await Valor(observador, """
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_locks
+                    WHERE pid=$1 AND locktype='advisory' AND NOT granted
+                      AND cardinality(pg_blocking_pids(pid)) > 0)
+                """, local.ProcessID) is not true)
+            {
+                if (escrita.IsCompleted || tempo.Elapsed > TimeSpan.FromSeconds(5))
+                    throw new Exception("não observou espera pela empresa");
+                await Task.Delay(25);
+            }
+            Console.WriteLine("escrita da Ipê espera pela trava");
             var leituras = await Task.WhenAll(Ver("ipe"), Ver("mare"));
             using var sem = await Chamar(http, "x", "ipe", "ipe");
             using var indevida = await Chamar(http, "lia", "mare", "mare", HttpMethod.Put);
+            var intermediaria = await Consultar("mare");
+            bool intacta = await Ver("mare") == "Revisão" && intermediaria?.Ficha == Iniciais[1]
+                           && intermediaria.Recibo.SequenceEqual(Recibo(Iniciais[1]));
             using var autorizada = await Chamar(http, "rui", "mare", "mare", HttpMethod.Put);
             string entregue = await Ver("mare");
-            durante = leituras.SequenceEqual(["Engano", "Revisão"]) && (int)sem.StatusCode == 401
-                && (int)indevida.StatusCode == 403 && (int)autorizada.StatusCode == 204
+            durante = !escrita.IsCompleted && leituras.SequenceEqual(["Engano", "Revisão"]) && (int)sem.StatusCode == 401
+                && (int)indevida.StatusCode == 403 && intacta && (int)autorizada.StatusCode == 204
                 && entregue == "Entregue";
             Console.WriteLine($"antes={inicial} intervalo={string.Join("/", leituras)} envio={entregue}");
         }
         finally { liberar.TrySetResult(); }
         await volta;
+        await escrita.WaitAsync(TimeSpan.FromSeconds(10));
+        await tx.RollbackAsync();
         string a = await Ver("ipe"), b = await Ver("mare");
         var final = Iniciais[1] with { Servico = "Entregue" };
         Console.WriteLine($"Ipê={a} Maré={b}");

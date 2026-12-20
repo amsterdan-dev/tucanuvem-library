@@ -24,11 +24,16 @@ static partial class Condominio
     {
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
+        await Escrever(db, empresa, servico);
+        await tx.CommitAsync();
+    }
+
+    static async Task Escrever(NpgsqlConnection db, string empresa, string servico)
+    {
         await Travar(db, empresa);
         var f = new Ficha(empresa, 7, servico);
         int n = await Alterar(db, "UPDATE fichas SET servico=$1,anexo=$2 WHERE numero=7", servico, Recibo(f));
         if (n != 1) throw new InvalidOperationException("ficha ausente");
-        await tx.CommitAsync();
     }
 
     static async Task<Item?> Consultar(string empresa)
@@ -67,6 +72,7 @@ static partial class Condominio
     public static async Task Aula14(bool erro, string[] args)
     {
         await Bancada();
+        await IncluirOitava();
         var copia = await Exportar("ipe");
         await Gravar("ipe", "Engano");
         try
@@ -75,17 +81,36 @@ static partial class Condominio
             throw new Exception("destino aceito");
         }
         catch (ArgumentException e) when (e.Message == "cópia inválida") { }
+        try
+        {
+            var parcial = copia with { Itens = copia.Itens[..1] };
+            await Restaurar("ipe", parcial, () => throw new Exception("chegou a apagar"));
+            throw new Exception("pacote parcial aceito");
+        }
+        catch (ArgumentException e) when (e.Message == "cópia inválida") { }
+        var preservada = await Exportar("ipe");
+        if (preservada.Quantidade != 2 || preservada.Itens[0].Ficha.Servico != "Engano" ||
+            preservada.Itens[1].Ficha != Oitava) throw new Exception("perda antes da troca");
         await Restaurar("ipe", copia, () => Task.CompletedTask, true, erro);
         var antes = await Consultar("ipe");
         Console.WriteLine($"após interrupção={antes?.Ficha.Servico ?? "ausente"}");
         Exigir(antes?.Ficha.Servico == "Engano", "troca incompleta");
+        var intervalo = await Exportar("ipe");
+        if (intervalo.Quantidade != 2 || intervalo.Itens[0].Ficha != preservada.Itens[0].Ficha ||
+            intervalo.Itens[1].Ficha != Oitava)
+            throw new Exception("perda durante a interrupção");
         await Restaurar("ipe", copia, () => Task.CompletedTask);
         var depois = await Consultar("ipe");
+        var completa = await Exportar("ipe");
+        if (completa.Quantidade != 2 || completa.Itens[1].Ficha != Oitava)
+            throw new Exception("perda depois da troca");
         Exigir(depois?.Ficha == Iniciais[0] && depois.Recibo.SequenceEqual(Recibo(Iniciais[0]))
                && (await Consultar("mare"))?.Ficha == Iniciais[1], "troca incompleta");
     }
 }
 ```
+
+Deixe só a ficha 7 numa cópia que anuncia duas fichas. O erro precisa aparecer **antes** de entrarmos no intervalo. Se chegarmos ao aviso “chegou a apagar”, o programa já executou o `DELETE`. A consulta seguinte ainda deve encontrar Engano e Polimento. Conservamos a cópia original em memória enquanto usamos novas exportações para conferir o banco. Cada exportação substitui o arquivo local da aula. Preserve a cópia de recuperação separadamente em uma operação real.
 
 A instrução `DELETE FROM fichas` chama atenção. Aqui ela depende conscientemente da política de linha aplicada à conta atendente dentro da transação. O superusuário do capítulo 13 seria desastroso nesse ponto. Uma segunda condição explícita por empresa e uma checagem da quantidade esperada são boas defesas extras. Experimente substituir a chamada por `await Alterar(db, "DELETE FROM fichas WHERE empresa=$1", destino);` e mantenha o teste com as duas oficinas.
 
@@ -103,6 +128,8 @@ docker compose run --rm -T dev bash validar 14
 Na primeira restauração, `interromper` faz a transação reverter depois da remoção. Espere `após interrupção=Engano`. Se a remoção for confirmada separadamente, o resultado será `ausente`. A segunda tentativa saudável precisa encontrar a cópia original, devolver Pintura e preservar Revisão.
 
 Por que queremos preservar um dado errado? Porque uma falha em uma operação de reparo não pode transformar um erro conhecido em perda de dados. Entre as tentativas o atendimento ainda sabe qual ficha procurar. Outra equipe pode investigar, corrigir a cópia ou escolher um recorte diferente.
+
+A próxima restauração pode repor uma ficha perdida e esconder a falha. Antes dela, confira o serviço da 7 e a presença da 8. A exportação já confere o recibo de cada uma.
 
 ## Escolha as perdas que aceita
 

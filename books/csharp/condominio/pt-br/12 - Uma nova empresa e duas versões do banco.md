@@ -51,10 +51,14 @@ static partial class Condominio
         await Cadastrar(db, true, erro);
         var apareceu = (bool)(await Valor(db, "SELECT pronta FROM clientes WHERE empresa='sol'"))!;
         await Cadastrar(db, false, false);
-        await Cadastrar(db, false, false);
         var novas = await Valor(db, """
             SELECT count(*) FROM clientes WHERE empresa='sol' AND pronta AND versao=2 AND faixa='Básico'
             """);
+        if (novas is not 1L) throw new Exception("retomada pendente");
+        await Alterar(db, "UPDATE clientes SET faixa='Equipe' WHERE empresa='sol'");
+        await Cadastrar(db, false, false);
+        if (await Valor(db, "SELECT faixa FROM clientes WHERE empresa='sol' AND pronta AND versao=2") is not "Equipe")
+            throw new Exception("plano reescrito");
         var antiga = await Valor(db, "SELECT versao FROM clientes WHERE empresa='ipe' AND pronta");
         Console.WriteLine($"na pausa={apareceu} novas={novas} Ipê=v{antiga}");
         Exigir(!apareceu && novas is 1L && antiga is 1, "abertura prematura");
@@ -74,6 +78,8 @@ docker compose run --rm -T dev bash validar 12
 `na pausa=False novas=1 Ipê=v1` é a evidência que procuramos. No cenário defeituoso os valores finais parecem corretos. Só a observação durante a pausa mostra que a Sol ficou acessível cedo demais. Em produção o resolvedor de rotas precisaria consultar a prontidão e validar a versão exigida para a operação.
 
 `ON CONFLICT` evita duplicar a reserva. A condição `versao=1` impede reescrever o contrato depois da migração. A coluna, por sua vez, existe fisicamente para todas as oficinas. A Ipê pode continuar com valor nulo porque o código anterior ainda não exige a novidade. Primeiro ampliamos o esquema, depois preenchemos dados e trocamos o leitor. Tornar o campo obrigatório antes de atualizar a última oficina arriscaria interrompê-la.
+
+Pare entre as tentativas. A primeira retomada precisa entregar a Sol no plano Básico. Agora ela contrata o plano Equipe. Se o instalador antigo rodar amanhã, a Sol perde a mudança? Remova apenas `AND versao=1` da atualização e confira o que aconteceu com a faixa. Reponha a condição antes de continuar.
 
 ## O que verificar antes de liberar
 

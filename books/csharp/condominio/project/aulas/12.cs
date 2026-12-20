@@ -27,10 +27,14 @@ static partial class Condominio
         await Cadastrar(db, true, erro);
         var apareceu = (bool)(await Valor(db, "SELECT pronta FROM clientes WHERE empresa='sol'"))!;
         await Cadastrar(db, false, false);
-        await Cadastrar(db, false, false);
         var novas = await Valor(db, """
             SELECT count(*) FROM clientes WHERE empresa='sol' AND pronta AND versao=2 AND faixa='Básico'
             """);
+        if (novas is not 1L) throw new Exception("retomada pendente");
+        await Alterar(db, "UPDATE clientes SET faixa='Equipe' WHERE empresa='sol'");
+        await Cadastrar(db, false, false);
+        if (await Valor(db, "SELECT faixa FROM clientes WHERE empresa='sol' AND pronta AND versao=2") is not "Equipe")
+            throw new Exception("plano reescrito");
         var antiga = await Valor(db, "SELECT versao FROM clientes WHERE empresa='ipe' AND pronta");
         Console.WriteLine($"na pausa={apareceu} novas={novas} Ipê=v{antiga}");
         Exigir(!apareceu && novas is 1L && antiga is 1, "abertura prematura");
