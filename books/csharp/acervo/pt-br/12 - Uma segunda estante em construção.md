@@ -38,7 +38,13 @@ static partial class Acervo
         {
             if (v <= de) continue;
             var resposta = await Projetar(nome, f, v);
-            Exigir(resposta["error"] == null, "versão recusada");
+            if ((int?)resposta["status"] == 409)
+            {
+                var salvo = await Enviar("GET", $"{nome}/_doc/{f.codigo}");
+                if ((long)salvo["_version"]! != v || salvo["_source"]!.Deserialize<Ficha>() != f)
+                    throw new InvalidDataException("versão ou conteúdo diferente");
+            }
+            else Exigir(resposta["error"] == null, "versão recusada");
         }
         await Enviar("POST", nome + "/_refresh");
     }
@@ -66,6 +72,14 @@ static partial class Acervo
     {
         await using var db = await Abrir();
         await Preparar(db, erro);
+        await Novo("retomada", Modelo());
+        await Projetar("retomada", bairro[0], 1);
+        await Copiar(db, "retomada", 0, 5);
+        if (!await Igual(db, "retomada")) throw new Exception("repetição incompleta");
+        await Novo("conflito", Modelo());
+        await Projetar("conflito", bairro[0] with { titulo = "Outra praça" }, 1);
+        try { await Copiar(db, "conflito", 0, 5); throw new Exception("aceitou conflito"); }
+        catch (InvalidDataException e) when (e.Message == "versão ou conteúdo diferente") {}
         var ok = await Igual(db, "nova");
         Console.WriteLine($"antiga={await Igual(db,"antiga")} nova={ok}");
         Exigir(ok && await Igual(db, "antiga"), "alcançar a correção pendente");
@@ -81,6 +95,12 @@ docker compose run --rm -T dev bash montar 12 erro
 ./m erro 12
 docker compose run --rm -T dev bash validar 12
 ```
+
+## A primeira ficha já foi aceita
+
+O destino recebeu F-01 e a cópia parou antes de marcar o avanço. Em `retomada`, a primeira gravação simula esse prefixo. Reinicie a faixa do zero. No `409`, procure o documento pelo código, confira a versão externa e compare a ficha inteira. Só a concordância das duas provas permite seguir. Uma versão superior à solicitada também exige investigação neste roteiro.
+
+Em `conflito` preservamos versão e código e trocamos o título. Ignorar todo `409` levaria adiante o título errado. Queremos parar na primeira diferença. Esta comparação cobre o contrato de `Ficha` da aula. Ela não se destina a comparar a representação textual de dois arquivos JSON.
 
 ## Verifique o mapa sem usar o motor
 

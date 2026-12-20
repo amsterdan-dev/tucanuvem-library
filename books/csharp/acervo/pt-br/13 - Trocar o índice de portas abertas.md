@@ -37,6 +37,7 @@ static partial class Acervo
         await using var db = await Abrir();
         await Preparar(db);
         await Trocar(Ligar("antiga"));
+        if (!await Igual(db, "nova")) throw new Exception("candidata atrasada");
         var inicio = await Consultar();
         var emCurso = Enumerable.Range(0, 8).Select(_ => Consultar()).ToList();
         if (erro)
@@ -49,6 +50,7 @@ static partial class Acervo
         else await Trocar(Soltar("antiga"), Ligar("nova"));
         var respostas = await Task.WhenAll(emCurso);
         var fim = await Consultar();
+        if (!await Igual(db, "consulta")) throw new Exception("conteúdo incorreto");
         Console.WriteLine($"{inicio} | {string.Join(",", respostas)} | {fim}");
         Exigir(inicio == "antiga" && fim == "nova" && respostas.All(s => s is "antiga" or "nova"),
             "manter o endereço durante a troca");
@@ -68,6 +70,8 @@ docker compose run --rm -T dev bash validar 13
 Veja os nomes antes e depois das barras. É possível que todas as oito respostas venham da antiga. O teste não exige uma distribuição específica. Na execução ruim aparece `ausente`. A última chamada já voltou ao normal, o que explica por que uma verificação feita só depois da entrega perderia o incidente.
 
 ## O que a troca resolve
+
+Troque temporariamente `Preparar(db)` por `Preparar(db, true)`. A cópia sem a revisão 5 ainda encontra o mapa pelo título Ponte. O que mudou foi a descrição. A comparação com o diário deve recusar a candidata antes de mexer no endereço. Reponha o argumento original. Depois da troca, repita a conferência pelo nome de consulta.
 
 A atomicidade aqui pertence à associação entre nome e destino. Uma busca que já resolveu o endereço pode terminar com a edição anterior. Um ponto no tempo aberto pode continuar precisando dela. A troca também não compara as fichas por nós e não coordena uma transação com o PostgreSQL.
 

@@ -14,11 +14,14 @@ static partial class Acervo
         if (!erro)
         {
             var volta = await Enviar("POST", "lote/_bulk", Par("F-02", bairro[1]));
-            Exigir(!(bool)volta["errors"]!, "reparo recusado");
+            var recibo = volta["items"]!.AsArray().Single()!["index"]!;
+            Exigir(!(bool)volta["errors"]! && (int)recibo["status"]! == 201 &&
+                (string)recibo["_id"]! == "F-02", "reparo recusado");
         }
         await Enviar("POST", "lote/_refresh");
         var achados = await Buscar("lote", new { version = true });
-        Exigir(achados.Count == 2 && achados.All(h => (int)h!["_version"]! == 1),
+        Exigir(achados.Count == 2 && bairro.Take(2).All(f => achados.Any(h =>
+            Id(h) == f.codigo && (int)h!["_version"]! == 1 && h["_source"]!.Deserialize<Ficha>() == f)),
             "confirmar cada ação do lote");
     }
 }

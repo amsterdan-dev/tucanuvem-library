@@ -22,6 +22,7 @@ static partial class Acervo
         await using var db = await Abrir();
         await Preparar(db);
         await Trocar(Ligar("antiga"));
+        if (!await Igual(db, "nova")) throw new Exception("candidata atrasada");
         var inicio = await Consultar();
         var emCurso = Enumerable.Range(0, 8).Select(_ => Consultar()).ToList();
         if (erro)
@@ -34,6 +35,7 @@ static partial class Acervo
         else await Trocar(Soltar("antiga"), Ligar("nova"));
         var respostas = await Task.WhenAll(emCurso);
         var fim = await Consultar();
+        if (!await Igual(db, "consulta")) throw new Exception("conteúdo incorreto");
         Console.WriteLine($"{inicio} | {string.Join(",", respostas)} | {fim}");
         Exigir(inicio == "antiga" && fim == "nova" && respostas.All(s => s is "antiga" or "nova"),
             "manter o endereço durante a troca");

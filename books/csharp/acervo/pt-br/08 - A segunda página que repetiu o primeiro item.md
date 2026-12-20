@@ -24,19 +24,19 @@ static partial class Acervo
         await Semear("paginas");
         var aberto = await Enviar("POST", "paginas/_search/point_in_time?keep_alive=1m");
         var id = (string)aberto["pit_id"]!;
-        async Task<JsonArray> Pagina(JsonNode? cursor)
+        async Task<JsonArray> Pagina(JsonNode? cursor, bool viva = false)
         {
             var corpo = new JsonObject {
                 ["query"] = JsonSerializer.SerializeToNode(Publicas(new { match_all = new { } })),
                 ["size"] = 2, ["sort"] = new JsonArray("codigo")
             };
-            if (!erro) corpo["pit"] = new JsonObject { ["id"] = id, ["keep_alive"] = "1m" };
+            if (!erro && !viva) corpo["pit"] = new JsonObject { ["id"] = id, ["keep_alive"] = "1m" };
             if (cursor != null)
             {
                 if (erro) corpo["from"] = 2;
                 else corpo["search_after"] = cursor.DeepClone();
             }
-            var doc = await Enviar("POST", (erro ? "paginas/" : "") +
+            var doc = await Enviar("POST", (erro || viva ? "paginas/" : "") +
                 "_search?allow_partial_search_results=false", corpo);
             id = (string?)doc["pit_id"] ?? id;
             Exigir(!(bool)doc["timed_out"]!, "tempo de página");
@@ -46,11 +46,18 @@ static partial class Acervo
         {
             var a = await Pagina(null);
             await Enviar("PUT", "paginas/_doc/A-00?refresh=true", new Ficha("A-00", "Porto", "Rio"));
+            await Enviar("PUT", "paginas/_doc/Z-99?refresh=true", new Ficha("Z-99", "Fim", "Bairro"));
             var b = await Pagina(a.Last()!["sort"]);
             var trilha = a.Concat(b).Select(Id).ToArray();
             Console.WriteLine(string.Join(", ", trilha));
             Exigir(trilha.SequenceEqual(["F-01", "F-02", "M-03"]),
                 "visitar cada ficha do recorte uma vez");
+            var viva = await Pagina(new JsonArray("F-02"), viva: true);
+            var inicio = await Pagina(null, viva: true);
+            if (!viva.Select(Id).SequenceEqual(["M-03", "Z-99"]) ||
+                !inicio.Select(Id).SequenceEqual(["A-00", "F-01"]))
+                throw new Exception("não distinguiu os recortes");
+            Console.WriteLine("depois de F-02 hoje: M-03 e Z-99");
         }
         finally
         {
@@ -73,7 +80,9 @@ A sequência incorreta contém quatro códigos com F-02 repetido. A recuperada t
 
 ## Separe os efeitos
 
-Faça uma terceira tentativa usando somente o marcador na vista corrente. A inserção de A-00 por si só não distingue essa alternativa do PIT. Para diferenciá-las, mude o código novo para Z-99 também na rota. Depois da fronteira, a vista corrente admitirá Z-99. A vista inicial ainda termina em M-03. Essa é uma boa contraprova para quem atribuiu todo o efeito ao cursor.
+Coloque duas fichas novas na mesa depois de receber a primeira página. A-00 entra antes do marcador. Z-99 entra depois dele. A consulta com o recorte original ainda termina em M-03. Usando apenas `search_after` na vista atual, recebemos M-03 e Z-99 depois de F-02. Se recomeçarmos a visita hoje, a primeira página passa a mostrar A-00 e F-01.
+
+O código da ficha basta para o marcador da consulta corrente porque essa ordenação tem um campo único. Na visita com PIT, devolvemos ao motor todos os valores de ordenação recebidos. Faça mais uma prova. Retire só a inserção de Z-99. A consulta com marcador deixa de se distinguir da visita com PIT na última página. Reponha a linha.
 
 Um relatório que precisa representar o início da conferência justifica manter recursos presos ao recorte. Uma vitrine em constante atualização pode aceitar uma vista mais recente. Libere o identificador com `finally` e estabeleça expiração. Se o recorte vencer, sinalize o reinício. Na API, vincule o marcador ao pedido, à ordem e às permissões e reveja a autorização a cada página.
 

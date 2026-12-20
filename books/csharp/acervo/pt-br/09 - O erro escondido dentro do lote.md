@@ -27,11 +27,14 @@ static partial class Acervo
         if (!erro)
         {
             var volta = await Enviar("POST", "lote/_bulk", Par("F-02", bairro[1]));
-            Exigir(!(bool)volta["errors"]!, "reparo recusado");
+            var recibo = volta["items"]!.AsArray().Single()!["index"]!;
+            Exigir(!(bool)volta["errors"]! && (int)recibo["status"]! == 201 &&
+                (string)recibo["_id"]! == "F-02", "reparo recusado");
         }
         await Enviar("POST", "lote/_refresh");
         var achados = await Buscar("lote", new { version = true });
-        Exigir(achados.Count == 2 && achados.All(h => (int)h!["_version"]! == 1),
+        Exigir(achados.Count == 2 && bairro.Take(2).All(f => achados.Any(h =>
+            Id(h) == f.codigo && (int)h!["_version"]! == 1 && h["_source"]!.Deserialize<Ficha>() == f)),
             "confirmar cada ação do lote");
     }
 }
@@ -51,6 +54,8 @@ docker compose run --rm -T dev bash validar 09
 A operação HTTP chega ao fim sem lançar exceção. A linha `erros=true ações=201,400` indica que a primeira ficha foi criada e a segunda recusada. Consulte `acoes[1]["error"]` para localizar o campo. Repare apenas a ficha afetada e confira as versões. As duas devem estar em 1.
 
 Por que conferir a versão? Se mandarmos as duas de novo com a ação `index`, o total pode continuar dois mesmo que a primeira tenha sido regravada. Experimente concatenar os dois pares corrigidos na segunda chamada e observe a última condição.
+
+Duas fichas em primeira versão ainda podem estar erradas. No reenvio, experimente manter o código F-02 e substituir `bairro[1]` por `bairro[0]`. O identificador recebido parecerá correto. Quem consultar o documento encontrará o retrato da praça onde deveria aparecer o mercado. A prova lê as duas fichas, compara o conteúdo inteiro de cada uma pelo código e exige a versão inicial. Desfaça a troca antes de avançar.
 
 ## Planeje a recuperação de uma caixa grande
 

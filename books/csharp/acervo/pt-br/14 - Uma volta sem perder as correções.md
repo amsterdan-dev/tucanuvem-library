@@ -13,6 +13,29 @@ Em `aulas/14.cs` acrescente o nome na origem e replique a mudança. Na variante 
 ```csharp
 static partial class Acervo
 {
+    static async Task<bool> Voltar(NpgsqlConnection db)
+    {
+        await using var tx = await db.BeginTransactionAsync();
+        await Alterar(db, "LOCK TABLE diario IN SHARE MODE");
+        await using (var sonda = await Abrir())
+        await using (var tentativa = await sonda.BeginTransactionAsync())
+        {
+            try
+            {
+                await Alterar(sonda, "LOCK TABLE diario IN ROW EXCLUSIVE MODE NOWAIT");
+                throw new Exception("diário livre durante a troca");
+            }
+            catch (PostgresException e) when (e.SqlState == "55P03")
+            {
+                await tentativa.RollbackAsync();
+            }
+        }
+        if (!await Igual(db, "antiga")) return false;
+        await Trocar(Soltar("nova"), Ligar("antiga"));
+        await tx.CommitAsync();
+        return true;
+    }
+
     public static async Task Aula14(bool erro, string[] args)
     {
         await using var db = await Abrir();
@@ -24,11 +47,37 @@ static partial class Acervo
         await Copiar(db, "nova", 5, 6);
         if (!erro) await Copiar(db, "antiga", 5, 6);
         bool pronta = await Igual(db, "antiga");
-        if (pronta) await Trocar(Soltar("nova"), Ligar("antiga"));
+        if (pronta)
+        {
+            await Registrar(db, 7, bairro[0] with { descricao = "Feira no domingo" });
+            await Copiar(db, "nova", 6, 7);
+            if (await Voltar(db) || await Consultar() != "nova")
+                throw new Exception("trocou com revisão pendente");
+            await Copiar(db, "antiga", 6, 7);
+            pronta = await Voltar(db);
+        }
         var rota = await Consultar();
         var ok = await Igual(db, "consulta") && await Igual(db, "nova");
         Console.WriteLine($"retorno autorizado={pronta} aponta={rota} confere={ok}");
+        if (!pronta && (rota != "nova" || !ok))
+            throw new Exception("retorno indevido");
         Exigir(pronta && rota == "antiga" && ok, "reverter com a edição da tarde");
+        async Task<int[]> Posicoes(string nome)
+        {
+            var resultado = new List<int>();
+            foreach (var (termo, alvo) in new[] { ("pracas","F-01"), ("mercado","F-02"), ("ponte","M-03") })
+            {
+                var lista = await Buscar(nome, new { query = Publicas(Pedido(termo)),
+                    size = 3, sort = new[] { "_score", "codigo" } });
+                resultado.Add(lista.Select(Id).ToList().IndexOf(alvo) + 1);
+            }
+            return resultado.ToArray();
+        }
+        var volta = await Posicoes("consulta");
+        var nova = await Posicoes("nova");
+        Console.WriteLine($"consulta={string.Join(",", volta)} nova={string.Join(",", nova)}");
+        if (!volta.SequenceEqual([0,1,1]) || !nova.SequenceEqual([1,1,1]))
+            throw new Exception("efeito da volta");
     }
 }
 ```
@@ -41,6 +90,12 @@ docker compose run --rm -T dev bash montar 14 erro
 ./m erro 14
 docker compose run --rm -T dev bash validar 14
 ```
+
+O defeito planejado termina em 42 porque faltou uma revisão para voltar. Isso só é aceitável se a edição nova continuar atendendo com o conteúdo conferido. Desviar a consulta para uma cópia atrasada é outra falha e interrompe a prova antes da comparação esperada.
+
+A segunda conexão pede a permissão de escrita que um `INSERT` precisaria. Usamos `NOWAIT` para saber na hora se teria de esperar. Só aceitamos a recusa `55P03` e desfazemos a tentativa antes de prosseguir. É uma medição de laboratório. O programa em serviço pode dispensar a conexão de teste.
+
+Retire só a linha que pede `SHARE MODE` e rode `./m aula 14`. Mesmo sem outro cadastro, a sonda agora acusa `diário livre durante a troca`. Restaure a linha e repita. Sem a sonda, o resultado da consulta poderia permanecer certo por acaso, porque ninguém gravou naquele intervalo.
 
 ## Investigue o bloqueio
 
@@ -58,9 +113,11 @@ Na falha, `aponta=nova confere=True` significa que o público continua vendo a c
 
 ## Planeje um incidente fora da bancada
 
-Nosso escritor não grava entre a comparação e a troca. Em serviço, coordene essa janela com os escritores ou mantenha a alimentação das duas gerações e uma barreira verificável. Registre a última revisão confirmada por destino. Se o formato antigo não puder representar uma correção nova, suspenda a volta até resolver a incompatibilidade. Uma segunda cópia desatualizada oferece uma falsa sensação de proteção.
+A ficha do mercado chegou aos dois índices. Parece seguro voltar. Antes da troca, porém, entra a revisão 7 sobre a feira de domingo. Atualizamos só o índice novo. Se confiássemos na primeira comparação, publicaríamos o índice atrasado. `Voltar` lê outra vez, recusa a troca e conserva o endereço na geração nova. Só depois de entregar a revisão que faltava repetimos a operação.
 
-Para concluir, anote a diferença entre duas promessas. Preservamos o conteúdo das fichas. Ao voltar, também recuperamos as limitações linguísticas da versão anterior. Repita a avaliação do capítulo 11 se quiser mostrar à atendente exatamente qual pedido volta a ser difícil. O relato do incidente precisa mencionar ambos os efeitos.
+Na bancada, `LOCK TABLE diario IN SHARE MODE` impede novas escritas nessa tabela durante a comparação decisiva e a mudança do endereço. Isso pode fazer um escritor esperar inclusive pela rede. Este exercício tem um operador de publicação e controla a origem das atualizações. O bloqueio não impede que outro processo altere diretamente o motor de busca. Também não torna a operação do motor reversível com um rollback do PostgreSQL. Diante de uma resposta perdida, consulte o endereço efetivo antes de tentar outra troca. Em serviço, coordene os publicadores e meça quanto tempo aceita bloquear a escrita. Registre a última revisão confirmada por destino. Se o formato antigo não puder representar uma correção nova, suspenda a volta até resolver a incompatibilidade. Uma segunda cópia desatualizada oferece uma falsa sensação de proteção.
+
+Para concluir, anote a diferença entre duas promessas. Preservamos o conteúdo das fichas. Ao voltar, também recuperamos as limitações linguísticas da versão anterior. Repita as três buscas sem recriar as fichas e sem mudar os pesos da consulta. A posição zero indica ausência entre as três primeiras respostas. A edição anterior dá `0,1,1` e a nova `1,1,1`. Joana deixa de encontrar a fotografia ao digitar `pracas`. A aula 11 recria outra amostra e varia também os pesos. Usá-la aqui apagaria a diferença entre os dados de então e os da tarde. O relato do incidente precisa mencionar ambos os efeitos.
 
 ```bash
 docker compose run --rm -T dev bash validar

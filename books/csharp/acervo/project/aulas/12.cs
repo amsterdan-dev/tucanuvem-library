@@ -21,7 +21,13 @@ static partial class Acervo
         {
             if (v <= de) continue;
             var resposta = await Projetar(nome, f, v);
-            Exigir(resposta["error"] == null, "versão recusada");
+            if ((int?)resposta["status"] == 409)
+            {
+                var salvo = await Enviar("GET", $"{nome}/_doc/{f.codigo}");
+                if ((long)salvo["_version"]! != v || salvo["_source"]!.Deserialize<Ficha>() != f)
+                    throw new InvalidDataException("versão ou conteúdo diferente");
+            }
+            else Exigir(resposta["error"] == null, "versão recusada");
         }
         await Enviar("POST", nome + "/_refresh");
     }
@@ -49,6 +55,14 @@ static partial class Acervo
     {
         await using var db = await Abrir();
         await Preparar(db, erro);
+        await Novo("retomada", Modelo());
+        await Projetar("retomada", bairro[0], 1);
+        await Copiar(db, "retomada", 0, 5);
+        if (!await Igual(db, "retomada")) throw new Exception("repetição incompleta");
+        await Novo("conflito", Modelo());
+        await Projetar("conflito", bairro[0] with { titulo = "Outra praça" }, 1);
+        try { await Copiar(db, "conflito", 0, 5); throw new Exception("aceitou conflito"); }
+        catch (InvalidDataException e) when (e.Message == "versão ou conteúdo diferente") {}
         var ok = await Igual(db, "nova");
         Console.WriteLine($"antiga={await Igual(db,"antiga")} nova={ok}");
         Exigir(ok && await Igual(db, "antiga"), "alcançar a correção pendente");
