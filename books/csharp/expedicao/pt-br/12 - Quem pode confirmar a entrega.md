@@ -37,7 +37,9 @@ public static class Reviews
 {
     public static void MapReviews(this WebApplication app)
     {
-        var group = app.MapGroup("/conferencias/{id:int}").RequireAuthorization();
+        var group = app.MapGroup("/conferencias/{id:int}")
+            .RequireAuthorization()
+            .DisableCookieRedirect();
         group.AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
@@ -85,11 +87,6 @@ builder.Services.AddAuthentication("DeskCookie").AddCookie("DeskCookie", o =>
     o.Cookie.Name = "exp.operator";
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     o.Cookie.SameSite = SameSiteMode.Strict;
-    o.Events.OnRedirectToLogin = context =>
-    {
-        context.Response.StatusCode = 401;
-        return Task.CompletedTask;
-    };
 });
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<ChecksLog>();
@@ -102,7 +99,13 @@ app.MapReviews();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 ```
 
-O esquema de [autenticação por cookie](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0) recebe um nome próprio. O desafio precisa responder com `401`. O ASP.NET Core usa [metadados para reconhecer endpoints de API](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/api-endpoint-auth?view=aspnetcore-10.0). Deixamos o resultado explícito porque a primeira versão sem o tratamento de redirecionamento devolveu `302` em parte do ensaio. Seguir o redirecionamento automaticamente teria escondido a primeira resposta.
+### Quem escolhe entre 302 e 401?
+
+Uma página pode levar Bia à tela de login. O cliente que pede a instrução da caixa precisa saber que falta uma sessão válida. Se seguir o redirecionamento, pode receber `200` e o HTML da página de login. Por isso o teste examina a primeira resposta, inclusive a ausência do cabeçalho `Location`.
+
+O [ASP.NET Core 10 reconhece endpoints de API por metadados](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/api-endpoint-auth?view=aspnetcore-10.0). São informações que acompanham a rota quando o servidor a monta. O verbo PUT, sozinho, não anuncia uma API. Aqui o método pode devolver diferentes resultados pela interface `IResult` e dispensa um corpo JSON. Quando o servidor desafia o cliente a se autenticar, ainda nem chamou o método.
+
+Na bancada com SDK 10.0.405, `DisableCookieRedirect()` torna a decisão explícita no grupo de conferências. Uma sessão ausente leva a `401`. A opção não muda outras rotas que possam vir a usar o mesmo esquema de [autenticação por cookie](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0). Interceptar o evento de login do esquema inteiro faria sentido se todas elas devessem seguir a mesma política. Já o `404` para uma pessoa autenticada na caixa errada continua sendo uma decisão do filtro.
 
 ## Como entrar sem criar uma porta de testes na API
 
@@ -154,6 +157,8 @@ public class AccessTests
         using var view = await http.GetAsync(path, ct);
         var body = await view.Content.ReadAsStringAsync(ct);
         Assert.Equal(read, (int)view.StatusCode);
+        Assert.Null(view.Headers.Location);
+        Assert.Empty(log.Confirmed);
         if (read == 200)
         {
             var json = System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject();
@@ -169,9 +174,23 @@ public class AccessTests
                     new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         }
 
+        if (read == 200)
+        {
+            using var missing = await http.PutAsync(path, null, ct);
+            Assert.Equal(400, (int)missing.StatusCode);
+            Assert.Empty(log.Confirmed);
+
+            using var refusal = new HttpRequestMessage(HttpMethod.Put, path);
+            refusal.Headers.Add("X-Confirm", "no");
+            using var refused = await http.SendAsync(refusal, ct);
+            Assert.Equal(400, (int)refused.StatusCode);
+            Assert.Empty(log.Confirmed);
+        }
+
         http.DefaultRequestHeaders.Add("X-Confirm", "yes");
         using var result = await http.PutAsync(path, null, ct);
         Assert.Equal(write, (int)result.StatusCode);
+        Assert.Null(result.Headers.Location);
         if (write == 204)
         {
             var entry = Assert.Single(log.Confirmed);
@@ -182,6 +201,12 @@ public class AccessTests
     }
 }
 ```
+
+### Três tentativas da mesma pessoa
+
+Siga Bia na caixa 1. Logo após o GET, a coleção precisa estar vazia. Ler uma instrução não confirma a entrega. O primeiro PUT omite a confirmação. O segundo traz `no` só naquela mensagem. Ambos devem receber `400` e deixar o registro vazio. Só em seguida o cliente passa a enviar `yes` e esperamos `204`. Se lêssemos o dicionário apenas no fim, uma confirmação prematura poderia ser sobrescrita pela correta, com a mesma chave e o mesmo nome.
+
+Repita o raciocínio com Bia na caixa 2. Nesse caso enviamos `yes` diretamente. O pedido satisfaz a convenção do balcão, mas Bia continua sem acesso. Se o teste sempre omitisse a confirmação, seria mais difícil separar a recusa por falta de permissão de uma recusa por pedido incompleto.
 
 Na recusa, examinamos o corpo de leitura e o registro de confirmações. A decodificação do JSON e a nova serialização no teste permitem procurar também o acento de `Portão` quando veio escapado. Esse texto serve só para comparação local. Cada linha ganha uma aplicação nova. Se uma autorização anterior preenchesse o dicionário, um teste de recusa poderia culpar a pessoa errada.
 
@@ -194,6 +219,8 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class Access
 ```
 
 Espere sete linhas e 36 casos na suíte completa. O contrato do balcão público continua funcionando. Só o grupo de conferências está protegido. Este exercício não cobre a tela de login, a política de emissão de cookies, o navegador real ou uma análise completa de falsificação de requisições. O cabeçalho de confirmação é uma convenção do cliente de estudo.
+
+**Provoque uma confirmação prematura.** Na cópia descartável, remova em `Reviews.cs` apenas a linha que verifica `X-Confirm`. Rode `./m only AccessTests`. Nas duas linhas de titulares, procure `204` quando o teste esperava `400`. Restaure a linha e repita. Um erro de compilação ou um redirecionamento para login interromperia a prova antes da decisão que queremos medir.
 
 ## Exercício · O erro que um código de status esconde
 

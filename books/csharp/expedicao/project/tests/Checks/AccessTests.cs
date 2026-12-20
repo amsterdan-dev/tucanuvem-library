@@ -41,6 +41,8 @@ public class AccessTests
         using var view = await http.GetAsync(path, ct);
         var body = await view.Content.ReadAsStringAsync(ct);
         Assert.Equal(read, (int)view.StatusCode);
+        Assert.Null(view.Headers.Location);
+        Assert.Empty(log.Confirmed);
         if (read == 200)
         {
             var json = System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject();
@@ -56,9 +58,23 @@ public class AccessTests
                     new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         }
 
+        if (read == 200)
+        {
+            using var missing = await http.PutAsync(path, null, ct);
+            Assert.Equal(400, (int)missing.StatusCode);
+            Assert.Empty(log.Confirmed);
+
+            using var refusal = new HttpRequestMessage(HttpMethod.Put, path);
+            refusal.Headers.Add("X-Confirm", "no");
+            using var refused = await http.SendAsync(refusal, ct);
+            Assert.Equal(400, (int)refused.StatusCode);
+            Assert.Empty(log.Confirmed);
+        }
+
         http.DefaultRequestHeaders.Add("X-Confirm", "yes");
         using var result = await http.PutAsync(path, null, ct);
         Assert.Equal(write, (int)result.StatusCode);
+        Assert.Null(result.Headers.Location);
         if (write == 204)
         {
             var entry = Assert.Single(log.Confirmed);

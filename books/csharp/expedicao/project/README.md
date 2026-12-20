@@ -162,7 +162,7 @@ Ambiente Linux com Docker Engine 29.10.2, Compose 5.8.1, SDK 10.0.405 e runtime 
 - A simulação de projeto com nome contendo espaços e a falha por projeto ausente preservaram os argumentos e os códigos de saída. Um filtro inexistente terminou com código 8. A recarga observou a alteração e a restauração do identificador em `/pronto`. A suíte passou depois de parar e retomar a bancada.
 - A prova com Kestrel via rede passou na pasta de trabalho e em uma cópia sem artefatos nem perfil de desenvolvimento. A etapa 05 recuperada passou com 23 casos. Ao mudar a porta do servidor para 8081, os 28 testes da etapa 07 continuaram aprovados e o cliente de rede sinalizou indisponibilidade. Após a restauração de 8080, os dois grupos da prova voltaram a passar.
 - O perfil novo do SDK pode avisar sobre a verificação de workloads opcionais. A restauração e a compilação são verificadas separadamente.
-- O segundo bloco usa OpenAPI 10.0.16, PactNet 5.1.0, Npgsql 10.0.4, PostgreSQL 18.7, Redis 8.6.10, Mono.Cecil 0.11.6, Playwright Core 1.66.0 com Chromium, NUnit 4.6.1, MSTest.Sdk 4.5.3, Stryker.NET 5.2.0 e k6 1.8.3.
+- O segundo bloco usa OpenAPI 10.0.16, PactNet 5.1.0, Npgsql 10.0.4, PostgreSQL 18.7, Redis 8.6.10, Mono.Cecil 0.11.6, Playwright Core 1.66.0 com Chromium, NUnit 4.6.1, MSTest.Sdk 4.5.3, Stryker.NET 5.2.0 e k6 2.4.0.
 - Exercícios em cópias isoladas reproduziram o campo renomeado, a mudança de unidade, a gravação após recusa, a dependência proibida, a mensagem incorreta e as verificações funcionais de carga reprovadas.
 - Na medição da tarifa os dois conjuntos MSTest obtiveram 100% de linhas e 50% de ramos. A pontuação de mutação passou de 50,00% para 71,43%. A primeira carga local conferiu 312 pares, com 624 requisições sem falha HTTP e p95 de 2,06 ms. Os tempos variam por máquina.
 - As 18 etapas reconstruídas a partir do Markdown conferiram 59 arquivos com a referência. Na etapa 14, a mensagem completa mostrou a chamada de `Desk.Send` para o construtor de `HttpClient`. A etapa 11, recuperada em separado, passou com 29 casos e o pacto local.
@@ -172,3 +172,7 @@ Ambiente Linux com Docker Engine 29.10.2, Compose 5.8.1, SDK 10.0.405 e runtime 
 ## Perda, conflito e recuperação
 
 A [aula 2](../pt-br/02%20-%20Uma%20resposta%20perdida%2C%20uma%20etiqueta.md) distingue dois defeitos. Trocar a chave gera etiquetas adicionais. Zerar o número devolvido após a perda conserva a contagem, mas muda a resposta. A reconstrução exige falha nos dois ensaios independentes. No roteiro de rede e no navegador, 501, 501, 502 e 501 gramas devem produzir respectivamente sucesso, repetição, conflito e recuperação da etiqueta original. [Fonte da figura](diagramas/perda.mmd).
+
+### Revisão de 20/12/2026 · conferência privada
+
+A referência do SDK 10.0.405 no contêiner inclui `DisableCookieRedirect`. O capítulo 12 aplica a [política de resposta por grupo](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/api-endpoint-auth?view=aspnetcore-10.0). A suíte mantém as sete linhas de identidade e recurso. Nas duas de titulares, confira o estado logo após a leitura e após cada PUT sem confirmação afirmativa. Em `scripts/validar.sh`, a remoção do teste do cabeçalho deve produzir `204` indevido, antes da mutação que grava no ramo de recusa. O cliente em memória não exerce o navegador.

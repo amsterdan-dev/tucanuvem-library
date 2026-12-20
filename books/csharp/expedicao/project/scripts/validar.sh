@@ -93,6 +93,11 @@ for stage in {01..18}; do
             fi
             echo 'Pact detectou a alteração de peso com esquema idêntico' ;;
         12)
+            cp src/Shipping/Reviews.cs "$tmp/reviews.cs"
+            sed -i '/if (http.Request.Headers\["X-Confirm"\]/d' src/Shipping/Reviews.cs
+            prove_failure AccessTests 'Expected: 400'
+            grep -Fq 'Actual:   204' "$tmp/failure"
+            cp "$tmp/reviews.cs" src/Shipping/Reviews.cs
             sed -i 's/return Results.NotFound();/{ log.Confirmed[id] = "intruso"; return Results.NotFound(); }/' src/Shipping/Reviews.cs
             prove_failure AccessTests 'Assert.Empty() Failure' ;;
         14)

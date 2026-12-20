@@ -17,11 +17,6 @@ builder.Services.AddAuthentication("DeskCookie").AddCookie("DeskCookie", o =>
     o.Cookie.Name = "exp.operator";
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     o.Cookie.SameSite = SameSiteMode.Strict;
-    o.Events.OnRedirectToLogin = context =>
-    {
-        context.Response.StatusCode = 401;
-        return Task.CompletedTask;
-    };
 });
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<ChecksLog>();

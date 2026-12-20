@@ -80,7 +80,7 @@ Esses números são escolhas didáticas. Em um serviço real, derive os critéri
 ```yaml
 services:
   load:
-    image: grafana/k6:1.8.3
+    image: grafana/k6:2.4.0
     command: ["run", "--no-usage-report", "/load.js"]
     volumes:
       - ./scripts/load.js:/load.js:ro

@@ -18,7 +18,9 @@ public static class Reviews
 {
     public static void MapReviews(this WebApplication app)
     {
-        var group = app.MapGroup("/conferencias/{id:int}").RequireAuthorization();
+        var group = app.MapGroup("/conferencias/{id:int}")
+            .RequireAuthorization()
+            .DisableCookieRedirect();
         group.AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
