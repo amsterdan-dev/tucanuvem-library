@@ -1,6 +1,20 @@
 #!/bin/bash
 set -eu
 enviar(){ bash /ops/http /api/itens -H 'Content-Type: application/json' -d '{"nome":"Pedido de Bia","categoria":"Esmalte"}' "$@"; }
+if [[ $1 == recusar ]]; then
+for forma in repetida combinada vazia longa; do
+  case "$forma" in
+    repetida) opcoes=(-H 'Idempotency-Key: a' -H 'Idempotency-Key: b') ;;
+    combinada) opcoes=(-H 'Idempotency-Key: a,b') ;;
+    vazia) opcoes=(-H 'Idempotency-Key;') ;;
+    longa) opcoes=(-H "Idempotency-Key: $(printf '%081d' 1)") ;;
+  esac
+  test "$(enviar "${opcoes[@]}" -o /dev/null -w '%{http_code}')" = 400
+done
+echo 'Quatro formas de chave inválida recusadas.'
+exit 0
+fi
+[[ ${#1} == 80 ]]
 # O cliente sai depois da confirmação SQL e antes da resposta.
 if enviar -H 'X-Atrasar-Recibo: sim' --max-time 0.65; then exit 1;else test "$?" = 28;fi
 enviar -f;echo

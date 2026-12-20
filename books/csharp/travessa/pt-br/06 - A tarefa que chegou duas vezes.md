@@ -31,6 +31,16 @@ O roteiro usa `docker compose kill -s SIGKILL api01` dentro do projeto seleciona
 
 Na primeira passagem editorial observamos a retirada em até 1.696 ms e três falhas em 42 tentativas. Em outra execução o limite observado foi 2.741 ms e houve quatro falhas. O cronômetro inclui o comando Docker e o intervalo de inspeção. Essas diferenças são compatíveis com a fase das sondas e com disputa de CPU. Não extrapole esses percentuais para um mês. O nó B atendia durante a falha e o retorno de A passou pela política `rise`. Se o ensaio interromper antes do fim, em A use `./m lab dc start api01` e aguarde as duas duplas em UP.
 
+## De qual tentativa é esse recibo?
+
+O telefone de Bia envia a chave `a`. Uma biblioteca do aplicativo acrescenta outra linha do mesmo cabeçalho com `b`. Se o servidor transformar a coleção inteira em texto, duas linhas podem virar `a,b`. E se outro cliente já tiver usado justamente `a,b`? O banco pode fazer tudo certo e guardar um recibo sob a identidade errada.
+
+Decidimos que a chave da Travessa, quando presente, tem um único valor não vazio, sem vírgula, com até 80 unidades de `string.Length` em C#. Para os identificadores ASCII da bancada, cada caractere ocupa uma unidade. Essa é uma regra do nosso aplicativo. O [HTTP permite combinar determinadas linhas de cabeçalho](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.2). Por isso, em `api/Tarefas.cs` conferimos a quantidade de valores antes de convertê-los em texto e também barramos a vírgula se um intermediário já tiver unido as linhas. A decisão acontece antes de abrir a conexão com o banco.
+
+Veja a primeira parte de `ops/repetir`. O cliente apresenta duas linhas, uma linha combinada, um valor vazio e uma chave de 81 caracteres. No curl, `-H 'Idempotency-Key;'` envia um campo vazio. Com dois-pontos e sem valor, você poderia estar testando a **ausência** dele. O roteiro exige quatro respostas 400. Ele ainda aceita um pedido sem o cabeçalho para medir o custo de uma repetição sem proteção.
+
+O que denuncia uma gravação indevida mesmo se a API responder 400? Em `ops/falha`, contamos os pedidos de Bia antes e logo depois das quatro recusas. Os números precisam coincidir. Só então completamos uma chave nova com zeros até chegar a 80 caracteres. Uma regra que recusasse 80 junto com 81 também reprovaria a bancada, pois essa chave precisa ganhar um recibo.
+
 ## Aplique o defeito depois do commit
 
 A segunda parte do script usa `ops/repetir` no cliente. O cabeçalho didático `X-Atrasar-Recibo: sim` segura a resposta por 1,2 segundo **depois** da gravação. O cliente dá 650 ms. O código de saída 28 de curl é esperado nesse ponto. Uma recusa de conexão não satisfaz a prova. Não habilite esse mecanismo de atraso fora da oficina.

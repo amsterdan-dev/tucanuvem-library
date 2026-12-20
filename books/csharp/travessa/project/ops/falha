@@ -22,7 +22,10 @@ esperar app01
 trap - EXIT
 total(){ sql db01 -c "SELECT count(*) FROM patio.itens WHERE nome='Pedido de Bia'"; }
 antes=$(total)
+executar cliente bash /ops/repetir recusar
+test "$(total)" = "$antes"
 chave=$(docker exec "$p-cliente-1" cat /proc/sys/kernel/random/uuid)
+printf -v chave '%s%044d' "$chave" 0
 executar cliente bash /ops/repetir "$chave"
 test "$(( $(total)-antes ))" = 3
 test "$(sql db01 -c "SELECT count(*) FROM patio.recibos WHERE chave='$chave'")" = 1

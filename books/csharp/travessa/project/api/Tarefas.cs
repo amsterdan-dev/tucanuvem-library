@@ -6,8 +6,12 @@ static class Tarefas
     {
         if (string.IsNullOrWhiteSpace(e.Nome) || e.Nome.Length > 90 ||
             string.IsNullOrWhiteSpace(e.Categoria) || e.Categoria.Length > 40) return Results.BadRequest();
-        string chave=http.Request.Headers["Idempotency-Key"].ToString();
-        if (chave.Length>80) return Results.BadRequest();
+        var valores = http.Request.Headers["Idempotency-Key"];
+        if (valores.Count > 1) return TypedResults.BadRequest();
+        string chave = valores.ToString();
+        if (valores.Count == 1 &&
+            (string.IsNullOrWhiteSpace(chave) || chave.Length > 80 || chave.Contains(',')))
+            return TypedResults.BadRequest();
         await using var c=await db.OpenConnectionAsync(ct);
         await using var tx=await c.BeginTransactionAsync(ct);
         if(chave.Length>0)

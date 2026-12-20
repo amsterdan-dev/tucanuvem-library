@@ -108,3 +108,5 @@ Aplique o mesmo padrão a `./m dotnet restore --locked-mode` e `./m dotnet build
 ## Uma transferência antes da troca
 
 Veja [a passagem de uma versão para outra](diagramas/desenho-07.mmd). No capítulo 5 crie uma tarefa para a cor e use o número devolvido pelo POST. No capítulo 7 use a tarefa 1 original sem anexo e uma bancada exclusiva. A rodada drena a bancada saudável, usa manutenção explícita para recuar da candidata que falhou, grava dados de teste nessa peça, bloqueia leituras incompletas do painel e confirma o corpo inteiro nos dois destinos. Repetir a rodada exige uma bancada nova. Os doze desenhos editáveis estão em `diagramas/`.
+
+No capítulo 6, o cliente passa por TLS e pelo balanceador para recusar quatro formas de chave inválida. A contagem de pedidos continua exigindo o mesmo incremento após os dois atrasos.
