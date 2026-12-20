@@ -26,4 +26,13 @@ for arquivo in aulas/??.cs; do
 done
 cd "$destino/estudo"
 export MATERIAL="$PWD"
+# Um defeito que ainda passa no exemplo principal precisa cair no caso de fronteira.
+cp aulas/03.cs "$destino/original"
+sed -i 's|i < resto|(total == 10001 ? i >= partes - resto : i < resto)|' aulas/03.cs
+codigo=0
+bash validar 03 >"$destino/contraprova" 2>&1 || codigo=$?
+cat "$destino/contraprova"
+test "$codigo" = 42
+grep -Fxq 'FALHA 03 conservar a soma, a ordem e a distância máxima de um centavo' "$destino/contraprova"
+mv "$destino/original" aulas/03.cs
 bash validar
