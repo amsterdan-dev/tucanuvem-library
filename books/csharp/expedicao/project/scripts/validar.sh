@@ -93,6 +93,11 @@ for stage in {01..18}; do
             fi
             echo 'Pact detectou a alteração de peso com esquema idêntico' ;;
         12)
+            cp src/Shipping/Program.cs "$tmp/program.cs"
+            sed -i '/o.Cookie.Name =/a\    o.Events.OnRedirectToLogin = c => { c.Response.Redirect(c.RedirectUri); return Task.CompletedTask; };' src/Shipping/Program.cs
+            prove_failure AccessTests 'Expected: 401'
+            grep -Fq 'Actual:   302' "$tmp/failure"
+            cp "$tmp/program.cs" src/Shipping/Program.cs
             cp src/Shipping/Reviews.cs "$tmp/reviews.cs"
             sed -i '/if (http.Request.Headers\["X-Confirm"\]/d' src/Shipping/Reviews.cs
             prove_failure AccessTests 'Expected: 400'

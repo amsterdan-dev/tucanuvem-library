@@ -101,11 +101,24 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 ### Quem escolhe entre 302 e 401?
 
-Uma página pode levar Bia à tela de login. O cliente que pede a instrução da caixa precisa saber que falta uma sessão válida. Se seguir o redirecionamento, pode receber `200` e o HTML da página de login. Por isso o teste examina a primeira resposta, inclusive a ausência do cabeçalho `Location`.
+Uma página pode levar Bia à tela de login. O cliente que pede a instrução da caixa precisa saber que falta uma sessão válida. Se seguir o redirecionamento, pode receber `200` e o HTML da página de login. Por isso o teste desliga o redirecionamento automático e examina a primeira resposta.
 
 O [ASP.NET Core 10 reconhece endpoints de API por metadados](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/api-endpoint-auth?view=aspnetcore-10.0). São informações que acompanham a rota quando o servidor a monta. O verbo PUT, sozinho, não anuncia uma API. Aqui o método pode devolver diferentes resultados pela interface `IResult` e dispensa um corpo JSON. Quando o servidor desafia o cliente a se autenticar, ainda nem chamou o método.
 
 Na bancada com SDK 10.0.405, `DisableCookieRedirect()` torna a decisão explícita no grupo de conferências. Uma sessão ausente leva a `401`. A opção não muda outras rotas que possam vir a usar o mesmo esquema de [autenticação por cookie](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0). Interceptar o evento de login do esquema inteiro faria sentido se todas elas devessem seguir a mesma política. Já o `404` para uma pessoa autenticada na caixa errada continua sendo uma decisão do filtro.
+
+### Um endereço no cabeçalho obriga o cliente a ir até lá?
+
+Na primeira execução, um teste nosso exigiu que `Location` estivesse ausente. As duas linhas sem sessão válida falharam. Reveja o que o cliente de testes recebeu ao tentar abrir a caixa 1.
+
+```http
+HTTP/1.1 401 Unauthorized
+Location: https://localhost/Account/Login?ReturnUrl=%2Fconferencias%2F1
+```
+
+Leia a primeira linha antes do endereço. O cliente recebeu um desafio de autenticação. Não houve resposta 302. Na [implementação de cookies desta versão](https://github.com/dotnet/aspnetcore/blob/v10.0.16/src/Security/Authentication/Cookies/src/CookieAuthenticationEvents.cs), o evento padrão ainda informa onde ficaria o login. `%2F` representa a barra do caminho de retorno. A bancada não oferece uma tela de login nesse endereço. Não envie o cookie automaticamente para um destino recebido.
+
+Vamos verificar as duas coisas separadamente. Para as linhas que esperam 401, exigimos o endereço de login da própria bancada com o caminho solicitado codificado. Nas demais, exigimos ausência de `Location`. A leitura e a escrita usam a mesma regra de sessão e o mesmo caminho, então podemos reutilizar o destino esperado. Essa segunda asserção registra o comportamento do esquema atual. Se sua API prometer omitir o endereço, configure o evento `OnRedirectToLogin` para responder apenas com o status e teste a ausência explicitamente.
 
 ## Como entrar sem criar uma porta de testes na API
 
@@ -157,7 +170,10 @@ public class AccessTests
         using var view = await http.GetAsync(path, ct);
         var body = await view.Content.ReadAsStringAsync(ct);
         Assert.Equal(read, (int)view.StatusCode);
-        Assert.Null(view.Headers.Location);
+        Uri? destino = read == 401
+            ? new Uri("https://localhost/Account/Login?ReturnUrl=" + Uri.EscapeDataString(path))
+            : null;
+        Assert.Equal(destino, view.Headers.Location);
         Assert.Empty(log.Confirmed);
         if (read == 200)
         {
@@ -190,7 +206,7 @@ public class AccessTests
         http.DefaultRequestHeaders.Add("X-Confirm", "yes");
         using var result = await http.PutAsync(path, null, ct);
         Assert.Equal(write, (int)result.StatusCode);
-        Assert.Null(result.Headers.Location);
+        Assert.Equal(destino, result.Headers.Location);
         if (write == 204)
         {
             var entry = Assert.Single(log.Confirmed);
@@ -219,6 +235,8 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class Access
 ```
 
 Espere sete linhas e 36 casos na suíte completa. O contrato do balcão público continua funcionando. Só o grupo de conferências está protegido. Este exercício não cobre a tela de login, a política de emissão de cookies, o navegador real ou uma análise completa de falsificação de requisições. O cabeçalho de confirmação é uma convenção do cliente de estudo.
+
+**Provoque um desvio para o login.** Em uma cópia, acrescente `o.Events.OnRedirectToLogin = c => { c.Response.Redirect(c.RedirectUri); return Task.CompletedTask; };` dentro de `AddCookie`. Rode `./m only AccessTests`. O endereço continua plausível, mas as duas linhas sem sessão passam a receber 302 quando esperavam 401. Retire a alteração e exija sete linhas aprovadas antes da próxima experiência.
 
 **Provoque uma confirmação prematura.** Na cópia descartável, remova em `Reviews.cs` apenas a linha que verifica `X-Confirm`. Rode `./m only AccessTests`. Nas duas linhas de titulares, procure `204` quando o teste esperava `400`. Restaure a linha e repita. Um erro de compilação ou um redirecionamento para login interromperia a prova antes da decisão que queremos medir.
 

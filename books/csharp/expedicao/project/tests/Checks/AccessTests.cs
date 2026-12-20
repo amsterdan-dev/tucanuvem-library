@@ -41,7 +41,10 @@ public class AccessTests
         using var view = await http.GetAsync(path, ct);
         var body = await view.Content.ReadAsStringAsync(ct);
         Assert.Equal(read, (int)view.StatusCode);
-        Assert.Null(view.Headers.Location);
+        Uri? destino = read == 401
+            ? new Uri("https://localhost/Account/Login?ReturnUrl=" + Uri.EscapeDataString(path))
+            : null;
+        Assert.Equal(destino, view.Headers.Location);
         Assert.Empty(log.Confirmed);
         if (read == 200)
         {
@@ -74,7 +77,7 @@ public class AccessTests
         http.DefaultRequestHeaders.Add("X-Confirm", "yes");
         using var result = await http.PutAsync(path, null, ct);
         Assert.Equal(write, (int)result.StatusCode);
-        Assert.Null(result.Headers.Location);
+        Assert.Equal(destino, result.Headers.Location);
         if (write == 204)
         {
             var entry = Assert.Single(log.Confirmed);

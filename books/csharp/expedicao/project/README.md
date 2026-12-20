@@ -176,3 +176,5 @@ A [aula 2](../pt-br/02%20-%20Uma%20resposta%20perdida%2C%20uma%20etiqueta.md) di
 ### Revisão de 20/12/2026 · conferência privada
 
 A referência do SDK 10.0.405 no contêiner inclui `DisableCookieRedirect`. O capítulo 12 aplica a [política de resposta por grupo](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/api-endpoint-auth?view=aspnetcore-10.0). A suíte mantém as sete linhas de identidade e recurso. Nas duas de titulares, confira o estado logo após a leitura e após cada PUT sem confirmação afirmativa. Em `scripts/validar.sh`, a remoção do teste do cabeçalho deve produzir `204` indevido, antes da mutação que grava no ramo de recusa. O cliente em memória não exerce o navegador.
+
+O esquema padrão mantém `Location` no desafio 401. O teste confere a URL do mesmo servidor e o caminho de retorno codificado, além do status. A primeira contraprova substitui o desafio por 302. A seguinte remove `X-Confirm` e a última simula uma gravação durante a recusa.
