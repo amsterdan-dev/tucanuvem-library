@@ -1,6 +1,10 @@
 #!/bin/bash
 source "$(dirname "$0")/base"
 # Todas as alterações deste exercício precedem a promoção e usam db01.
+if [[ $(sql db01 -c "SELECT nome FROM patio.itens WHERE id=1 AND arquivo IS NULL") != 'Pintar a travessa' ]];then
+  echo 'Use uma bancada descartável com a tarefa 1 original sem anexo. A migração não foi iniciada.' >&2
+  exit 1
+fi
 sql db01 < db/expandir.sql
 # O estado projetado pelo controle tem cinco campos. Uma linha ausente
 # ou duplicada, um estado divergente ou uma contagem ilegível bloqueia a troca.
@@ -52,8 +56,11 @@ trocar(){
   dc up -d --no-deps "api0$i" || exit 1
   local ok=0
   for z in {1..16};do
+    local pagina
     if executar cliente curl -fs --max-time 2 "http://127.0.0.1:808$i/api/pronta" | grep -Fq "\"revisao\":\"$v\"" &&
-       executar cliente curl -fs --max-time 3 "http://127.0.0.1:300$i/" | grep -q 'Pintar a travessa';then
+       pagina=$(executar cliente curl -fs --max-time 3 "http://127.0.0.1:300$i/") &&
+       grep -Fq 'Pintar a travessa' <<< "$pagina" &&
+       sed -E 's/<!--[^>]*-->//g' <<< "$pagina" | grep -Fo "Web v1 · API $v · $n";then
        ok=1;break
     fi
     sleep 0.5
@@ -68,8 +75,6 @@ trocar(){
 }
 # Erros imprevistos interrompem o script mantendo o destino retirado.
 antes=$(docker inspect -f '{{.Id}}' "$p-api02-1")
-# A primeira peça é a semente descartável do laboratório.
-test "$(sql db01 -c "SELECT nome FROM patio.itens WHERE id=1 AND arquivo IS NULL")" = 'Pintar a travessa'
 esperar app01
 esperar app02
 rota api app02 drain

@@ -26,7 +26,7 @@ cat .estado/oficina/confirmados
 ./m lab sql retorno -c 'SELECT pg_is_in_recovery()'
 ```
 
-`ops/promover` acrescenta a tarefa `seco` e espera a réplica. Depois inicia o relógio, interrompe as aplicações e marca uma posição após a última escrita. Não há outros escritores autorizados na ilha. O script só segue quando a cópia alcança esse ponto. Depois de desligar e remover db01, pede `pg_promote(true,30)`. Os argumentos solicitam espera por até 30 segundos. Exija retorno verdadeiro e `pg_is_in_recovery()` falso antes de conectar as aplicações.
+Antes de gravar, `ops/promover` procura a confirmação de `verniz` no arquivo do cliente e compara o ID com o da tarefa em db01. Se o recibo sumiu, continuar destruiria uma parte da prova. O roteiro acrescenta `seco`, confere também esse novo par e espera a réplica. Depois inicia o relógio, interrompe as aplicações e marca uma posição após a última escrita. Não há outros escritores autorizados na ilha. O script só segue quando a cópia alcança esse ponto. Depois de desligar e remover db01, pede `pg_promote(true,30)`. Os argumentos solicitam espera por até 30 segundos. Exija retorno verdadeiro e `pg_is_in_recovery()` falso antes de conectar as aplicações.
 
 `DESTINO=5433` em `.estado/oficina/versoes` muda o endereço do banco para as duas APIs. Recriá-las elimina conexões antigas do pool. Uma atualização de nome DNS isolada não fecharia sockets já abertos. Após ambas as duplas estarem prontas, `forno` precisa ser aceito pela API e lido no primário novo. A aferição termina nesse ponto, antes de devolver redundância ao banco.
 
@@ -56,15 +56,27 @@ Na revisão, o primeiro comparador informou zero perdas. O erro estava no teste.
 
 ```bash
 # A, recorte de ops/promover para leitura dentro do script
+conferir_lista "$D/confirmados" "$modo"
+perdidos=0
+lidos=0
 while read -r recibo nome <&3; do
   lidos=$((lidos+1))
-  id=$(sql db02 -c "SELECT id FROM patio.recibos WHERE chave='$nome'")
-  if [[ $recibo != "{\"id\":$id}" ]]; then perdidos=$((perdidos+1)); fi
+  id=$(item db02 "$nome")
+  if [[ $recibo != "{\"id\":$id}" ]];then
+    echo "Divergência confirmada: $nome"
+    [[ $modo == surpresa && $nome == isolado && -z $id ]] || exit 1
+    test "$(sql db02 -c "SELECT count(*) FROM patio.recibos WHERE chave='isolado'")" = 0
+    perdidos=$((perdidos+1))
+  fi
 done 3< "$D/confirmados"
-test "$lidos" = "$(wc -l < "$D/confirmados")"
+esperados=3
+if [[ $modo == surpresa ]];then esperados=4;fi
+test "$lidos" = "$esperados"
 ```
 
-O descritor 3 separa as leituras. A contagem independente impede que uma amostra incompleta pareça sucesso. Aqui as chaves são nomes literais definidos pelo próprio experimento. Não construa SQL assim com entradas externas. A aplicação usa parâmetros.
+O descritor 3 separa as leituras. Se apagarmos a linha de `seco`, contar linhas no mesmo arquivo só confirma que lemos tudo o que restou. `conferir_lista` compara as chaves com as previstas no roteiro. Na troca planejada esperamos `verniz`, `seco` e `forno`, uma vez cada. Na surpresa entra também `isolado`. Antes da interrupção já exigimos as duas primeiras. O formato do ID também é conferido. Uma chave desconhecida ou repetida interrompe o ensaio.
+
+A função `item` consulta recibo, tarefa e categoria juntos. Um recibo com o ID correto e o serviço errado também é uma divergência. Na surpresa aceitamos uma única ausência, exatamente `isolado`, e verificamos que nem o recibo chegou. Antes de derrubar db01, comparamos o recibo de `isolado` com a tarefa ainda presente na origem. Depois da reconciliação a cópia nova em `retorno` deve conter as mesmas associações do primário. Por fim, exigimos que db02 mostre `retorno` em `streaming`. Uma cópia pode conter os dados de ontem e ter parado de receber os de hoje. As chaves de consulta são literais limitadas ao ensaio. O código da API usa parâmetros.
 
 Depois de registrar a divergência, o ensaio autoriza explicitamente reenviar a única tarefa fictícia ausente. O arquivo passa a trazer também o novo recibo. Um mesmo nome de negócio pode ter outro ID depois da promoção. Uma sequência numérica pode apresentar saltos sem que nenhuma tarefa tenha sumido. Não use `max(id)` como contador de perdas. Em um pagamento, confronte o provedor externo antes de emitir outro efeito. Se o banco perdeu também a chave de idempotência, ele não lembra a intenção anterior.
 

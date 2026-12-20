@@ -17,9 +17,28 @@ atingir(){
   return 1
 }
 lote(){
-  http /api/itens -f -H 'Content-Type: application/json' -H "Idempotency-Key: $1" \
-    -d "{\"nome\":\"$1\",\"categoria\":\"Esmalte\"}" >> "$D/confirmados"
-  echo " $1" >> "$D/confirmados"
+  local recibo
+  recibo=$(http /api/itens -f -H 'Content-Type: application/json' -H "Idempotency-Key: $1" \
+    -d "{\"nome\":\"$1\",\"categoria\":\"Esmalte\"}")
+  [[ $recibo =~ ^\{\"id\":[1-9][0-9]*\}$ ]] || return 1
+  printf '%s %s\n' "$recibo" "$1" >> "$D/confirmados"
 }
-existe(){ sql "$1" -c "SELECT count(*) FROM patio.recibos WHERE chave='$2'"; }
+item(){
+  [[ $2 =~ ^(verniz|seco|forno|isolado)$ ]] || return 2
+  sql "$1" -c "SELECT r.id FROM patio.recibos r
+      JOIN patio.itens i ON i.id=r.id AND i.nome=r.nome
+      JOIN patio.categorias c ON c.id=i.categoria AND c.nome=r.categoria
+      WHERE r.chave='$2' AND r.nome='$2' AND r.categoria='Esmalte'"
+}
+existe(){ local id; id=$(item "$1" "$2") || return 1; if [[ -n $id ]];then echo 1;else echo 0;fi; }
+conferir_lista(){
+  local arquivo=$1 modo=$2
+  awk -v modo="$modo" '
+    BEGIN {esperado["verniz"]=1; esperado["seco"]=1
+           if(modo=="surpresa") esperado["isolado"]=1
+           if(modo!="antes") esperado["forno"]=1}
+    NF!=2 || $1 !~ /^\{"id":[1-9][0-9]*\}$/ || !($2 in esperado) || ++viu[$2]!=1 {exit 1}
+    END {for(nome in esperado) if(viu[nome]!=1) exit 1}
+  ' "$arquivo"
+}
 lsn(){ sql "$1" -c "SELECT pg_create_restore_point('travessa-' || clock_timestamp()::text)"; }

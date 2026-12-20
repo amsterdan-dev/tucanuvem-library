@@ -40,7 +40,7 @@ Leia `ops/rodada` até a chamada `trocar 1 defeito`. Ele retira a web e a API da
 
 ### Como flagrar uma transferência em andamento
 
-Use a bancada descartável do capítulo 6, sem outras visitas. O ensaio exige a tarefa inicial de número 1 e recusa sobrescrever um anexo existente. Para repetir desde o início em outra bancada, use um nome `LAB` novo e o roteiro até a etapa 07.
+Use a bancada descartável do capítulo 6, sem outras visitas. Se você anexou a cor à peça 1 com a receita antiga do capítulo 5, preserve o anexo. A guarda agora interrompe o roteiro antes da migração. Para repetir em outra bancada, escolha outro `LAB`, refaça a preparação, construção, início e duplicação dos capítulos 2 a 4 e use uma tarefa própria para a cor. O ensaio exige a tarefa inicial de número 1 e recusa sobrescrever um anexo existente. Para repetir desde o início em outra bancada, use um nome `LAB` novo e o roteiro até a etapa 07.
 
 1. Por um instante, retiramos api02 da distribuição para que o envio comece na outra bancada. Enviamos 65.536 bytes de teste pela entrada com a velocidade limitada. O tamanho é o máximo aceito pela API. O arquivo simula o desenho.
 2. Procuramos uma sessão ativa em api01. O limite de velocidade aumenta a oportunidade de observá-la. A evidência é a contagem positiva. Sem ela, a execução para. Devolvemos api02 à distribuição antes de retirar app01.
@@ -54,6 +54,8 @@ No primeiro ensaio de revisão exigimos `DRAIN` também para voltar à v1. A tro
 Em [`drain`, o HAProxy continua verificando a saúde do destino](https://www.haproxy.com/documentation/haproxy-runtime-api/reference/set-server/). A sonda pode marcar a API como indisponível. Para repor a v1 após a recusa, mantemos a bancada fora do atendimento e pedimos `maint`, que também suspende essas verificações. Exigimos as **duas** linhas em `MAINT` e o zero de cada uma. Apenas ver `DOWN` não comprova que a bancada foi retirada pelo operador.
 
 Confira a ordem no terminal. Primeiro `app01 DRAIN sem sessões`, depois a candidata recusada. Antes de recriar a versão anterior, procure `app01 MAINT sem sessões`. Quem confirma que a v1 voltou enquanto o balanceador não faz a verificação? O próprio roteiro, consultando a API e o HTML diretamente. Só depois pede `ready` e espera as duas linhas em `UP`.
+
+Suponha que a porta da primeira API mostre v2 e web01 consulte a segunda, ainda em v1. A tarefa existe nas duas. Só procurar o nome da peça não denuncia a ligação trocada. Antes de devolver a bancada à rotação, `ops/rodada` também exige o rodapé da web com a versão esperada da API e o nome da bancada. No primeiro avanço procure `Web v1 · API v2 · app01`.
 
 A versão desejada fica em `.estado/oficina/versoes`. O comando `docker compose up -d --no-deps api01` sob o projeto da bancada recria apenas o serviço cuja imagem mudou. A web permanece na versão inicial. Durante a drenagem, uma leitura pela entrada pode cair no vizinho e nos enganar. Por isso o script pergunta à porta interna correta e confere a revisão que respondeu.
 

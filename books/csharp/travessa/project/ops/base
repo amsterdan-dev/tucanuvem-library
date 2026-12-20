@@ -19,7 +19,10 @@ http(){ executar cliente bash /ops/http "$@"; }
 esperar(){
   local n=$1 x
   for x in {1..40};do
-    if [[ $(estado show stat 2>/dev/null | awk -v n="$n" '$2==n&&$3=="UP"{a++}END{print a+0}') == 2 ]]; then return 0;fi
+    if estado show stat 2>/dev/null | awk -v n="$n" '
+      $2==n && ($1=="api" || $1=="web") {linhas[$1]++; if($3=="UP") prontas++}
+      END{exit !(linhas["api"]==1 && linhas["web"]==1 && prontas==2)}
+    ';then return 0;fi
     sleep 1
   done
   estado show stat || :

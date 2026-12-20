@@ -79,7 +79,9 @@ bash ops/limite
 ./m lab estado
 ```
 
-O script para a segunda dupla, reduz temporariamente a cota da conta para uma conexão e verifica uma resposta da primeira. O novo processo tenta entrar. Na revisão sua vivacidade respondeu 200 e a prontidão 503. Reduzir uma cota não encerra conexões antigas. A primeira pode conservar mais de uma. Verifique quem já estava conectado. Um erro na aquisição também pode fazer `/metricas` falhar. O script repõe doze e liga os dois serviços. Se interrompido, execute em A `./m lab sql db02 -c 'ALTER ROLE app_tarefas CONNECTION LIMIT 12'`, depois `./m lab dc start api02 web02` e aguarde a prontidão. Não altere limites de uma instância real para imitar a cena.
+Parar o contêiner e retirar o destino da rotação são dois acontecimentos. O que significa receber 503 enquanto o HAProxy ainda pode escolher a segunda API parada? Esse resultado, sozinho, não diz nada sobre a cota do banco. Por isso esperamos `api app02 DOWN` e exigimos uma resposta de `app01` antes de mudar o limite.
+
+Agora o roteiro reduz a cota para uma conexão. A primeira API precisa continuar atendendo. Iniciamos a segunda e consultamos diretamente sua porta até que o processo responda. Na revisão sua vivacidade respondeu 200 e a prontidão 503. Voltamos à entrada comum e conferimos que `app01` continua servindo. Assim, você consegue distinguir a falta de uma conexão nova de uma indisponibilidade geral. Reduzir uma cota não encerra conexões antigas. A primeira pode conservar mais de uma. Verifique quem já estava conectado. Um erro na aquisição também pode fazer `/metricas` falhar. O script repõe doze e liga os dois serviços. Se interrompido, execute em A `./m lab sql db02 -c 'ALTER ROLE app_tarefas CONNECTION LIMIT 12'`, depois `./m lab dc start api02 web02` e aguarde a prontidão. Não altere limites de uma instância real para imitar a cena.
 
 ## Versões e fontes
 

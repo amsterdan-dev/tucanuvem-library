@@ -6,7 +6,16 @@ modo=${1:-planejada}
 test "$(sql db01 -c 'SELECT pg_is_in_recovery()')" = f
 test "$(sql db02 -c 'SELECT pg_is_in_recovery()')" = t
 test "$(existe db02 verniz)" = 1
+comprovar_origem(){
+  local nome=$1 id
+  id=$(item db01 "$nome")
+  test -n "$id"
+  grep -Fxq "{\"id\":$id} $nome" "$D/confirmados"
+}
+comprovar_origem verniz
 lote seco
+conferir_lista "$D/confirmados" antes
+comprovar_origem seco
 atingir "$(lsn db01)" db02
 if [[ $modo == planejada ]];then
   inicio=$(date -u +%s%3N)
@@ -24,7 +33,7 @@ else
   done
   test "$(sql db01 -c 'SELECT count(*) FROM pg_stat_replication')" = 0
   lote isolado
-  test "$(existe db01 isolado)" = 1
+  comprovar_origem isolado
   test "$(existe db02 isolado)" = 0
   inicio=$(date -u +%s%3N)
   dc kill -s SIGKILL db01
@@ -42,16 +51,22 @@ esperar app02
 lote forno
 test "$(existe db02 forno)" = 1
 echo "$modo, até gravar novamente: $(( $(date -u +%s%3N)-inicio )) ms"
+conferir_lista "$D/confirmados" "$modo"
 perdidos=0
 lidos=0
 while read -r recibo nome <&3; do
   lidos=$((lidos+1))
-  id=$(sql db02 -c "SELECT id FROM patio.recibos WHERE chave='$nome'")
+  id=$(item db02 "$nome")
   if [[ $recibo != "{\"id\":$id}" ]];then
-    echo "Divergência confirmada: $nome";perdidos=$((perdidos+1))
+    echo "Divergência confirmada: $nome"
+    [[ $modo == surpresa && $nome == isolado && -z $id ]] || exit 1
+    test "$(sql db02 -c "SELECT count(*) FROM patio.recibos WHERE chave='isolado'")" = 0
+    perdidos=$((perdidos+1))
   fi
 done 3< "$D/confirmados"
-test "$lidos" = "$(wc -l < "$D/confirmados")"
+esperados=3
+if [[ $modo == surpresa ]];then esperados=4;fi
+test "$lidos" = "$esperados"
 echo "Recibos comparados=$lidos"
 echo "Recibos divergentes=$perdidos"
 if [[ $modo == surpresa ]];then
@@ -59,9 +74,16 @@ if [[ $modo == surpresa ]];then
   test "$(existe db02 isolado)" = 0
   # Decisão explícita de reconciliação da única tarefa fictícia.
   lote isolado
+  test "$(existe db02 isolado)" = 1
+  test "$(tail -1 "$D/confirmados")" = "{\"id\":$(item db02 isolado)} isolado"
 else test "$perdidos" = 0;fi
 duplicar retorno 5433
 atingir "$(lsn db02)" retorno
-test "$(existe retorno forno)" = 1
+for chave in verniz seco forno isolado; do
+  if [[ $modo == planejada && $chave == isolado ]];then continue;fi
+  test "$(existe retorno "$chave")" = 1
+  test "$(item db02 "$chave")" = "$(item retorno "$chave")"
+done
+test "$(sql db02 -c "SELECT count(*) FROM pg_stat_replication WHERE application_name='retorno' AND state='streaming'")" = 1
 sql db02 < db/estado.sql
 echo 'retorno em streaming, cópia nova no lugar de db01'

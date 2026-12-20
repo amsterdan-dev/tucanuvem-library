@@ -5,12 +5,14 @@ Bia abre três abas e encontra sempre a mesma tarefa. Isso é bom para os dados,
 ## Abra a segunda bancada
 
 ```bash
-# A, LAB=oficina, D definido como no capítulo 3
+# A, na raiz da mesma bancada do capítulo 3
+export LAB=oficina
+export D="$PWD/.estado/$LAB"
 docker compose -p "travessa-$LAB" --env-file "$D/versoes" -f compose.yaml up -d api02 web02
 docker exec -i "travessa-$LAB-controle-1" node /lb/controle.mjs show stat
 ```
 
-`bash ops/lab duplicar` ou `./m lab duplicar` reúne a ativação e a espera pelos dois destinos de app02. `./m lab estado` repete a leitura. Procure quatro linhas em `UP`. As duas últimas colunas indicam sessões correntes e sessões acumuladas. Acumulado pode reiniciar ao recriar a entrada. Na VM siga a mesma instalação de app01 em app02. Use a mesma versão de imagens e o próprio IP. O endereço `BANCO` continua apontando para db01.
+`bash ops/lab duplicar` ou `./m lab duplicar` reúne a ativação e a espera pelos dois destinos de app02. A espera pede uma linha para a API e outra para a web, ambas em `UP`. Se contássemos apenas dois sinais verdes, a mesma linha da API repetida duas vezes poderia esconder a ausência da web. `./m lab estado` repete a leitura. Procure quatro linhas em `UP`. As duas últimas colunas indicam sessões correntes e sessões acumuladas. Acumulado pode reiniciar ao recriar a entrada. Na VM siga a mesma instalação de app01 em app02. Use a mesma versão de imagens e o próprio IP. O endereço `BANCO` continua apontando para db01.
 
 ![Uma entrada distribui pedidos entre duas versões da página e da API que compartilham o banco de tarefas.](imagens/desenho-04.png)
 

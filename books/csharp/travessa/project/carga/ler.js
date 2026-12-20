@@ -13,7 +13,24 @@ export const options={
 }
 function ler(){
   const r=http.get('https://travessa.test:8443'+caminho,{timeout:'5s',redirects:0})
-  check(r,{'resposta útil':x=>x.status===200 && (caminho==='/api/espera' ||
-    (x.body||'').includes('Pintar a travessa'))})
+  check(r,{'resposta útil':util})
+}
+function util(r){
+  if(r.status!==200)return false
+  const tipo=r.headers['Content-Type']||''
+  if(caminho==='/'){
+    const html=(r.body||'').replace(/<!--[^>]*-->/g,'')
+    return tipo.includes('text/html') && html.includes('<h1>Tarefas</h1>') &&
+      html.includes('<strong>Pintar a travessa</strong>') &&
+      /<footer>Web v1 · API v[12] · app0[12]<\/footer>/.test(html)
+  }
+  if(!tipo.includes('application/json'))return false
+  try{
+    const d=r.json()
+    if(!['app01','app02'].includes(d.no))return false
+    if(caminho==='/api/espera')return true
+    return d.app==='tarefas' && ['v1','v2'].includes(d.revisao) &&
+      Array.isArray(d.itens) && d.itens.some(i=>i.id===1 && i.nome==='Pintar a travessa' && i.categoria==='Esmalte')
+  }catch{return false}
 }
 export default function(){ler()}

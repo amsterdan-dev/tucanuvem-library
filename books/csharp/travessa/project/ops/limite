@@ -5,16 +5,32 @@ repor(){
   sql db02 -c "ALTER ROLE app_tarefas CONNECTION LIMIT 12"
   dc start api02 web02
   esperar app02
+  esperar app01
 }
 trap repor EXIT
+esperar app01
 dc stop -t 5 web02 api02
+# O processo pode ter parado antes de o balanceador notar sua ausência.
+for i in {1..30};do
+  if estado show stat | grep -q '^api app02 DOWN ';then break;fi
+  sleep 0.3
+done
+estado show stat | grep '^api app02 DOWN '
+primeira(){
+  http /api/pronta -f | grep -F '"no":"app01"'
+}
+primeira
 sql db02 -c "ALTER ROLE app_tarefas CONNECTION LIMIT 1"
-http /api/pronta -f
+primeira
 dc start api02
-sleep 3
-teste(){ executar cliente curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8082/api/$1"; }
+teste(){ executar cliente curl -sS --max-time 7 -o /dev/null -w '%{http_code}' "http://127.0.0.1:8082/api/$1"; }
+for i in {1..30};do
+  if [[ $(teste viva 2>/dev/null) == 200 ]];then break;fi
+  sleep 0.4
+done
 test "$(teste viva)" = 200
 test "$(teste pronta)" = 503
+primeira
 sql db02 -c "SELECT application_name,count(*) FROM pg_stat_activity WHERE usename='app_tarefas' GROUP BY 1"
 echo 'app02 viva=200 pronta=503'
 trap - EXIT

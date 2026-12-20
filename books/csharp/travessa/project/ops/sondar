@@ -1,7 +1,9 @@
 #!/bin/bash
 set -u
 for i in {1..42};do
-  printf '%s ' "$(date -u +%s%3N)"
-  curl --noproxy '*' -s --max-time 1 --cacert /ca.crt --resolve travessa.test:8443:127.0.0.1 -o /dev/null -w '%{http_code} %{time_total}\n' https://travessa.test:8443/api/itens
+  inicio=$(date -u +%s%3N)
+  resultado=$(curl --noproxy '*' -s --max-time 1 --cacert /ca.crt --resolve travessa.test:8443:127.0.0.1 -o /dev/null -w '%{http_code} %{time_total}' https://travessa.test:8443/api/itens)
+  codigo=$?
+  printf '%s %s %s\n' "$inicio" "${resultado:-000 0}" "$codigo"
   sleep 0.19
 done

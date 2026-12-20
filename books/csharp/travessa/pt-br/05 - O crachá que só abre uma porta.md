@@ -67,15 +67,27 @@ Afinidade de sessão envia o visitante de volta ao mesmo destino. Pode reduzir c
 O mesmo raciocínio vale para anexos. O pequeno arquivo do Pátio fica em `bytea` no banco, até 64 KiB. Assim a segunda réplica encontra os mesmos bytes. Teste o caminho antes de optar por gravar uploads no disco de uma VM.
 
 ```bash
-# A, objeto fictício no item original
-./m lab rota app02 drain
-printf 'azul' | ./m lab http /api/itens/1/arquivo -f -X PUT \
-  -H 'Content-Type: application/octet-stream' --data-binary @-
-./m lab rota app02 ready
-./m lab rota app01 drain
-./m lab http /api/itens/1/arquivo -f
-./m lab rota app01 ready
+# A, objeto fictício em uma tarefa própria
+(
+  set -euo pipefail
+  ./m lab rota app02 drain
+  trap './m lab rota app02 ready' EXIT
+  recibo=$(./m lab http /api/itens -f -H 'Content-Type: application/json' \
+    -d '{"nome":"Teste de cor","categoria":"Esmalte"}')
+  id=$(printf '%s\n' "$recibo" | sed -nE 's/^\{"id":([1-9][0-9]*)\}$/\1/p')
+  [[ $id =~ ^[1-9][0-9]*$ && $id != 1 ]]
+  printf 'azul' | ./m lab http "/api/itens/$id/arquivo" -f -X PUT \
+    -H 'Content-Type: application/octet-stream' --data-binary @-
+  ./m lab rota app02 ready
+  trap './m lab rota app01 ready' EXIT
+  ./m lab rota app01 drain
+  cor=$(./m lab http "/api/itens/$id/arquivo" -f)
+  test "$cor" = azul
+  echo "$id $cor"
+)
 ```
+
+Espere um número seguido de `azul`. O comando extrai o número do recibo da nova peça. Reserve o número 1 para a troca do capítulo 7, que recusa sobrescrever anexos. Os parênteses limitam a configuração do Bash ao exercício. A cada retirada, `trap` devolve a bancada à rotação na saída, inclusive se o envio falhar. Confira os dois destinos em `./m lab estado`.
 
 Um cache de leitura para a lista precisaria invalidar depois do commit ou admitir desatualização por um prazo. Já um trabalho de fundo que dispara a queima da fornada tem outra exigência. Duas réplicas com o mesmo temporizador podem executar o trabalho duas vezes. Grave uma reivindicação única por tarefa e horário e projete o efeito externo para aceitar repetição. Uma trava com expiração no Redis sozinha não desfaz um efeito já enviado.
 

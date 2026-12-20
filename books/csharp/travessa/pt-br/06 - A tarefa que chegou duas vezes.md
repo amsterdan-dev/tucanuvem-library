@@ -23,11 +23,11 @@ O primeiro `-f` indica o arquivo Compose. O `-f` depois de `logs` acompanha o fl
 # A
 bash ops/falha
 head .estado/oficina/tempos
-awk '$2!="200"{print}' .estado/oficina/tempos
+awk 'NF!=4 || $2!="200" || $4!="0"{print}' .estado/oficina/tempos
 ./m lab estado
 ```
 
-O roteiro usa `docker compose kill -s SIGKILL api01` dentro do projeto selecionado. Diferente de uma parada graciosa, o processo não termina o trabalho por vontade própria. Guarde o instante anterior ao comando, o primeiro DOWN observado, cada status e a última falha antes de uma sequência estável. A primeira coluna do arquivo é tempo de início em milissegundos desde a época Unix. A terceira é duração em segundos. Para estimar o fim de uma tentativa some a terceira coluna multiplicada por mil à primeira.
+O roteiro usa `docker compose kill -s SIGKILL api01` dentro do projeto selecionado. Diferente de uma parada graciosa, o processo não termina o trabalho por vontade própria. Guarde o instante anterior ao comando, o primeiro DOWN observado, cada status e a última falha antes de uma sequência estável. A primeira coluna do arquivo é tempo de início em milissegundos desde a época Unix. A segunda traz o status HTTP, a terceira a duração em segundos e a quarta a saída de `curl`. Imagine que o cabeçalho traga 200 e o corpo fique pela metade. Se o prazo terminar, a quarta coluna pode marcar 28. A tentativa conta como falha. A sonda mede transporte e status. A carga do capítulo 3 também verifica o conteúdo. Para estimar o fim de uma tentativa some a terceira coluna multiplicada por mil à primeira.
 
 Na primeira passagem editorial observamos a retirada em até 1.696 ms e três falhas em 42 tentativas. Em outra execução o limite observado foi 2.741 ms e houve quatro falhas. O cronômetro inclui o comando Docker e o intervalo de inspeção. Essas diferenças são compatíveis com a fase das sondas e com disputa de CPU. Não extrapole esses percentuais para um mês. O nó B atendia durante a falha e o retorno de A passou pela política `rise`. Se o ensaio interromper antes do fim, em A use `./m lab dc start api01` e aguarde as duas duplas em UP.
 
@@ -44,6 +44,10 @@ A segunda parte do script usa `ops/repetir` no cliente. O cabeçalho didático `
 O primeiro par de tentativas sem chave gera dois itens. O segundo inclui o mesmo `Idempotency-Key` nos dois envios e acrescenta só um. O total cresce três, com um recibo durável. Reutilizar essa chave para outro conteúdo resulta em 409. O formulário que veio do Pátio continua fazendo POST sem chave. A proteção comprovada vale para o cliente que guarda e reapresenta a identidade do pedido.
 
 Em `api/Tarefas.cs` seguimos uma única transação. A trava consultiva `pg_advisory_xact_lock` serializa quem apresenta o mesmo hash da chave. O SQL seguinte procura a **chave completa**. Uma colisão de hash pode atrasar pedidos independentes, mas não deve misturar recibos. Se já há registro, comparamos nome e categoria normalizados. Se não há, criamos item e recibo antes do commit. A chave primária do recibo fornece outra barreira. O descarte da transação libera a trava. Uma fila externa, cobrança ou disparo de e-mail exigiria ainda uma estratégia própria para o efeito fora do banco.
+
+Ainda falta uma situação. O reenvio de Bia veio depois da confirmação. Ele também passaria se a primeira consulta dos dois pedidos pudesse acontecer ao mesmo tempo.
+
+No fim de `ops/falha`, uma terceira conexão toma a trava de outra intenção, com o prefixo `Dupla-` no nome da peça. Um cliente envia o mesmo conteúdo diretamente a cada API. A conexão de guarda olha em `pg_locks` até encontrar **duas esperas pela mesma trava**. Se o prazo se esgotar antes, o teste falha. Com a liberação, uma resposta deve trazer 201 e a outra 200. Os dois IDs precisam levar à mesma peça, com um único recibo e uma linha para aquele nome. O terminal mostra `Duas esperas, um 201 e um 200 com o mesmo número.` O teste de Bia continua com seus três itens, e esta disputa acrescenta outra peça identificada pelo próprio nome.
 
 A chave nasce no cliente antes da primeira tentativa e pertence a uma intenção, não a uma conexão. Num produto com várias contas, delimite-a por cliente e operação, defina retenção e não devolva um resultado privado a quem descubra uma chave. A oficina tem um único contexto sintético.
 

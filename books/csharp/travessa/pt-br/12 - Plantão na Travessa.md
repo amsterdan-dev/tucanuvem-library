@@ -136,7 +136,7 @@ date -u
 ./m lab sql retorno -c 'SELECT pg_is_in_recovery(),count(*) FROM patio.itens'
 ```
 
-O procedimento devolve a primeira bancada à rotação antes de recriar apenas web02 com o arquivo original. Aguarda as sondas, verifica o HTML, compara a contagem anterior e procura recibos órfãos ou com nome divergente. Verifique se o seguidor já alcançou o primário como no capítulo 8. Quantidades iguais sozinhas não detectariam a substituição de uma tarefa por outra. Guarde também o resultado da comparação de recibos do capítulo 9.
+O procedimento devolve a primeira bancada à rotação antes de recriar apenas web02 com o arquivo original. Aguarda as sondas, verifica o HTML, compara o inventário anterior, linha por linha, e procura recibos órfãos ou com nome ou categoria divergente. O inventário registra o número, o nome, a categoria e os dados do recibo em ordem estável. Mantenha a bancada sem outras escritas entre as duas leituras. Uma inclusão legítima também alteraria o resultado. Os bytes dos anexos têm uma prova separada na aula 7. Verifique se o seguidor já alcançou o primário como no capítulo 8. Quantidades iguais sozinhas não detectariam a substituição de uma tarefa por outra. Guarde também o resultado da comparação de recibos do capítulo 9.
 
 ### Relatório desta reprodução
 

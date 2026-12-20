@@ -12,9 +12,17 @@ A função de servidor em `web/src/routes/index.tsx` usa `API_INTERNA` para ler 
 
 ## Construa em A
 
+Após preparar a bancada do capítulo 1, abra o terminal na raiz do projeto. Mesmo se escolher os atalhos de construção e partida, defina estas duas variáveis aqui. `LAB` escolhe a bancada e `D` aponta para os arquivos dela.
+
 ```bash
-# A, após preparar o capítulo 1
 export LAB=oficina
+export D="$PWD/.estado/$LAB"
+```
+
+Cada chamada de `./m` trabalha em outro processo. Uma variável definida lá não volta para este terminal. Sem `D`, o comando completo do aquecimento procuraria `/versoes` na raiz do sistema. Se abrir outro terminal, repita as duas linhas antes de continuar. Escolha agora entre os comandos de construção abaixo e o atalho explicado logo depois.
+
+```bash
+# A, forma expandida da construção
 for v in v1 v2 defeito; do
   docker build --build-arg REVISAO="$v" -t "travessa-$LAB-api:$v" api
 done
@@ -26,7 +34,6 @@ docker build -t "travessa-$LAB-controle:v1" ansible
 
 ```bash
 # A, forma expandida da primeira partida
-export D="$PWD/.estado/$LAB"
 docker compose -p "travessa-$LAB" --env-file "$D/versoes" -f compose.yaml up -d ilha db01 cliente controle
 docker compose -p "travessa-$LAB" --env-file "$D/versoes" -f compose.yaml exec -T db01 \
   psql -X -U postgres -d tarefas -c 'SELECT count(*) FROM patio.itens'
@@ -71,6 +78,8 @@ bash ops/lab carga api
 ```
 
 `carga/ler.js` oferece três iterações por segundo durante dez segundos. Cada uma faz uma requisição. O script aceita só três caminhos e não segue redirecionamentos. O k6 valida o certificado. A taxa de chegada é a demanda que tentamos iniciar. Um usuário virtual, VU, mantém um contexto de execução. Três VUs estão prontos e cinco são o limite. Se cada trabalho durar dois segundos, três novas chegadas por segundo precisariam de cerca de seis trabalhos simultâneos. Uma iteração descartada significa que o gerador deixou de oferecer parte da demanda. Não conte isso como sucesso do sistema. Os limites rejeitam descarte, erro HTTP e corpo inesperado.
+
+Um 200 com a frase “Pintar a travessa” pode ser uma página de erro que cita o item. Por isso `carga/ler.js` confere a resposta de acordo com a rota. Para a API, lê JSON, identifica Tarefas, nó e versão, e encontra a tarefa 1 na categoria Esmalte. Na página, confere título, peça e rodapé. A rota lenta tem um contrato menor. Ela devolve JSON com o nome de um dos dois nós previstos. Procure os três casos em `util` e preveja qual falha primeiro se você trocar apenas a categoria da peça.
 
 A vazão é o trabalho concluído por tempo. Registre também as respostas úteis. A mediana divide a amostra em duas metades. P95 e p99 aproximam a duração abaixo da qual ficaram 95% e 99% das observações. Em 30 leituras a cauda depende de uma ou duas observações. Uma iteração na fronteira do intervalo pode mudar a contagem. Não infira uma promessa de produção dessa precisão decimal.
 

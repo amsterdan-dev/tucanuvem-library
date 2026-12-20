@@ -15,7 +15,8 @@ done
 estado show stat|grep '^api app01 DOWN '
 echo "detecção observada até $(( $(date -u +%s%3N) - inicio )) ms"
 wait "$leitura"
-awk '$2!="200"{f++}END{print NR,"tentativas",f+0,"falhas"; if($2!="200")exit 1}' "$D/tempos"
+awk '{falhou=(NF!=4 || $2!="200" || $4!="0"); f+=falhou}
+     END{print NR,"tentativas",f+0,"falhas"; if(NR!=42 || falhou)exit 1}' "$D/tempos"
 dc start api01
 esperar app01
 trap - EXIT
@@ -26,3 +27,47 @@ executar cliente bash /ops/repetir "$chave"
 test "$(( $(total)-antes ))" = 3
 test "$(sql db01 -c "SELECT count(*) FROM patio.recibos WHERE chave='$chave'")" = 1
 echo 'Dois itens sem chave, um com chave e conteúdo divergente recusado.'
+# Segure a chave antes das duas gravações. A terceira sessão vê as duas esperas.
+disputa=$(docker exec "$p-cliente-1" cat /proc/sys/kernel/random/uuid)
+[[ $disputa =~ ^[0-9a-f-]{36}$ ]]
+coproc GUARDA { sql db01 -v chave="$disputa"; }
+guarda=$GUARDA_PID
+printf '%s\n' 'BEGIN;' "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:'chave',0));" >&"${GUARDA[1]}"
+read -r -t 15 pronto <&"${GUARDA[0]}"
+test "$pronto" = 1
+executar cliente bash -euc '
+  pedir(){
+    curl -fsS --max-time 7 -H "Content-Type: application/json" -H "Idempotency-Key: $1" \
+      -d "{\"nome\":\"Dupla-$1\",\"categoria\":\"Esmalte\"}" \
+      -w " %{http_code}\n" "http://127.0.0.1:808$2/api/itens" > "/tmp/dupla-$2"
+  }
+  pedir "$1" 1 & a=$!
+  pedir "$1" 2 & b=$!
+  wait "$a"
+  wait "$b"
+  cat /tmp/dupla-1 /tmp/dupla-2
+' _ "$disputa" > "$D/dupla" &
+envio=$!
+cat >&"${GUARDA[1]}" <<'SQL'
+DO $$
+BEGIN
+  FOR n IN 1..300 LOOP
+    IF (SELECT count(DISTINCT pediu.pid) FROM pg_locks guarda JOIN pg_locks pediu
+        USING (locktype, database, classid, objid, objsubid)
+        WHERE guarda.pid=pg_backend_pid() AND guarda.locktype='advisory'
+          AND guarda.granted AND NOT pediu.granted) = 2 THEN RETURN; END IF;
+    PERFORM pg_sleep(0.02);
+  END LOOP;
+  RAISE EXCEPTION 'Não houve duas esperas pela chave';
+END $$;
+COMMIT;
+\q
+SQL
+wait "$guarda"
+wait "$envio"
+id=$(sql db01 -c "SELECT i.id FROM patio.itens i JOIN patio.recibos r ON r.id=i.id
+  WHERE r.chave='$disputa' AND i.nome='Dupla-$disputa' AND r.nome=i.nome")
+[[ $id =~ ^[1-9][0-9]*$ ]]
+test "$(sql db01 -c "SELECT count(*) FROM patio.itens WHERE nome='Dupla-$disputa'")" = 1
+test "$(sort "$D/dupla")" = "$(printf '{"id":%s} 200\n{"id":%s} 201' "$id" "$id")"
+echo 'Duas esperas, um 201 e um 200 com o mesmo número.'

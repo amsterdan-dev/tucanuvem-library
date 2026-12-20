@@ -1,9 +1,15 @@
 #!/bin/bash
 source "$(dirname "$0")/base"
+inventario(){
+  sql db02 -c "SELECT json_build_array(i.id,i.nome,c.nome,r.chave,r.nome,r.categoria)
+    FROM patio.itens i JOIN patio.categorias c ON c.id=i.categoria
+    LEFT JOIN patio.recibos r ON r.id=i.id ORDER BY i.id,r.chave"
+}
 case "$1" in
  iniciar)
   esperar app01;esperar app02
-  sql db02 -c 'SELECT count(*) FROM patio.itens' > "$D/antes.incidente"
+  inventario > "$D/antes.incidente"
+  test -s "$D/antes.incidente"
   rota web app01 drain
   rota api app02 drain
   # Falha reproduzível de configuração na web 02. O restante dos componentes fica intacto.
@@ -34,8 +40,9 @@ case "$1" in
   ambas app02 ready
   esperar app01;esperar app02
   http / -f | grep -q 'Pintar a travessa'
-  test "$(sql db02 -c 'SELECT count(*) FROM patio.itens')" = "$(cat "$D/antes.incidente")"
-  test "$(sql db02 -c 'SELECT count(*) FROM patio.recibos r LEFT JOIN patio.itens i ON i.id=r.id WHERE i.id IS NULL OR i.nome<>r.nome')" = 0
+  inventario > "$D/depois.incidente"
+  cmp "$D/antes.incidente" "$D/depois.incidente"
+  test "$(sql db02 -c 'SELECT count(*) FROM patio.recibos r LEFT JOIN patio.itens i ON i.id=r.id LEFT JOIN patio.categorias c ON c.id=i.categoria WHERE i.id IS NULL OR i.nome IS DISTINCT FROM r.nome OR c.nome IS DISTINCT FROM r.categoria')" = 0
   echo 'HTML, quantidade e recibos conferidos' ;;
  *) exit 2 ;;
 esac
