@@ -9,7 +9,7 @@ public sealed class TicketsController(Actions service) : ControllerBase
     [ProducesResponseType<Page>(200)]
     [ProducesResponseType(400)]
     public Task<IResult> List([FromQuery] int? after, [FromQuery] int? limit, [FromQuery] string? priority, CancellationToken ct) =>
-        service.List(after, limit, priority, ct);
+        service.List(after, limit, priority, Request.Query, ct);
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Ticket>(200)]

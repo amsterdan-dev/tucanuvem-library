@@ -1,0 +1,7 @@
+# Pauta
+
+**Tentativa pela edição em português.** Recompus a sequência de criação, erro, encerramento, filtros e testes dos dois modos a partir de uma pasta vazia. No capítulo 11, o contrato define o que fazer ao omitir o filtro de prioridade. Um formulário que envia `priority=` está pedindo todas? E se enviar `priority=normal&priority=urgente`? O código compara um único texto já convertido. Se um modo descartar um dos valores, a comparação jamais verá a ambiguidade. Mantive como hipótese recusar os dois casos com `400`. Nos capítulos seguintes, acompanhei a edição condicionada, a repetição, o cancelamento e o contrato de leitura até a versão com banco comum.
+
+**Confronto e correção.** A referência consultava apenas os parâmetros convertidos. Passei a coleção HTTP ao ponto comum das duas entradas e preservei o armazenamento independente do protocolo. A suíte compara filtros únicos, vazios e repetidos. Remover a verificação de prioridade deve revelar um `200` indevido em MVC. A leitura mostra onde o contrato poderia divergir e a prova em Docker precisa verificar os dois modos. O capítulo 8 agora explicita o critério para adotar Minimal APIs ou manter uma conversão específica de MVC.
+
+**Nova leitura dos exercícios.** Os dois finais descreviam a promoção de uma ficha antiga. Mantive esse incidente no primeiro e alterei o segundo para um conjunto fixo de quatro fichas. Agora é possível distinguir mudança no servidor de reaproveitamento indevido do cursor pelo cliente.

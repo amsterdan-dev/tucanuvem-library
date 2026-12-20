@@ -71,6 +71,10 @@ call 200 GET '/chamados?priority=urgente'
 jq -e '.items | length>0 and all(.priority=="urgente")' "$body" >/dev/null
 call 200 GET '/chamados?after=2147483647'
 jq -e '.items==[] and .next==null' "$body" >/dev/null
+call 400 GET '/chamados?priority=normal&priority=urgente'
+call 400 GET '/chamados?priority='
+call 400 GET '/chamados?limit=1&limit=1'
+call 400 GET '/chamados?after=0&after=2'
 call 400 GET '/chamados?limit=0'
 call 400 GET '/chamados?after=abc'
 

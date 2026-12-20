@@ -134,3 +134,7 @@ A primeira montagem pode consultar os registros das imagens e de pacotes. O SDK 
 ## O instante da medição
 
 A etapa 9 confere a identificação das três tentativas nos dois formatos da API. O roteiro de contrato verifica que a edição proibida preserva o estado antes da intervenção do supervisor. No ensaio PostgreSQL da [aula 16](../pt-br/16%20-%20Duas%20inst%C3%A2ncias%20e%20uma%20base%20comum.md), procure `recibo original e edição preservada nos dois servidores`. Troque em uma cópia de `verify_saved` o arquivo `edited.json` por `a.json`. A conferência deve interromper o ensaio porque a abertura e a ficha atual pertencem a momentos diferentes. [Fonte do diagrama](diagramas/recibo.mmd).
+
+### Revisão de 20/12/2026 · ASP.NET Core 10
+
+O capítulo 8 compara as entradas e o 11 estabelece a cardinalidade dos filtros. Em `./m test`, os dois modos devem responder `400` para filtros vazios ou repetidos. A contraprova retira `Invalid("priority")` e procura um `200` indevido em MVC. As assinaturas dos capítulos 15 e 16 preservam a [consulta recebida](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.http.iquerycollection?view=aspnetcore-10.0) na borda. Essa política vale para os três parâmetros da página.

@@ -61,6 +61,12 @@ Se `limit` é dois e os IDs lidos são 42, 43 e 44, devolvemos 42 e 43, com `nex
 
 Os parâmetros opcionais são anuláveis para representar a ausência. O serviço decide os padrões e rejeita limites impossíveis antes da consulta. É por isso que `items[^1]` em `Page.From` só é alcançado com ao menos um item.
 
+### O filtro que desapareceu
+
+Ana escolheu a fila urgente. O formulário já tinha um campo escondido e enviou `priority=normal&priority=urgente`. Se o servidor usar apenas o primeiro valor, a resposta trará justamente os chamados que Ana quis deixar de fora. Se converter uma caixa vazia em ausência, poderá trazer a fila inteira. O cliente vê `200` nos dois enganos.
+
+A regra do Pauta é simples. Omita um parâmetro para aceitar o padrão. Se o enviar, forneça um valor só, com conteúdo. A [coleção da consulta HTTP](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.http.iquerycollection?view=aspnetcore-10.0) conserva os vários valores associados a cada nome. Entregue essa coleção ao serviço de entrada junto dos argumentos convertidos. Assim, se a conversão do framework já recusou um número ruim, o pedido termina ali. Se ela produziu um único número e escondeu outro, a contagem ainda protege a consulta.
+
 **Em `src/Pauta.Api/Actions.cs`, substitua**
 
 ```csharp
@@ -70,15 +76,21 @@ Os parâmetros opcionais são anuláveis para representar a ausência. O serviç
 **Por**
 
 ```csharp
-    public IResult List(int? after, int? limit, string? priority)
+    public IResult List(int? after, int? limit, string? priority, IQueryCollection query)
     {
-        if (after < 0 || limit is < 1 or > 50 || priority is not (null or "normal" or "urgente"))
+        bool Invalid(string name) => query.TryGetValue(name, out var values)
+            && (values.Count != 1 || string.IsNullOrWhiteSpace(values[0]));
+
+        if (Invalid("after") || Invalid("limit") || Invalid("priority")
+            || after < 0 || limit is < 1 or > 50 || priority is not (null or "normal" or "urgente"))
             return Results.Problem(statusCode: 400, title: "Parâmetros de página inválidos.");
 
         return TypedResults.Ok(db.List(after ?? 0, limit ?? 10, priority));
     }
     public IResult Get(int id) =>
 ```
+
+A função local `Invalid` só examina a primeira posição quando há exatamente um valor. A avaliação de `&&` para quando a chave está ausente e a de `||` para quando a contagem já denuncia o problema. Isso explica por que uma consulta sem `limit` pode chegar a `limit ?? 10`. A coleção HTTP fica em `Actions`. O armazenamento recebe somente os valores aceitos.
 
 ## Dê a mesma leitura às duas entradas
 
@@ -95,7 +107,7 @@ No controller, declare que os três valores vêm da consulta. Na versão minimal
 ```csharp
     [HttpGet]
     public IResult List([FromQuery] int? after, [FromQuery] int? limit, [FromQuery] string? priority) =>
-        service.List(after, limit, priority);
+        service.List(after, limit, priority, Request.Query);
     [HttpGet("{id:int}")]
 ```
 
@@ -108,8 +120,8 @@ No controller, declare que os três valores vêm da consulta. Na versão minimal
 **Por**
 
 ```csharp
-        group.MapGet("/", (int? after, int? limit, string? priority, Actions service) =>
-            service.List(after, limit, priority));
+        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, HttpContext ctx) =>
+            service.List(after, limit, priority, ctx.Request.Query));
         group.MapGet("/{id:int}", (int id, Actions service) => service.Get(id));
 ```
 
@@ -166,11 +178,17 @@ call 200 GET '/chamados?priority=urgente'
 jq -e '.items | length>0 and all(.priority=="urgente")' "$body" >/dev/null
 call 200 GET '/chamados?after=2147483647'
 jq -e '.items==[] and .next==null' "$body" >/dev/null
+call 400 GET '/chamados?priority=normal&priority=urgente'
+call 400 GET '/chamados?priority='
+call 400 GET '/chamados?limit=1&limit=1'
+call 400 GET '/chamados?after=0&after=2'
 call 400 GET '/chamados?limit=0'
 call 400 GET '/chamados?after=abc'
 ```
 
 Rode `./m test`. `--argjson` passa o cursor como número, evitando comparar IDs como texto. A verificação pede uma página ordenada sem repetir a fronteira. Consulte também a discussão sobre [paginação por chave e por deslocamento](https://learn.microsoft.com/en-us/ef/core/querying/pagination). O princípio de ordenação se aplica mesmo antes de usarmos SQL.
+
+Faça uma contraprova numa cópia. Troque `Invalid("priority")` por `false` no serviço e repita `./m test`. Observe em qual modo a consulta com duas prioridades chega a `200`. Uma recusa em apenas um modo pode vir da própria conversão. Restaure a verificação e exija `400` nos dois, preservando o `200` para uma prioridade única. Se um dia a tela aceitar várias filas, faça o contrato receber uma lista, decida se a ordem importa e conserve os filtros ao avançar o cursor.
 
 ## Exercício · Uma urgência ficou para trás
 
@@ -180,8 +198,8 @@ Depois de consultar a primeira página de urgentes, promova a urgente um chamado
 
 ## Quem ficou na página anterior?
 
-A equipe pediu só chamados urgentes. Enquanto o leitor avança, um chamado antigo, cujo número já ficou para trás, passa a urgente. O cursor precisa voltar?
+Ninguém editou as fichas desta vez. Os chamados 41 e 43 estão com prioridade normal. Os chamados 42 e 44 são urgentes. Ana pede um urgente por página e recebe o 42. Em seguida, muda o filtro para prioridade normal. O aplicativo conserva o cursor 42. Qual chamado Ana vai ver primeiro? O que você mudaria no aplicativo?
 
-**Resposta comentada.** Se a consulta exige um identificador maior que o último visitado, essa ficha não aparecerá ao continuar. O cursor responde o que vem depois naquela ordem. Para detectar mudanças em fichas antigas, o cliente precisa atualizar a lista ou consumir um histórico de alterações.
+**Resposta comentada.** O primeiro normal depois de 42 é o 43. A ficha 41 ficou de fora, embora Ana nunca a tenha visto. A chave 42 só indicava progresso na fila de urgentes. Ao trocar o filtro, recomece sem cursor ou restaure a posição já visitada na fila escolhida, se essa for a promessa da tela. Para distinguir os dois problemas deste capítulo, refaça a troca sem editar nenhum dado. Se ainda faltar a ficha 41, investigue quais parâmetros o cliente conservou.
 
 **A seguir** · [Duas pessoas salvaram. Qual edição sobreviveu?](12%20-%20Duas%20pessoas%20salvaram.%20Qual%20edi%C3%A7%C3%A3o%20sobreviveu.md)

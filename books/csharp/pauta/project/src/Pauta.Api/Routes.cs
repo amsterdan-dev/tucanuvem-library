@@ -3,8 +3,8 @@ static class Routes
     public static void MapTickets(this WebApplication app)
     {
         var group = app.MapGroup("/chamados");
-        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, CancellationToken ct) =>
-            service.List(after, limit, priority, ct))
+        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, HttpContext ctx, CancellationToken ct) =>
+            service.List(after, limit, priority, ctx.Request.Query, ct))
             .Produces<Page>().ProducesProblem(400);
         group.MapGet("/{id:int}", (int id, Actions service, HttpContext ctx) =>
             service.Get(id, ctx))

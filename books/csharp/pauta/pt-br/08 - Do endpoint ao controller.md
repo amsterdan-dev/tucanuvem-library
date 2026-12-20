@@ -4,6 +4,12 @@ Uma equipe que usa controllers quer aproveitar as regras do Pauta. Ela aceita tr
 
 Podemos discutir preferências por horas. Vamos escolher uma prova. A mesma criação deve devolver um `Location` consultável. O mesmo formulário inválido deve indicar quais campos precisam de correção. As mesmas credenciais devem levar à mesma decisão.
 
+## Quando escolher cada entrada
+
+Para uma nova API HTTP, a [recomendação do ASP.NET Core 10](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/apis?view=aspnetcore-10.0) é começar pelas Minimal APIs. O Pauta já expressa método, caminho e operação com um grupo de rotas. Acrescentar uma classe por hábito obrigaria a equipe a aprender novas convenções sem resolver uma dificuldade do balcão.
+
+Agora imagine que o suporte já use um `IModelBinder` em várias APIs MVC. Esse componente ensina ao framework como montar um argumento a partir do pedido. Se a equipe precisar preservar as mesmas conversões, vale comparar o custo de reutilizá-lo em controllers com o de refazer e testar essas conversões para Minimal APIs. Vamos manter as duas entradas como experimento. No capítulo 11, até uma consulta com o mesmo filtro duas vezes vai exigir uma decisão compartilhada.
+
 ## Um binário, duas partidas
 
 Vamos iniciar o mesmo programa em dois modos. Em `minimal` ele mapeia as rotas do grupo. Em `mvc` ele descobre as ações do controller. Não mapeie os dois conjuntos ao mesmo tempo na mesma aplicação. Há verbos e caminhos iguais.

@@ -183,8 +183,8 @@ static class Routes
     public static void MapTickets(this WebApplication app)
     {
         var group = app.MapGroup("/chamados");
-        group.MapGet("/", (int? after, int? limit, string? priority, Actions service) =>
-            service.List(after, limit, priority))
+        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, HttpContext ctx) =>
+            service.List(after, limit, priority, ctx.Request.Query))
             .Produces<Page>().ProducesProblem(400);
         group.MapGet("/{id:int}", (int id, Actions service, HttpContext ctx) =>
             service.Get(id, ctx))
@@ -220,7 +220,7 @@ public sealed class TicketsController(Actions service) : ControllerBase
     [ProducesResponseType<Page>(200)]
     [ProducesResponseType(400)]
     public IResult List([FromQuery] int? after, [FromQuery] int? limit, [FromQuery] string? priority) =>
-        service.List(after, limit, priority);
+        service.List(after, limit, priority, Request.Query);
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Ticket>(200)]

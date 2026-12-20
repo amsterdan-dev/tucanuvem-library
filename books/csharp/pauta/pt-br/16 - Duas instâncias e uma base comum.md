@@ -278,9 +278,13 @@ public sealed class Actions
 
     internal Actions(ITickets db, Rules rules) => (this.db, this.rules) = (db, rules);
 
-    public async Task<IResult> List(int? after, int? limit, string? priority, CancellationToken ct)
+    public async Task<IResult> List(int? after, int? limit, string? priority, IQueryCollection query, CancellationToken ct)
     {
-        if (after < 0 || limit is < 1 or > 50 || priority is not (null or "normal" or "urgente"))
+        bool Invalid(string name) => query.TryGetValue(name, out var values)
+            && (values.Count != 1 || string.IsNullOrWhiteSpace(values[0]));
+
+        if (Invalid("after") || Invalid("limit") || Invalid("priority")
+            || after < 0 || limit is < 1 or > 50 || priority is not (null or "normal" or "urgente"))
             return Results.Problem(statusCode: 400, title: "Parâmetros de página inválidos.");
 
         return TypedResults.Ok(await db.List(after ?? 0, limit ?? 10, priority, ct));
@@ -335,15 +339,15 @@ Em Minimal APIs, as lambdas de leitura de item, criação e edição já devolve
 **Em `src/Pauta.Api/Routes.cs`, substitua**
 
 ```csharp
-        group.MapGet("/", (int? after, int? limit, string? priority, Actions service) =>
-            service.List(after, limit, priority))
+        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, HttpContext ctx) =>
+            service.List(after, limit, priority, ctx.Request.Query))
 ```
 
 **Por**
 
 ```csharp
-        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, CancellationToken ct) =>
-            service.List(after, limit, priority, ct))
+        group.MapGet("/", (int? after, int? limit, string? priority, Actions service, HttpContext ctx, CancellationToken ct) =>
+            service.List(after, limit, priority, ctx.Request.Query, ct))
 ```
 
 **Em `src/Pauta.Api/Routes.cs`, substitua**
@@ -376,7 +380,7 @@ public sealed class TicketsController(Actions service) : ControllerBase
     [ProducesResponseType<Page>(200)]
     [ProducesResponseType(400)]
     public Task<IResult> List([FromQuery] int? after, [FromQuery] int? limit, [FromQuery] string? priority, CancellationToken ct) =>
-        service.List(after, limit, priority, ct);
+        service.List(after, limit, priority, Request.Query, ct);
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Ticket>(200)]

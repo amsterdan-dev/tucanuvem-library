@@ -5,9 +5,13 @@ public sealed class Actions
 
     internal Actions(ITickets db, Rules rules) => (this.db, this.rules) = (db, rules);
 
-    public async Task<IResult> List(int? after, int? limit, string? priority, CancellationToken ct)
+    public async Task<IResult> List(int? after, int? limit, string? priority, IQueryCollection query, CancellationToken ct)
     {
-        if (after < 0 || limit is < 1 or > 50 || priority is not (null or "normal" or "urgente"))
+        bool Invalid(string name) => query.TryGetValue(name, out var values)
+            && (values.Count != 1 || string.IsNullOrWhiteSpace(values[0]));
+
+        if (Invalid("after") || Invalid("limit") || Invalid("priority")
+            || after < 0 || limit is < 1 or > 50 || priority is not (null or "normal" or "urgente"))
             return Results.Problem(statusCode: 400, title: "Parâmetros de página inválidos.");
 
         return TypedResults.Ok(await db.List(after ?? 0, limit ?? 10, priority, ct));
