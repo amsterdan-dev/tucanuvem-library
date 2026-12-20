@@ -38,11 +38,20 @@ static partial class Condominio
     static async Task Restaurar(string destino, Copia c, Func<Task> intervalo,
                                 bool interromper = false, bool erro = false)
     {
-        if (!Confere(c, destino)) throw new ArgumentException("cópia inválida");
+        if (c?.Itens is null) throw new ArgumentException("cópia inválida");
+        var itens = new Item[c.Itens.Length];
+        for (int n = 0; n < itens.Length; n++)
+        {
+            var item = c.Itens[n];
+            if (item?.Recibo is null) throw new ArgumentException("cópia inválida");
+            itens[n] = item with { Recibo = [.. item.Recibo] };
+        }
+        var privada = c with { Itens = itens };
+        if (!Confere(privada, destino)) throw new ArgumentException("cópia inválida");
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
         await Travar(db, destino);
-        await Alterar(db, "DELETE FROM fichas");
+        await Alterar(db, "DELETE FROM fichas WHERE empresa=$1", destino);
         await intervalo();
         if (interromper)
         {
@@ -50,7 +59,7 @@ static partial class Condominio
             else await tx.RollbackAsync();
             return;
         }
-        foreach (var i in c.Itens)
+        foreach (var i in privada.Itens)
             await Alterar(db, "INSERT INTO fichas(empresa,numero,servico,anexo) VALUES ($1,$2,$3,$4)",
                           destino, i.Ficha.Numero, i.Ficha.Servico, i.Recibo);
         await tx.CommitAsync();
@@ -86,8 +95,19 @@ static partial class Condominio
         if (intervalo.Quantidade != 2 || intervalo.Itens[0].Ficha != preservada.Itens[0].Ficha ||
             intervalo.Itens[1].Ficha != Oitava)
             throw new Exception("perda durante a interrupção");
-        await Restaurar("ipe", copia, () => Task.CompletedTask);
+        await Restaurar("ipe", copia, () =>
+        {
+            copia.Itens[0].Recibo[0] ^= 1;
+            var outra = Oitava with { Servico = "Outro" };
+            var bytes = Recibo(outra);
+            copia.Itens[1] = new(outra, bytes, Impressao(bytes));
+            return Task.CompletedTask;
+        });
         var depois = await Consultar("ipe");
+        Exigir(!Confere(copia, "ipe") && copia.Itens[1].Ficha.Servico == "Outro" &&
+               depois is not null && depois.Recibo.SequenceEqual(Recibo(Iniciais[0])),
+               "recibo alterado durante a troca");
+        Console.WriteLine("recibo preservado após mudança na origem");
         var completa = await Exportar("ipe");
         if (completa.Quantidade != 2 || completa.Itens[1].Ficha != Oitava)
             throw new Exception("perda depois da troca");

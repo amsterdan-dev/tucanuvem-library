@@ -51,11 +51,20 @@ static partial class Condominio
     static async Task Restaurar(string destino, Copia c, Func<Task> intervalo,
                                 bool interromper = false, bool erro = false)
     {
-        if (!Confere(c, destino)) throw new ArgumentException("cópia inválida");
+        if (c?.Itens is null) throw new ArgumentException("cópia inválida");
+        var itens = new Item[c.Itens.Length];
+        for (int n = 0; n < itens.Length; n++)
+        {
+            var item = c.Itens[n];
+            if (item?.Recibo is null) throw new ArgumentException("cópia inválida");
+            itens[n] = item with { Recibo = [.. item.Recibo] };
+        }
+        var privada = c with { Itens = itens };
+        if (!Confere(privada, destino)) throw new ArgumentException("cópia inválida");
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
         await Travar(db, destino);
-        await Alterar(db, "DELETE FROM fichas");
+        await Alterar(db, "DELETE FROM fichas WHERE empresa=$1", destino);
         await intervalo();
         if (interromper)
         {
@@ -63,7 +72,7 @@ static partial class Condominio
             else await tx.RollbackAsync();
             return;
         }
-        foreach (var i in c.Itens)
+        foreach (var i in privada.Itens)
             await Alterar(db, "INSERT INTO fichas(empresa,numero,servico,anexo) VALUES ($1,$2,$3,$4)",
                           destino, i.Ficha.Numero, i.Ficha.Servico, i.Recibo);
         await tx.CommitAsync();
@@ -99,8 +108,19 @@ static partial class Condominio
         if (intervalo.Quantidade != 2 || intervalo.Itens[0].Ficha != preservada.Itens[0].Ficha ||
             intervalo.Itens[1].Ficha != Oitava)
             throw new Exception("perda durante a interrupção");
-        await Restaurar("ipe", copia, () => Task.CompletedTask);
+        await Restaurar("ipe", copia, () =>
+        {
+            copia.Itens[0].Recibo[0] ^= 1;
+            var outra = Oitava with { Servico = "Outro" };
+            var bytes = Recibo(outra);
+            copia.Itens[1] = new(outra, bytes, Impressao(bytes));
+            return Task.CompletedTask;
+        });
         var depois = await Consultar("ipe");
+        Exigir(!Confere(copia, "ipe") && copia.Itens[1].Ficha.Servico == "Outro" &&
+               depois is not null && depois.Recibo.SequenceEqual(Recibo(Iniciais[0])),
+               "recibo alterado durante a troca");
+        Console.WriteLine("recibo preservado após mudança na origem");
         var completa = await Exportar("ipe");
         if (completa.Quantidade != 2 || completa.Itens[1].Ficha != Oitava)
             throw new Exception("perda depois da troca");
@@ -112,7 +132,7 @@ static partial class Condominio
 
 Deixe só a ficha 7 numa cópia que anuncia duas fichas. O erro precisa aparecer **antes** de entrarmos no intervalo. Se chegarmos ao aviso “chegou a apagar”, o programa já executou o `DELETE`. A consulta seguinte ainda deve encontrar Engano e Polimento. Conservamos a cópia original em memória enquanto usamos novas exportações para conferir o banco. Cada exportação substitui o arquivo local da aula. Preserve a cópia de recuperação separadamente em uma operação real.
 
-A instrução `DELETE FROM fichas` chama atenção. Aqui ela depende conscientemente da política de linha aplicada à conta atendente dentro da transação. O superusuário do capítulo 13 seria desastroso nesse ponto. Uma segunda condição explícita por empresa e uma checagem da quantidade esperada são boas defesas extras. Experimente substituir a chamada por `await Alterar(db, "DELETE FROM fichas WHERE empresa=$1", destino);` e mantenha o teste com as duas oficinas.
+O `DELETE` restringe explicitamente a remoção à empresa escolhida pelo operador. A [política de linha do PostgreSQL](https://www.postgresql.org/docs/18/ddl-rowsecurity.html) também restringe o que a conta atendente pode alterar. Assim, uma condição esquecida no SQL ainda encontra a barreira do banco. Quem só testa a consulta filtrada pode deixar passar uma conexão de superusuário, que ignora a política. Por isso preservamos a experiência com a consulta sem filtro da aula 05.
 
 ## Olhe entre as duas tentativas
 
@@ -130,6 +150,16 @@ Na primeira restauração, `interromper` faz a transação reverter depois da re
 Por que queremos preservar um dado errado? Porque uma falha em uma operação de reparo não pode transformar um erro conhecido em perda de dados. Entre as tentativas o atendimento ainda sabe qual ficha procurar. Outra equipe pode investigar, corrigir a cópia ou escolher um recorte diferente.
 
 A próxima restauração pode repor uma ficha perdida e esconder a falha. Antes dela, confira o serviço da 7 e a presença da 8. A exportação já confere o recibo de cada uma.
+
+## Qual recibo foi conferido?
+
+A operadora entrega a cópia ao programa e reutiliza a memória para preparar outra tarefa. O banco está protegido pela transação. Mas o que protege o vetor de bytes entre a conferência e a inserção?
+
+Em C#, [copiar um registro com `with`](https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/record) preserva referências aos objetos contidos nele, a menos que você os substitua. Se usarmos apenas `c with { }`, a operadora ainda poderá substituir a ficha 8 no vetor compartilhado. Com um vetor novo de itens, ela ainda pode alterar um byte do recibo da 7. A expressão `[.. item.Recibo]` copia os bytes também. Podemos compartilhar `Ficha` neste modelo porque seus valores são texto imutável e número.
+
+A restauração valida a versão privada e usa essa mesma versão na escrita. Durante a pausa depois do `DELETE`, a prova altera um byte no recibo original e troca o segundo item inteiro por um serviço chamado Outro, com recibo e marca coerentes. A primeira adulteração invalida a cópia de entrada. A segunda passaria sozinha por uma conferência de consistência. Ao fim esperamos o recibo de Pintura intacto e a ficha 8 ainda com Polimento.
+
+Para separar as duas falhas, na sua cópia de `aulas/14.cs`, substitua apenas a atribuição a `itens[n]` por `itens[n] = item;` e repita `./m aula 14`. Procure `recibo alterado durante a troca`. Restaure a cópia dos bytes e repita até ler `recibo preservado após mudança na origem`. A proteção custa outra cópia dos recibos em memória. Para arquivos grandes, guarde uma versão imutável, verifique a procedência e mantenha essa versão disponível até terminar. O programa de estudo supõe a origem estável enquanto monta a cópia privada.
 
 ## Escolha as perdas que aceita
 

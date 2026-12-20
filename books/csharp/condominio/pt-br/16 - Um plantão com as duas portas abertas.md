@@ -133,7 +133,7 @@ docker compose exec -T db psql -U postgres -d oficinas -v ON_ERROR_STOP=1 -c "SE
 ./m sql -c "SELECT empresa,numero,servico,convert_from(anexo,'UTF8') FROM fichas ORDER BY empresa"
 ```
 
-Procure `ipe|7|Pintura` e `mare|7|Entregue`. Só convertemos para texto porque estes recibos foram criados em UTF-8. Faça a prova completa em um único contêiner e depois desligue a bancada. A parada abaixo preserva os volumes.
+Confira as colunas de cada linha. Para `ipe`, espere o número `7` e o texto `Pintura`. Para `mare`, procure `7` e `Entregue`. Só convertemos para texto porque estes recibos foram criados em UTF-8. Faça a prova completa em um único contêiner e depois desligue a bancada. A parada abaixo preserva os volumes.
 
 ```bash
 docker compose run --rm -T dev bash validar

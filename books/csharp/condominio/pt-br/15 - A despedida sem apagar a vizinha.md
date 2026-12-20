@@ -41,7 +41,7 @@ static partial class Condominio
         await using (var tx = await db.BeginTransactionAsync())
         {
             await Travar(db, "ipe");
-            await Alterar(db, "DELETE FROM fichas");
+            await Alterar(db, "DELETE FROM fichas WHERE empresa=$1", "ipe");
             await tx.CommitAsync();
         }
         if (!erro)
