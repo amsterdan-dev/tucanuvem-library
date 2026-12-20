@@ -1,0 +1,5 @@
+# Arquivo
+
+**Tentativa pela edição em português.** Recompus a matriz de identidade, vínculo com a organização, titularidade e operação. Acompanhei entrada, revogação, sessões, segundo fator, prova antifalsificação, instâncias, esquemas, serviço e navegador. No capítulo 12 encontrei uma diferença entre a promessa e a medição. A política exclui cabeçalhos de autorização e cookies dos registros, mas os dois marcadores percorrem apenas URL e corpo. Um registro que copiasse só o cabeçalho ainda passaria. Anotei como critério conferir a presença da informação operacional e a ausência de cada marcador, sem imprimir credenciais.
+
+**Confronto e correção.** O código registrava o identificador, o modelo de rota e o status. Fixei esses campos em um evento gerado na compilação pelo .NET 10. A captura distingue o número do evento do identificador de cada requisição. Procura quatro marcadores sintéticos nas mensagens e campos de texto. O validador troca o identificador pelo cabeçalho de autorização em uma cópia e exige uma recusa do teste antes da recuperação. Essa inspeção não cobre coletores externos, exceções nem outras representações dos campos.

@@ -75,7 +75,12 @@ for n in {01..12}; do
             negative TrailTests 'Assert.True() Failure'
             cp "$work/rastro" src/Arquivo/Trail.cs
             sed -i 's/context.TraceIdentifier, route,/context.Request.QueryString.Value, route,/' src/Arquivo/Trail.cs
-            negative TrailTests 'Assert.False() Failure' ;;
+            negative TrailTests 'Assert.False() Failure'
+            cp "$work/rastro" src/Arquivo/Trail.cs
+            sed -i 's/context.TraceIdentifier, route,/context.Request.Headers.Authorization.ToString(), route,/' src/Arquivo/Trail.cs
+            negative TrailTests 'Assert.False() Failure'
+            cp "$work/rastro" src/Arquivo/Trail.cs
+            dotnet test --project tests/Checks --filter-class TrailTests --minimum-expected-tests 1 ;;
     esac
     echo "Etapa $n OK"
 done

@@ -138,3 +138,7 @@ A composição foi preparada para Linux com SDK 10.0.405, runtime ASP.NET Core 1
 ## Registre a decisão no instante em que ela acontece
 
 Na [aula 4](../pt-br/04%20-%20A%20%C3%BAltima%20edi%C3%A7%C3%A3o%20de%20Leo.md), compare o título e a revisão depois de cada tentativa de escrita. Na 7, uma negociação aprovada precisa anunciar o método e os cabeçalhos necessários ao painel. Na 12, use somente marcadores fictícios distintos. Um alerta deve indicar a verificação que falhou sem imprimir os valores. [Fonte do diagrama](diagramas/convite.mmd).
+
+### Revisão de 20/12/2026 · registros no .NET 10
+
+A etapa 12 usa [LoggerMessage](https://learn.microsoft.com/en-us/dotnet/core/extensions/logging/source-generation) para o evento 1201. O teste exige duas recusas de entrada e uma consulta de sessão recusada. Há quatro marcadores sintéticos, um por canal. O validador provoca identificador fixo, exposição de consulta e exposição do cabeçalho de autorização em cópias, depois restaura o código e repete a prova. A captura só observa as mensagens formatadas e os campos de texto acessíveis ao provedor em memória.
