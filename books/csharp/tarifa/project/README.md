@@ -17,7 +17,7 @@ export TARIFA_PORT=5540
 ./m dotnet --version
 ./m dotnet restore Tarifa.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 62
+./m test --no-build --minimum-expected-tests 68
 ./m only VoucherTests
 ./m watch
 ```
@@ -80,13 +80,13 @@ Espere uma falha em `SegundaFracaoExtra`, com expectativa de 1.100 e resultado 8
 | 9 | 09r → 09g → 09b → 09h → 09f | 32 | Rota ausente e três recusas |
 | 10 | 10x ↩ 09f → 10r → 10g → 10b → 10h → 10f | 39 | A mesma cortesia começa pelo HTTP ou pelo total |
 | 11 | 11c → 11r → 11g → 11f | 44 | O visor preserva o formato da impressora |
-| 12 | 12r → 12g → 12b → 12h → 12f → 12t → 12u → 12i → 12j → 12p | 62 | Desafio, controle de integração e imagem Release |
+| 12 | 12r → 12g → 12b → 12h → 12f → 12t → 12u → 12i → 12j → 12k → 12l → 12p | 68 | Desafio, controle de integração e imagem Release |
 
-Para tentar o desafio sem ver a solução, recupere `11f` e leia só o enunciado do capítulo 12. Os sufixos `r` e `b` marcam a primeira e a segunda falha planejada. `10x` é uma falha alternativa sobre `09f`. As outras etapas passam integralmente.
+Para tentar o desafio sem ver a solução, recupere `11f` e leia só o enunciado do capítulo 12. Os sufixos `r` e `b` marcam a primeira e a segunda falha planejada. `10x` é uma falha alternativa sobre `09f`. No capítulo 12, também são vermelhas as etapas `12t`, `12i` e `12k`.
 
 ## Reconstruir e testar o livro
 
-Execute em `project/`. A rotina monta o texto e o projeto somente para leitura e usa uma área de trabalho descartável, sem acesso ao socket Docker. Reserve alguns minutos e espaço para 48 compilações.
+Execute em `project/`. A rotina monta o texto e o projeto somente para leitura e usa uma área de trabalho descartável, sem acesso ao socket Docker. Reserve alguns minutos e espaço para 50 compilações.
 
 ```bash
 # Máquina
@@ -99,7 +99,7 @@ Execute em `project/`. A rotina monta o texto e o projeto somente para leitura e
 )
 ```
 
-`scripts/etapas.py` lê os marcadores de arquivos, substituições e etapas. A lista de destinos é fechada. A verificação recusa trechos ambíguos e compara os 25 arquivos finais com a referência. Os comandos de terminal e a sondagem temporária do capítulo 11 ficam fora da reconstrução. `scripts/validar.sh` compila cada estado com avisos tratados como erros e exige o total exato sem casos ignorados. Nas 19 etapas vermelhas exige código 2, quantidade de falhas, método e sinal esperado no relatório. As demais 29 devem sair com zero.
+`scripts/etapas.py` lê os marcadores de arquivos, substituições e etapas. A lista de destinos é fechada. A verificação recusa trechos ambíguos e compara os 25 arquivos finais com a referência. Os comandos de terminal e a sondagem temporária do capítulo 11 ficam fora da reconstrução. `scripts/validar.sh` compila cada estado com avisos tratados como erros e exige o total exato sem casos ignorados. Nas 20 etapas vermelhas exige código 2, quantidade de falhas, método e sinal esperado no relatório. As demais 30 devem sair com zero.
 
 ## Verificar os exercícios
 
@@ -138,4 +138,8 @@ A bancada foi preparada para Linux amd64 com Docker 29.10.2, Compose 5.8.1, SDK 
 
 ## Duração e datas cobradas
 
-Os 52 exemplos de `12f` chegam a 62 em `12j` e `12p`. Eles incluem a fronteira da diária, entradas sem deslocamento, precisão de um tick na API e duas permanências de 36 horas com preços diferentes. A [última aula](../pt-br/12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md) confere as duas pontas de uma permanência máxima. O exercício limita artificialmente o total a 31 tetos e pede que a prova da meia-noite passe e a do meio-dia falhe. No ensaio de rede, um prefixo de impressão correto não basta para aprovar a quantia. [Fonte do desenho](diagramas/datas.mmd).
+Os 52 exemplos de `12f` chegam a 62 em `12j` e a 68 em `12l` e `12p`. Eles incluem a fronteira da diária, entradas sem deslocamento, precisão de um tick na API e duas permanências de 36 horas com preços diferentes. A [última aula](../pt-br/12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md) confere as duas pontas de uma permanência máxima. O exercício limita artificialmente o total a 31 tetos e pede que a prova da meia-noite passe e a do meio-dia falhe. No ensaio de rede, um prefixo de impressão correto não basta para aprovar a quantia. [Fonte do desenho](diagramas/datas.mmd).
+
+### Revisão de 20/12/2026 · formato do bilhete
+
+Uma prova mínima no SDK 10.0.405 em Docker confirmou que o formato da etapa 12j aceita `.+00:00` após os segundos, `+0000` e `+0:00`. O capítulo 12 agora pede três falhas HTTP em `12k` e aplica em `12l` uma [expressão gerada na compilação](https://learn.microsoft.com/en-us/dotnet/standard/base-types/regular-expression-source-generators). A validação do formato é local ao acordo com o equipamento. A conversão continua conferindo a validade da data.

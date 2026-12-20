@@ -417,6 +417,88 @@ Faça o erro aparecer em uma cópia. Antes de `var amount = desk.Now(entry)` em 
 
 Rode `./m only EdgeTests`. Procure duas falhas em `PreservaOTick`. Um pedido que custava R$ 6,00 entrou na tolerância. Outro que já tinha ultrapassado 744 horas foi aceito. O mesmo arredondamento alterou o preço de um bilhete e a validade de outro. Retire as duas linhas, rode `./m test` e confira a recuperação antes de preparar a imagem.
 
+## O ponto que veio sozinho
+
+O fabricante da cancela combinou um formato com a equipe. Os segundos são obrigatórios. Se houver um ponto a seguir, deve haver de um a sete dígitos de fração. O equipamento pode escrever `Z` ou um deslocamento com sinal, duas casas de hora, dois-pontos e duas casas de minuto. Esse é o contrato desta integração. Outra API poderia aceitar mais grafias.
+
+Há um caso específico na [seção 4.3 da RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html#section-4.3). Em `14:50:00-00:00`, conhecemos o instante em UTC, embora o remetente não informe seu deslocamento local. O Tarifa aceita esse bilhete. Para calcular o preço, o que importa é o instante e a virada de data segue o relógio fixo da guarita. Já para auditar em qual horário local o equipamento registrou a entrada, teríamos de preservar essa distinção antes de converter o texto em `DateTimeOffset`. O instante sozinho não revela o que o fabricante sabia.
+
+O fabricante enviou `14:50:00.Z`. O que você espera de um método chamado `TryParseExact`? Antes de olhar a implementação, peça também duas grafias abreviadas de deslocamento. Mantenha todos os bilhetes dentro da janela de tempo. Assim, um `400` não virá de uma permanência longa demais.
+
+**Em `tests/Checks/EdgeTests.cs`, substitua**
+
+```csharp
+    [Fact]
+    public Task ExigeDeslocamento() =>
+```
+
+**Por**
+
+```csharp
+    [Theory]
+    [InlineData("2026-12-17T14:50:00.Z", null, null)]
+    [InlineData("2026-12-17T14:50:00+0000", null, null)]
+    [InlineData("2026-12-17T14:50:00+0:00", null, null)]
+    [InlineData("2026-12-17T14:50:00.00000000Z", null, null)]
+    [InlineData("2026-12-17T14:50:00.0Z", 0, "L|ISENTO ")]
+    [InlineData("2026-12-17T11:49:59.9-03:00", 600, "P|006,00")]
+    public Task FormatoDoBilhete(string entry, int? cents, string? line) =>
+        Check(Noon, entry, cents, line);
+
+    [Fact]
+    public Task ExigeDeslocamento() =>
+```
+
+**Etapa `12k` · vermelho**
+
+```bash
+# Máquina
+./m only EdgeTests
+```
+
+Procure três respostas `OK` no lugar de `BadRequest`. No .NET 10 da bancada, o formato com `FFFFFFF` deixa passar o ponto sem dígitos e o conversor aceita tanto `+0000` quanto `+0:00`. Oito dígitos de fração já são recusados. Os [formatos personalizados de data e hora](https://learn.microsoft.com/en-us/dotnet/standard/base-types/custom-date-and-time-format-strings) descrevem os especificadores. O ensaio mostra por que ainda precisamos conferir o formato que prometemos aceitar.
+
+Se as abreviações forem legítimas no equipamento, vale renegociar a documentação e guardar os exemplos como casos de sucesso. Aqui a equipe quer detectar um equipamento mal configurado logo na entrada. Vamos separar duas perguntas. O texto obedece ao desenho combinado? A data existe? Uma expressão regular responde à primeira. A conversão ainda responde à segunda. Por exemplo, `2026-02-30` tem a disposição correta dos caracteres, mas fevereiro não chega a esse dia.
+
+**Em `src/Booth/Program.cs`, substitua**
+
+```csharp
+public record Ticket(string? Entry, bool Voucher = false)
+{
+    public bool TryGetEntry(out DateTimeOffset instant)
+    {
+        var text = Entry;
+```
+
+**Por**
+
+```csharp
+public partial record Ticket(string? Entry, bool Voucher = false)
+{
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}" +
+        @"(?:\.[0-9]{1,7})?(?:Z|[+-][0-9]{2}:[0-9]{2})\z")]
+    private static partial System.Text.RegularExpressions.Regex EntryShape();
+
+    public bool TryGetEntry(out DateTimeOffset instant)
+    {
+        instant = default;
+        var text = Entry;
+        if (text is null || !EntryShape().IsMatch(text)) return false;
+```
+
+Os marcadores `\A` e `\z` exigem que a correspondência ocupe o texto inteiro. Leia o primeiro grupo `(?:...)?` como uma parte opcional. Se o ponto aparecer, `[0-9]{1,7}` exige ao menos um dígito e aceita até sete. O último grupo escolhe entre `Z` e o deslocamento completo. O [gerador de expressões regulares do .NET](https://learn.microsoft.com/en-us/dotnet/standard/base-types/regular-expression-source-generators) implementa o método parcial na compilação. Por isso o registro também passa a ser `partial`. Atribuímos `default` ao parâmetro de saída para que a recusa antecipada tenha um valor definido.
+
+**Etapa `12l` · verde**
+
+```bash
+# Máquina
+./m build -warnaserror
+./m test
+```
+
+Confira os 68 casos. A linha com `.0Z` preserva o preço zero. A outra escreve o relógio do pátio e antecipa a entrada em um décimo de segundo. O valor de R$ 6,00 garante que a mudança ainda distingue os dois lados da tolerância. Eliminar toda fração resolveria os três casos vermelhos e quebraria esses controles.
+
 ## Da bancada à imagem de execução
 
 Até aqui a fábrica usou a aplicação em memória. Vamos conferir uma compilação Release e a comunicação entre processos. O contexto de construção leva apenas os arquivos necessários para a aplicação. A primeira imagem compila, a segunda recebe o resultado e executa com o usuário da imagem indicado por `APP_UID`.
@@ -476,7 +558,7 @@ networks:
     internal: true
 ```
 
-O cliente usa o mesmo ambiente de ferramentas do início do livro. A rede interna não publica portas. O nome `api` identifica o servidor nessa rede. Iniciar dois processos em ordem não garante que o segundo já encontre o primeiro escutando. Por isso o cliente repete o pedido de prontidão se encontrar a porta fechada.
+O cliente usa o mesmo ambiente de ferramentas do início do livro. As duas primeiras saídas simulam entradas recentes em UTC com terminações `Z` e `-00:00`. As duas devem cair na tolerância. Os horários vêm de chamadas separadas a `date`, então a prova compara a faixa de preço e a grafia aceita, sem exigir instantes idênticos. A rede interna não publica portas. O nome `api` identifica o servidor nessa rede. Iniciar dois processos em ordem não garante que o segundo já encontre o primeiro escutando. Por isso o cliente repete o pedido de prontidão se encontrar a porta fechada.
 
 **Arquivo `scripts/rede.sh`**
 
@@ -493,6 +575,8 @@ quote() {
 }
 
 quote "$(date -u -d '1 minute ago' +%FT%TZ)" |
+    jq -e '.cents == 0 and .line == "L|ISENTO "'
+quote "$(date -u -d '1 minute ago' +%FT%T-00:00)" |
     jq -e '.cents == 0 and .line == "L|ISENTO "'
 quote "$(date -u -d '36 hours ago' +%FT%TZ)" |
     jq -e '{

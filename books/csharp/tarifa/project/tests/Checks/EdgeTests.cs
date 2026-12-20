@@ -43,6 +43,16 @@ public class EdgeTests
         Assert.Equal(line, body.GetProperty("line").GetString());
     }
 
+    [Theory]
+    [InlineData("2026-12-17T14:50:00.Z", null, null)]
+    [InlineData("2026-12-17T14:50:00+0000", null, null)]
+    [InlineData("2026-12-17T14:50:00+0:00", null, null)]
+    [InlineData("2026-12-17T14:50:00.00000000Z", null, null)]
+    [InlineData("2026-12-17T14:50:00.0Z", 0, "L|ISENTO ")]
+    [InlineData("2026-12-17T11:49:59.9-03:00", 600, "P|006,00")]
+    public Task FormatoDoBilhete(string entry, int? cents, string? line) =>
+        Check(Noon, entry, cents, line);
+
     [Fact]
     public Task ExigeDeslocamento() =>
         Check(Noon, "2026-12-17T00:00:00", null, null);

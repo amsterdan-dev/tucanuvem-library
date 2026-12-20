@@ -92,5 +92,7 @@ verify 12t 53 1 'EdgeTests.DuracaoSemDataCabeEmUmDia' 'Assert.Throws() Failure'
 verify 12u 53 0
 verify 12i 62 1 'EdgeTests.ExigeDeslocamento' 'BadRequest'
 verify 12j 62 0
-verify 12p 62 0
+verify 12k 68 3 'EdgeTests.FormatoDoBilhete' 'Actual:   OK'
+verify 12l 68 0
+verify 12p 68 0
 echo "Todas as etapas conferidas."

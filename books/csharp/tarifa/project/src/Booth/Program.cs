@@ -24,11 +24,18 @@ app.Run();
 static IResult Invalid() =>
     Results.Problem(statusCode: 400, title: "Informe data, hora e deslocamento nas últimas 744 horas.");
 
-public record Ticket(string? Entry, bool Voucher = false)
+public partial record Ticket(string? Entry, bool Voucher = false)
 {
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}" +
+        @"(?:\.[0-9]{1,7})?(?:Z|[+-][0-9]{2}:[0-9]{2})\z")]
+    private static partial System.Text.RegularExpressions.Regex EntryShape();
+
     public bool TryGetEntry(out DateTimeOffset instant)
     {
+        instant = default;
         var text = Entry;
+        if (text is null || !EntryShape().IsMatch(text)) return false;
         if (text?.EndsWith('Z') == true) text = text[..^1] + "+00:00";
         return DateTimeOffset.TryParseExact(text,
             ["yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"],
