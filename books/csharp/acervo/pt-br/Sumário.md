@@ -44,3 +44,9 @@ Experimente antes de ler cada solução. Faça uma previsão, anote a evidência
 12. [Uma segunda estante em construção](12%20-%20Uma%20segunda%20estante%20em%20constru%C3%A7%C3%A3o.md)
 13. [Trocar o índice de portas abertas](13%20-%20Trocar%20o%20%C3%ADndice%20de%20portas%20abertas.md)
 14. [Uma volta sem perder as correções](14%20-%20Uma%20volta%20sem%20perder%20as%20corre%C3%A7%C3%B5es.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Uma única cedilha](Montagem%20A%20-%20Uma%20%C3%BAnica%20cedilha.md)
