@@ -160,6 +160,20 @@ static async Task Conferir(string[] args)
         await Cli("saida solta", 14, "motivo rejeitado=23514", "ativas=1 recibos=0");
         await Cli("saida atomica", 0, "motivo rejeitado=23514", "ativas=2 recibos=0");
         await Cli("saida valida", 0, "ativas=1 recibos=1");
+        if (etapa == 3)
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Saida.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "SET ativa = false", "SET ativa = ativa");
+                await Compilar();
+                await Cli("saida valida", 15, "Baixa sem a transição esperada", "ativas=2 recibos=0");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("saida valida", 0, "ativas=1 recibos=1");
+        }
         if (etapa < 4) return;
         await Cli("janelas prever", 16, "A=1 B_antes=2 B_depois=1 recibos=1");
         await Cli("janelas confirmar", 0, "A=1 B_antes=2 B_depois=1 recibos=1");

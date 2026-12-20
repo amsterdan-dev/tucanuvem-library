@@ -2,14 +2,24 @@ using Npgsql;
 
 static class Saida
 {
+    private sealed class BaixaInvalida : Exception;
+
     public static async Task Registrar(NpgsqlConnection c, string turno, string pessoa,
         string motivo = "fim")
     {
-        int linhas = await Dados.Gravar(c, """
+        await using var baixa = new NpgsqlCommand("""
             UPDATE presenca SET ativa = false
             WHERE turno = $1 AND pessoa = $2 AND ativa
-            """, turno, pessoa);
-        if (linhas != 1) throw new InvalidOperationException("Presença indisponível");
+            RETURNING old.ativa, new.ativa, new.turno, new.pessoa
+            """, c);
+        baixa.Parameters.AddWithValue(turno);
+        baixa.Parameters.AddWithValue(pessoa);
+        await using (var r = await baixa.ExecuteReaderAsync())
+        {
+            if (!await r.ReadAsync() || !r.GetBoolean(0) || r.GetBoolean(1) ||
+                r.GetString(2) != turno || r.GetString(3) != pessoa || await r.ReadAsync())
+                throw new BaixaInvalida();
+        }
         await Dados.Gravar(c, """
             INSERT INTO recibo (turno, pessoa, motivo) VALUES ($1, $2, $3)
             """, turno, pessoa, motivo);
@@ -26,6 +36,11 @@ static class Saida
         {
             await Registrar(c, turno, "Lia", modo == "valida" ? "fim" : " ");
             if (tx != null) await tx.CommitAsync();
+        }
+        catch (BaixaInvalida)
+        {
+            Console.WriteLine("Baixa sem a transição esperada");
+            if (tx != null) await tx.RollbackAsync();
         }
         catch (PostgresException erro) when (erro.SqlState == "23514")
         {

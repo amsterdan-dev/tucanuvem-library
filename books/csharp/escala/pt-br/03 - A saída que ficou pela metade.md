@@ -21,6 +21,12 @@ O PostgreSQL executa uma instrução isolada em uma transação implícita quand
 
 Na segunda forma, `BeginTransactionAsync` abre um bloco na conexão. Com Npgsql, os comandos enviados por essa conexão participam do bloco em andamento. Abrir outra conexão para o recibo quebraria a unidade mesmo se ela viesse da mesma fonte de dados. `CommitAsync` confirma o conjunto. `RollbackAsync` descarta o trabalho do bloco. Veja a [sequência BEGIN, COMMIT e ROLLBACK](https://www.postgresql.org/docs/18/tutorial-transactions.html) e o [contrato do driver](https://www.npgsql.org/doc/basic-usage.html#transactions).
 
+## Encontrar Lia e dar baixa em Lia
+
+Imagine uma distração no primeiro comando. Ele encontra a ficha certa e atribui à coluna `ativa` o valor que ela já tinha. Quantas linhas aparecem no resultado? O [PostgreSQL conta também as linhas alcançadas pelo UPDATE que conservaram o valor](https://www.postgresql.org/docs/18/sql-update.html#SQL-UPDATE-OUTPUTS). Se a única pergunta for “deu um?”, ainda podemos emitir o recibo de uma pessoa que continua no portão.
+
+Na versão 18, [`RETURNING` permite pedir os valores anteriores e novos da mesma alteração](https://www.postgresql.org/docs/18/dml-returning.html). Pense na linha que queremos receber para Lia, na ordem das colunas abaixo. Esperamos verdadeiro, falso, oficina e Lia. Assim conferimos a mudança sem abrir uma janela entre a atualização e uma nova consulta. Em versões anteriores, uma alternativa neste caso seria manter a condição `AND ativa` e conferir o valor posterior com `RETURNING ativa`. Ela depende da condição para deduzir o valor anterior.
+
 **Arquivo `Escala/Saida.cs`**
 
 ```csharp
@@ -28,14 +34,24 @@ using Npgsql;
 
 static class Saida
 {
+    private sealed class BaixaInvalida : Exception;
+
     public static async Task Registrar(NpgsqlConnection c, string turno, string pessoa,
         string motivo = "fim")
     {
-        int linhas = await Dados.Gravar(c, """
+        await using var baixa = new NpgsqlCommand("""
             UPDATE presenca SET ativa = false
             WHERE turno = $1 AND pessoa = $2 AND ativa
-            """, turno, pessoa);
-        if (linhas != 1) throw new InvalidOperationException("Presença indisponível");
+            RETURNING old.ativa, new.ativa, new.turno, new.pessoa
+            """, c);
+        baixa.Parameters.AddWithValue(turno);
+        baixa.Parameters.AddWithValue(pessoa);
+        await using (var r = await baixa.ExecuteReaderAsync())
+        {
+            if (!await r.ReadAsync() || !r.GetBoolean(0) || r.GetBoolean(1) ||
+                r.GetString(2) != turno || r.GetString(3) != pessoa || await r.ReadAsync())
+                throw new BaixaInvalida();
+        }
         await Dados.Gravar(c, """
             INSERT INTO recibo (turno, pessoa, motivo) VALUES ($1, $2, $3)
             """, turno, pessoa, motivo);
@@ -52,6 +68,11 @@ static class Saida
         {
             await Registrar(c, turno, "Lia", modo == "valida" ? "fim" : " ");
             if (tx != null) await tx.CommitAsync();
+        }
+        catch (BaixaInvalida)
+        {
+            Console.WriteLine("Baixa sem a transição esperada");
+            if (tx != null) await tx.RollbackAsync();
         }
         catch (PostgresException erro) when (erro.SqlState == "23514")
         {
@@ -75,7 +96,7 @@ static class Saida
 }
 ```
 
-Leia o `WHERE` inteiro. Se a pessoa já saiu, o comando afeta zero linhas. Uma segunda execução não deve gerar um recibo novo. O número de linhas afetadas faz parte da decisão. O método assume que quem chama avaliou a cobertura. Ele próprio ainda não pergunta se alguém ficará.
+Leia o `WHERE` inteiro. Se a pessoa já saiu, o comando afeta zero linhas. Uma segunda execução não deve gerar um recibo novo. O primeiro `ReadAsync` exige uma linha. A posição 0 mostra se estava ativa, a 1 se continua ativa. As posições 2 e 3 identificam a ficha. Um segundo `ReadAsync` só pode devolver falso. A chave primária já limita a uma linha enquanto o filtro estiver correto. A verificação também acusaria um filtro ampliado por engano. Ao sair das chaves de `await using`, fechamos o leitor antes de reutilizar a conexão para inserir o recibo. O método assume que quem chama avaliou a cobertura. Ele próprio ainda não pergunta se alguém ficará.
 
 O `catch` reconhece especificamente `23514`, violação de `CHECK`. O roteiro escolheria mal se tratasse queda de rede como justificativa inválida. Dentro de uma transação, depois de um erro como esse, seguir com outro comando ordinário antes de desfazer o bloco levaria ao estado `25P02`. Aqui desfazemos explicitamente. A saída do escopo também descarta a transação se surgir uma exceção não prevista.
 
@@ -154,6 +175,12 @@ Siga a identidade da baixa. Esse detalhe detecta uma troca de pessoa que contage
 ```
 
 Lia deve aparecer inativa, com `fim`. Rui continua ativo, sem recibo. O `LEFT JOIN` mantém justamente a linha de Rui, que desapareceria em uma junção interna.
+
+## Faça uma alteração que mantenha a contagem
+
+Na sua cópia de treino, mude só `SET ativa = false` para `SET ativa = ativa` em `Escala/Saida.cs`. Execute `./m saida valida` e consulte `echo "$?"` logo depois. A ficha foi encontrada, mas o par veio verdadeiro e verdadeiro. Procure `Baixa sem a transição esperada`, `ativas=2 recibos=0` e saída 15. Repita a consulta acima. Lia deve continuar ativa. Restaure a atribuição, execute o mesmo comando e confirme uma baixa e um recibo, com saída zero.
+
+A diferença em relação ao motivo inválido é o ponto de interrupção. Desta vez nem chegamos ao `INSERT`. A checagem em C# só permite desfazer uma atualização indevida se a transação ainda estiver aberta. No modo solto, ler o resultado da instrução não dá ao cliente poder de desfazer uma mudança já confirmada.
 
 ## O que já vimos de ACID?
 

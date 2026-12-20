@@ -161,3 +161,7 @@ Com os dois balcões, procure `U+0000=400,400 Eva=404,404 nova=200 inativa=409`.
 ## Confira as duas garantias
 
 Reproduza [as duas ordens de leitura](diagramas/portao.mmd). Na etapa 5 o verificador ainda troca o nome do comprovante numa cópia do emissor. A saída serial deve denunciar dois pares incorretos mesmo com uma presença e um recibo. Recompilamos o emissor original antes de seguir.
+
+## Revisão de 20/12/2026
+
+Aula 3, PostgreSQL 18.7 e .NET 10. [Valores anteriores e novos em RETURNING](https://www.postgresql.org/docs/18/dml-returning.html) distinguem uma baixa real de um UPDATE sem alteração. A cópia de prova conserva a situação de Lia e deve terminar em 15, com duas pessoas e zero recibos. A recuperação exige 0, uma pessoa e um recibo. Conferir a transição isolada não resolve a disputa pela cobertura do turno.

@@ -22,6 +22,8 @@ Crie um diretório vazio e siga as aulas em ordem. Salve em UTF-8 com finais de 
 
 Use somente o banco descartável do exercício. Os cenários repõem os dados dos seus turnos. Rode um cenário por vez, mesmo quando ele abrir duas ou três conexões. Mantenha a chave local fora do controle de versão.
 
+A cada aula concluída, guarde em outra pasta o código, os scripts SQL e a configuração do projeto sem o `.env`. Se precisar recuperar um trecho, compare as duas versões e repita o cenário desde a preparação dos turnos. Voltar os arquivos não desfaz transações já confirmadas.
+
 ## Primeira parte · A decisão de liberar o portão
 
 1. [Quem abre o portão da feira?](01%20-%20Quem%20abre%20o%20port%C3%A3o%20da%20feira.md)
