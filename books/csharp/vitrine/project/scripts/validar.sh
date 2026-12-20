@@ -51,6 +51,13 @@ for key in {01..13}; do
             sed -i 's/Ms < 250/Ms <= 250/' src/Api/Janela.cs
             negative JanelaTests.JulgaResposta 'Assert.Equal() Failure' ;;
         03)
+            cp src/Api/Sinais.cs "$work/sinais.cs"
+            sed -i 's/ when (ct.IsCancellationRequested)//' src/Api/Sinais.cs
+            negative SinaisTests.MedeMesmoNaFalha 'Assert.Equal() Failure'
+            cp "$work/sinais.cs" src/Api/Sinais.cs
+            sed -i '/SetStatus(ActivityStatusCode.Error)/d' src/Api/Sinais.cs
+            negative SinaisTests.MedeMesmoNaFalha 'Expected: Error'
+            cp "$work/sinais.cs" src/Api/Sinais.cs
             sed -i 's/var resultado = "erro"/var resultado = "ok"/' src/Api/Sinais.cs
             negative SinaisTests.MedeMesmoNaFalha 'Assert.Equal() Failure' ;;
         04)

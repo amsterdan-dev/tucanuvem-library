@@ -1,0 +1,5 @@
+# Vitrine
+
+**Tentativa independente.** A partir da ficha e dos 13 capítulos em português, montei em memória 39 arquivos. Segui a busca da loja 2 pelo limite de vagas, medição, cache e catálogo. Na aula 3 acompanhei sucesso, falha e cancelamento. O ouvinte compara a etiqueta local `resultado`. Uma ferramenta que seleciona falhas pelo estado padronizado da atividade conseguiria encontrar a mesma busca?
+
+**Confronto e correção.** Os 39 arquivos conferiam com a referência. O capítulo 3 distingue o estado do span, a etiqueta da loja e o resultado da métrica. O teste exige `Error` e o tipo da exceção na falha, preservando o sinal de desistência. Remover só `SetStatus` mantém o histograma correto e perde a indicação padronizada da falha. A correção recoloca essa linha. Após a segunda leitura, a prova inclui uma interrupção lançada pela fonte com o token do chamador ativo. Aceitar toda interrupção como desistência muda o resultado da medição. A prova observa a atividade no processo, sem depender de um painel remoto.

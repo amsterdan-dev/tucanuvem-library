@@ -31,6 +31,12 @@ public sealed class Sinais : IDisposable
             resultado = "cancelada";
             throw;
         }
+        catch (Exception erro)
+        {
+            atividade?.SetStatus(ActivityStatusCode.Error);
+            atividade?.SetTag("error.type", erro.GetType().FullName);
+            throw;
+        }
         finally
         {
             var ms = Stopwatch.GetElapsedTime(inicio).TotalMilliseconds;

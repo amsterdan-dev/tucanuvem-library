@@ -5,9 +5,9 @@ using Xunit;
 
 public class SinaisTests
 {
-    private sealed class Erro : IBusca
+    private sealed class Erro(Exception defeito) : IBusca
     {
-        public Task<Item[]> Ler(int loja, CancellationToken ct) => throw new IOException();
+        public Task<Item[]> Ler(int loja, CancellationToken ct) => throw defeito;
     }
 
     [Theory]
@@ -15,6 +15,13 @@ public class SinaisTests
     [InlineData("erro")]
     [InlineData("cancelada")]
     public async Task MedeMesmoNaFalha(string esperado)
+    {
+        await Conferir(esperado, esperado == "erro" ? new IOException() : null);
+        if (esperado == "erro")
+            await Conferir(esperado, new OperationCanceledException());
+    }
+
+    private static async Task Conferir(string esperado, Exception? defeito)
     {
         using var sinais = new Sinais(NullLogger<Sinais>.Instance);
         using var metricas = new MeterListener();
@@ -41,10 +48,24 @@ public class SinaisTests
         ActivitySource.AddActivityListener(ouvinte);
         using var fim = new CancellationTokenSource();
         if (esperado == "cancelada") fim.Cancel();
-        IBusca fonte = esperado == "erro" ? new Erro() : new Amostra();
+        IBusca fonte = defeito is not null ? new Erro(defeito) : new Amostra();
         var falha = await Record.ExceptionAsync(() => sinais.Medir(fonte, 2, fim.Token));
         Assert.Equal(esperado == "ok", falha is null);
         Assert.Equal(esperado, Assert.Single(pontos));
-        Assert.Equal(esperado, Assert.Single(spans).GetTagItem("resultado"));
+        var span = Assert.Single(spans);
+        Assert.Equal(esperado, span.GetTagItem("resultado"));
+        if (esperado == "erro")
+        {
+            Assert.Same(defeito, falha);
+            Assert.Equal(ActivityStatusCode.Error, span.Status);
+            Assert.Equal(defeito!.GetType().FullName, span.GetTagItem("error.type"));
+            Assert.Null(span.StatusDescription);
+        }
+        else
+        {
+            Assert.Equal(ActivityStatusCode.Unset, span.Status);
+            Assert.Null(span.GetTagItem("error.type"));
+            if (esperado == "cancelada") Assert.IsAssignableFrom<OperationCanceledException>(falha);
+        }
     }
 }

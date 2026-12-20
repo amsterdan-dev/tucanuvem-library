@@ -161,3 +161,7 @@ Linux amd64, Intel Core i5-1235U, 12 CPUs lógicas e 7,5 GiB disponíveis ao Doc
 ## A vaga e o conteúdo
 
 No [ensaio de espera](diagramas/vaga.mmd), a busca vizinha já está na fila quando a primeira desiste. Confira os preços após devolver a única vaga. Na etapa 8 o validador usa apenas o comprimento do prefixo da chave em cópia descartável. A leitura da loja 2 no novo catálogo deve exigir 4002 e encontrar 1002 com a chave defeituosa.
+
+## Revisão de 20/12/2026
+
+Aula 3, .NET 10. A [convenção de falhas do OpenTelemetry](https://opentelemetry.io/docs/specs/semconv/general/recording-errors/) guia o uso de `Error` e `error.type` no span. Retire `SetStatus` na cópia de prova e verifique `MedeMesmoNaFalha`. A entrada `erro` cobre tanto `IOException` quanto `OperationCanceledException` sem pedido de cancelamento. Retirar o filtro do primeiro `catch` muda o resultado da segunda leitura para `cancelada`. O teste não mede exportação nem retenção de traces.

@@ -20,7 +20,8 @@ Comece em uma pasta vazia com editor, Bash e Docker com Compose para contêinere
 
 - **Arquivo** indica arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Faça as substituições de cima para baixo.
 - **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal no contêiner de desenvolvimento. A e B são sessões simultâneas. Construiremos os atalhos depois dos comandos completos e manteremos `./m dotnet` disponível.
-- Faça uma previsão antes de rodar a experiência. Guarde os resultados e restaure as alterações experimentais antes de avançar. Os testes se acumulam. Com a pasta `project/` ao lado do texto, também é possível recuperar o fim de cada capítulo pelo guia do projeto.
+- Faça uma previsão antes de rodar a experiência. Guarde os resultados e restaure as alterações experimentais antes de avançar. Os testes se acumulam.
+- Ao passar nos testes, guarde uma cópia dos arquivos da aula em outra pasta. Deixe o `.env`, as cópias do banco e os resultados de carga fora dela. Ao retomar uma medição, confira também a versão do esquema e se o cache já recebeu consultas. Recuperar o código por si só não reproduz essas condições.
 - O estoque simula uma dependência com atraso controlado. Use os dados fictícios e os serviços locais do livro. As medições são exemplos de laboratório. Toda implantação, carga e restauração do roteiro acontece em ambiente Docker local.
 
 ## Parte I · A promessa ao cliente

@@ -31,6 +31,12 @@ Acrescente o suporte ao [OpenTelemetry em .NET](https://opentelemetry.io/docs/la
 
 O cronômetro começa quando entramos em `Medir`. O valor inicial de `resultado` conserva as exceções inesperadas como erro. Em um cancelamento solicitado pelo chamador, classificamos a ocorrência e propagamos a exceção. O bloco `finally` registra a duração nos três caminhos.
 
+### Como o painel sabe que a busca falhou?
+
+O suporte procura todos os trechos de uma busca que terminaram com erro. O filtro conhece a palavra portuguesa `resultado`? Só se alguém o tiver ensinado. O [OpenTelemetry recomenda marcar a falha no próprio span](https://opentelemetry.io/docs/specs/semconv/general/recording-errors/). Usaremos [`SetStatus` do .NET](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.activity.setstatus?view=net-10.0) e o atributo `error.type` para registrar a classe da exceção. Evitamos copiar a mensagem livre para o trace. Ela pode incluir nomes, endereços e outros dados de um pedido.
+
+A ordem dos dois `catch` traduz uma escolha da loja. Se o chamador desistiu e a operação foi cancelada, guardamos `cancelada` e deixamos o estado padrão `Unset`, também usado no sucesso. O histograma ainda distingue os dois resultados. Se a dependência interromper a leitura por conta própria, sem o sinal de desistência, essa interrupção conta como falha. Em ambos os caminhos `throw;` mantém o erro original para quem chamou. O operador `?.` permite medir a duração mesmo quando não há ouvinte interessado em criar o span.
+
 **Arquivo `src/Api/Sinais.cs`**
 
 ```csharp
@@ -65,6 +71,12 @@ public sealed class Sinais : IDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             resultado = "cancelada";
+            throw;
+        }
+        catch (Exception erro)
+        {
+            atividade?.SetStatus(ActivityStatusCode.Error);
+            atividade?.SetTag("error.type", erro.GetType().FullName);
             throw;
         }
         finally
@@ -142,9 +154,9 @@ using Xunit;
 
 public class SinaisTests
 {
-    private sealed class Erro : IBusca
+    private sealed class Erro(Exception defeito) : IBusca
     {
-        public Task<Item[]> Ler(int loja, CancellationToken ct) => throw new IOException();
+        public Task<Item[]> Ler(int loja, CancellationToken ct) => throw defeito;
     }
 
     [Theory]
@@ -152,6 +164,13 @@ public class SinaisTests
     [InlineData("erro")]
     [InlineData("cancelada")]
     public async Task MedeMesmoNaFalha(string esperado)
+    {
+        await Conferir(esperado, esperado == "erro" ? new IOException() : null);
+        if (esperado == "erro")
+            await Conferir(esperado, new OperationCanceledException());
+    }
+
+    private static async Task Conferir(string esperado, Exception? defeito)
     {
         using var sinais = new Sinais(NullLogger<Sinais>.Instance);
         using var metricas = new MeterListener();
@@ -178,11 +197,25 @@ public class SinaisTests
         ActivitySource.AddActivityListener(ouvinte);
         using var fim = new CancellationTokenSource();
         if (esperado == "cancelada") fim.Cancel();
-        IBusca fonte = esperado == "erro" ? new Erro() : new Amostra();
+        IBusca fonte = defeito is not null ? new Erro(defeito) : new Amostra();
         var falha = await Record.ExceptionAsync(() => sinais.Medir(fonte, 2, fim.Token));
         Assert.Equal(esperado == "ok", falha is null);
         Assert.Equal(esperado, Assert.Single(pontos));
-        Assert.Equal(esperado, Assert.Single(spans).GetTagItem("resultado"));
+        var span = Assert.Single(spans);
+        Assert.Equal(esperado, span.GetTagItem("resultado"));
+        if (esperado == "erro")
+        {
+            Assert.Same(defeito, falha);
+            Assert.Equal(ActivityStatusCode.Error, span.Status);
+            Assert.Equal(defeito!.GetType().FullName, span.GetTagItem("error.type"));
+            Assert.Null(span.StatusDescription);
+        }
+        else
+        {
+            Assert.Equal(ActivityStatusCode.Unset, span.Status);
+            Assert.Null(span.GetTagItem("error.type"));
+            if (esperado == "cancelada") Assert.IsAssignableFrom<OperationCanceledException>(falha);
+        }
     }
 }
 ```
@@ -194,6 +227,10 @@ public class SinaisTests
 ```
 
 Espere 14 casos. A métrica `busca.ms` termina antes da serialização da resposta. Ela exclui parte do pipeline, a rede e o tempo no cliente. Usaremos outra medição para o SLI. As [recomendações para instrumentar métricas](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/metrics-instrumentation) ajudam a avaliar o custo de cada dimensão.
+
+A entrada `erro` faz duas leituras independentes. Na segunda, a fonte lança `OperationCanceledException` com o token do chamador ainda ativo. Retire apenas `when (ct.IsCancellationRequested)` e rode `./m only SinaisTests`. O histograma deve acusar `cancelada` no lugar de `erro`. A exceção sozinha não revela quem desistiu. Restaure o filtro. Ele observa o token ao tratar a exceção e não resolve a ordem de acontecimentos simultâneos.
+
+Antes de abrir o console, remova só a linha com `SetStatus` numa cópia de treino e repita `./m only SinaisTests`. Na entrada `erro`, o histograma e a etiqueta ainda registram o resultado certo, mas o teste deve encontrar `Unset` no lugar de `Error`. Restaure a linha e repita. O teste lê a atividade encerrada dentro do processo. Se o painel externo ainda estiver vazio, investigue a seleção de amostras e o envio dos dados antes de concluir que a loja se recuperou.
 
 ## Veja a ligação entre as linhas
 
