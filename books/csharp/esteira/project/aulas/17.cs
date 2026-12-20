@@ -60,11 +60,29 @@ static partial class Esteira
             segunda = disputa.StatusCode;
         }
         finally { seguir.SetResult(); }
+        async Task ConferirRecibo(HttpResponseMessage r)
+        {
+            if (r.StatusCode != HttpStatusCode.OK || await r.Content.ReadAsStringAsync() != "30")
+                throw new Exception("resposta sem recibo");
+            if (await Ultima(admin, 17, origem) != 30 || await Contar(admin, 17) != 30)
+                throw new Exception("gravação diferente do recibo");
+            await using var cmd = new NpgsqlCommand(
+                "SELECT numero, centavos, saldo, aceita FROM ofertas WHERE feira=17 ORDER BY numero", admin);
+            await using var dados = await cmd.ExecuteReaderAsync();
+            foreach (string linha in texto.Split('\n'))
+            {
+                var esperada = Separar(linha);
+                if (!await dados.ReadAsync() || dados.GetInt32(0) != esperada.Numero ||
+                    dados.GetInt32(1) != esperada.Centavos || dados.GetInt32(2) != esperada.Saldo ||
+                    dados.GetBoolean(3) != esperada.Valida)
+                    throw new Exception("oferta diferente do arquivo");
+            }
+        }
         using var resposta = await primeiro;
+        await ConferirRecibo(resposta);
         using var repetir = await cliente.PostAsync("/feiras/17", null);
         Console.WriteLine($"disputa={(int)segunda} repetição={(int)repetir.StatusCode}");
-        if (!resposta.IsSuccessStatusCode || await repetir.Content.ReadAsStringAsync() != "30"
-            || await Contar(admin, 17) != 30) throw new Exception("repetição");
+        await ConferirRecibo(repetir);
         Exigir(segunda == HttpStatusCode.Conflict, "duplicata aceita");
     }
 }

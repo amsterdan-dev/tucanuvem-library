@@ -61,6 +61,9 @@ static partial class Esteira
     public static Task Aula01(bool erro, string[] args)
     {
         string[] lista = ["1;790;6", "2;-1;3", "3;250;0"];
+        if (Separar("1;0;6").Valida) throw new Exception("preço zero");
+        if (Separar("1;790;-1").Valida) throw new Exception("saldo negativo");
+        if (!Separar("1;1;0").Valida) throw new Exception("um centavo sem estoque");
         int aceitas = 0, rejeitadas = 0;
         foreach (var linha in lista)
         {
@@ -75,6 +78,8 @@ static partial class Esteira
 ```
 
 `Oferta` reúne três valores e sabe dizer se passam pela regra. `Split` corta a linha e `Parse` converte cada campo. Uma linha incompleta ou com letras onde deveria haver um número interrompe o processamento. Esse defeito é diferente de receber três números e recusar uma oferta. Mais adiante vamos decidir de onde retomar depois de uma interrupção. `Task.CompletedTask` diz ao chamador que esta etapa terminou. Voltaremos a essa escolha com uma tarefa que demora.
+
+O que significa zero em cada coluna? Preço zero invalida a oferta. Saldo zero informa que ela está esgotada e ainda permite atualizar a loja. Antes de contar as três linhas do recibo, o programa confere três exemplos isolados. Com um centavo e saldo zero a oferta passa. Teste trocar só uma das duas comparações e veja qual exemplo denuncia a mudança.
 
 ## Provoque a falha
 

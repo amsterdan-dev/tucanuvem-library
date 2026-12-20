@@ -10,6 +10,8 @@ Ana aperta o botão de importar. A tela demora. Um colega em outro computador ap
 | Outra chamada encontra a feira em uso | 409, conflito com o trabalho atual |
 | A mesma remessa volta depois do fim | 200 e o mesmo recibo, sem novas linhas |
 
+Antes de repetir o pedido, confira o que o primeiro fez. Uma resposta `202` com o número 30 seria uma promessa de trabalho ainda pendente. Aqui o combinado é `200` com o marco já gravado. Outra conexão precisa encontrar a origem certa, o marco 30 e 30 linhas nesse instante. Se olhássemos só depois da repetição, ela poderia ter feito o trabalho que faltava.
+
 A rota usa uma remessa previamente conhecida pelo servidor. Não recebe caminhos de arquivo do visitante. É um laboratório local, sem autenticação, ligado só à interface de retorno do próprio contêiner. Vamos iniciar o ASP.NET Core em uma porta livre e usar um cliente HTTP real na mesma execução. Assim não precisamos reservar portas no computador do aluno.
 
 ## Reserve no lugar que os dois enxergam
@@ -81,11 +83,29 @@ static partial class Esteira
             segunda = disputa.StatusCode;
         }
         finally { seguir.SetResult(); }
+        async Task ConferirRecibo(HttpResponseMessage r)
+        {
+            if (r.StatusCode != HttpStatusCode.OK || await r.Content.ReadAsStringAsync() != "30")
+                throw new Exception("resposta sem recibo");
+            if (await Ultima(admin, 17, origem) != 30 || await Contar(admin, 17) != 30)
+                throw new Exception("gravação diferente do recibo");
+            await using var cmd = new NpgsqlCommand(
+                "SELECT numero, centavos, saldo, aceita FROM ofertas WHERE feira=17 ORDER BY numero", admin);
+            await using var dados = await cmd.ExecuteReaderAsync();
+            foreach (string linha in texto.Split('\n'))
+            {
+                var esperada = Separar(linha);
+                if (!await dados.ReadAsync() || dados.GetInt32(0) != esperada.Numero ||
+                    dados.GetInt32(1) != esperada.Centavos || dados.GetInt32(2) != esperada.Saldo ||
+                    dados.GetBoolean(3) != esperada.Valida)
+                    throw new Exception("oferta diferente do arquivo");
+            }
+        }
         using var resposta = await primeiro;
+        await ConferirRecibo(resposta);
         using var repetir = await cliente.PostAsync("/feiras/17", null);
         Console.WriteLine($"disputa={(int)segunda} repetição={(int)repetir.StatusCode}");
-        if (!resposta.IsSuccessStatusCode || await repetir.Content.ReadAsStringAsync() != "30"
-            || await Contar(admin, 17) != 30) throw new Exception("repetição");
+        await ConferirRecibo(repetir);
         Exigir(segunda == HttpStatusCode.Conflict, "duplicata aceita");
     }
 }
@@ -105,6 +125,8 @@ docker compose run --rm -T dev bash validar 17
 ```
 
 O defeito devolve 202, apesar de não ter enfileirado trabalho algum. A correção responde 409. O teste vai além dessa disputa. Repete o pedido quando a reserva já foi liberada, lê o corpo 30 e confirma que existem exatamente trinta registros. O código calcula uma identificação SHA-256 dos bytes do texto conhecido. Ela permite comparar conteúdos. Não demonstra quem enviou a remessa.
+
+O número 30 ainda deixa uma dúvida. Se alguém trocar um preço depois da gravação, será que o cliente percebe? Nas duas leituras de controle, o programa usa a conexão administrativa para comparar os quatro campos de cada posição com a entrada conhecida. Essa conferência extra cabe na bancada. O cliente HTTP recebe só o recibo e não tem essa conexão.
 
 ## Quando o cliente não pode esperar
 

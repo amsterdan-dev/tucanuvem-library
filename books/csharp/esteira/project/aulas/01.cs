@@ -15,6 +15,9 @@ static partial class Esteira
     public static Task Aula01(bool erro, string[] args)
     {
         string[] lista = ["1;790;6", "2;-1;3", "3;250;0"];
+        if (Separar("1;0;6").Valida) throw new Exception("preço zero");
+        if (Separar("1;790;-1").Valida) throw new Exception("saldo negativo");
+        if (!Separar("1;1;0").Valida) throw new Exception("um centavo sem estoque");
         int aceitas = 0, rejeitadas = 0;
         foreach (var linha in lista)
         {

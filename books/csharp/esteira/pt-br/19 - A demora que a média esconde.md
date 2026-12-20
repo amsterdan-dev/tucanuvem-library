@@ -18,11 +18,37 @@ static partial class Esteira
         await using (var saida = new StreamWriter(caminho, false, new System.Text.UTF8Encoding(false), 65536))
         {
             saida.NewLine = "\n";
-            foreach (var linha in Gerar(linhas, 511)) saida.WriteLine(linha);
+            foreach (var linha in Gerar(linhas, 511))
+            {
+                if (saida.Encoding.GetByteCount(linha) != 511 || linha.Contains('\n') || linha.Contains('\r'))
+                    throw new Exception("largura da linha");
+                saida.WriteLine(linha);
+            }
         }
         if (new FileInfo(caminho).Length != 512L * linhas) throw new Exception("largura");
         await using var entrada = File.OpenRead(caminho);
         return Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(entrada));
+    }
+
+    sealed class EntradaMedida(TextReader fonte) : TextReader
+    {
+        int lidas;
+        public int Lidas => Volatile.Read(ref lidas);
+
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken token)
+        {
+            string? linha = await fonte.ReadLineAsync(token);
+            if (linha != null) Interlocked.Increment(ref lidas);
+            return linha;
+        }
+
+        public override Task<string> ReadToEndAsync() => ReadToEndAsync(default);
+        public override async Task<string> ReadToEndAsync(CancellationToken token)
+        {
+            string resto = await fonte.ReadToEndAsync(token);
+            Interlocked.Add(ref lidas, resto.Count(c => c == '\n'));
+            return resto;
+        }
     }
 
     static async Task<long> Medir(NpgsqlConnection db, string arquivo, string origem, int linhas,
@@ -44,12 +70,19 @@ static partial class Esteira
         long bytes = GC.GetTotalAllocatedBytes();
         var total = Stopwatch.StartNew();
         long adiantado = 0;
+        int primeira = 0;
+        TimeSpan importacao = default;
         async Task Trabalho()
         {
             using var leitor = File.OpenText(arquivo);
             using var copia = reter ? new StringReader(await leitor.ReadToEndAsync()) : null;
             adiantado = leitor.BaseStream.Position;
-            await Importar(db, 19, origem, (TextReader?)copia ?? leitor, default, atraso: atraso);
+            using var entrada = new EntradaMedida((TextReader?)copia ?? leitor);
+            await Importar(db, 19, origem, entrada, default, marco =>
+            {
+                if (marco == Tamanho) primeira = entrada.Lidas;
+            }, atraso: atraso);
+            importacao = total.Elapsed;
             GC.KeepAlive(copia);
         }
         var trabalho = Trabalho();
@@ -64,11 +97,14 @@ static partial class Esteira
         tempos.Sort();
         int indice = (int)Math.Ceiling(tempos.Count * 0.95) - 1;
         long gravadas = await Contar(db, 19);
-        Console.WriteLine($"linhas={gravadas} linhas/s={linhas / total.Elapsed.TotalSeconds:F0} " +
+        Console.WriteLine($"linhas={gravadas} linhas/s={linhas / importacao.TotalSeconds:F0} " +
+            $"importaçãoMs={importacao.TotalMilliseconds:F2} observaçãoMs={total.Elapsed.TotalMilliseconds:F2} " +
             $"amostras={tempos.Count} p95ms={tempos[indice]:F2} picoMiB={processo.PeakWorkingSet64 >> 20} " +
             $"alocadosMiB={(GC.GetTotalAllocatedBytes() - bytes) >> 20} gen2={GC.CollectionCount(2) - coletas}");
         if (gravadas != linhas) throw new Exception("resultado incompleto");
         Console.WriteLine($"bytes antes da primeira oferta={adiantado}");
+        Console.WriteLine($"linhas lidas na primeira confirmação={primeira}");
+        Exigir(primeira >= Tamanho && primeira < linhas, "leitura integral");
         return adiantado;
     }
 
@@ -87,7 +123,7 @@ static partial class Esteira
 
 ## O que o cronômetro inclui
 
-A aplicação faz uma visita inicial para que a primeira abertura da conexão HTTP não domine as medidas. Em seguida inicia a importação. O mesmo cliente faz uma requisição por vez e espera cinco milissegundos entre tentativas. O relógio do lote inclui esse pequeno intervalo final de observação e a abertura do arquivo. Gerar os dados, preparar o banco e calcular o identificador ficaram de fora.
+A aplicação faz uma visita inicial para que a primeira abertura da conexão HTTP não domine as medidas. Em seguida inicia a importação. O mesmo cliente faz uma requisição por vez e espera cinco milissegundos entre tentativas. Imagine que a última linha chegue ao banco logo depois de o cliente se deitar para esperar. Quem ainda está trabalhando? Em `importaçãoMs` paramos de contar ao voltar de `Importar`. Essa é a duração que usamos para calcular as linhas por segundo, incluindo a abertura do arquivo. Em `observaçãoMs` contamos até o cliente descobrir que acabou, incluindo a última visita e sua pausa. Troque `Delay(5)` por `Delay(100)` e observe a distância entre as duas marcas. Você mudou também a frequência das sondagens, portanto a diferença varia. Restaure os cinco milissegundos. Gerar os dados, preparar o banco e calcular o identificador ficaram de fora.
 
 Uma espera simulada permite isolar o efeito do destino. Como experimento adicional, troque o último argumento de `Medir` de 40 para 0. Quantas linhas por segundo a passagem ganha? Compare amostras, tempo total e o estado dos trabalhadores antes de concluir que a leitura ficou mais eficiente. Preserve a mesma alteração nos dois modos e restaure o valor original.
 
@@ -100,7 +136,7 @@ docker compose run --rm -T dev bash montar 19 erro
 docker compose run --rm -T dev bash validar 19
 ```
 
-Observe `bytes antes da primeira oferta`. A posição do arquivo é lida antes de entregar o leitor à importação. Na versão que guarda tudo, os 12.582.912 bytes já passaram pelo leitor. Na versão direta, a posição ainda é zero. Aqui essa posição serve para detectar a materialização antecipada, sem ser usada como recibo de negócio. A asserção verifica um mecanismo estável. Uma disputa de milissegundos seria uma péssima prova automática de correção.
+Observe `bytes antes da primeira oferta`. A posição do arquivo é lida antes de entregar o leitor à importação. Na versão que guarda tudo, os 12.582.912 bytes já passaram pelo leitor. Na versão direta, a posição ainda é zero. Aqui essa posição serve para detectar a materialização antecipada, sem ser usada como recibo de negócio. E se o próprio `Importar` chamar `ReadToEndAsync` antes de começar? A posição inicial ainda seria zero. Por isso o segundo contador observa quantas linhas a fonte já entregou na confirmação das primeiras 4.096. Há seis lotes na entrada. Mesmo com um lote em processamento, dois na fila e outro esperando para entrar, não há motivo para já ter pedido os seis. As duas medições se complementam. A contagem cobre as operações de leitura usadas neste ensaio e não inclui o que o sistema operacional trouxe por antecipação. Uma disputa de milissegundos seria uma péssima prova automática de correção.
 
 ## Calcule o percentil
 

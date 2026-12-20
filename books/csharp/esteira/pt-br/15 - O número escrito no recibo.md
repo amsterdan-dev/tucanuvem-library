@@ -30,13 +30,21 @@ static partial class Esteira
     static async Task Gravar(NpgsqlConnection db, int feira, string origem, Oferta[] lote,
                              CancellationToken token, bool cair = false, bool separar = false)
     {
+        if (lote.Length == 0 || lote[0].Numero < 1) throw new InvalidDataException("ordem");
+        for (int i = 1; i < lote.Length; i++)
+            if (lote[i].Numero != (long)lote[i - 1].Numero + 1)
+                throw new InvalidDataException("ordem");
         var estados = await Conferir(lote, token);
         await using var tx = await db.BeginTransactionAsync(token);
         await Copiar(db, feira, lote, estados, token);
         if (separar) await tx.CommitAsync(token);
         if (cair) throw new IOException("parada antes do recibo");
         const string sql = """
-            INSERT INTO recibo(feira,origem,ultima) VALUES ($1,$2,$3)
+            INSERT INTO recibo(feira,origem,ultima)
+            SELECT $1,$2,$3
+            WHERE $4 = 0 OR EXISTS (
+                SELECT 1 FROM recibo WHERE feira=$1 AND origem=$2 AND ultima=$4
+            )
             ON CONFLICT (feira) DO UPDATE SET ultima=excluded.ultima
             WHERE recibo.origem=$2 AND recibo.ultima=$4
             """;
@@ -53,7 +61,18 @@ static partial class Esteira
     {
         await using var db = await Abrir();
         await Preparar(db);
+        await using var observador = await Abrir();
+        async Task Recusar(int marco, params Oferta[] salto)
+        {
+            try { await Gravar(db, 15, "A", salto, default); throw new Exception("aceitou salto"); }
+            catch (InvalidDataException e) when (e.Message == "ordem") {}
+            if (await Ultima(observador, 15, "A") != marco || await Contar(observador, 15) != marco)
+                throw new Exception("salto gravado");
+        }
+        await Recusar(0, new Oferta(2, 790, 6));
+        await Recusar(0, new(1, 790, 6), new(3, 890, 2));
         await Gravar(db, 15, "A", [new(1, 790, 6)], default);
+        await Recusar(1, new Oferta(3, 890, 2));
         try { await Gravar(db, 15, "A", [new(2, -1, 3)], default, true, erro); }
         catch (IOException e) when (e.Message == "parada antes do recibo") {}
         await using var outro = await Abrir();
@@ -64,6 +83,10 @@ static partial class Esteira
         if (ultima < 2) await Gravar(outro, 15, "A", [new(2, -1, 3)], default);
         if (await Ultima(db, 15, "A") != 2 || await Contar(db, 15) != 2)
             throw new Exception("retomada");
+        try { await Gravar(db, 15, "B", [new(3, 890, 2)], default); throw new Exception("gravação de B aceita"); }
+        catch (InvalidDataException e) when (e.Message == "ordem") {}
+        if (await Ultima(observador, 15, "A") != 2 || await Contar(observador, 15) != 2)
+            throw new Exception("outra origem gravada");
         try { await Ultima(db, 15, "B"); throw new Exception("origem não verificada"); }
         catch (InvalidDataException e) when (e.Message == "outra remessa") {}
     }
@@ -72,7 +95,9 @@ static partial class Esteira
 
 ## Por que o recibo tem uma condição
 
-Para o lote que começa em 4.097, a última posição anterior precisa ser 4.096. `ON CONFLICT` encontra o recibo da feira se ele existir. O `WHERE` restringe a atualização à origem e ao marco esperados. Um comando que não alterou linha alguma não avançou o recibo. Nesse caso lançamos uma exceção antes da confirmação, desfazendo também a cópia. Na primeira inserção o SQL não testa se o lote começou em um. O próximo capítulo colocará essa responsabilidade na leitura da sequência.
+Para o lote que começa em 4.097, a última posição anterior precisa ser 4.096. `ON CONFLICT` encontra o recibo da feira se ele existir. O `WHERE` restringe a atualização à origem e ao marco esperados. Um comando que não alterou linha alguma não avançou o recibo. Nesse caso lançamos uma exceção antes da confirmação, desfazendo também a cópia. Experimente apagar o primeiro `WHERE` e o `EXISTS` inteiro. Se a primeira oferta for a de número 2, ainda não existe recibo com que entrar em conflito. O segundo `WHERE` nem chega a ser avaliado. O teste para em `aceitou salto`. Restaure as linhas.
+
+O primeiro `WHERE` deixa passar o início de uma remessa (`$4 = 0`) ou uma continuação com recibo compatível. O segundo protege a atualização se já existir recibo. E o lote com as posições 1 e 3? Ele começa onde deveria e ainda assim deixaria um buraco. Para achá-lo, comparamos vizinhos antes da cópia. Em cada recusa, uma conexão à parte confere tanto a contagem quanto o marco. No próximo capítulo a leitura também verificará a sequência, inclusive o trecho que pulou na retomada.
 
 A chave primária em `(feira, numero)` protege cada posição contra uma segunda inserção. Ela sozinha não explica se uma repetição tem o mesmo conteúdo. Por isso usamos a identidade da remessa como outra condição.
 
@@ -91,6 +116,8 @@ Depois do primeiro lote, a aula interrompe o segundo exatamente entre o envio e 
 ./m sql -c 'SELECT feira, origem, ultima FROM recibo'
 ./m sql -c 'SELECT numero, aceita FROM ofertas ORDER BY numero'
 ```
+
+Se o arquivo A parou em 2, por que não aceitar a posição 3 de B? As duas sequências podem numerar ofertas diferentes. Tente gravar a terceira posição de B, além de consultar o recibo com a origem errada. Observe pela outra conexão. Precisamos continuar vendo duas ofertas e o marco 2 de A. A linha que a cópia já enviou ao banco deve desaparecer junto com a tentativa recusada.
 
 ## E se ninguém ouvir a resposta
 
