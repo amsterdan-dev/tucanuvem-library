@@ -1,4 +1,6 @@
 import './direitos.mjs'
+import './testar-montagem.mjs'
+import { conferirMontagens, semBlocos } from './montagem.mjs'
 // Auditoria offline do acervo, incluindo o que a indexação pública não lê.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -8,7 +10,7 @@ const ler = p => readFileSync(p, 'utf8')
 const normal = s => s.toLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '').replace(/[^a-z0-9]/g, '')
 const identidade = new Set()
 function links(file) {
-  for (const [, raw] of ler(file).replace(/```[^]*?```/g, '').matchAll(/\]\(([^)]+)\)/g)) {
+  for (const [, raw] of semBlocos(ler(file)).matchAll(/\]\(([^)]+)\)/g)) {
     if (/^https?:/.test(raw)) continue
     const [alvo, ancora] = decodeURIComponent(raw).split('#')
     const destino = alvo ? resolve(dirname(file), alvo) : file
@@ -50,13 +52,16 @@ for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d =
   assert(arquivos.length, 'capítulos ' + base)
   const ordem = [...indice.matchAll(/\]\(([^)]+\.md)\)/g)].map(m=>decodeURIComponent(m[1]))
   for (const nome of arquivos) assert(ordem.includes(nome), 'sumário ' + base + '/' + nome)
+  const montagem = readdirSync(idioma).filter(n => /^Montagem [A-Z] - .+\.md$/.test(n)).sort()
+  if (montagem.length) {
+    assert.deepEqual([...new Set(ordem)], [...arquivos, ...montagem], 'ordem da montagem ' + base)
+    for (const pagina of ['Sumário.md', ...ordem]) links(idioma + pagina)
+  }
   if (pasta.name === 'cofre') {
     assert(indice.startsWith('# ' + livro.name + '\n\n- **Autora:** Tucanuvem\n'), 'assinatura Cofre')
-    const extras = readdirSync(idioma).filter(n => n.startsWith('Montagem ') && n.endsWith('.md')).sort()
-    assert.deepEqual(ordem, [...arquivos, ...extras], 'ordem Cofre')
+    assert.deepEqual(ordem, [...arquivos, ...montagem], 'ordem Cofre')
     assert.equal(arquivos.length, readdirSync(projeto + 'aulas').length, 'etapas Cofre')
     for (const nome of arquivos) {
-      links(idioma + nome)
       const passo = nome.slice(0,2)
       const texto = ler(idioma + nome)
       const chamadas = [...texto.matchAll(/\.\/m (?:aula|erro) (\d+)/g)].map(m => m[1])
@@ -64,7 +69,7 @@ for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d =
         texto.includes('docker compose run --rm -T dev bash montar ' + passo + ' aula') &&
         existsSync(projeto + 'aulas/' + passo + '/Program.cs'), 'etapa ' + passo)
     }
-    links(idioma + 'Sumário.md')
   }
 }
 console.log(identidade.size, 'livros com projeto e sumário,', skills.length, 'skills e manual conferidos')
+conferirMontagens()

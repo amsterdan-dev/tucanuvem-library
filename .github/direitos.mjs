@@ -1,4 +1,5 @@
 // A CI lê. --propor só imprime um candidato, que ainda exige revisão das origens.
+import { semBlocos } from './montagem.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -42,7 +43,7 @@ for (const categoria of pastas('books')) {
       }
       const dominios = new Set()
       for (const f of paginas) {
-        const body = texto(join(dir, f)).replace(/^\x60{3}[^\n]*\n[^]*?^\x60{3}/gm, '')
+        const body = semBlocos(texto(join(dir, f)))
         assert(!/!\[[^\]]*\]\(\s*<?(?:https?:|\/\/|data:)/i.test(body), 'Confirmar a origem da imagem em ' + f)
         for (const m of body.matchAll(/\]\(<?(https?:\/\/[^\s)>]+)/gi)) dominios.add(new URL(m[1]).hostname)
       }
