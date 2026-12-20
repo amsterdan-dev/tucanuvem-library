@@ -21,7 +21,7 @@ static async Task Conferir(string[] args)
         ["Virada/Virada.csproj", "m", "Virada/packages.lock.json"],
         ["m", "Dockerfile", ".dockerignore"],
         ["m", "compose.prova.yaml", "ci"],
-        ["m", "Virada/Agenda.cs", "Virada/Origem.cs", "compose.palco.yaml", "infra/nginx.conf"],
+        ["m", "Virada/Agenda.cs", "Virada/Program.cs", "Virada/Origem.cs", "compose.palco.yaml", "infra/nginx.conf"],
         ["m", "compose.palco.yaml", "infra/nginx.conf", "infra/emitir.sh"],
         ["m", "compose.palco.yaml", "registrar"],
         ["m", "ambiente"],
@@ -168,6 +168,20 @@ static async Task Conferir(string[] args)
             if (!Regex.IsMatch(prova, "Bia=201 Caio=409|Bia=409 Caio=201"))
                 throw new Exception("Dupla inválida");
             Console.WriteLine(prova.TrimEnd());
+        }
+        if (etapa == 7)
+        {
+            var arquivo = Path.Combine(pasta, "Virada", "Origem.cs");
+            var original = File.ReadAllBytes(arquivo);
+            try
+            {
+                Trocar(arquivo, "opcoes.KnownIPNetworks.Clear();", "");
+                await Compilar();
+                await Cli("provar", 28, "direta=https 192.0.2.8 autorizada=https 192.0.2.8");
+            }
+            finally { File.WriteAllBytes(arquivo, original); }
+            await Compilar();
+            await Cli("provar", 0, "direta=http 127.0.0.1 autorizada=https 192.0.2.8");
         }
         if (etapa >= 5) await Rodar(Path.Combine(pasta, "m"), ["imagem", "rc 1"], 2);
         if (etapa >= 6)

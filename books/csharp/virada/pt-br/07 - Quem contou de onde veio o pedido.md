@@ -18,6 +18,12 @@ Para reproduzir o problema, vamos permitir os dois caminhos em uma rede privada 
 
 Continue na raiz da etapa 6. No primeiro salto, qualquer cliente pode escrever um cabeçalho chamado `X-Forwarded-For`. No segundo precisamos de duas garantias. Quem encaminha deve substituir o valor recebido pelo que observou. Quem recebe deve verificar quem lhe entregou o valor.
 
+### Quem mais está na lista?
+
+Os [padrões do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0#forwarded-headers-middleware-options) já incluem o endereço local IPv6 e a rede IPv4 de loopback. Um proxy instalado ao lado da aplicação poderia precisar dessa confiança. Na oficina, a porta fica em outro contêiner e conhece o caminho de entrada. Um processo que só consegue conversar com a API pela própria máquina não deveria ganhar a mesma autoridade.
+
+Vamos comparar duas partidas locais do Kestrel. Nas duas, a conexão real sai de `127.0.0.1` e o cliente declara que o pedido chegou por HTTPS de `192.0.2.8`. Só mudamos quem tem autorização para encaminhar. Na primeira, a lista contém exclusivamente `192.0.2.10`, um endereço de exemplo. Na segunda, ela contém exclusivamente `127.0.0.1`. Nenhum pacote precisa sair do contêiner. `UseProxy = false` mantém esse cliente de teste no caminho direto. Que endereço e esquema a aplicação deveria mostrar a cada vez?
+
 **Arquivo `Virada/Origem.cs`**
 
 ```csharp
@@ -26,6 +32,34 @@ using System.Net;
 
 static class Origem
 {
+    public static async Task<bool> Conferir()
+    {
+        async Task<string> Observar(string proxy)
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.Logging.SetMinimumLevel(LogLevel.Warning);
+            await using var app = builder.Build();
+            app.Urls.Add("http://127.0.0.1:0");
+            app.Configuration["PROXY"] = proxy;
+            Configurar(app);
+            await app.StartAsync();
+            try
+            {
+                using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false })
+                    { Timeout = TimeSpan.FromSeconds(4) };
+                http.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.8");
+                http.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+                return (await http.GetStringAsync(app.Urls.Single() + "/origem")).Trim();
+            }
+            finally { await app.StopAsync(); }
+        }
+
+        var direta = await Observar("192.0.2.10");
+        var autorizada = await Observar("127.0.0.1");
+        Console.WriteLine($"direta={direta} autorizada={autorizada}");
+        return direta == "http 127.0.0.1" && autorizada == "https 192.0.2.8";
+    }
+
     public static void Configurar(WebApplication app)
     {
         if (app.Configuration["PROXY"] is not string ip) return;
@@ -36,7 +70,10 @@ static class Origem
             ForwardLimit = 1,
             RequireHeaderSymmetry = true
         };
-        opcoes.KnownProxies.Add(IPAddress.Parse(ip));
+        var porta = IPAddress.Parse(ip);
+        opcoes.KnownProxies.Clear();
+        opcoes.KnownIPNetworks.Clear();
+        opcoes.KnownProxies.Add(porta);
         app.UseForwardedHeaders(opcoes);
         app.MapGet("/origem", (HttpContext c) =>
             Results.Text($"{c.Request.Scheme} {c.Connection.RemoteIpAddress}\n"));
@@ -57,9 +94,49 @@ static class Origem
         app.MapGet("/versao", () => Results.Text(Identidade.Versao));
 ```
 
-A variável `PROXY` liga esse comportamento apenas no ambiente que vamos criar. Conservamos os padrões locais do framework e acrescentamos o endereço exato do intermediário. Aceitamos um salto e exigimos a mesma quantidade de valores nos dois cabeçalhos. Não ativamos encaminhamento de host. Um link absoluto baseado em um nome arbitrário enviado pelo cliente traria outro problema de confiança.
+A variável `PROXY` liga esse comportamento apenas no ambiente que vamos criar. Convertemos primeiro o endereço configurado. Uma configuração inválida interrompe a partida. Substituímos os padrões pelo endereço exato do intermediário antes de ativar o processamento. No ASP.NET Core 10 usamos [`KnownIPNetworks`](https://learn.microsoft.com/en-us/dotnet/core/compatibility/aspnet-core/10/ipnetwork-knownnetworks-obsolete) para a lista de redes. Nunca deixe as duas listas vazias ao ativar o middleware, pois isso retiraria a restrição de origem. Aceitamos um salto e exigimos a mesma quantidade de valores nos dois cabeçalhos. Não ativamos encaminhamento de host. Um link absoluto baseado em um nome arbitrário enviado pelo cliente traria outro problema de confiança.
 
 Registre o middleware antes de qualquer decisão que use o esquema ou o endereço. A rota de diagnóstico imprime a visão **depois** do processamento. Retire essa rota de uma implantação pública. Veja as opções de [encaminhamento do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0), em especial a diferença entre um proxy conhecido e uma rede inteira autorizada.
+
+## Teste a decisão antes de preparar a porta
+
+Inclua a verificação só na forma local de `provar`. Em uma consulta a uma instalação já ativa, quem controla a configuração é o servidor remoto.
+
+**Em `Virada/Program.cs`, substitua**
+
+```csharp
+if (args is ["provar"])
+{
+    await using var app = Agenda.Criar("http://127.0.0.1:0");
+```
+
+**Por**
+
+```csharp
+if (args is ["provar"])
+{
+    if (!await Origem.Conferir()) return 28;
+    await using var app = Agenda.Criar("http://127.0.0.1:0");
+```
+
+Na raiz, retome o banco de estudo para que a prova dos agendamentos também possa terminar. `dotnet run` recompila o código desta aula. O `--` entrega `provar` ao programa. O comando completo e o atalho abaixo são alternativas. Escolha uma delas, pois cada execução bem-sucedida cria outra oficina de teste.
+
+```bash
+# Máquina A
+docker compose up -d --wait db
+docker compose run --rm -T dev dotnet run --project Virada -c Release -- provar
+echo "$?"
+```
+
+```bash
+# Máquina A, com db em execução
+./m dotnet run --project Virada -c Release -- provar
+echo "$?"
+```
+
+Procure `direta=http 127.0.0.1 autorizada=https 192.0.2.8` e retorno zero ao fim dos testes. Se os dois caminhos mostrassem HTTP, a aplicação poderia estar ignorando todos os encaminhamentos. Se ambos mostrassem HTTPS, estaria confiando até no vizinho que ficou fora da lista.
+
+Em uma cópia de treino retire apenas `opcoes.KnownIPNetworks.Clear();` e repita. A rede de loopback permanece autorizada pelo padrão e as duas leituras passam a indicar HTTPS. A prova devolve 28 antes de disputar um horário. Restaure a linha e repita. A próxima experiência verifica outra parte da decisão. Ainda precisamos saber o que a porta faz com os campos que recebe.
 
 ## Monte a entrada
 

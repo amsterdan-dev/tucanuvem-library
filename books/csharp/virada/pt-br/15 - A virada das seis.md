@@ -246,6 +246,7 @@ if (args is ["servir"])
 
 if (args is ["provar"])
 {
+    if (!await Origem.Conferir()) return 28;
     await using var app = Agenda.Criar("http://127.0.0.1:0");
     await app.StartAsync();
     try
@@ -286,6 +287,7 @@ if (args is ["servir"])
 
 if (args is ["provar"])
 {
+    if (!await Origem.Conferir()) return 28;
     await using var app = Agenda.Criar("http://127.0.0.1:0");
     await app.StartAsync();
     try

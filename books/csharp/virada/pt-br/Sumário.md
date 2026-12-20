@@ -20,6 +20,8 @@ Use um editor de texto, Bash e Docker com Compose v2 e contêineres Linux. Reser
 
 É útil já saber escrever uma pequena API em C#, ler consultas SQL e reconhecer códigos HTTP. Retomaremos a concorrência pelo efeito observado no banco. Comece no primeiro capítulo mesmo se já usou Docker. Altere primeiro os arquivos, execute os comandos completos e só então inclua os atalhos. Os exemplos de falha fazem parte do percurso.
 
+**Arquivo** apresenta um arquivo inteiro. Para cada **Em …, substitua**, troque uma única ocorrência pelo bloco **Por**. Ao encerrar uma aula, guarde em outra pasta os arquivos de construção e o código testado, sem o `.env` nem as chaves da oficina. Mantenha as evidências de cada ensaio separadas. Ao retomar uma versão, confira qual imagem está em execução e quais mudanças o banco já recebeu.
+
 No capítulo 6, vamos repetir os testes a cada integração de código. É uma parte do trabalho de integração contínua, ou CI. Nos capítulos seguintes, vamos manter uma versão pronta para ser instalada e verificar se conseguimos voltar atrás. É o que buscamos com a entrega contínua, ou CD. A decisão de abrir a nova versão para todos continua nas mãos da equipe.
 
 ## Da pasta vazia à decisão de entrega

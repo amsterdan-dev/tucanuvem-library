@@ -145,3 +145,7 @@ O laboratório da etapa 3 exige `nome=409 instante=200 outro=409 segundo=400`. A
 ## O que o banco não conta
 
 Confira [as duas medidas](diagramas/trilha.mmd) da etapa 15. Em `scripts/plantao.sh`, o recuo passa por quatro controles adicionais. Omitir só uma recusa, repetir a amostra, corromper o identificador ou trocar apenas o número de uma resposta 503 por outro identificador válido deve devolver 27. A trilha inteira volta a passar. O total pressupõe dez pares de amostra e dois pedidos por volta completa da carga.
+
+## Revisão de 20/12/2026
+
+Aula 7, ASP.NET Core 10. `provar` sem destino também compara duas configurações de [encaminhamento de cabeçalhos](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0). A contraprova mantém a rede de loopback entre as origens de confiança e exige saída 28. A retomada exige uma leitura direta por HTTP e a outra encaminhada como HTTPS. O ensaio não abre porta no host nem estabelece TLS real.
