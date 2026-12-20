@@ -201,7 +201,221 @@ O teste do capítulo 7 começa e termina à meia-noite. Agora o relógio do viso
 ./m test
 ```
 
-Fechamos com 52 casos. O visor compara o pedido com e sem vale no mesmo horário e confirma a impressão da permanência de 24 horas. Os novos exemplos de integração já entram verdes porque a regra foi implementada no valor compartilhado.
+Chegamos a 52 casos. O visor compara o pedido com e sem vale no mesmo horário e confirma a impressão da permanência de 24 horas. Os novos exemplos de integração já entram verdes porque a regra foi implementada no valor compartilhado.
+
+## Uma duração ainda sabe em que dia o carro entrou?
+
+A impressora da guarita parou. Um colega quer calcular no balcão uma permanência de 36 horas. Tentou passar a duração diretamente a `Price`. O visor mostrou R$ 16,00. Você assinaria esse recibo?
+
+Uma única data pode cobrar no máximo R$ 16,00. Para atravessar datas, precisamos saber **quando** a permanência começou. Até uma hora pode ocupar duas datas. O método que recebe só a duração serve para os exercícios de uma diária. Vamos recusar pelo menos os pedidos que sabemos que não cabem nela e orientar quem tem as duas datas a chamar `Between`.
+
+**Arquivo `tests/Checks/EdgeTests.cs`**
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Tarifa;
+using Xunit;
+
+public class EdgeTests
+{
+    [Fact]
+    public void DuracaoSemDataCabeEmUmDia()
+    {
+        var day = TimeSpan.FromDays(1);
+        Assert.Equal(1600, Meter.Price(day));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Meter.Price(day.Add(TimeSpan.FromTicks(1))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Meter.Quote(TimeSpan.MaxValue));
+    }
+}
+```
+
+**Etapa `12t` · vermelho**
+
+```bash
+# Máquina
+./m only EdgeTests
+```
+
+Em 24 horas ainda esperamos o teto de uma diária nesse cálculo isolado. Acrescente um tick. O preço continuou no teto e a exceção esperada não veio. Essa falha ocorre antes de o teste chegar ao maior intervalo possível. Se você amostrar só um valor extremo, corre o risco de confundir o estouro de uma multiplicação com uma recusa intencional.
+
+**Em `src/Tarifa/Meter.cs`, substitua**
+
+```csharp
+        ArgumentOutOfRangeException.ThrowIfLessThan(stay, TimeSpan.Zero);
+```
+
+**Por**
+
+```csharp
+        ArgumentOutOfRangeException.ThrowIfLessThan(stay, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stay, TimeSpan.FromDays(1));
+```
+
+**Etapa `12u` · verde**
+
+```bash
+# Máquina
+./m test
+```
+
+Agora `Quote` também respeita a guarda porque delega a `Price`. Os 53 casos passam. `Between` continua aceitando até 31 dias.
+
+## O recibo depende de onde o servidor está?
+
+Chegaram dois bilhetes da mesma entrada. Um diz `02:45` do dia 18 em UTC. O outro marca `23:45` do dia 17 na guarita, três horas atrás de UTC. Avance o relógio até um segundo depois da meia-noite da guarita. Em ambos, os dez minutos livres acabam às 23h55. Restam cinco minutos de uma data e um segundo da seguinte. Quanto vai para o papel?
+
+São dois inícios de cobrança, R$ 6,00 em cada data. E se o bilhete trouxer apenas o horário e a data, sem dizer de qual relógio vieram? Não temos como escolher. Para esse pedido decidimos devolver `400`. O cliente deve indicar UTC com `Z` ou escrever o deslocamento em horas e minutos, como `-03:00`.
+
+Conserve o primeiro teste. Acrescente os próximos dentro da mesma classe. Enviamos a entrada como texto para controlar exatamente o que atravessa o HTTP. Pedir ao serializador que forme a data para nós esconderia justamente a ausência que queremos investigar.
+
+**Em `tests/Checks/EdgeTests.cs`, substitua**
+
+```csharp
+        Assert.Throws<ArgumentOutOfRangeException>(() => Meter.Quote(TimeSpan.MaxValue));
+    }
+}
+```
+
+**Por**
+
+```csharp
+        Assert.Throws<ArgumentOutOfRangeException>(() => Meter.Quote(TimeSpan.MaxValue));
+    }
+
+    private static readonly DateTimeOffset Noon =
+        new(2026, 12, 17, 15, 0, 0, TimeSpan.Zero);
+
+    private static async Task Check(DateTimeOffset exit, string entry,
+        int? cents, string? line, bool voucher = false)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var host = new WebApplicationFactory<Program>();
+        using var app = host.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.AddSingleton<TimeProvider>(new FakeTimeProvider(exit))));
+        using var client = app.CreateClient();
+        using var response = await client.PostAsJsonAsync("/saidas", new { entry, voucher }, ct);
+        if (cents is null)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(cents.Value, body.GetProperty("cents").GetInt32());
+        Assert.Equal(line, body.GetProperty("line").GetString());
+    }
+
+    [Fact]
+    public Task ExigeDeslocamento() =>
+        Check(Noon, "2026-12-17T00:00:00", null, null);
+
+    [Theory]
+    [InlineData("2026-12-17T14:50:00Z", 0, "L|ISENTO ")]
+    [InlineData("2026-12-17T14:49:59.9999999Z", 600, "P|006,00")]
+    [InlineData("2026-11-16T15:00:00Z", 51200, "P|512,00")]
+    [InlineData("2026-11-16T14:59:59.9999999Z", null, null)]
+    public Task PreservaOTick(string entry, int? cents, string? line) =>
+        Check(Noon, entry, cents, line);
+
+    [Theory]
+    [InlineData("2026-12-18T02:45:00Z")]
+    [InlineData("2026-12-17T23:45:00-03:00")]
+    public Task MesmaEntrada(string entry) =>
+        Check(new(2026, 12, 18, 3, 0, 1, TimeSpan.Zero), entry, 1200, "P|012,00");
+
+    [Theory]
+    [InlineData(0, "2026-12-16T15:00:00Z", 2800, "P|028,00")]
+    [InlineData(1, "2026-12-16T15:00:01Z", 3400, "P|034,00")]
+    public Task TrintaESeisHoras(int second, string entry, int cents, string line) =>
+        Check(new(2026, 12, 18, 3, 0, second, TimeSpan.Zero), entry, cents, line, true);
+}
+```
+
+**Etapa `12i` · vermelho**
+
+```bash
+# Máquina
+./m only EdgeTests
+```
+
+Procure `ExigeDeslocamento`. O servidor aceitou a entrada sem indicação de fuso. Ao receber um `DateTimeOffset` já convertido, perdemos a chance de perceber o que estava ausente. Deixe o texto na borda da aplicação até conferir sua forma. Só depois entregue o instante ao cálculo.
+
+**Em `src/Booth/Program.cs`, substitua**
+
+```csharp
+public record Ticket(DateTimeOffset? Entry, bool Voucher = false);
+```
+
+**Por**
+
+```csharp
+public record Ticket(string? Entry, bool Voucher = false)
+{
+    public bool TryGetEntry(out DateTimeOffset instant)
+    {
+        var text = Entry;
+        if (text?.EndsWith('Z') == true) text = text[..^1] + "+00:00";
+        return DateTimeOffset.TryParseExact(text,
+            ["yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"],
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out instant);
+    }
+}
+```
+
+**Em `src/Booth/Program.cs`, substitua**
+
+```csharp
+    if (ticket.Entry is not { } entry) return Invalid();
+```
+
+**Por**
+
+```csharp
+    if (!ticket.TryGetEntry(out var entry)) return Invalid();
+```
+
+**Em `src/Booth/Program.cs`, substitua**
+
+```csharp
+    Results.Problem(statusCode: 400, title: "Informe uma entrada nas últimas 744 horas.");
+```
+
+**Por**
+
+```csharp
+    Results.Problem(statusCode: 400, title: "Informe data, hora e deslocamento nas últimas 744 horas.");
+```
+
+O `Z` e o deslocamento `+00:00` indicam o mesmo instante. A troca da terminação permite usar a mesma regra de leitura para os dois. O primeiro formato aceita segundos inteiros. O segundo conserva até sete casas de fração, o suficiente para o tick que separa a saída gratuita da primeira cobrança. O horário da guarita segue definido em `SplitDays`.
+
+**Etapa `12j` · verde**
+
+```bash
+# Máquina
+./m build -warnaserror
+./m test
+```
+
+Confira os 62 casos. Em `TrintaESeisHoras`, os dois carros ficam exatamente o mesmo tempo. O primeiro sai à meia-noite. O segundo entra e sai um segundo mais tarde. Só o segundo ocupa a terceira data por um segundo. Partindo dos mesmos dois tetos e do mesmo desconto de R$ 4,00, ele paga R$ 34,00 em lugar de R$ 28,00. Essa diferença explica por que pedir 36 horas a `Price` era uma pergunta incompleta.
+
+**Experimento.** Imagine que o sistema de uma cancela só guarde segundos inteiros. Recebeu `14:49:59.9999999Z` e arredondou para cima. O relógio da guarita ficou em `14:50:00Z`. Com a saída às 15h, qual motorista acaba de ganhar uma cortesia?
+
+Faça o erro aparecer em uma cópia. Antes de `var amount = desk.Now(entry)` em `src/Booth/Program.cs`, insira estas duas linhas.
+
+```csharp
+        var fraction = entry.Ticks % TimeSpan.TicksPerSecond;
+        if (fraction != 0) entry = entry.AddTicks(TimeSpan.TicksPerSecond - fraction);
+```
+
+Rode `./m only EdgeTests`. Procure duas falhas em `PreservaOTick`. Um pedido que custava R$ 6,00 entrou na tolerância. Outro que já tinha ultrapassado 744 horas foi aceito. O mesmo arredondamento alterou o preço de um bilhete e a validade de outro. Retire as duas linhas, rode `./m test` e confira a recuperação antes de preparar a imagem.
 
 ## Da bancada à imagem de execução
 
@@ -295,7 +509,7 @@ jq -e '.status == 400' /tmp/problem
 echo "Imagem verificada pela rede."
 ```
 
-O relógio agora é real. Um minuto cabe na tolerância. Em 36 horas há tempo pago para atingir pelo menos dois tetos e, conforme a hora inicial, ocupar parte de uma terceira data. Se houver três datas, a central é completa e as duas pontas juntas têm quase doze horas pagas. Pelo menos uma ponta atinge o teto. Partimos de 3.200 menos 400 e admitimos ainda uma parcela de 600, 850, 1.100, 1.350 ou 1.600. A tabela exata com horário fixo permanece na suíte. Esta prova depende apenas de os dois containers usarem o mesmo relógio e de os pedidos terminarem em poucos segundos. Usamos `jq -e` para transformar uma comparação falsa em erro do processo.
+O relógio agora é real. Um minuto cabe na tolerância. Em 36 horas há tempo pago para atingir pelo menos dois tetos e, conforme a hora inicial, ocupar parte de uma terceira data. Se houver três datas, a central é completa e as duas pontas juntas têm quase doze horas pagas. Pelo menos uma ponta atinge o teto. Partimos de 3.200 menos 400 e admitimos ainda uma parcela de 600, 850, 1.100, 1.350 ou 1.600. A rede verifica se o valor e a linha formam um par permitido. Uma resposta constante de R$ 28,00 com a impressão correspondente passaria nessa amostra de 36 horas. O segundo caso de `TrintaESeisHoras`, com o relógio parado, a rejeita. Esta prova depende apenas de os dois containers usarem o mesmo relógio e de os pedidos terminarem em poucos segundos. Usamos `jq -e` para transformar uma comparação falsa em erro do processo.
 
 O atendente poderia ver 3.650 centavos na tela e imprimir `P|034,00`. O valor está na lista permitida e a impressão começa com `P|`. Ainda assim o recibo está errado. A tabela exige o par completo e associa 3.650 a `P|036,50`. Para experimentar, troque só essa combinação num exemplo de mesa. No teste de rede a hora real pode escolher outro par.
 

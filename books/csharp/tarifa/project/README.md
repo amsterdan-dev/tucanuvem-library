@@ -17,7 +17,7 @@ export TARIFA_PORT=5540
 ./m dotnet --version
 ./m dotnet restore Tarifa.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 52
+./m test --no-build --minimum-expected-tests 62
 ./m only VoucherTests
 ./m watch
 ```
@@ -80,7 +80,7 @@ Espere uma falha em `SegundaFracaoExtra`, com expectativa de 1.100 e resultado 8
 | 9 | 09r → 09g → 09b → 09h → 09f | 32 | Rota ausente e três recusas |
 | 10 | 10x ↩ 09f → 10r → 10g → 10b → 10h → 10f | 39 | A mesma cortesia começa pelo HTTP ou pelo total |
 | 11 | 11c → 11r → 11g → 11f | 44 | O visor preserva o formato da impressora |
-| 12 | 12r → 12g → 12b → 12h → 12f → 12p | 52 | Desafio, controle de integração e imagem Release |
+| 12 | 12r → 12g → 12b → 12h → 12f → 12t → 12u → 12i → 12j → 12p | 62 | Desafio, controle de integração e imagem Release |
 
 Para tentar o desafio sem ver a solução, recupere `11f` e leia só o enunciado do capítulo 12. Os sufixos `r` e `b` marcam a primeira e a segunda falha planejada. `10x` é uma falha alternativa sobre `09f`. As outras etapas passam integralmente.
 
@@ -138,4 +138,4 @@ A bancada foi preparada para Linux amd64 com Docker 29.10.2, Compose 5.8.1, SDK 
 
 ## Duração e datas cobradas
 
-Os estados `12f` e `12p` têm 52 casos. A [última aula](../pt-br/12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md) confere as duas pontas de uma permanência máxima. O exercício limita artificialmente o total a 31 tetos e pede que a prova da meia-noite passe e a do meio-dia falhe. No ensaio de rede, um prefixo de impressão correto não basta para aprovar a quantia. [Fonte do desenho](diagramas/datas.mmd).
+Os 52 exemplos de `12f` chegam a 62 em `12j` e `12p`. Eles incluem a fronteira da diária, entradas sem deslocamento, precisão de um tick na API e duas permanências de 36 horas com preços diferentes. A [última aula](../pt-br/12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md) confere as duas pontas de uma permanência máxima. O exercício limita artificialmente o total a 31 tetos e pede que a prova da meia-noite passe e a do meio-dia falhe. No ensaio de rede, um prefixo de impressão correto não basta para aprovar a quantia. [Fonte do desenho](diagramas/datas.mmd).

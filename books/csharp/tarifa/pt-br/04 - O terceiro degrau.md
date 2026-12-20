@@ -204,6 +204,6 @@ A [extração de função](https://refactoring.com/catalog/extractFunction.html)
 
 Troque temporariamente `excess.Ticks - 1` por `excess.Ticks`. Que recibo denuncia a diferença mesmo sem precisar acrescentar outro exemplo?
 
-**Resposta comentada.** Aos sessenta minutos totais o excesso é exatamente um passo. A expressão incorreta conta dois. O caso da segunda fração falha já na primeira asserção. Restaure o cálculo e volte à lista de perguntas do caixa.
+**Resposta comentada.** Aos sessenta minutos totais o excesso é exatamente um passo. A expressão incorreta conta dois. O caso da segunda fração falha já na primeira asserção. Anote mais duas bordas, 80 e 100 minutos. Nos três pontos a divisão recebe um múltiplo exato. Sem subtrair o tick, o cálculo abre a próxima faixa antes da hora. Restaure o cálculo e volte à lista de perguntas do caixa.
 
 **A seguir** · [Os cinquenta centavos que sumiram](05%20-%20Os%20cinquenta%20centavos%20que%20sumiram.md)

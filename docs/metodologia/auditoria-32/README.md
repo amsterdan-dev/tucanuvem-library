@@ -16,8 +16,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 02 | [Pauta](../../../books/csharp/pauta/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](pauta.md) · [07440d7](https://github.com/caranguejo-mg/margem-library/actions/runs/50561795350) · [Ler](https://tucanuvem.vercel.app/livros/apis-rest-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
 | 03 | [Almoxarifado](../../../books/csharp/almoxarifado/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](almoxarifado.md) · [3ed1c49](https://github.com/caranguejo-mg/margem-library/actions/runs/50563803713) · [Ler](https://tucanuvem.vercel.app/livros/ef-core-e-postgresql-1-edicao-2026-12-17/pt-br/sumario) |
 | 04 | [Expedição](../../../books/csharp/expedicao/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](expedicao.md) · [a95c0cb](https://github.com/caranguejo-mg/margem-library/actions/runs/50565552102) · [Ler](https://tucanuvem.vercel.app/livros/testes-de-apis-em-net-1-edicao-2026-12-17/pt-br/sumario) |
-| 05 | [Arquivo](../../../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](arquivo.md) |
-| 06 | [Tarifa](../../../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 05 | [Arquivo](../../../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](arquivo.md) · [ced13d7](https://github.com/caranguejo-mg/margem-library/actions/runs/50567161084) · [Ler](https://tucanuvem.vercel.app/livros/identidade-e-autorizacao-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
+| 06 | [Tarifa](../../../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](tarifa.md) |
 | 07 | [Cotador](../../../books/csharp/cotador/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 08 | [Oficina](../../../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 09 | [Reembolsos](../../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

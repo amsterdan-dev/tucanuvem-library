@@ -50,6 +50,17 @@ sed -i 's/FakeTimeProvider(Noon)/FakeTimeProvider(Noon.AddDays(1))/' tests/Check
 fail ApiTests SaidaDepoisDeQuarentaEUmMinutos 'Expected: 850'
 grep -q 'failed ApiTests.RecusaEntradaInvalida' "$temp/test"
 
+# Mantenha o relógio parado e varie a entrada, com e sem o preço constante.
+cp ../09h/tests/Checks/ApiTests.cs tests/Checks/
+sed -i 's/AddMinutes(-41)/AddMinutes(-40)/;s/Assert.Equal(850, body/Assert.Equal(600, body/' tests/Checks/ApiTests.cs
+pass ApiTests 4
+cp src/Booth/Program.cs "$temp/booth"
+sed -i 's/new { amount.Cents }/new { Cents = 850 }/' src/Booth/Program.cs
+fail ApiTests SaidaDepoisDeQuarentaEUmMinutos 'Expected: 600'
+cp "$temp/booth" src/Booth/Program.cs
+cp ../09h/tests/Checks/ApiTests.cs tests/Checks/
+pass ApiTests 4
+
 # Siga o caminho A até o fim, conservando o primeiro teste HTTP em vermelho.
 cd "$temp/10x"
 cp ../10g/tests/Checks/VoucherTests.cs tests/Checks/

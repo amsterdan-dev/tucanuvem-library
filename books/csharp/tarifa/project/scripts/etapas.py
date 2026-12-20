@@ -53,6 +53,10 @@ allowed = {
     "12b": "",
     "12h": "",
     "12f": "",
+    "12t": "tests/Checks/EdgeTests.cs",
+    "12u": "",
+    "12i": "",
+    "12j": "",
     "12p": ".dockerignore Dockerfile compose.rede.yaml scripts/rede.sh",
 }
 files = re.compile(r"^\*\*Arquivo `([^`]+)`\*\*\n\n```\w+\n(.+?)^```$", re.M | re.S)

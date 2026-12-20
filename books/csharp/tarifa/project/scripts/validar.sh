@@ -88,5 +88,9 @@ verify 12g 45 0
 verify 12b 47 1 'VoucherTests.AplicaUmaCortesia' 'Expected: 2800'
 verify 12h 47 0
 verify 12f 52 0
-verify 12p 52 0
+verify 12t 53 1 'EdgeTests.DuracaoSemDataCabeEmUmDia' 'Assert.Throws() Failure'
+verify 12u 53 0
+verify 12i 62 1 'EdgeTests.ExigeDeslocamento' 'BadRequest'
+verify 12j 62 0
+verify 12p 62 0
 echo "Todas as etapas conferidas."

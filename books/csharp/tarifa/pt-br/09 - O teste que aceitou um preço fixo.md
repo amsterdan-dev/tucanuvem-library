@@ -248,7 +248,7 @@ public partial class Program;
 
 A propriedade anulável preserva a ausência da entrada até a validação. Uma saída no mesmo instante continua válida. A exceção de intervalo é traduzida perto da chamada ao balcão. Se a aplicação crescer, evite envolver trabalho alheio nesse mesmo tratamento. Um erro de configuração não deve virar uma acusação ao usuário.
 
-A suíte chegou a 32 casos. Envie datas com `Z` ou deslocamento explícito. O vinculador padrão também pode aceitar outras representações. Regular o formato de cada string, tratar JSON malformado e identificar o operador seriam contratos adicionais para um produto real.
+A suíte chegou a 32 casos. Envie datas com `Z` ou deslocamento explícito. O vinculador padrão também pode aceitar outras representações. No capítulo 12, um pedido sem fuso vai nos levar a exigir esse formato na API. Tratar JSON malformado em detalhe e identificar o operador ficam para outro contrato.
 
 ## A outra metade do caminho
 
@@ -271,6 +271,8 @@ entry=$(date -u -d "3 minutes ago" +%FT%TZ)
 curl -fsS -H "Content-Type: application/json" -d "{\"entry\":\"$entry\"}" http://localhost:5540/saidas | jq .
 exit
 ```
+
+Em algumas execuções no Linux, `dotnet watch` avisou que não conseguiu ler `staticwebassets.development.json`. Aguarde a mensagem de que a API está escutando. Use `/pronto` para conferir a inicialização e a mudança do nome do serviço, logo abaixo, para conferir a recarga. Se o processo encerrar ou se a resposta não mudar, volte ao terminal A e investigue o primeiro erro de compilação ou de inicialização.
 
 O endereço é local ao container. `-f` faz o cliente falhar diante de um erro HTTP, `-sS` omite o progresso e mantém o diagnóstico. O segundo pedido deve custar zero. Na máquina, você também pode abrir `http://localhost:5540/pronto` no navegador, ajustando a porta se a alterou. Troque temporariamente `"tarifa"` por `"tarifa-teste"` na resposta de prontidão. Aguarde a recarga, confira o valor, desfaça a edição e confira outra vez. Encerre o acompanhamento com Ctrl+C.
 
@@ -333,6 +335,10 @@ Substitua temporariamente o registro de teste por um relógio fixado um dia depo
 ## Um teste passa pelo caminho errado
 
 A resposta trouxe 850 centavos. Escolha uma segunda duração que demonstre se o serviço usou a hora de entrada ou simplesmente devolveu o mesmo preço para todo mundo.
+
+Faça a experiência em `tests/Checks/ApiTests.cs`. No teste da saída de 41 minutos, troque temporariamente `Noon.AddMinutes(-41)` por `Noon.AddMinutes(-40)` e `Assert.Equal(850, body` por `Assert.Equal(600, body`. Mantenha o nome do teste para localizar o resultado. Execute `./m only ApiTests`. Os quatro casos devem passar.
+
+Agora, em `src/Booth/Program.cs`, troque apenas `new { amount.Cents }` por `new { Cents = 850 }` e repita o comando. As entradas inválidas continuam sendo rejeitadas. Qual comparação denuncia o erro? Restaure as três mudanças e confirme os quatro casos antes de continuar.
 
 **Resposta comentada.** Fixe o relógio e peça 40 e 41 minutos. A primeira saída ainda custa 600 e a outra custa 850. Mudar o horário do servidor junto com o horário de entrada pode conservar a duração e esconder um valor fixo.
 

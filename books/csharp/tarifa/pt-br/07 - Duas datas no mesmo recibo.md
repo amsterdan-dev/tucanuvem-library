@@ -65,7 +65,7 @@ Dê à assinatura nova a implementação mais simples que aproveita a antiga. A 
 ./m only CalendarTests
 ```
 
-O recibo das 23h45 até 00h01 recebe 600. A subtração preservou a duração e descartou a informação necessária para escolher o teto e a primeira faixa.
+Procure três diferenças. O recibo das 23h45 até 00h01 recebe 600 em vez de 1.200. Na permanência de 150 minutos de cada lado da meia-noite, dois tetos somam 3.200, mas saiu um só, de 1.600. Na última linha do teste, os 15 minutos anteriores à meia-noite e os 1.441 seguintes ocupam **três datas**. Esperávamos 600 + 1.600 + 600. Saíram 1.600. A subtração preservou a duração e descartou a informação necessária para escolher o teto e a primeira faixa.
 
 ## Verde · Corte depois de descontar
 

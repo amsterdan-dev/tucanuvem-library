@@ -52,6 +52,7 @@ public static class Meter
     public static int Price(TimeSpan stay)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(stay, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stay, TimeSpan.FromDays(1));
         return DayPrice(stay - Grace);
     }
 
