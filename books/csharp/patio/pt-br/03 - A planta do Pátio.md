@@ -35,7 +35,7 @@ O motor tradicional deste livro tem privilégios no host. [Rootless](https://doc
 
 ## Bancada A, uma topologia para estudar sem publicar portas
 
-Se ainda não extraiu o anexo do sumário, use o gerenciador de arquivos ou o terminal. Os próximos capítulos partem desta execução contínua. O laboratório já aplica o primeiro SQL e inicializa os dois apps para que possamos examiná-los antes de operar o servidor em etapas.
+Se você já montou ou extraiu `patio/`, abra essa pasta e comece no bloco de `docker version`. O primeiro bloco é só para quem ainda vai extrair o anexo do sumário. Os próximos capítulos partem desta execução contínua. O laboratório já aplica o primeiro SQL e inicializa os dois apps para que possamos examiná-los antes de operar o servidor em etapas.
 
 ```bash
 # Linux pessoal, usuário comum, na pasta do download, destino patio ainda ausente
@@ -126,10 +126,10 @@ sudo docker network ls
 
 `noble` é o codinome da distribuição escolhida. `Signed-By` informa qual chave pode autenticar o índice. `enable --now` inicia o serviço e programa sua partida no boot. Registre as versões disponíveis hoje. A instalação pelo canal estável pode diferir da bancada. Confira se as faixas 10.226.10.0/24 e 10.226.20.0/24 estão livres, inclusive em VPNs. Se coincidirem, escolha outro prefixo privado livre da forma `10.N` em `REDE`, com N entre 0 e 255, sem zeros à esquerda. No capítulo 6 você vai conferir os dois `PROXY` derivados desse valor.
 
-Transfira o **pacote original** por SSH e verifique a soma na origem e no destino. Se você fez alterações, gere uma distribuição limpa e revise a lista. Copiar a pasta de trabalho inteira depois da bancada levaria segredos locais.
+Use o pacote original ou gere a sua cópia limpa pela [Montagem G](Montagem%20G%20-%20O%20mapa%20e%20a%20folha%20de%20plant%C3%A3o.md), na seção “Uma distribuição para o servidor do capítulo 3”. Revise a lista, transfira por SSH e verifique a soma na origem e no destino. Copiar a pasta de trabalho inteira depois da bancada levaria segredos locais.
 
 ```bash
-# A, supondo o arquivo original ao lado da pasta extraída e IP definido
+# A, com a distribuição limpa ao lado da pasta patio e IP definido
 sha256sum ../patio.tar.gz
 scp -i ~/.ssh/patio_admin ../patio.tar.gz operador@"$IP":
 ```

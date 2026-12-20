@@ -4,10 +4,12 @@ A oficina vai queimar um lote amanhã. Precisa da lista de tarefas no celular e 
 
 ## O primeiro arquivo da oficina
 
+Escolha a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Uma%20oficina%20com%20duas%20chaves.md) ou use o pacote. Os dois caminhos levam à mesma pasta. Se montou à mão, pule a extração e continue com o inventário.
+
 Extraia o [pacote de exemplos](arquivos/patio.tar.gz) em um diretório novo. Abra `patio/` no seu editor. Passe suas respostas para uma cópia de `infra/inventario.md` e guarde-a fora do repositório. Vamos guardar uma ferramenta pequena de viagem junto da folha de inventário. O pacote já contém `m` pronto na raiz para seguir as aulas. Construa sua versão em `caderno/m`. Assim é possível comparar uma decisão de cada vez sem perder o caminho de volta.
 
 ```bash
-# A, usuário comum na pasta patio extraída
+# A, usuário comum na pasta patio
 docker version
 docker compose version
 mkdir caderno
