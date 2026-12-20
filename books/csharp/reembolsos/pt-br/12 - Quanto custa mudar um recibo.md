@@ -45,6 +45,20 @@ builder.Services.AddScoped<Emitir>();
 var app = builder.Build();
 ```
 
+Faça a troca no serviço e rode `./m only EmitirTests` antes de mexer no teste. O pedido de Rui continua valendo 15.500 centavos. A comparação do recibo por HTTP agora falha porque a frase entregue ao leitor mudou. Ajuste essa expectativa. A prova que instancia o emissor antigo diretamente ainda espera centavos e deve continuar passando.
+
+**Em `tests/Checks/EmitirTests.cs`, substitua**
+
+```csharp
+        Assert.Equal("Despesa 42 | 15500 centavos", await outro.GetStringAsync(deRui, ct));
+```
+
+**Por**
+
+```csharp
+        Assert.Equal("Despesa 42 | R$ 155,00", await outro.GetStringAsync(deRui, ct));
+```
+
 **Arquivo `tests/Checks/FormatoTests.cs`**
 
 ```csharp

@@ -13,7 +13,7 @@ Antes de implementar, separe duas perguntas. Quem fez o pedido? Essa pessoa pode
 | Titular diferente | 403 | A pessoa não pode agir sobre a despesa |
 | Titular correto e reembolso existente | 409 | O pedido já foi registrado |
 
-Esta política permite inferir que a despesa de outra pessoa existe. Mantenha a identidade de Rui e peça a 41 antes e depois do pagamento de Lia. A resposta é 403 nas duas vezes. Se o programa consultasse o pagamento antes de conferir o titular, um 409 revelaria a Rui que a despesa já foi paga. A comparação vale enquanto a identidade se mantiver fixa. Qualquer pessoa pode trocar o cabeçalho da nossa simulação. Em um produto que também precisa ocultar a existência, considere usar uma resposta indistinguível da ausência e reveja as consultas correspondentes.
+Esta política permite inferir que a despesa de outra pessoa existe. Mantenha a identidade de Rui e peça a 41 antes e depois do pagamento de Lia. A resposta é 403 nas duas vezes. Se o programa respondesse 409 por causa do pagamento antes de conferir o titular, Rui descobriria que a despesa já foi paga. É possível ler o titular e o estado do pagamento na mesma consulta. O que importa aqui é qual informação a resposta entrega a Rui. A comparação vale enquanto a identidade se mantiver fixa. Qualquer pessoa pode trocar o cabeçalho da nossa simulação. Em um produto que também precisa ocultar a existência, considere usar uma resposta indistinguível da ausência e reveja as consultas correspondentes.
 
 Vamos comparar o titular dentro do caso de uso, antes de verificar a marca de pagamento. Assim, uma segunda entrada recebe a mesma restrição. A discussão sobre [autorização baseada em recursos no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/resource-based?view=aspnetcore-10.0) ajuda a entender por que só olhar a rota não resolve a pergunta.
 
@@ -199,11 +199,15 @@ public sealed class Cenario : WebApplicationFactory<Program>
 }
 ```
 
+Faça a conferência pelas duas pessoas. Lia espera R$ 42,80 na despesa 41. Rui espera R$ 155,00 na 42. Um `200` com a quantia de Lia para Rui ainda seria uma falha. Por isso a coluna final dos exemplos vai conferir os centavos junto com o código. Cada titular tenta receber outra vez. A resposta muda de `200` para `409` só para quem tem direito à despesa.
+
 **Arquivo `tests/Checks/AcessoTests.cs`**
 
 ```csharp
 using System.Net;
+using System.Net.Http.Json;
 using Aplicacao.Solicitacoes;
+using Dominio;
 using Infra;
 using Xunit;
 
@@ -222,9 +226,9 @@ public class AcessoTests
     }
 
     [Theory]
-    [InlineData(41, "lia", "rui")]
-    [InlineData(42, "rui", "lia")]
-    public async Task NaoRevelaSeOutraPessoaJaRecebeu(int codigo, string dona, string outra)
+    [InlineData(41, "lia", "rui", 4280)]
+    [InlineData(42, "rui", "lia", 15500)]
+    public async Task NaoRevelaSeOutraPessoaJaRecebeu(int codigo, string dona, string outra, int valor)
     {
         using var servidor = new Cenario();
         using var a = servidor.Cliente(dona);
@@ -236,6 +240,9 @@ public class AcessoTests
         using var depois = await b.PostAsync(rota, null, ct);
         Assert.Equal(HttpStatusCode.Forbidden, antes.StatusCode);
         Assert.Equal(HttpStatusCode.OK, certo.StatusCode);
+        Assert.Equal(new Lancamento(codigo, valor), await certo.Content.ReadFromJsonAsync<Lancamento>(ct));
+        using var repetido = await a.PostAsync(rota, null, ct);
+        Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, depois.StatusCode);
     }
 

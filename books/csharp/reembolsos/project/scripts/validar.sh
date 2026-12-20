@@ -73,18 +73,34 @@ for key in {01..13}; do
             sed -i 's/cmd.ExecuteNonQuery() == 1/cmd.ExecuteNonQuery() >= 0/' src/Infra/Registro.cs
             negative CanaisTests.LeituraAntigaNaoDuplica 'Assert.False() Failure' ;;
         08)
-            sed -i 's/trilha.ExecuteNonQuery();/\/\/ auditoria omitida/' src/Infra/Registro.cs
+            cp src/Infra/Banco.cs "$work/banco.cs"
+            sed -i "s/DEFAULT CURRENT_TIMESTAMP/DEFAULT '2000-01-01 00:00:00'/" src/Infra/Banco.cs
+            negative AuditoriaTests.TitularDiferente 'Assert.InRange() Failure'
+            cp "$work/banco.cs" src/Infra/Banco.cs
+            sed -i 's/if (trilha.ExecuteNonQuery() != 1) throw new CarimboAusenteException();/trilha.ExecuteNonQuery();/' src/Infra/Registro.cs
             negative AuditoriaTests.FalhaNoCarimboDesfazPagamento 'Assert.Throws() Failure' ;;
         09)
             sed -i 's/return 5;/return 3;/' src/Lote/Entrada.cs
             negative FalhaTests.MantemLinhaConcluidaAntesDaFalha 'Expected: 5' ;;
         10)
+            cp src/Infra/Extrato.cs "$work/extrato.cs"
+            sed -i 's/p.centavos/d.centavos/' src/Infra/Extrato.cs
+            negative ExtratoTests.PagamentoAnteriorAAuditoriaContinuaVisivel '4200'
+            cp "$work/extrato.cs" src/Infra/Extrato.cs
             sed -i 's/LEFT JOIN auditoria/JOIN auditoria/' src/Infra/Extrato.cs
             negative ExtratoTests.PagamentoAnteriorAAuditoriaContinuaVisivel 'Assert.Single() Failure' ;;
         11)
+            cp src/Infra/Pagamentos.cs "$work/pagamentos.cs"
+            sed -i 's/p.centavos/d.centavos/' src/Infra/Pagamentos.cs
+            negative EmitirTests.DoisValores '15000 centavos'
+            cp "$work/pagamentos.cs" src/Infra/Pagamentos.cs
             sed -i 's/AND d.titular=\$pessoa/AND \$pessoa IS NOT NULL/' src/Infra/Pagamentos.cs
             negative EmitirTests.SemPagamentoProprioNaoEmite 'Assert.Null() Failure' ;;
         12)
+            cp tests/Checks/EmitirTests.cs "$work/atual.cs"
+            cp "$work/11/tests/Checks/EmitirTests.cs" tests/Checks/EmitirTests.cs
+            negative EmitirTests.BaixaSemPagarDeNovo '15500 centavos'
+            cp "$work/atual.cs" tests/Checks/EmitirTests.cs
             sed -i '/<ItemGroup>/a\    <ProjectReference Include="../Infra/Infra.csproj" />' src/Importacao/Importacao.csproj
             negative MapaTests.DeclaracoesDoProjeto 'Assert.Equal() Failure' ;;
         13)
@@ -92,4 +108,4 @@ for key in {01..13}; do
             negative FormatoTests.HostEscolheuNovoFormato 'Assert.Equal() Failure' ;;
     esac
 done
-echo 'Treze etapas reconstruídas e treze defeitos detectados.'
+echo 'Treze etapas reconstruídas com defeitos detectados em todas elas.'

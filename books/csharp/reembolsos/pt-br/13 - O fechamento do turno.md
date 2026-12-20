@@ -149,6 +149,8 @@ networks:
 
 A rede interna resolve `api` pelo nome do serviço. Dentro de `client`, localhost apontaria para o próprio cliente. Os dois montam o mesmo volume Docker local. SQLite precisa coordenar acessos ao mesmo arquivo. Esse arranjo de laboratório em um único computador não demonstra que seria seguro compartilhar um arquivo por uma rede de máquinas.
 
+Ao fechar o turno, compare quatro lugares para a despesa de Rui. O pedido confirmado, o extrato e a segunda via devem mostrar os mesmos R$ 155,00. O carimbo do banco deve identificar Rui e o canal HTTP. Peça o comprovante como Lia e espere `404`. Volte ao extrato dela para verificar que nenhuma das três consultas deslocou dinheiro de uma pessoa para outra.
+
 **Arquivo `scripts/rede.sh`**
 
 ```bash
@@ -178,6 +180,14 @@ grep -Fx '1 41 Repetido' /tmp/saida
 grep -Fx '2 43 Registrado' /tmp/saida
 post 43 lia 409
 post 42 rui 200
+jq -e '.codigo==42 and .centavos==15500' /tmp/resposta
+post 42 rui 409
+curl -fsS --max-time 8 -H 'X-Operador: rui' "$base/meus-reembolsos" |
+    jq -e 'map([.codigo,.centavos,.canal]) == [[42,15500,"Http"]]'
+curl -fsS --max-time 8 -H 'X-Operador: rui' "$base/meus-reembolsos/42/comprovante" |
+    grep -Fx 'Despesa 42 | R$ 155,00'
+test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -H 'X-Operador: lia' \
+    "$base/meus-reembolsos/42/comprovante")" = 404
 curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
     jq -e 'map([.codigo,.centavos,.canal]) == [[41,4280,"Http"],[43,870,"Arquivo"]]'
 test "$(sqlite3 -readonly "$ArquivoReembolsos" \

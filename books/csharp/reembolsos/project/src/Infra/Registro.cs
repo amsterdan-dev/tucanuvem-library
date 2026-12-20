@@ -44,8 +44,10 @@ public sealed class Registro(Banco banco) : IRegistro
         trilha.Parameters.AddWithValue("$id", item.Codigo);
         trilha.Parameters.AddWithValue("$pessoa", operador);
         trilha.Parameters.AddWithValue("$canal", canal.ToString());
-        trilha.ExecuteNonQuery();
+        if (trilha.ExecuteNonQuery() != 1) throw new CarimboAusenteException();
         tx.Commit();
         return true;
     }
 }
+
+public sealed class CarimboAusenteException : Exception { }

@@ -96,6 +96,8 @@ O livro introduz cada operação antes de estender o script. Aqui você pode esc
 
 `./m down` preserva o cache e `/state/student/reembolsos.db` no volume `perfil`. Retome com `./m up` e `./m watch` no projeto original. Para repetir o turno com outra base sem apagar a anterior, escolha outro nome de Compose. Para descartar **o banco e o cache** da bancada atual, confirme o nome antes de usar `docker compose down --volumes`.
 
+Na aula 8, a escrita da auditoria precisa afetar uma linha. O gatilho que lança erro e o que ignora a inserção levam à reversão do pagamento. Em 9, ambos interrompem o lote com código 5. Depois do reparo, o teste repete o arquivo e confere as respostas dos três pedidos e os dois pagamentos.
+
 Cada servidor de teste aponta para um arquivo temporário exclusivo. No teste dos dois canais o importador recebe esse mesmo arquivo. O ensaio de rede usa outro volume, descartável. Nenhum serviço precisa do socket do Docker.
 
 ## Continuar por um capítulo
@@ -151,7 +153,7 @@ A partir da pasta `project/`, reserve alguns minutos para a reconstrução. Os f
 )
 ```
 
-A rotina compara 47 arquivos com a referência, compila cada capítulo com avisos tratados como erros e exige o total de testes previsto. Depois altera uma cópia temporária e exige código 2, identificação do teste e sinal específico da falha.
+A rotina compara 47 arquivos com a referência, compila cada capítulo com avisos tratados como erros e exige o total de testes previsto. Depois altera uma cópia temporária e exige código 2, identificação do teste e sinal específico da falha. São 17 alterações intencionais distribuídas pelas 13 etapas, incluindo um carimbo ignorado sem erro do banco.
 
 ## Prova com executáveis Release
 

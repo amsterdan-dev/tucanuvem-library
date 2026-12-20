@@ -15,7 +15,7 @@ Cada linha confirmada encerra uma transação. O arquivo inteiro atravessa vári
 | Linha fora do formato | Ler a próxima | Invalida, saída final 3 |
 | Despesa já paga | Ler a próxima | Repetido, saída final 3 |
 | Falha de acesso ao arquivo | Interromper | Saída 4 |
-| Falha SQLite | Interromper | Saída 5 |
+| Falha SQLite ou carimbo ausente | Interromper | Saída 5 |
 
 Um erro técnico pode interromper o processo depois de avisos de negócio. O código final representa a interrupção. As linhas anteriores continuam no relatório. Confira o que ficou registrado antes de retomar.
 
@@ -35,7 +35,7 @@ Um erro técnico pode interromper o processo depois de avisos de negócio. O có
 ```csharp
             return falhou ? 3 : 0;
         }
-        catch (Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception erro) when (erro is Microsoft.Data.Sqlite.SqliteException or CarimboAusenteException)
         {
             saida.WriteLine("Falha de armazenamento. Confira as linhas já processadas.");
             return 5;
@@ -44,7 +44,7 @@ Um erro técnico pode interromper o processo depois de avisos de negócio. O có
         {
 ```
 
-O executável já conhece a implementação que escolheu. Capturar a exceção específica aqui é uma dependência deliberada do programa externo. Se precisarmos trocar o banco e distribuir essa tradução por muitos consumidores, podemos definir uma falha de armazenamento estável e traduzi-la no adaptador. Hoje a aplicação permanece livre do tipo do provedor.
+O executável já conhece a implementação que escolheu. Tratar tanto a falha informada pelo SQLite quanto a falta do carimbo aqui é uma dependência deliberada do programa externo. Se precisarmos trocar o banco e distribuir essa tradução por muitos consumidores, podemos definir uma falha de armazenamento estável e traduzi-la no adaptador. Hoje a aplicação permanece livre do tipo do provedor.
 
 **Em `src/Api/Program.cs`, substitua**
 
@@ -126,6 +126,27 @@ public class FalhaTests
             Assert.False(dados.Obter(41)!.Reembolsada);
             Assert.DoesNotContain("detalhe interno", texto.ToString());
             Assert.DoesNotContain("999", texto.ToString());
+
+            using var db = host.Banco.Abrir();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "DROP TRIGGER bloquear";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = """
+                CREATE TRIGGER silenciar BEFORE INSERT ON auditoria WHEN NEW.codigo=41
+                BEGIN SELECT RAISE(IGNORE); END;
+                """;
+            cmd.ExecuteNonQuery();
+            Assert.Equal(5, Entrada.Rodar(["lia", arquivo], () => dados, TextWriter.Null));
+            Assert.False(dados.Obter(41)!.Reembolsada);
+            cmd.CommandText = "DROP TRIGGER silenciar";
+            cmd.ExecuteNonQuery();
+            using var retomada = new StringWriter();
+            Assert.Equal(3, Entrada.Rodar(["lia", arquivo], () => dados, retomada));
+            Assert.Equal(new[] { "1 43 Repetido", "2 41 Registrado", "3 999 Inexistente" },
+                retomada.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+            Assert.True(dados.Obter(41)!.Reembolsada);
+            cmd.CommandText = "SELECT count(*) FROM pagamentos";
+            Assert.Equal(2L, cmd.ExecuteScalar());
         }
         finally { File.Delete(arquivo); }
     }
@@ -214,7 +235,7 @@ O terceiro teste conversa diretamente com o banco. Imagine que a gravação resp
 
 **Diagnóstico.** O terceiro teste ainda passaria. No quarto, os dois leram a despesa aberta. Só um pode anunciar `Registrado`. O canal dessa resposta precisa coincidir com a linha da 41 de 4.280 centavos. Uma contagem correta no banco deixaria passar duas promessas de sucesso.
 
-**Retomada dos três papéis.** Reenviar tudo depois do reparo produz `Repetido` na 43, `Registrado` na 41 e `Inexistente` no 999. Dessa vez o lote termina com 3, pois conseguiu ler até o fim e houve recusas.
+**Retomada dos três papéis.** O teste troca a pane por uma inserção ignorada. Essa tentativa também interrompe o lote com 5 e mantém a 41 aberta. Para a retomada, retira o segundo gatilho e prepara uma saída vazia para distinguir as duas tentativas. O arquivo e o banco continuam os mesmos. Reenviar tudo depois do reparo produz `Repetido` na 43, `Registrado` na 41 e `Inexistente` no 999. Dessa vez o lote termina com 3, pois conseguiu ler até o fim e houve recusas.
 
 ## Exercício · Uma mentira no painel de operações
 

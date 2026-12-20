@@ -157,6 +157,8 @@ Prepare uma demonstração que convença Paulo. Ele quer o valor certo no papel 
 
 ## Verifique o que não aconteceu
 
+Repita a experiência da ficha antiga com Rui em outro banco de teste. Para o mesmo código 42, grave um lançamento de R$ 150,00 e deixe R$ 155,00 no cadastro. O recibo precisa mostrar o que foi lançado. Em uma bancada separada, deixe o próprio programa registrar a despesa de Rui e espere os R$ 155,00 devidos. Em ambas, a segunda via pertence a Rui.
+
 **Arquivo `tests/Checks/EmitirTests.cs`**
 
 ```csharp
@@ -223,6 +225,16 @@ public class EmitirTests
         Assert.Contains("Despesa 41", texto);
         Assert.Equal(texto, await http.GetStringAsync(url, ct));
         Assert.Single(new Extrato(host.Banco).Listar("lia"));
+        using var pago = await outro.PostAsync("/despesas/42/reembolsos", null, ct);
+        pago.EnsureSuccessStatusCode();
+        const string deRui = "/meus-reembolsos/42/comprovante";
+        using var semAcesso = await http.GetAsync(deRui, ct);
+        Assert.Equal(HttpStatusCode.NotFound, semAcesso.StatusCode);
+        Assert.Equal("Despesa 42 | 15500 centavos", await outro.GetStringAsync(deRui, ct));
+        using var tentativa = await outro.PostAsync("/despesas/42/reembolsos", null, ct);
+        Assert.Equal(HttpStatusCode.Conflict, tentativa.StatusCode);
+        Assert.Equal(new LinhaExtrato(42, 15500, "Http"),
+            Assert.Single(new Extrato(host.Banco).Listar("rui")));
     }
 
     [Fact]
@@ -244,6 +256,13 @@ public class EmitirTests
         Assert.Equal("Despesa 41 | 4280 centavos", recibo.Executar(41, "lia"));
         Assert.Null(recibo.Executar(41, "rui"));
         Assert.Equal(antes, extrato.Listar("lia").ToArray());
+
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "INSERT INTO pagamentos VALUES (42, 15000)";
+        cmd.ExecuteNonQuery();
+        Assert.Equal("Despesa 42 | 15000 centavos", recibo.Executar(42, "rui"));
+        Assert.Null(recibo.Executar(42, "lia"));
     }
 }
 ```

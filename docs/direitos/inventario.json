@@ -1166,11 +1166,11 @@
       },
       "arquivos/reembolsos-06.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "38a6a600ea2437dde9590aa507283df2a19e013c65b1b3e21566fe897a68df39"
+        "sha256": "638cd5135d889b55920d59c29731bf66ee26adee11b2b51b6c233d78e723b103"
       },
       "arquivos/reembolsos-10.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "efc4eebb39607c3e116fb0e99d07c701dc2e8dbf3f819fbbe4a157bed5d18b70"
+        "sha256": "9591ab7c7f7f6fc0b9b8a3c3217e9c17264dd71a567610ed95de31e066e9c1ff"
       }
     }
   },

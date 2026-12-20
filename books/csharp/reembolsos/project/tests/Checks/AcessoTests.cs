@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Json;
 using Aplicacao.Solicitacoes;
+using Dominio;
 using Infra;
 using Xunit;
 
@@ -18,9 +20,9 @@ public class AcessoTests
     }
 
     [Theory]
-    [InlineData(41, "lia", "rui")]
-    [InlineData(42, "rui", "lia")]
-    public async Task NaoRevelaSeOutraPessoaJaRecebeu(int codigo, string dona, string outra)
+    [InlineData(41, "lia", "rui", 4280)]
+    [InlineData(42, "rui", "lia", 15500)]
+    public async Task NaoRevelaSeOutraPessoaJaRecebeu(int codigo, string dona, string outra, int valor)
     {
         using var servidor = new Cenario();
         using var a = servidor.Cliente(dona);
@@ -32,6 +34,9 @@ public class AcessoTests
         using var depois = await b.PostAsync(rota, null, ct);
         Assert.Equal(HttpStatusCode.Forbidden, antes.StatusCode);
         Assert.Equal(HttpStatusCode.OK, certo.StatusCode);
+        Assert.Equal(new Lancamento(codigo, valor), await certo.Content.ReadFromJsonAsync<Lancamento>(ct));
+        using var repetido = await a.PostAsync(rota, null, ct);
+        Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, depois.StatusCode);
     }
 

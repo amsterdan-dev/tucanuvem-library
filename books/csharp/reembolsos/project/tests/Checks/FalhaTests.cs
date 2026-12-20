@@ -51,6 +51,27 @@ public class FalhaTests
             Assert.False(dados.Obter(41)!.Reembolsada);
             Assert.DoesNotContain("detalhe interno", texto.ToString());
             Assert.DoesNotContain("999", texto.ToString());
+
+            using var db = host.Banco.Abrir();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "DROP TRIGGER bloquear";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = """
+                CREATE TRIGGER silenciar BEFORE INSERT ON auditoria WHEN NEW.codigo=41
+                BEGIN SELECT RAISE(IGNORE); END;
+                """;
+            cmd.ExecuteNonQuery();
+            Assert.Equal(5, Entrada.Rodar(["lia", arquivo], () => dados, TextWriter.Null));
+            Assert.False(dados.Obter(41)!.Reembolsada);
+            cmd.CommandText = "DROP TRIGGER silenciar";
+            cmd.ExecuteNonQuery();
+            using var retomada = new StringWriter();
+            Assert.Equal(3, Entrada.Rodar(["lia", arquivo], () => dados, retomada));
+            Assert.Equal(new[] { "1 43 Repetido", "2 41 Registrado", "3 999 Inexistente" },
+                retomada.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+            Assert.True(dados.Obter(41)!.Reembolsada);
+            cmd.CommandText = "SELECT count(*) FROM pagamentos";
+            Assert.Equal(2L, cmd.ExecuteScalar());
         }
         finally { File.Delete(arquivo); }
     }

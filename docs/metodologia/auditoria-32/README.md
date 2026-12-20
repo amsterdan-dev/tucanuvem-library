@@ -19,8 +19,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 05 | [Arquivo](../../../books/csharp/arquivo/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](arquivo.md) · [ced13d7](https://github.com/caranguejo-mg/margem-library/actions/runs/50567161084) · [Ler](https://tucanuvem.vercel.app/livros/identidade-e-autorizacao-com-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
 | 06 | [Tarifa](../../../books/csharp/tarifa/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](tarifa.md) · [cef7596](https://github.com/caranguejo-mg/margem-library/actions/runs/50568200841) · [Ler](https://tucanuvem.vercel.app/livros/tdd-e-refatoracao-em-c-1-edicao-2026-12-17/pt-br/sumario) |
 | 07 | [Cotador](../../../books/csharp/cotador/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](cotador.md) · [0185aae](https://github.com/caranguejo-mg/margem-library/actions/runs/50569053260) · [Ler](https://tucanuvem.vercel.app/livros/padroes-de-projeto-para-backends-em-c-1-edicao-2026-12-17/pt-br/sumario) |
-| 08 | [Oficina](../../../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](oficina.md) |
-| 09 | [Reembolsos](../../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 08 | [Oficina](../../../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](oficina.md) · [d669bc6](https://github.com/caranguejo-mg/margem-library/actions/runs/50570098838) · [Ler](https://tucanuvem.vercel.app/livros/ddd-aplicado-com-c-1-edicao-2026-12-17/pt-br/sumario) |
+| 09 | [Reembolsos](../../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](reembolsos.md) |
 | 10 | [Avisos](../../../books/csharp/avisos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 11 | [Vitrine](../../../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 12 | [Ingressos](../../../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

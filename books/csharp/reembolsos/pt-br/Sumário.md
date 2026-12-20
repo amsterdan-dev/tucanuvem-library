@@ -20,7 +20,7 @@ Vamos começar com um caso mais simples. Se Lia tocar duas vezes no botão “Pe
 
 ## Como estudar
 
-Comece em uma pasta vazia. Você vai precisar de um editor, Bash e Docker com Compose para containers Linux. Reserve internet para a primeira partida. SDK, SQLite, testes e clientes HTTP rodam nos containers. É útil já saber escrever classes e testes em C# e reconhecer as partes de uma requisição HTTP.
+Comece em uma pasta vazia. Você vai precisar de um editor, Bash e Docker com Compose para containers Linux. Preveja acesso à internet na primeira partida, na inclusão do pacote SQLite no capítulo 7 e na construção da imagem de entrega no capítulo 13. O Docker pode reutilizar o que já estiver disponível na máquina. SDK, SQLite, testes e clientes HTTP rodam nos containers. É útil já saber escrever classes e testes em C# e reconhecer as partes de uma requisição HTTP.
 
 - **Arquivo** indica um arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Faça as substituições em sequência.
 - **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal dentro do container. A e B distinguem sessões simultâneas. Ensinamos cada comando completo antes de automatizá-lo em `./m`. O atalho `./m dotnet` mantém a CLI livre.
@@ -31,7 +31,7 @@ O sistema trabalha com despesas fictícias previamente aprovadas. Neste livro, �
 
 ## Se precisar retomar
 
-Pode comparar o seu trabalho com o [fim do capítulo 6](arquivos/reembolsos-06.tar.gz) ou o [fim do 10](arquivos/reembolsos-10.tar.gz). Cada pacote contém o código até aquela aula. Os pedidos que você fez antes ficam no volume da sua bancada. Para abrir uma bancada independente, pare a anterior com `./m down` e escolha um nome de projeto novo.
+Pode comparar o seu trabalho com o [fim do capítulo 6](arquivos/reembolsos-06.tar.gz) ou o [fim do 10](arquivos/reembolsos-10.tar.gz). Cada pacote contém o código até aquela aula. No fim do capítulo 6, cada processo ainda guarda os pedidos em memória. Ao sair dele, a lista se perde. No pacote do capítulo 10, a aplicação já usa o arquivo do banco no volume da bancada. Nesse caso, retomar o mesmo volume também retoma os pedidos. Para abrir uma bancada independente, pare a anterior com `./m down` e escolha um nome de projeto novo.
 
 Salve apenas o pacote escolhido em uma pasta vazia. Abra o Bash nessa pasta. Para o capítulo 6, use os comandos abaixo. Para o 10, mude `06` para `10` nas duas primeiras linhas. A primeira usa a imagem do SDK para descompactar como seu usuário. A segunda separa os volumes pelo nome do projeto. Mantenha esse nome nos terminais que participam do mesmo ensaio.
 

@@ -131,6 +131,8 @@ A escrita decide algo que precisa ser verdadeiro no fim da operação. A leitura
 
 Separar os modelos de comando e de consulta aproxima o desenho de [CQRS, na descrição de Martin Fowler](https://martinfowler.com/bliki/CQRS.html). Os dois caminhos leem o mesmo arquivo e a consulta não depende de atualização assíncrona. Um banco adicional, uma fila e uma biblioteca mediadora seriam decisões independentes. Para uma tela que mostra apenas um cadastro trivial, até essa separação pode ser mais trabalho do que benefício.
 
+Para o caso antigo, prepare uma divergência só no banco descartável do teste. A ficha da corrida diz 4.280 centavos e o lançamento antigo diz 4.200. Paulo vai investigar os 80 centavos que faltaram. Se o extrato buscar o valor na ficha, ele esconderá justamente a diferença que Paulo procura. O teste monta esse passado diretamente no banco para verificar a leitura. Os pedidos novos continuam obedecendo à regra de pagamento.
+
 **Arquivo `tests/Checks/ExtratoTests.cs`**
 
 ```csharp
@@ -157,6 +159,10 @@ public class ExtratoTests
             TestContext.Current.CancellationToken);
         Assert.Equal(new[] { new LinhaExtrato(41, 4280, "Http"),
             new LinhaExtrato(43, 870, "Arquivo") }, itens);
+        using var rui = host.Cliente("rui");
+        var outros = await rui.GetFromJsonAsync<LinhaExtrato[]>("/meus-reembolsos",
+            TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { new LinhaExtrato(42, 15500, "Http") }, outros);
     }
 
     [Fact]
@@ -175,10 +181,10 @@ public class ExtratoTests
         var banco = host.Banco;
         using var db = banco.Abrir();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "INSERT INTO pagamentos VALUES (41, 4280)";
+        cmd.CommandText = "INSERT INTO pagamentos VALUES (41, 4200)";
         cmd.ExecuteNonQuery();
         var consulta = new Extrato(banco);
-        Assert.Equal(new LinhaExtrato(41, 4280, null), Assert.Single(consulta.Listar("lia")));
+        Assert.Equal(new LinhaExtrato(41, 4200, null), Assert.Single(consulta.Listar("lia")));
         Assert.Empty(consulta.Listar("rui"));
     }
 }
@@ -194,8 +200,10 @@ São três casos novos e 50 no total. A primeira história mistura operadores, c
 
 ## Uma origem desconhecida vale zero?
 
-Reconstrua o extrato de Lia supondo que a 41 foi paga no capítulo 7 e a 43 no 8, por arquivo. Desenhe as duas linhas em ordem de código. Agora retire a palavra `LEFT` da junção com a auditoria e rode `./m only ExtratoTests`. Qual valor Lia deixaria de ver?
+Reconstrua o extrato de Lia supondo que a 41 foi paga no capítulo 7 e a 43 no 8, por arquivo. Desenhe as duas linhas em ordem de código. Agora retire a palavra `LEFT` da junção com a auditoria e rode `./m only ExtratoTests`. Quanto desaparece no desenho? E no banco temporário de `PagamentoAnteriorAAuditoriaContinuaVisivel`, qual é o valor do pagamento antigo?
 
-**Conferência.** Antes da mudança, a 41 traz 4.280 centavos sem origem conhecida e a 43 traz 870 com `Arquivo`. Com a junção interna a 41 desaparece. A tela passa a mostrar só R$ 8,70 dos R$ 51,50 devidos. Se você preservou o volume em que **ambas** foram pagas no 7, as duas origens serão desconhecidas e a junção interna perderá as duas linhas. Restaure `LEFT JOIN` e confira os testes.
+**Conferência.** No teste, o pagamento antigo é de R$ 42,00. A despesa original de R$ 42,80 tem outro valor de propósito. Trocar a origem dos centavos precisa ficar visível.
+
+No desenho, antes da mudança, a 41 traz 4.280 centavos sem origem conhecida e a 43 traz 870 com `Arquivo`. Com a junção interna a 41 desaparece. A tela passa a mostrar só R$ 8,70 dos R$ 51,50 devidos. Se você preservou o volume em que **ambas** foram pagas no 7, as duas origens serão desconhecidas e a junção interna perderá as duas linhas. Restaure `LEFT JOIN` e confira os testes.
 
 **A seguir** · [11. A segunda via](11%20-%20A%20segunda%20via.md)

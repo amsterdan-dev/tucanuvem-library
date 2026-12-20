@@ -21,6 +21,10 @@ public class ExtratoTests
             TestContext.Current.CancellationToken);
         Assert.Equal(new[] { new LinhaExtrato(41, 4280, "Http"),
             new LinhaExtrato(43, 870, "Arquivo") }, itens);
+        using var rui = host.Cliente("rui");
+        var outros = await rui.GetFromJsonAsync<LinhaExtrato[]>("/meus-reembolsos",
+            TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { new LinhaExtrato(42, 15500, "Http") }, outros);
     }
 
     [Fact]
@@ -39,10 +43,10 @@ public class ExtratoTests
         var banco = host.Banco;
         using var db = banco.Abrir();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "INSERT INTO pagamentos VALUES (41, 4280)";
+        cmd.CommandText = "INSERT INTO pagamentos VALUES (41, 4200)";
         cmd.ExecuteNonQuery();
         var consulta = new Extrato(banco);
-        Assert.Equal(new LinhaExtrato(41, 4280, null), Assert.Single(consulta.Listar("lia")));
+        Assert.Equal(new LinhaExtrato(41, 4200, null), Assert.Single(consulta.Listar("lia")));
         Assert.Empty(consulta.Listar("rui"));
     }
 }

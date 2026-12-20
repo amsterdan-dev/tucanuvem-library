@@ -61,6 +61,16 @@ public class EmitirTests
         Assert.Contains("Despesa 41", texto);
         Assert.Equal(texto, await http.GetStringAsync(url, ct));
         Assert.Single(new Extrato(host.Banco).Listar("lia"));
+        using var pago = await outro.PostAsync("/despesas/42/reembolsos", null, ct);
+        pago.EnsureSuccessStatusCode();
+        const string deRui = "/meus-reembolsos/42/comprovante";
+        using var semAcesso = await http.GetAsync(deRui, ct);
+        Assert.Equal(HttpStatusCode.NotFound, semAcesso.StatusCode);
+        Assert.Equal("Despesa 42 | R$ 155,00", await outro.GetStringAsync(deRui, ct));
+        using var tentativa = await outro.PostAsync("/despesas/42/reembolsos", null, ct);
+        Assert.Equal(HttpStatusCode.Conflict, tentativa.StatusCode);
+        Assert.Equal(new LinhaExtrato(42, 15500, "Http"),
+            Assert.Single(new Extrato(host.Banco).Listar("rui")));
     }
 
     [Fact]
@@ -82,5 +92,12 @@ public class EmitirTests
         Assert.Equal("Despesa 41 | 4280 centavos", recibo.Executar(41, "lia"));
         Assert.Null(recibo.Executar(41, "rui"));
         Assert.Equal(antes, extrato.Listar("lia").ToArray());
+
+        using var db = banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "INSERT INTO pagamentos VALUES (42, 15000)";
+        cmd.ExecuteNonQuery();
+        Assert.Equal("Despesa 42 | 15000 centavos", recibo.Executar(42, "rui"));
+        Assert.Null(recibo.Executar(42, "lia"));
     }
 }

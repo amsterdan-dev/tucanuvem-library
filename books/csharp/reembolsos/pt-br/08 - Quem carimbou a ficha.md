@@ -251,11 +251,13 @@ Uma falha depois da confirmação já encontra as duas linhas persistidas. Reenv
         trilha.Parameters.AddWithValue("$id", item.Codigo);
         trilha.Parameters.AddWithValue("$pessoa", operador);
         trilha.Parameters.AddWithValue("$canal", canal.ToString());
-        trilha.ExecuteNonQuery();
+        if (trilha.ExecuteNonQuery() != 1) throw new CarimboAusenteException();
         tx.Commit();
         return true;
     }
 }
+
+public sealed class CarimboAusenteException : Exception { }
 ```
 
 O retorno antecipado por chave ocupada encerra a tentativa sem escrever a trilha. Se a gravação do carimbo falhar, a transação será descartada sem `Commit`. As duas instruções usam a mesma conexão e a mesma transação. A preparação adiciona uma tabela. O que fazer com despesas anteriores ao capítulo 8? Vamos preservar o pagamento e admitir que desconhecemos a origem.
@@ -319,6 +321,8 @@ using Infra;
     }
 ```
 
+Se a impressora carimbasse sempre a data do primeiro dia de funcionamento, duas vias ainda seriam iguais. Como descobrir o defeito sem adivinhar a hora do pagamento? Consulte o relógio do SQLite imediatamente antes e depois de registrar a despesa de Rui. O instante gravado, em UTC, tem de cair entre essas leituras. Aceite as extremidades. O banco registra segundos inteiros e as três marcas podem coincidir. Conserve também a verificação de que a repetição preserva o primeiro carimbo.
+
 **Arquivo `tests/Checks/AuditoriaTests.cs`**
 
 ```csharp
@@ -349,6 +353,17 @@ public class AuditoriaTests
 
         cmd.CommandText = "DROP TRIGGER parar";
         cmd.ExecuteNonQuery();
+        cmd.CommandText = """
+            CREATE TRIGGER ignorar BEFORE INSERT ON auditoria
+            BEGIN SELECT RAISE(IGNORE); END;
+            """;
+        cmd.ExecuteNonQuery();
+        Assert.Throws<CarimboAusenteException>(() => caso.Executar(41, "lia"));
+        Assert.False(registro.Obter(41)!.Reembolsada);
+        cmd.CommandText = "SELECT COUNT(*) FROM auditoria";
+        Assert.Equal(0L, cmd.ExecuteScalar());
+        cmd.CommandText = "DROP TRIGGER ignorar";
+        cmd.ExecuteNonQuery();
         Assert.Equal(Situacao.Registrado, caso.Executar(41, "lia").Situacao);
         cmd.CommandText = "SELECT operador FROM auditoria";
         Assert.Equal("lia", cmd.ExecuteScalar());
@@ -372,14 +387,36 @@ public class AuditoriaTests
         using var host = new Cenario();
         var banco = host.Banco;
         var caso = new Solicitar(new Registro(banco));
-        Assert.Equal(Situacao.Registrado, caso.Executar(42, "rui", Canal.Arquivo).Situacao);
         using var db = banco.Abrir();
         using var cmd = db.CreateCommand();
+        DateTime Agora()
+        {
+            cmd.CommandText = "SELECT CURRENT_TIMESTAMP";
+            return Ler(Assert.IsType<string>(cmd.ExecuteScalar()));
+        }
+        static DateTime Ler(string texto) => DateTime.ParseExact(texto, "yyyy-MM-dd HH:mm:ss",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal |
+            System.Globalization.DateTimeStyles.AdjustToUniversal);
+
+        var inicio = Agora();
+        Assert.Equal(Situacao.Registrado, caso.Executar(42, "rui", Canal.Arquivo).Situacao);
+        var fim = Agora();
         cmd.CommandText = "SELECT operador||':'||canal||':'||instante FROM auditoria WHERE codigo=42";
         var antes = Assert.IsType<string>(cmd.ExecuteScalar());
-        Assert.StartsWith("rui:Arquivo:", antes);
+        const string prefixo = "rui:Arquivo:";
+        Assert.StartsWith(prefixo, antes);
+        Assert.InRange(Ler(antes[prefixo.Length..]), inicio, fim);
         Assert.Equal(Situacao.Repetido, caso.Executar(42, "rui", Canal.Http).Situacao);
         Assert.Equal(antes, cmd.ExecuteScalar());
+
+        // Simule uma gravação antiga sem esperar o relógio mudar.
+        string leitura = cmd.CommandText;
+        cmd.CommandText = "UPDATE auditoria SET instante='2001-01-01 00:00:00' WHERE codigo=42";
+        Assert.Equal(1, cmd.ExecuteNonQuery());
+        Assert.Equal(Situacao.Repetido, caso.Executar(42, "rui", Canal.Http).Situacao);
+        cmd.CommandText = leitura;
+        Assert.Equal(prefixo + "2001-01-01 00:00:00", cmd.ExecuteScalar());
     }
 }
 ```
@@ -401,12 +438,16 @@ A 41 paga no capítulo 7 antecede a criação da tabela. Criar a tabela hoje nã
 
 **Conferência.** Compare o carimbo inteiro antes e depois. Deve continuar com `rui`, `Arquivo` e a hora da primeira gravação. Conferir só despesas de Lia deixaria passar um programa que escreve `lia` em todas as fichas. Dois instantes podem coincidir no mesmo segundo. A mudança de canal torna a substituição visível até nesse caso.
 
-O ensaio de falha usa um banco que avisa quando a instrução falha. Um gatilho que silenciosamente ignore a inserção deixaria um pagamento sem carimbo neste código. Se o esquema admitir isso, confira também se a segunda instrução afetou uma linha antes de confirmar e defina como os dois programas comunicarão a falha.
+Se dois pedidos forem processados no mesmo segundo, gravar de novo a hora atual pode produzir o mesmo texto. Por isso há uma terceira tentativa. No banco temporário do teste, simulamos um carimbo de 2001. A repetição deve preservar até esse instante distante. Não precisamos esperar um segundo e torcer para o relógio avançar.
+
+Agora compare os dois gatilhos. `RAISE(ABORT, ...)` interrompe a instrução com erro. Já `RAISE(IGNORE)` deixa de inserir o carimbo em silêncio. Se bastasse chegar à linha seguinte, o pagamento poderia ficar registrado sem a origem. O método `ExecuteNonQuery` devolve quantas linhas a instrução afetou. Exigimos uma. Se voltarem zero, `CarimboAusenteException` interrompe a operação antes do `Commit`. A leitura seguinte encontra a despesa aberta. Retirado o segundo gatilho, a tentativa conclui as duas gravações.
+
+Esse teste mede o efeito imediato da inserção. Um mecanismo que apagasse a linha depois da escrita exigiria outra verificação.
 
 ## Exercício · Um carimbo que nunca falha
 
-Comente somente `trilha.ExecuteNonQuery()`. Qual dos testes percebe a falha se o banco não acusar erro?
+Na cópia de estudo, troque somente a linha `if (trilha.ExecuteNonQuery() != 1) throw new CarimboAusenteException();` por `trilha.ExecuteNonQuery();`. Qual dos testes percebe a falha se o banco não acusar erro?
 
-**Resposta comentada.** O gatilho nunca é chamado, então o teste deixa de encontrar a exceção esperada. O teste dos canais também perde a origem vencedora. Uma transação torna atômicas as instruções executadas. Ela não descobre uma instrução esquecida. Restaure a linha antes de avançar.
+**Resposta comentada.** A falha explícita continua sendo detectada. A segunda tentativa de `FalhaNoCarimboDesfazPagamento` chega ao fim sem a exceção esperada. Uma transação protege as mudanças que o banco realizou. É o código que precisa perceber que uma das gravações esperadas não ocorreu. Restaure a verificação e execute a classe de novo.
 
 **A seguir** · [9. O lote parou na segunda linha](09%20-%20O%20lote%20parou%20na%20segunda%20linha.md)

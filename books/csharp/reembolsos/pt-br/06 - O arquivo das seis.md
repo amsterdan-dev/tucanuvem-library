@@ -177,6 +177,8 @@ public class EntradaTests
 {"despesa":43}
 ```
 
+O lote deste livro usa UTF-8. A leitura com `File.OpenText` também pode reconhecer outras codificações pela marca no início do arquivo. Em nosso ensaio, o lote em UTF-16 com essa marca foi processado. Se a entrega exigir exclusivamente UTF-8, a equipe precisa validar a codificação dos bytes antes de interpretar as linhas.
+
 ## Duas execuções que deveriam divergir
 
 A loja mandou a Paulo uma lista com duas despesas de Lia e uma de Rui. Paulo quer testar a parte do programa que já conhece a regra de Lia. Ele vai representar Lia no primeiro ensaio. É isso que significa escrever `lia` no comando.
