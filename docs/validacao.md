@@ -24,6 +24,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 | --- | --- |
 | Circula e Pauta | Serviço `livro` de `compose.editorial.yaml` e ensaio adicional com PostgreSQL e duas instâncias. |
 | [Doca](../books/csharp/doca/project/README.md) | 35 etapas. Agenda, disputa no banco, transação, reenvio, encerramento de rotas e cobrança de um turno. O texto, a referência e o conteúdo do pacote são comparados na verificação editorial. |
+| [Rastro](../books/csharp/rastro/project/README.md) | 40 etapas. Medições, ordenação, persistência, recuperação, replicação, janelas, importação da saída e reprocessamento. O texto, a referência e o conteúdo do pacote são comparados na verificação editorial. |
 | [Cofre](../books/csharp/cofre/project/README.md) | Dez montagens do anexo com contraprovas, nove oficinas em C#, PostgreSQL isolado, HTTPS e simulação de S3. |
 | [Esteira](../books/csharp/esteira/project/README.md) | Vinte montagens pelo pacote, falha e recuperação por etapa, leitura progressiva, fila, PostgreSQL e ASP.NET Core. Prova de dez milhões e diagnósticos em bancada separada. |
 | [Legado](../books/csharp/legado/project/README.md) | Aplicação herdada, caracterização HTTP, migração em lotes, escrita concorrente, recuo da consulta e retirada da coluna antiga com as entregas preservadas. |

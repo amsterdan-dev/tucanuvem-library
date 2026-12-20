@@ -4,7 +4,11 @@
 
 ## Estudos do porto
 
-[Arquitetura de software com ASP.NET Core](../books/csharp/doca/pt-br/Sum%C3%A1rio.md) · Doca. O [registro das provas](metodologia/porto.md) acompanha as duas obras complementares, fora da numeração das fases anteriores.
+[Arquitetura de software com ASP.NET Core](../books/csharp/doca/pt-br/Sum%C3%A1rio.md) · Doca.
+
+[Sistemas intensivos em dados com ASP.NET Core](../books/csharp/rastro/pt-br/Sum%C3%A1rio.md) · Rastro.
+
+O [registro das provas](metodologia/porto.md) acompanha as duas obras complementares, fora da numeração das fases anteriores.
 
 ## Como retomar
 

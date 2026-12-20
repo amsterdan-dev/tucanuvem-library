@@ -224,3 +224,7 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 ## Doca
 
 [Pelicano-branco](../../books/csharp/doca/pt-br/imagens/capa.webp) · Azul-pervinca. O pelicano freia com as asas erguidas e estende as patas diante do poste. Uma onda lança gotas além da madeira iluminada. Arte original gerada a partir da descrição da cena e do trecho comum, sem imagem de referência.
+
+## Rastro
+
+[Lagartixa](../../books/csharp/rastro/pt-br/imagens/capa.webp) · Ameixa da duna. A lagartixa avança pela duna e deixa uma trilha de pegadas na areia violeta. O rabo descreve uma curva atrás dela. Arte original gerada a partir da descrição da cena e do trecho comum, sem imagem de referência.

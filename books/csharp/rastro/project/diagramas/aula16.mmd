@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant A as Relatório
+  participant B as Diário
+  participant C as Entrada
+  A->>B: Contar
+  B-->>A: Zero
+  C->>B: Confirmar C16
+  A->>B: Contar de novo
+  B-->>A: Zero ou um

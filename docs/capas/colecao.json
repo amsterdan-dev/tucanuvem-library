@@ -454,5 +454,17 @@
       272
     ],
     "fundo": "#5669FE"
+  },
+  "rastro": {
+    "titulo": "Sistemas intensivos em dados com ASP.NET Core",
+    "projeto": "Rastro",
+    "situacao": "Posição de caminhões com leituras atrasadas",
+    "animal": "Lagartixa",
+    "paleta": "Ameixa da duna",
+    "amostra": [
+      204,
+      402
+    ],
+    "fundo": "#661651"
   }
 }

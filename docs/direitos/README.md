@@ -89,3 +89,9 @@ A [Lei de Direitos Autorais, arts. 7º, 8º, 11, 29 e 46](https://www.planalto.g
 ## Doca
 
 A edição [do projeto Doca](../../books/csharp/doca/pt-br/Sum%C3%A1rio.md) tem situação, sequência de problemas, redação, código, provas, conjunto de dados e diagramas originais. As referências técnicas estão vinculadas às decisões nas páginas. Consultamos documentação pública da Microsoft, do Docker, do Npgsql e do PostgreSQL. O arquivo de trava registra metadados de dependência. O pacote não incorpora os binários de terceiros. Não usamos o texto, a estrutura de capítulos, as figuras nem os exemplos dos manuais comerciais sugeridos como tema. A cena da capa foi gerada com IA a partir de descrição própria, sem referência visual externa. Veja [a direção de arte](../capas/ilustracoes.md).
+
+## Rastro
+
+A edição [do projeto Rastro](../../books/csharp/rastro/pt-br/Sum%C3%A1rio.md) tem situação, sequência de problemas, redação, código, provas, conjunto de dados e diagramas originais. As referências técnicas estão vinculadas às decisões nas páginas. Consultamos documentação pública da Microsoft, do Docker, do Npgsql e do PostgreSQL. O arquivo de trava registra metadados de dependência. O pacote não incorpora os binários de terceiros. Não usamos o texto, a estrutura de capítulos, as figuras nem os exemplos dos manuais comerciais sugeridos como tema. A cena da capa foi gerada com IA a partir de descrição própria, sem referência visual externa. Veja [a direção de arte](../capas/ilustracoes.md).
+
+As aulas de mecanismos consultam ainda a documentação do LevelDB, o artigo de Ongaro e Ousterhout sobre Raft e a especificação HTTP. Os exemplos em C# são modelos didáticos originais. Os testes não importam código nem imagens dessas publicações.

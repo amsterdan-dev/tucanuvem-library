@@ -1,0 +1,58 @@
+# Rastro
+
+Às duas da tarde, o caminhão de Nara entrou no porto. Às três, saiu. Às quatro, o telefone de Nara voltou a ter sinal e mandou uma posição guardada desde a uma e meia. A carga reapareceu na fila de entrada. Alguém precisa ir buscá-la?
+
+Você vai construir o **Rastro**, um programa para acompanhar cargas durante a viagem. Ele recebe notícias do caminhão e do portão, mostra onde a carga foi vista pela última vez e avisa quando o sensor registrou calor demais. Uma notícia atrasada pode mudar a avaliação do que aconteceu na viagem, mesmo quando já sabemos onde ela terminou.
+
+Vamos acompanhar uma carga, depois duas mil. Vamos abrir arquivos pela metade, reconstruir um quadro de posições e fazer dois trabalhadores procurarem a mesma tarefa. A decisão final é sua. Quais informações precisam aparecer imediatamente e quais admitem uma revisão depois que o caminhão já saiu?
+
+Este percurso funciona sozinho. Se você tiver construído o Doca, poderá usar uma saída gerada pelo seu programa na parte final. Também vamos produzir essa notícia aqui, com dados inventados.
+
+## Comprovar a edição
+
+Abra esta pasta no Bash com Docker e Compose. Dados sintéticos. Não publique os serviços. A imagem usa .NET SDK 10.0.405, Npgsql 10.0.4 e PostgreSQL 18.7. A rede do Compose, o volume de PostgreSQL e o usuário app isolam o estudo. Execute `docker compose build dev`. Confira `docker compose run --rm -T dev dotnet --version` e `./m dotnet --version`. Explore `./m shell`. Cada linha abaixo parte dos arquivos anteriores e inclui a fonte indicada. O ensaio cria um esquema novo, registra o sinal na saída e o remove. Com `set -o pipefail`, grave `docker compose run --rm -T dev bash montar validar 2>&1 | tee ../prova.log` fora da pasta de distribuição ou use `./m validar`. O serviço livro em compose.editorial.yaml repete essa sequência na revisão.
+
+Para cada NN, preveja o efeito descrito na página, execute `./m aula NN`, isole `./m erro NN`, confirme a coluna de divergência e o código 42 e repita `./m aula NN`. Um erro de compilação, comunicação ou preparação invalida a prova. A última coluna descreve uma contraprova intencional. As medidas de tempo variam. Para observar o banco durável, abra `./m api` e em outro terminal `./m sql -c '\dt terminal.*'`. Use Ctrl+C e `./m down` para parar. A recuperação de um teste não depende de excluir o volume. Os exercícios de transferência e as soluções estão na seção final de cada capítulo.
+
+| Aula | Previsão e decisão | Incremento | Controle e recuperação | Divergência |
+| --- | --- | --- | --- | --- |
+| 01 | O caminhão que voltou sem dar ré | `aulas/01Relogio.cs` | `estrada` | `fila` |
+| 02 | Uma linha para cada notícia | `aulas/02Diario.cs` | `201,400` | `201,201` |
+| 03 | O mesmo instante com outro relógio | `aulas/03Repeticao.cs` | `201,200,409,1` | `201,200,201,2` |
+| 04 | A posição que resiste ao atraso | `aulas/04Posicao.cs` | `estrada,3` | `fila,3` |
+| 05 | Dois relatos no mesmo segundo | `aulas/05Empate.cs` | `B,B` | `B,A` |
+| 06 | Dois mil caminhões em uma mesa | `aulas/06Frota.cs` | `12000,2000` | `12000,200` |
+| 07 | O caminho que o banco escolheu | `aulas/07Plano.cs` | `6` | `12` |
+| 08 | Uma estrada de linhas | `aulas/08Caderno.cs` | `3,estrada` | `2,patio` |
+| 09 | O endereço do último registro | `aulas/09Atalho.cs` | `10:A:9` | `0:A:123` |
+| 10 | Uma árvore de duas alturas | `aulas/10Folhas.cs` | `achou,2` | `perdeu,2` |
+| 11 | A escrita muda de direção | `aulas/11Segmento.cs` | `9,1` | `1,1` |
+| 12 | O valor apagado que volta | `aulas/12Tumba.cs` | `ausente` | `8` |
+| 13 | O arquivo termina no meio de um número | `aulas/13Registro.cs` | `2,90` | `1,45` |
+| 14 | O recomeço que conta duas vezes | `aulas/14Reinicio.cs` | `90` | `135` |
+| 15 | O contador que perde um caminhão | `aulas/15Concorrencia.cs` | `2` | `1` |
+| 16 | Duas fotografias do mesmo turno | `aulas/16Corte.cs` | `0,0` | `0,1` |
+| 17 | A fronteira do meio-dia | `aulas/17Faixa.cs` | `manha,tarde` | `manha,manha` |
+| 18 | A transportadora que ocupa um servidor inteiro | `aulas/18Divisao.cs` | `3,3,3,3` | `12,0,0,0` |
+| 19 | Acrescentar uma máquina muda o mapa | `aulas/19Viagem.cs` | `3` | `9` |
+| 20 | A cópia que ainda vê o pátio | `aulas/20Replica.cs` | `via,via` | `via,patio` |
+| 21 | Duas respostas entre três | `aulas/21Quorum.cs` | `2` | `1` |
+| 22 | Dois candidatos ao mesmo plantão | `aulas/22Mandato.cs` | `1` | `2` |
+| 23 | Um líder antigo acorda | `aulas/23Barreira.cs` | `novo` | `velho` |
+| 24 | O número dois chegou primeiro | `aulas/24Lacuna.cs` | `2,1` | `2,0` |
+| 25 | A fila que cabe no bolso | `aulas/25Limite.cs` | `3,6` | `2,3` |
+| 26 | A obrigação nasce junto da leitura | `aulas/26Pendencia.cs` | `1` | `0` |
+| 27 | Um lote sai por inteiro | `aulas/27Consumidor.cs` | `1,0` | `0,1` |
+| 28 | Quando a temperatura cruza a linha | `aulas/28Alerta.cs` | `alarme,1` | `normal,0` |
+| 29 | A hora que começa às quinze | `aulas/29Janela.cs` | `2,1` | `1,2` |
+| 30 | Até quando esperar | `aulas/30Fronteira.cs` | `2,1` | `3,0` |
+| 31 | A segunda edição do boletim | `aulas/31Correcao.cs` | `2,60` | `1,40` |
+| 32 | A média que pesa pouco | `aulas/32Media.cs` | `35` | `50` |
+| 33 | O silêncio entre dois sinais | `aulas/33Sensor.cs` | `90` | `120` |
+| 34 | O índice que pula quarteirões | `aulas/34Blocos.cs` | `60` | `120` |
+| 35 | O atalho que ficou para trás | `aulas/35AtalhoQuente.cs` | `estrada` | `patio` |
+| 36 | A reconstrução que devolve o alarme | `aulas/36Reconstrucao.cs` | `0,0` | `1,1` |
+| 37 | Uma notícia que vem do portão | `aulas/37Cais.cs` | `201,200,400` | `201,200,409` |
+| 38 | Duas fontes para um mapa | `aulas/38Conferencia.cs` | `saiu,via` | `saiu,fila` |
+| 39 | O custo de esquecer uma leitura | `aulas/39Retencao.cs` | `1,1,410` | `0,0,410` |
+| 40 | O último telefonema de Nara | `aulas/40Plantao.cs` | `saiu,alarme,0,0` | `saiu,normal,1,0` |

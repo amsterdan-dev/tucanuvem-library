@@ -1156,6 +1156,71 @@
       }
     }
   },
+  "books/csharp/rastro/pt-br": {
+    "projeto": "Rastro",
+    "paginas": 42,
+    "referencias": [
+      "creativecommons.org",
+      "docs.docker.com",
+      "github.com",
+      "learn.microsoft.com",
+      "raft.github.io",
+      "tucanuvem.vercel.app",
+      "www.npgsql.org",
+      "www.postgresql.org",
+      "www.rfc-editor.org"
+    ],
+    "recursos": {
+      "imagens/aula01.png": {
+        "origem": "project/diagramas/aula01.mmd",
+        "sha256": "0d6b15c654d2eafed10518bafd20bbfb4576a654a1dce245a2d735b547458d15"
+      },
+      "imagens/aula10.png": {
+        "origem": "project/diagramas/aula10.mmd",
+        "sha256": "fb496631fd06b24b02a47e9e0f8d3db713d0725f1f6be2bf050718e24c00ff2e"
+      },
+      "imagens/aula11.png": {
+        "origem": "project/diagramas/aula11.mmd",
+        "sha256": "8b3466181862bcb9f7fa08f5ac0ad68ada473a06160165fe15acaa9265acebf1"
+      },
+      "imagens/aula13.png": {
+        "origem": "project/diagramas/aula13.mmd",
+        "sha256": "707aaf1895d147714fc88be05e0f40a5b6fbb327d11ab08671277b4dcbc9c114"
+      },
+      "imagens/aula16.png": {
+        "origem": "project/diagramas/aula16.mmd",
+        "sha256": "4567c1f2a3e19cd797dfbaab9962e349ff33df7de02979bdac21f2ae11590f48"
+      },
+      "imagens/aula22.png": {
+        "origem": "project/diagramas/aula22.mmd",
+        "sha256": "0b444cdb073796b9c95507c0a054472d3330bb110e308655ff746004610b365e"
+      },
+      "imagens/aula24.png": {
+        "origem": "project/diagramas/aula24.mmd",
+        "sha256": "02f6122e5f1fcc44a189df77ac3ad7f030aad4a1634e6d9e97a7edd4be760869"
+      },
+      "imagens/aula27.png": {
+        "origem": "project/diagramas/aula27.mmd",
+        "sha256": "eaf080e8bf184995fa8cefcb5b2af39390d0d40bf25da54f41277dffde364402"
+      },
+      "imagens/aula31.png": {
+        "origem": "project/diagramas/aula31.mmd",
+        "sha256": "123184aa76e887958c06c8141f4d9fb182605ca16a09e24c29a96f467fd2f3af"
+      },
+      "imagens/aula40.png": {
+        "origem": "project/diagramas/aula40.mmd",
+        "sha256": "934c2dac1cdd42514a1bdcc033ff4392b1fead2962bfa1b5933409883e63a726"
+      },
+      "imagens/capa.webp": {
+        "origem": "Capa · Lagartixa",
+        "sha256": "c1d6b31042fe463efeea593386605d5325c5ce243e02bbad421e611bd4715f2c"
+      },
+      "arquivos/rastro.tar.gz": {
+        "origem": "Projeto da edição",
+        "sha256": "e80ea523973a9b5b57defb070ce64bedbb768f84d64c06ec04f7b1d27c3fda33"
+      }
+    }
+  },
   "books/csharp/razao/pt-br": {
     "projeto": "Razão",
     "paginas": 17,

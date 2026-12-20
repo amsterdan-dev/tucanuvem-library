@@ -4,7 +4,7 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Doca · C concluída.** [Estudos do porto](porto.md) registra as duas rodadas, correções e conferência local. Próximo passo é confirmar o Doca no domínio. Rastro está em construção local.
+**Doca · END. Rastro · C.** O [registro dos estudos do porto](porto.md) reúne a publicação do Doca e a revisão do Rastro. A etapa seguinte é confirmar o Rastro no domínio público.
 
 **Montagem sem base pronta · END.** [Tentativas, pareceres e entrega](montagem.md#entrega-em-produção) dos 14 projetos que ainda partiam de um pacote montado. Em 20/12/2026, confirmamos na Tucanuvem a revisão `4d02de9959` com 26 novas páginas. O acervo contém 32 edições, 544 páginas e 204 recursos.
 

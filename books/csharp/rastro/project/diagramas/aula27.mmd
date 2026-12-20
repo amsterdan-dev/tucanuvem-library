@@ -1,0 +1,6 @@
+flowchart TD
+  A[Leitura] --> B[Pendência]
+  B --> C[Selecionar lote]
+  C --> D{Confirmou?}
+  D -->|Sim| E[Efeito gravado]
+  D -->|Reverteu| B

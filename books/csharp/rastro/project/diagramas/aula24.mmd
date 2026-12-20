@@ -1,0 +1,8 @@
+sequenceDiagram
+  participant A as Sessão A
+  participant B as Sessão B
+  A->>A: Obter 1 e esperar
+  B->>B: Obter 2 e confirmar
+  B->>B: Guardar marca 2
+  A->>A: Confirmar 1
+  B->>B: Procurar acima de 2

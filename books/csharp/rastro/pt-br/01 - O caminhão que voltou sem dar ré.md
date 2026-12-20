@@ -1,0 +1,411 @@
+# 1. O caminhão que voltou sem dar ré
+
+Nara tem três anotações no aparelho. A do pátio foi feita às 14h. A da estrada, às 15h. A da fila foi feita às 13h30, mas só chegou às 16h. Antes de abrir o editor, escreva a resposta para duas perguntas. Qual foi a notícia mais recente que o servidor recebeu? Qual é a posição mais recente que conhecemos?
+
+As respostas divergem porque há mais de um relógio. Tempo do evento é o que o sensor declarou para o acontecimento. Tempo de ingestão é quando o sistema recebeu a notícia. A lista neste primeiro ensaio representa a ordem de chegada. O valor dentro de cada item representa o relógio da observação. Ainda não existe um relógio físico de telefone na bancada.
+
+![Acompanhe a ordem de chegada até a bifurcação. A pergunta sobre o instante medido leva a uma posição diferente da última mensagem recebida.](imagens/aula01.png)
+
+Acompanhe a ordem de chegada até a bifurcação. A pergunta sobre o instante medido leva a uma posição diferente da última mensagem recebida.
+
+## A oficina vazia
+
+Separe uma pasta chamada `rastro` e abra um terminal Bash dentro dela. Use Docker com Compose v2 ou posterior, editor de texto e conexão para baixar as imagens e o pacote da primeira compilação. No Windows, uma opção é Bash no WSL com a integração do Docker Desktop. Guarde os arquivos em UTF-8 com finais de linha LF. Nos títulos de arquivo, copie só o bloco imediatamente abaixo. Crie o diretório `aulas` agora.
+
+```bash
+docker version
+docker compose version
+mkdir -p aulas
+```
+
+O primeiro comando precisa mostrar também o servidor. Se aparecer só o cliente, inicie o Docker. Se você já usa o Compose em outro projeto, entre numa pasta própria e confira que não exportou `COMPOSE_PROJECT_NAME` para outro ambiente. Cada ensaio precisa de um banco só dele.
+
+O arquivo do projeto escolhe o SDK da Web e a versão de .NET. O Npgsql é o motorista entre o C# e o PostgreSQL. Vamos ver o SQL que ele recebe. O segundo arquivo fixa o resultado da resolução de pacotes. O modo travado interrompe a preparação se a lista de dependências mudar sem revisão.
+
+### Arquivo `Terminal.csproj`
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+</Project>
+```
+
+### Arquivo `packages.lock.json` · sem quebra final
+
+```json
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Npgsql": {
+        "type": "Direct",
+        "requested": "[10.0.4, )",
+        "resolved": "10.0.4",
+        "contentHash": "m2VCpcU9MKD8lLxTn+YaNIRWd+Gz3y/9wIaM+2ifDF24xZ2Kvvjx4CDB2BIgobr1Gj6a/gsdmfz1sQ+kmd7liw=="
+      }
+    }
+  }
+}
+```
+
+Salve a chave de fechamento como último caractere do arquivo de trava, sem uma linha adicional. O editor pode acrescentar uma quebra automaticamente. Isso não muda a resolução, mas muda a comparação byte a byte da edição.
+
+O Docker envia apenas o projeto e a trava para construir a imagem. Uma alteração de aula reaproveita a restauração. O usuário `app` compila em sua própria pasta no contêiner. Editamos as fontes no computador e as montamos somente para leitura em `/livro`.
+
+### Arquivo `.dockerignore`
+
+```text
+*
+!Terminal.csproj
+!packages.lock.json
+```
+
+### Arquivo `Dockerfile`
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405
+ENV DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 HOME=/home/app PATH="/home/app/tools:${PATH}"
+USER app
+WORKDIR /home/app
+COPY --chown=app:app Terminal.csproj packages.lock.json ./
+RUN dotnet restore --locked-mode
+WORKDIR /livro
+```
+
+### Arquivo `compose.yaml`
+
+```yaml
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: rastro
+    volumes:
+      - banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d rastro -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  dev:
+    build: .
+    user: app
+    working_dir: /livro
+    init: true
+    volumes:
+      - .:/livro:ro
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 2
+    environment:
+      DOTNET_PROCESSOR_COUNT: 2
+      DOTNET_USE_POLLING_FILE_WATCHER: 1
+      PG: Host=db;Database=rastro;Username=postgres;Maximum Pool Size=6;Include Error Detail=false
+    depends_on:
+      db:
+        condition: service_healthy
+networks:
+  default:
+    internal: false
+volumes:
+  banco:
+```
+
+`db` aceita conexões sem senha dentro da rede própria desse laboratório. O volume preserva o cluster. Não exponha a porta do banco, não conecte outra aplicação à rede nem use dados reais. O modo de desenvolvimento aceita publicação em loopback. Na conferência editorial a rede fica interna, sem a prática manual. A verificação de saúde espera o PostgreSQL aceitar conexões TCP. O limite de seis conexões vale para o conjunto reutilizável da aplicação. Os pedidos excedentes esperam. Não confunda esse número com o total de usuários que podem chegar.
+
+```bash
+docker compose build dev
+docker compose run --rm -T dev dotnet --version
+```
+
+Espere `10.0.405`. O primeiro comando restaura pela rede durante a construção. O segundo roda com a rede de estudo, abre mão de um terminal interativo com `-T` e remove o contêiner temporário no fim. Uma falha no download pede verificação da conexão e nova construção. Preserve a trava. Veja [quais opções pertencem a compose run](https://docs.docker.com/reference/cli/docker/compose/run/).
+
+## Como a prova observa o programa
+
+Leia o próximo arquivo em dois passos. `Etapa` exige o número e dois sinais diferentes, o da condição desejada e o do experimento que a contraria. `Mesa` oferece um cliente HTTP e uma segunda forma de observar a aplicação pelo banco. `Exigir` aborta a experiência se a condição de partida for falsa. Uma conexão perdida não pode valer como prova de uma recusa de negócio.
+
+`Banco` abre conexões curtas a partir da mesma fonte. `Mudar` devolve a quantidade de linhas afetadas e `Ler` busca a primeira coluna da primeira linha. Reservamos `-` para ausência nas consultas que precisam distinguir esse caso. Evite esse atalho se o próprio domínio admitir esse valor. Os marcadores `$1` e `$2` indicam valores separados do texto SQL na ordem em que foram fornecidos. Consulte [a explicação do Npgsql](https://www.npgsql.org/doc/basic-usage.html).
+
+### Arquivo `Mesa.cs`
+
+```csharp
+public abstract class Etapa(int numero, string esperado, string defeito)
+{
+    public int Numero => numero;
+    public string Esperado => esperado;
+    public string Defeito => defeito;
+    public virtual int[] Substitui => [];
+    public virtual string Sql => "";
+    public virtual void Mapear(WebApplication app, Banco db) { }
+    public abstract Task<string> Medir(Mesa mesa, bool risco);
+}
+
+public sealed record Mesa(HttpClient Http, Banco Db)
+{
+    public async Task<int> Post(string rota, object pedido)
+    {
+        using var resposta = await Http.PostAsJsonAsync(rota, pedido);
+        return (int)resposta.StatusCode;
+    }
+    public static void Exigir(bool condicao, string contexto)
+    {
+        if (!condicao) throw new InvalidOperationException(contexto);
+    }
+}
+
+public sealed class Banco(NpgsqlDataSource fonte)
+{
+    public ValueTask<NpgsqlConnection> Abrir() => fonte.OpenConnectionAsync();
+
+    public static NpgsqlCommand Comando(NpgsqlConnection c, string sql, params object[] dados)
+    {
+        var cmd = new NpgsqlCommand(sql, c);
+        foreach (var valor in dados)
+            cmd.Parameters.Add(new NpgsqlParameter { Value = valor });
+        return cmd;
+    }
+
+    public async Task<int> Mudar(string sql, params object[] dados)
+    {
+        await using var c = await Abrir();
+        await using var cmd = Comando(c, sql, dados);
+        return await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task<string> Ler(string sql, params object[] dados)
+    {
+        await using var c = await Abrir();
+        await using var cmd = Comando(c, sql, dados);
+        return (await cmd.ExecuteScalarAsync())?.ToString() ?? "-";
+    }
+}
+```
+
+O programa descobre as classes que herdam de `Etapa` e aplica as definições de tabelas na ordem das aulas. Um esquema é um espaço de nomes dentro do banco. Cada experiência recebe um nome novo, construído pelo programa. É o único tipo de identificador interpolado aqui. Ao fim, `finally` remove somente esse esquema. Já `api` escolhe `terminal` e o mantém. Não procure no banco permanente as linhas descartadas pelo teste.
+
+No ensaio, o servidor Kestrel escolhe uma porta livre na própria máquina do contêiner. A chamada sai pelo cliente HTTP e entra pela rota de verdade. Quando a aula mede uma regra pura, ela pode usar o método diretamente. O último modo executa as provas compatíveis no conjunto montado. `Substitui` identifica os testes de rotas aposentadas, que continuam valendo na sua etapa original.
+
+### Arquivo `Program.cs`
+
+```csharp
+global using Npgsql;
+global using System.Net.Http.Json;
+global using System.Diagnostics;
+global using System.Text.Json;
+
+var aulas = typeof(Etapa).Assembly.GetTypes()
+    .Where(t => t.BaseType == typeof(Etapa))
+    .Select(t => (Etapa)Activator.CreateInstance(t)!)
+    .OrderBy(t => t.Numero).ToArray();
+var servir = args[0] == "api";
+var falhar = args[0] == "erro";
+var esquema = servir ? "terminal" : "ensaio_" + Guid.NewGuid().ToString("N");
+var pg = new NpgsqlConnectionStringBuilder(
+    Environment.GetEnvironmentVariable("PG") ?? throw new Exception("Falta PG"));
+await using var admin = new NpgsqlConnection(pg.ConnectionString);
+await admin.OpenAsync();
+await new NpgsqlCommand($"create schema if not exists {esquema}", admin).ExecuteNonQueryAsync();
+try
+{
+    pg.SearchPath = esquema;
+    await using var fonte = NpgsqlDataSource.Create(pg.ConnectionString);
+    var banco = new Banco(fonte);
+    var builder = WebApplication.CreateBuilder();
+    builder.Logging.SetMinimumLevel(LogLevel.Warning);
+    await using var app = builder.Build();
+    foreach (var etapa in aulas)
+    {
+        if (etapa.Sql.Length > 0) await banco.Mudar(etapa.Sql);
+        etapa.Mapear(app, banco);
+    }
+    if (servir)
+    {
+        Console.WriteLine("API de estudo em 5080");
+        await app.RunAsync("http://0.0.0.0:5080");
+        return 0;
+    }
+    app.Urls.Add("http://127.0.0.1:0");
+    await app.StartAsync();
+    using var http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+    var mesa = new Mesa(http, banco);
+    var substituidas = aulas.SelectMany(e => e.Substitui).ToHashSet();
+    var selecionadas = args[0] == "validar" ? aulas.Where(e => !substituidas.Contains(e.Numero)) :
+        new[] { aulas.Single(e => e.Numero == int.Parse(args[1])) };
+    foreach (var etapa in selecionadas)
+    {
+        var visto = await etapa.Medir(mesa, falhar);
+        var sinal = visto == etapa.Esperado ? "OK" : "DIVERGIU";
+        Console.WriteLine($"{etapa.Numero:00} {sinal} | {visto} | alvo {etapa.Esperado}");
+        if (falhar && visto == etapa.Defeito && visto != etapa.Esperado) return 42;
+        if (falhar || visto != etapa.Esperado) return 1;
+    }
+    await app.StopAsync();
+    return 0;
+}
+finally
+{
+    if (!servir)
+        await new NpgsqlCommand($"drop schema {esquema} cascade", admin).ExecuteNonQueryAsync();
+}
+```
+
+`montar` seleciona os arquivos pelo número. O intervalo começa em 01 e não admite buracos. Na pasta gravável, `dotnet build --no-restore` usa a restauração da imagem. O contêiner descartável evita sobras de aulas posteriores. Para estudar uma versão anterior, encerre a execução atual e rode o número desejado novamente.
+
+### Arquivo `montar`
+
+```bash
+set -euo pipefail
+cd /home/app
+modo=${1:?use aula, erro, validar ou api}
+limite=${2:-}
+case "$modo" in
+  erro|aula) [[ $limite =~ ^[0-9]{2}$ ]] || exit 2 ;;
+  validar|api) limite=99 ;;
+  *) exit 2 ;;
+esac
+cp /livro/*.cs .
+compilar(){
+  dotnet build --no-restore -v:q -clp:ErrorsOnly
+}
+rodar(){
+  dotnet bin/Debug/net10.0/Terminal.dll "$@"
+}
+anterior=0
+for fonte in /livro/aulas/*.cs; do
+  nome=${fonte##*/}
+  n=${nome:0:2}
+  [[ $n =~ ^[0-9]{2}$ ]] && ((10#$n == anterior + 1)) || exit 3
+  anterior=$((10#$n))
+  cp "$fonte" .
+  if [[ $modo == validar ]]; then
+    compilar
+    rodar aula "$n"
+    rc=0
+    rodar erro "$n" || rc=$?
+    [[ $rc == 42 ]] || exit 4
+    rodar aula "$n"
+  elif [[ $n == "$limite" ]]; then
+    compilar
+    rodar "$modo" "$n"
+    exit
+  fi
+done
+if [[ $modo == api || $modo == validar ]]; then
+  compilar
+  rodar "$modo"
+else
+  echo "Falta o arquivo da aula $limite" >&2
+  exit 3
+fi
+```
+
+## A primeira decisão do projeto
+
+`Marco` transforma minutos contados desde a meia-noite em instantes de um dia fictício com deslocamento zero. O minuto 840 representa 14h e 810 representa 13h30. A leitura carrega uma identidade de mensagem, uma identidade de carga, a posição e uma temperatura em décimos de grau Celsius. O tipo `DateTimeOffset` guarda um instante com deslocamento em relação ao UTC. Por enquanto assumimos que os relógios são confiáveis e que os instantes não empatam.
+
+### Arquivo `aulas/01Relogio.cs`
+
+```csharp
+public record Leitura(string Id,string Carga,DateTimeOffset Instante,string Ponto,int Decimos);
+
+public sealed class Relogio() : Etapa(1, "estrada", "fila")
+{
+    public static Leitura Marco(string id,string carga,int minuto,string ponto,int decimos=45) =>
+        new(id,carga,new DateTimeOffset(2026,12,20,0,0,0,TimeSpan.Zero)
+            .AddMinutes(minuto),ponto,decimos);
+
+    public override Task<string> Medir(Mesa mesa, bool risco)
+    {
+        var pacote = new[] { Marco("a","R1",840,"patio"),
+            Marco("b","R1",900,"estrada"), Marco("c","R1",810,"fila") };
+        var ultima = risco ? pacote.Last() : pacote.MaxBy(m => m.Instante)!;
+        return Task.FromResult(ultima.Ponto);
+    }
+}
+```
+
+## Antes de conferir
+
+Guarde sempre uma cópia com extensão `.bak` fora da árvore antes de modificar uma aula. Faça a mudança no arquivo original, rode o teste correspondente e depois restaure o conteúdo. Duas fontes com o mesmo número atrapalham a montagem. `./m erro` significa que a meta da experiência deve ser contrariada. Às vezes provocamos um defeito. Em outras, mudamos o dado para conferir uma fronteira, com o programa funcionando corretamente. O que precisa bater é a explicação do resultado. `Last` escolhe o último elemento da coleção. `MaxBy` encontra o elemento com maior instante. O defeito confunde as duas operações. A notícia da fila é importante para a história e pode conter uma temperatura perigosa. Tentar resolver a tela simplesmente jogando a notícia fora destruiria essa evidência.
+
+Execute cada linha separadamente. A segunda deve terminar com o código 42. A terceira reconstrói o cenário limpo. Use `echo $?` logo após o erro, antes de outro comando. Em um script com `set -e`, trate esse retorno de forma explícita como faz `montar`.
+
+```bash
+docker compose run --rm -T dev bash montar aula 01
+docker compose run --rm -T dev bash montar erro 01
+docker compose run --rm -T dev bash montar aula 01
+```
+
+```text
+01 OK | estrada | alvo estrada
+01 DIVERGIU | fila | alvo estrada
+01 OK | estrada | alvo estrada
+```
+
+## O mesmo terminal com menos digitação
+
+Se quiser explorar a ferramenta, rode `docker compose run --rm -T dev dotnet --help`. Para uma sessão interativa use `docker compose run --rm dev bash` sem `-T`. Dentro dela, explore `ls /livro` e `dotnet build --help`. Volte com `exit`. A imagem contém o SDK e a restauração. A cópia compilada pertence à execução que chamou `montar`.
+
+```bash
+docker compose run --rm -T dev bash montar validar
+docker compose exec -T db psql -U postgres -d rastro -v ON_ERROR_STOP=1 -c 'select current_database()'
+docker compose down
+```
+
+`validar` refaz o caminho disponível, provoca cada divergência e repete a prova saudável. Por fim roda o conjunto atual. A consulta deve mostrar `rastro`. `down` para e remove os serviços, preservando o volume. Na próxima aula `run` iniciará o banco novamente. O modo persistente usa `docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api`. Ele ocupa o terminal até Ctrl+C. Use-o só para estudo local com dados fictícios. As rotas são intencionalmente abertas para experimentação. Há uma prática guiada no fim.
+
+Agora economize digitação. O script só encaminha argumentos. A forma `"$@"` preserva inclusive um argumento com espaços. Você ainda pode usar a CLI completa e abrir um shell.
+
+### Executável `m`
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+acao=${1:-ajuda}
+if (($#)); then shift; fi
+case "$acao" in
+  aula|erro|validar) docker compose run --rm -T dev bash montar "$acao" "$@" ;;
+  api) docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api ;;
+  dotnet) docker compose run --rm -T dev dotnet "$@" ;;
+  shell) docker compose run --rm dev bash "$@" ;;
+  sql) docker compose exec -T db psql -U postgres -d rastro -v ON_ERROR_STOP=1 "$@" ;;
+  down) docker compose down ;;
+  *) echo './m aula NN | erro NN | validar | api | dotnet ... | shell | sql ... | down' >&2; exit 2 ;;
+esac
+```
+
+```bash
+chmod +x m
+./m dotnet --version
+./m aula 01
+./m sql -c 'select current_database()'
+./m down
+```
+
+As outras formas curtas são `./m erro 01`, `./m validar`, `./m shell` e `./m api`. Se o sistema de arquivos não conservar o bit de execução, chame `bash m aula 01`. Não misture os arquivos deste percurso com os do pacote de conferência.
+
+## Agora é com você
+
+E se o celular estiver adiantado dois dias? Defenda uma decisão para o mapa e outra para quem investiga o aparelho.
+
+## Uma forma de conferir
+
+Mantenha o relato e o instante de recepção, mas separe observações com desvio excessivo até verificar o dispositivo. Um limite deve levar em conta rede, manutenção e relógios reais. A melhor comparação não corrige sozinha uma hora falsa. O próximo passo é guardar o que chegou de uma forma que nos permita investigar depois.
+
+[Instantes, datas e fusos no PostgreSQL](https://www.postgresql.org/docs/18/datatype-datetime.html) · [Tempo do evento e tolerância a atraso](https://learn.microsoft.com/pt-br/azure/stream-analytics/stream-analytics-time-handling)
+
+---
+
+[Sumário](Sum%C3%A1rio.md) · [Uma linha para cada notícia](02%20-%20Uma%20linha%20para%20cada%20not%C3%ADcia.md)

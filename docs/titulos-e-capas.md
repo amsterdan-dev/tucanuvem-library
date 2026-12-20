@@ -57,6 +57,7 @@ O título e o projeto ficam no cartão do leitor. A imagem ocupa toda a capa, se
 | [Processamento financeiro e consistência de dados](../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | [Razão](../books/csharp/razao/project/README.md) | Quem gastou o último vale da feira? | [Capivara](../books/csharp/razao/pt-br/imagens/capa.webp) | Azul da lagoa `#0097CB` |
 | [Arquitetura evolutiva e modernização de sistemas legados](../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | [Legado](../books/csharp/legado/project/README.md) | Se voltarmos ao programa antigo, ele lembrará do casaco entregue? | [Garça-branca](../books/csharp/legado/pt-br/imagens/capa.webp) | Verde do brejo `#018745` |
 | [Arquitetura de software com ASP.NET Core](../books/csharp/doca/pt-br/Sum%C3%A1rio.md) | [Doca](../books/csharp/doca/project/README.md) | Agendamento e saída de cargas no cais | [Pelicano-branco](../books/csharp/doca/pt-br/imagens/capa.webp) | Azul-pervinca `#5669FE` |
+| [Sistemas intensivos em dados com ASP.NET Core](../books/csharp/rastro/pt-br/Sum%C3%A1rio.md) | [Rastro](../books/csharp/rastro/project/README.md) | Posição de caminhões com leituras atrasadas | [Lagartixa](../books/csharp/rastro/pt-br/imagens/capa.webp) | Ameixa da duna `#661651` |
 
 <!-- capas:fim -->
 

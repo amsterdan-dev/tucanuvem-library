@@ -6,7 +6,7 @@ import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const csharp = 'acervo central condominio conector esteira galeria legado placar razao viagem'.split(' ')
-const volumes = [...csharp, 'doca', 'cofre', 'frota', 'patio', 'travessa']
+const volumes = [...csharp, 'doca', 'rastro', 'cofre', 'frota', 'patio', 'travessa']
 const partesFrota = [
   ['01', 'csharp', 'Program.cs'], ['02', 'yaml', 'compose.yaml'],
   ['03', 'yaml', 'k8s/isolado.yaml'], ['04', 'yaml', 'k8s/linha.yaml'],
@@ -60,7 +60,7 @@ function comparar(livro, base, tentativa) {
     .trimEnd().split('\n').filter(p => !p.endsWith('/'))
     .map(p => p.startsWith(livro + '/') ? p.slice(livro.length + 1) : p)
   assert.deepEqual([...tentativa.keys()].sort(), lista.sort(), 'Montagem incompleta · ' + livro)
-  if (['doca'].includes(livro)) {
+  if (['doca', 'rastro'].includes(livro)) {
     // A referência e as fontes reproduzidas na página precisam bater com o anexo distribuído.
     for (const [nome, item] of tentativa) {
       const parte = execFileSync('tar', ['-xOzf', pacote, livro + '/' + nome])

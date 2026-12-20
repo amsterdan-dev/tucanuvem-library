@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: rastro
+    volumes:
+      - banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d rastro -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  dev:
+    build: .
+    user: app
+    working_dir: /livro
+    init: true
+    volumes:
+      - .:/livro:ro
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 2
+    environment:
+      DOTNET_PROCESSOR_COUNT: 2
+      DOTNET_USE_POLLING_FILE_WATCHER: 1
+      PG: Host=db;Database=rastro;Username=postgres;Maximum Pool Size=6;Include Error Detail=false
+    depends_on:
+      db:
+        condition: service_healthy
+networks:
+  default:
+    internal: false
+volumes:
+  banco:
