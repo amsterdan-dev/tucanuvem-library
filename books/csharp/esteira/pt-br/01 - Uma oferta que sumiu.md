@@ -39,7 +39,7 @@ Em `compose.yaml` há duas máquinas de trabalho simuladas por contêineres. `de
 
 ## Construa antes de comparar
 
-O pacote traz as respostas. Reserve uma extração como referência e use outra pasta vazia para praticar. Na segunda, abra `aulas/01.cs` no editor, guarde a assinatura de `Aula01` e apague o corpo do método. Escreva um laço que classifica cada linha da tabela. Comece com a situação em que o funcionário deixa de marcar as recusas. Use `erro` para ligar esse defeito. O que deve mudar no recibo quando o desligarmos?
+O pacote traz as respostas. Mantenha esta pasta como bancada. Repita a extração em outra pasta vazia só para consulta, sem iniciar serviços ali. Volte à bancada e abra `aulas/01.cs` no editor, guarde a assinatura de `Aula01` e apague o corpo do método. Escreva um laço que classifica cada linha da tabela. Comece com a situação em que o funcionário deixa de marcar as recusas. Use `erro` para ligar esse defeito. O que deve mudar no recibo quando o desligarmos?
 
 `montar` copia para uma pasta temporária só as aulas até o número pedido. A classe `partial` permite reunir os trechos dos vários arquivos em um único tipo. `Entrada.txt` vira o ponto de partida `Program.cs`. Ele chama o método da vez. `Base.cs` oferece `Exigir`, que interrompe a prova com o motivo escolhido. O arquivo de dependências fixa as versões e a compilação usa Release. Cada execução começa limpa.
 

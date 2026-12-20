@@ -22,17 +22,21 @@ static partial class Esteira
 {
     public static async Task Aula10(bool erro, string[] args)
     {
-        object porta = new();
+        System.Threading.Lock porta = new();
         int saldo = 0, processadas = 0;
         var totais = new ConcurrentDictionary<int, int>();
         var juntos = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Creditar(int centavos)
+        {
+            lock (porta) saldo += centavos;
+        }
         async Task Somar(int centavos)
         {
             int anterior = saldo;
             if (Interlocked.Increment(ref processadas) == 2) juntos.SetResult();
             await juntos.Task;
             if (erro) saldo = anterior + centavos;
-            else lock (porta) saldo += centavos;
+            else Creditar(centavos);
             totais.AddOrUpdate(1, centavos, (_, soma) => soma + centavos);
         }
         await Task.WhenAll(Somar(790), Somar(250));
@@ -45,6 +49,10 @@ static partial class Esteira
 ## O tamanho da região protegida
 
 `lock` só deixa um participante por vez entrar na região protegida pelo mesmo objeto. Lá dentro precisamos reler o valor **e** incrementá-lo. Experimente proteger somente `saldo = anterior + centavos`. A escrita fica ordenada e o defeito permanece, pois o número antigo já saiu da folha. Guarde o objeto de coordenação fora de `Somar`. Criar uma porta particular para cada fiscal permitiria duas entradas ao mesmo tempo.
+
+No .NET 10, declare a porta como `System.Threading.Lock`. Desde o C# 13, o [compilador reconhece esse tipo](https://learn.microsoft.com/dotnet/csharp/language-reference/statements/lock) e usa `EnterScope`. Ao sair do bloco, até por exceção, o código gerado libera a porta. Se você guardar a mesma instância em uma variável do tipo `object`, a instrução `lock` sobre essa variável usará o mecanismo de `Monitor`. Misturar as duas formas pode deixar um fiscal entrar enquanto o outro ainda soma.
+
+A função local `Creditar` delimita um trecho síncrono depois da espera. Para somar um inteiro isolado, `Interlocked.Add` também resolveria. Agora imagine que a folha guarde o total e o número de pagamentos. Um leitor que precise ver os dois juntos deve usar a mesma proteção que envolve as duas atualizações. Duas operações atômicas separadas deixam um instante em que apenas um dos campos mudou.
 
 O código também mantém uma soma por balcão em `ConcurrentDictionary`. Para a chave 1, `AddOrUpdate` introduz o primeiro valor ou calcula um novo a partir do que encontrou. A [documentação da operação](https://learn.microsoft.com/en-us/dotnet/api/system.collections.concurrent.concurrentdictionary-2.addorupdate) alerta que a função de atualização pode rodar várias vezes em caso de disputa. A soma é pura. Se ela também enviasse o comprovante, alguém poderia recebê-lo duas vezes.
 
