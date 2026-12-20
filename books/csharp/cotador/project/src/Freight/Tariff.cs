@@ -2,9 +2,11 @@ namespace Freight;
 
 public static class Tariff
 {
+    internal const int MaxGrams = 30_000;
+
     internal static void Validate(int grams)
     {
-        if (grams is < 1 or > 30_000)
+        if (grams is < 1 or > MaxGrams)
             throw new ArgumentOutOfRangeException(nameof(grams));
     }
 

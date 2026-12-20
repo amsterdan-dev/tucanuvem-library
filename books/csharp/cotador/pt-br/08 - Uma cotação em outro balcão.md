@@ -158,7 +158,7 @@ public class StorageTests
 ./m test
 ```
 
-Confirme 35 casos. O primeiro verifica identidade por chave, dados e instâncias distintas. A sonda começa limpa antes da consulta. `AsNoTracking` sinaliza que basta ler. O segundo experimento mostra que `Add` muda o estado em memória e que descartar o contexto sem `SaveChanges` não grava o pedido.
+Confirme 40 casos. O primeiro verifica identidade por chave, dados e instâncias distintas. A sonda começa limpa antes da consulta. `AsNoTracking` sinaliza que basta ler. O segundo experimento mostra que `Add` muda o estado em memória e que descartar o contexto sem `SaveChanges` não grava o pedido.
 
 ## Exercício · Uma prova que seria fácil falsificar
 

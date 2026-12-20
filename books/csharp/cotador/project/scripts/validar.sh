@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 7 10 16 22 25 31 33 35 40 47 58 67 67)
+counts=(0 7 10 21 27 30 36 38 40 45 52 63 72 72)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -47,6 +47,10 @@ for key in {01..13}; do
             sed -i 's/Zone.Hills => 400/Zone.Hills => 0/' src/Freight/Parcel.cs
             negative RuleTests.CobraPorRegiao 'Expected: 1800' ;;
         03)
+            cp src/Freight/Rates.cs "$work/contract.cs"
+            sed -i '/ThrowIfGreaterThan(hillsFee,/d' src/Freight/Rates.cs
+            negative StrategyTests.RecusaCadastroAntesDaPesagem 'Assert.Throws() Failure'
+            cp "$work/contract.cs" src/Freight/Rates.cs
             sed -i 's/Grams > limit/Grams >= limit/' src/Freight/Rates.cs
             negative StrategyTests.UsaContratoSelecionado 'Expected: 2250' ;;
         04)
@@ -83,6 +87,10 @@ for key in {01..13}; do
             sed -i 's/28.349523125m/28.35m/' src/Freight/Ridge.cs
             dotnet test --project tests/Checks --filter-class ExtensionTests --minimum-expected-tests 11 ;;
         12)
+            cp src/Freight/Booking.cs "$work/dispatch.cs"
+            sed -i '/db.Dispatches.Add(new Dispatch/d' src/Freight/Booking.cs
+            negative ApiTests.DoPrecoAEntrega 'Assert.Single() Failure'
+            cp "$work/dispatch.cs" src/Freight/Booking.cs
             sed -i 's/28.349523125m/28.35m/' src/Freight/Ridge.cs
             negative ExtensionTests.EnviaOncasIniciadas 'Expected: 21' ;;
         13)

@@ -138,7 +138,7 @@ public class ExtensionTests
 ./m test
 ```
 
-Confirme os 58 exemplos. Para a caixa que aguardava no depósito, 352 onças ainda não bastam. São 353, que custam 1.800 + 1.059, totalizando 2.859 centavos. O pacote de 30 kg para a serra continua sem oferta. As duas rotas podem recusar, e essa igualdade também faz parte da comparação.
+Confirme os 63 exemplos. Para a caixa que aguardava no depósito, 352 onças ainda não bastam. São 353, que custam 1.800 + 1.059, totalizando 2.859 centavos. O pacote de 30 kg para a serra continua sem oferta. As duas rotas podem recusar, e essa igualdade também faz parte da comparação.
 
 ## Confira a lista que você escreveu
 

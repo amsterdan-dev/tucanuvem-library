@@ -116,7 +116,7 @@ public class StateTests
 ./m test
 ```
 
-As duas linhas de teste percorrem as seis células da tabela. Confira os 33 casos. O preço permanece o do primeiro orçamento mesmo que a promoção mude amanhã. A repetição aqui acontece no mesmo objeto. Dois programas que carreguem cópias independentes ainda podem discordar.
+As duas linhas de teste percorrem as seis células da tabela. Confira os 38 casos. O preço permanece o do primeiro orçamento mesmo que a promoção mude amanhã. A repetição aqui acontece no mesmo objeto. Dois programas que carreguem cópias independentes ainda podem discordar.
 
 ## Quanto custa essa escolha
 

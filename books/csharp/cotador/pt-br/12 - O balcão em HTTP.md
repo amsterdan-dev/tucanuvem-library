@@ -260,6 +260,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Freight;
 using Xunit;
 
 public class ApiTests
@@ -289,6 +291,10 @@ public class ApiTests
         using var reply = await client.PostAsJsonAsync("/cotacoes", new { grams, zone },
             TestContext.Current.CancellationToken);
         Assert.Equal(expected, (int)reply.StatusCode);
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Ledger>();
+        Assert.Empty(db.Quotes.ToList());
+        Assert.Empty(db.Dispatches.ToList());
     }
 
     [Theory]
@@ -330,13 +336,25 @@ public class ApiTests
         Assert.Equal(2859, first.GetProperty("cents").GetInt32());
         Assert.Equal("Pending", first.GetProperty("status").GetString());
 
-        for (int i = 0; i < 2; i++)
+        var id = first.GetProperty("id").GetGuid();
+        int DispatchId()
         {
-            using var ok = await client.PostAsync(path + "/aceitar", null, ct);
-            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            using var scope = host.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<Ledger>();
+            var dispatch = Assert.Single(db.Dispatches.ToList());
+            Assert.Equal(id, dispatch.QuoteId);
+            return dispatch.Id;
         }
+
+        using var ok = await client.PostAsync(path + "/aceitar", null, ct);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var dispatchId = DispatchId();
+        using var again = await client.PostAsync(path + "/aceitar", null, ct);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(dispatchId, DispatchId());
         using var reverse = await client.PostAsync(path + "/recusar", null, ct);
         Assert.Equal(HttpStatusCode.Conflict, reverse.StatusCode);
+        Assert.Equal(dispatchId, DispatchId());
         var last = await client.GetFromJsonAsync<JsonElement>(path, ct);
         Assert.Equal("Accepted", last.GetProperty("status").GetString());
         Assert.Equal(2859, last.GetProperty("cents").GetInt32());
@@ -351,7 +369,7 @@ public class ApiTests
 ./m test
 ```
 
-Espere 67 casos. Compare primeiro duas caixas da cidade. Com 10.000 g, o Norte calcula 10.300 centavos. Retire dez por cento e some 150 para chegar a 9.420. Um grama a mais transfere o atendimento ao Sul. Os 101 blocos de 100 g custam 800 + 101 × 50, ou 5.850 centavos. O frete ficou mais barato porque mudou o contrato.
+Espere 72 casos. Compare primeiro duas caixas da cidade. Com 10.000 g, o Norte calcula 10.300 centavos. Retire dez por cento e some 150 para chegar a 9.420. Um grama a mais transfere o atendimento ao Sul. Os 101 blocos de 100 g custam 800 + 101 × 50, ou 5.850 centavos. O frete ficou mais barato porque mudou o contrato.
 
 Na serra, 700 onças correspondem a 19.844,6661875 g. A caixa de 19.844 g cabe. A de 19.845 g precisaria da onça seguinte. Se o sistema aceitar a primeira com `201` mas devolver outro preço quando consultado, qual das duas respostas você usaria para autorizar o envio? Compare os dois recibos antes de aceitar a cotação.
 
@@ -365,6 +383,12 @@ O teste segue o endereço devolvido em `Location` em vez de montar uma chave esp
 | Aceite e repetição | 200 em cada pedido |
 | Tentativa de inverter a decisão | 409 |
 | Consulta após a tentativa | 200, aceita e com o preço inicial |
+
+### O envio que o visor não mostra
+
+Imagine que a API grave `Accepted` e se esqueça da coleta. A leitura do preço, os dois aceites e o conflito poderiam continuar corretos. Para observar a segunda obrigação, a fábrica abre um [novo contexto do EF Core](https://learn.microsoft.com/en-us/ef/core/change-tracking/) após cada resposta. A primeira leitura exige exatamente um envio ligado à cotação e guarda seu identificador. A segunda e a terceira exigem o mesmo identificador. Apagar a coleta e criar outra com um número diferente conservaria a contagem e violaria o acordo.
+
+Nas recusas iniciais o arquivo começa vazio. Confira que continua sem cotações e sem envios. A prova se apoia no banco exclusivo de cada caso. Em uma base compartilhada seria necessário identificar as linhas da operação. O cliente HTTP comum enxerga só o recibo. O acesso ao banco pertence ao teste e não exige criar uma rota administrativa.
 
 ## Saia do cliente em memória
 

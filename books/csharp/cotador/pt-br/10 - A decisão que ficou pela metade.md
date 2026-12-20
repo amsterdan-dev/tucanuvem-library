@@ -290,7 +290,7 @@ public class TransactionTests
 ./m test
 ```
 
-Os 47 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `SaveChanges` aceita. Depois tentamos inserir dois envios da mesma cotação. O índice único rejeita a segunda gravação. Conferimos a causa do erro e lemos de outro contexto.
+Os 52 exemplos passam. Reconstrua o último caso em câmera lenta. O primeiro `SaveChanges` aceita. Depois tentamos inserir dois envios da mesma cotação. O índice único rejeita a segunda gravação. Conferimos a causa do erro e lemos de outro contexto.
 
 | Limite da transação | Situação lida | Envios |
 | --- | --- | ---: |

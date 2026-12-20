@@ -79,7 +79,7 @@ public class RouteTests
 ./m test
 ```
 
-Trinta e um casos passam. Separe os três cenários por peso. A 10 kg o Norte ainda aceita. Para 10.001 g na cidade só o Sul aceita e cobra 101 blocos. Na serra a mesma caixa fica sem opção. O último fornecedor de `ZeroInterrompeABusca` lança uma exceção se chegar a ser chamado. Esse teste prova que a busca parou quando devia.
+Trinta e seis casos passam. Separe os três cenários por peso. A 10 kg o Norte ainda aceita. Para 10.001 g na cidade só o Sul aceita e cobra 101 blocos. Na serra a mesma caixa fica sem opção. O último fornecedor de `ZeroInterrompeABusca` lança uma exceção se chegar a ser chamado. Esse teste prova que a busca parou quando devia.
 
 ## Quando uma lista caberia melhor
 

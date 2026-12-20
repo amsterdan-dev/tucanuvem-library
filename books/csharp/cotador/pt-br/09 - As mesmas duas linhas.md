@@ -213,7 +213,7 @@ FROM "Quotes" AS "q"
 
 Há um detalhe que preços diferentes nunca revelam. Imagine três ofertas a 1.321 e só duas vagas. Em `MesmoPrecoSegueAChave` ordenamos as três chaves antes de gravar. Guardamos primeiro a maior e, por último, a menor. Assim, obedecer à ordem de chegada favoreceria o fornecedor errado. Troque `ThenBy` por `ThenByDescending` em `Quotes.Shortlist` para descobrir quem perde a vaga. Restaure a ordem crescente antes de continuar.
 
-Na comparação original, todos os caminhos devolvem 1.321 e 1.350. Todos fazem uma consulta de leitura. A primeira forma transfere duas linhas com duas colunas. A segunda traz cinco linhas com quatro colunas e continua no processo da aplicação. Não medimos tempo nem memória. Podemos sustentar a diferença no volume de dados deste cenário. Os 40 casos passam, inclusive o que registra a limitação da alternativa genérica.
+Na comparação original, todos os caminhos devolvem 1.321 e 1.350. Todos fazem uma consulta de leitura. A primeira forma transfere duas linhas com duas colunas. A segunda traz cinco linhas com quatro colunas e continua no processo da aplicação. Não medimos tempo nem memória. Podemos sustentar a diferença no volume de dados deste cenário. Os 45 casos passam, inclusive o que registra a limitação da alternativa genérica.
 
 | Pergunta | Contexto direto | Genérico com All | Específico |
 | --- | --- | --- | --- |

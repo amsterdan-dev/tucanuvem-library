@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Freight;
 using Xunit;
 
 public class ApiTests
@@ -32,6 +34,10 @@ public class ApiTests
         using var reply = await client.PostAsJsonAsync("/cotacoes", new { grams, zone },
             TestContext.Current.CancellationToken);
         Assert.Equal(expected, (int)reply.StatusCode);
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Ledger>();
+        Assert.Empty(db.Quotes.ToList());
+        Assert.Empty(db.Dispatches.ToList());
     }
 
     [Theory]
@@ -73,13 +79,25 @@ public class ApiTests
         Assert.Equal(2859, first.GetProperty("cents").GetInt32());
         Assert.Equal("Pending", first.GetProperty("status").GetString());
 
-        for (int i = 0; i < 2; i++)
+        var id = first.GetProperty("id").GetGuid();
+        int DispatchId()
         {
-            using var ok = await client.PostAsync(path + "/aceitar", null, ct);
-            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            using var scope = host.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<Ledger>();
+            var dispatch = Assert.Single(db.Dispatches.ToList());
+            Assert.Equal(id, dispatch.QuoteId);
+            return dispatch.Id;
         }
+
+        using var ok = await client.PostAsync(path + "/aceitar", null, ct);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var dispatchId = DispatchId();
+        using var again = await client.PostAsync(path + "/aceitar", null, ct);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(dispatchId, DispatchId());
         using var reverse = await client.PostAsync(path + "/recusar", null, ct);
         Assert.Equal(HttpStatusCode.Conflict, reverse.StatusCode);
+        Assert.Equal(dispatchId, DispatchId());
         var last = await client.GetFromJsonAsync<JsonElement>(path, ct);
         Assert.Equal("Accepted", last.GetProperty("status").GetString());
         Assert.Equal(2859, last.GetProperty("cents").GetInt32());

@@ -10,12 +10,25 @@ public sealed class Retail : IRate
     public int? Quote(Parcel item) => Rules.Public(item);
 }
 
-public sealed class Contract(int limit, int hillsFee) : IRate
+public sealed class Contract : IRate
 {
+    private readonly int limit;
+    private readonly int hillsFee;
+
+    public Contract(int limit, int hillsFee)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, Tariff.MaxGrams);
+        ArgumentOutOfRangeException.ThrowIfNegative(hillsFee);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(hillsFee, int.MaxValue - Tariff.Price(limit));
+        this.limit = limit;
+        this.hillsFee = hillsFee;
+    }
+
     public int? Quote(Parcel item)
     {
         if (item.Grams > limit) return null;
-        return Tariff.Price(item.Grams) + (item.Zone == Zone.Hills ? hillsFee : 0);
+        return checked(Tariff.Price(item.Grams) + (item.Zone == Zone.Hills ? hillsFee : 0));
     }
 }
 
