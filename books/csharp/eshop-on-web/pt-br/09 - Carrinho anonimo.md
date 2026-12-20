@@ -88,7 +88,9 @@ await TransactionLock.Acquire(db, owner, ct);
 var cart = await LoadCart(owner, ct);
 ```
 
-Esse bloqueio tem alcance de carrinho, não de produto. Ele impede que duas escritas do mesmo dono se atrapalhem. Dois donos podem pedir a mesma unidade. O checkout cuidará da disputa pelo estoque. Sem um cookie inicial, duas primeiras requisições independentes também podem receber identificadores diferentes. O botão de adicionar fica desabilitado enquanto a operação está em andamento para que a interface não dispare repetidamente essa primeira escrita.
+Esse bloqueio tem alcance de carrinho, não de produto. Ele impede que duas escritas do mesmo dono se atrapalhem. Dois donos podem pedir a mesma unidade. O checkout cuidará da disputa pelo estoque. Sem um cookie inicial, duas primeiras requisições independentes também podem receber identificadores diferentes. Aqui a página de detalhe desabilita o botão enquanto espera a resposta. Experimente imaginar dois botões na mesma vitrine. Um por produto. Ana toca na caneca e logo em seguida na camiseta. Se ambos iniciarem a primeira escrita sem esperar o cookie, o navegador pode ficar com apenas um dos carrinhos.
+
+Se você acrescentar os dois botões, faça as adições esperarem na mesma fila. A primeira termina antes de o segundo botão enviar o pedido. Se uma falhar, o próprio botão exibe o erro e a fila continua. Para verificar a extensão, segure a primeira requisição, peça o segundo produto e só então libere a primeira. Recarregue o carrinho e procure as duas linhas. A aplicação construída até aqui tem apenas o botão no detalhe. O ensaio deste capítulo, `tests/e2e/chapter09.spec.ts`, usa esse botão. O alcance dessa fila é uma página. Duas abas, cada uma com sua fila, ainda podem iniciar visitas independentes.
 
 ## Siga a requisição de escrita
 
@@ -150,6 +152,8 @@ Se a exportação falhar, `set -e` interrompe o bloco antes do `mv` e o contrato
 Antes de testar, preveja qual quantidade aparecerá em outra aba comum e em uma janela privativa. O que cada uma pode enviar para a loja identificar o carrinho?
 
 Abra a caneca em `http://127.0.0.1:5115/produto/2`. Adicione uma unidade, siga **Ver carrinho** e troque a quantidade para `3`. O preço unitário é `US$ 8,50` e o total fica em `US$ 25,50`. Atualize a página. Depois abra o carrinho numa janela privativa e veja que ela começa vazia. Na janela original, remova a linha e confirme que a lista fica vazia.
+
+Antes de avançar, adicione novamente uma unidade da caneca na janela original. Anote o produto, a quantidade e o endereço da loja. Mantenha os cookies e o volume do banco. No próximo capítulo vamos mudar as tabelas e procurar essa mesma linha. Com um carrinho vazio, perder todas as linhas daria exatamente a mesma impressão de sucesso.
 
 ### 2. Observe a sessão e a proteção da escrita
 

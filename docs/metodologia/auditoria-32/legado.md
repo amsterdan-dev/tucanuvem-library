@@ -13,3 +13,5 @@ O segundo estudante substituiu a condição de peça pronta por uma que aceitava
 Os 28 arquivos de cada tentativa coincidiram com as respectivas versões antes do último acréscimo sobre lavagem. O primeiro estudante testou 8, 12, 15 e 16. O segundo percorreu a abertura e os ciclos de 7, 9, 12 e 14 a 16. A bancada final recompilou e executou os 16 ciclos de falha e recuperação em Docker.
 
 A conferência do inventário incluiu o pacote revisado. Os 32 testes do leitor passaram. O Chromium percorreu 17 páginas e 6 recursos. Em cada tema, claro a 360 px e escuro a 1280 px, foram 44 blocos, 96 links e 16 cópias pelo teclado.
+
+**Entrega confirmada.** [Acervo 311e51a](https://github.com/caranguejo-mg/margem-library/actions/runs/50586237099) · [Leitura pública](https://tucanuvem.vercel.app/livros/arquitetura-evolutiva-e-modernizacao-de-sistemas-legados-1-edicao-2026-12-19/pt-br/sumario). 17 páginas 6 recursos e 2 rotas 404 confirmados. Catálogo `4ea15dac20d35a9d60635e2f18f5c9f99b94ee476435da3239f6a3997f641d9d`. 7 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.

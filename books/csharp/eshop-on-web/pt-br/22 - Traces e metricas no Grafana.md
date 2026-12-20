@@ -38,6 +38,8 @@ No endpoint, um `finally` registra duração e resultado uma única vez por exec
 
 Quando o cliente já traz um contexto W3C em `traceparent` e `tracestate`, o relay repassa esses headers para a API. Assim a API pode continuar o trace do chamador. O laboratório instrumenta os spans do backend. O teste gera o cabeçalho com um identificador novo para encontrar a compra exata que acabou de fazer. Tags como `outcome` têm um conjunto fixo de valores. Usar e-mail, ID do pedido ou caminho bruto como label criaria séries em excesso e poderia expor dados. O Collector também remove atributos de URL que podem carregar tokens em query strings. Ao acrescentar novos instrumentos, avalie os campos que passam por eles. [Instrumentação .NET com OpenTelemetry](https://opentelemetry.io/docs/languages/dotnet/instrumentation/) · [W3C Trace Context](https://www.w3.org/TR/trace-context/)
 
+Para o contador de recibos, volte à disputa do capítulo 20. Uma falha de SMTP tardia que já não pode gravar a próxima tentativa entra em `lease_lost`. Só conte `retry` quando a linha realmente mudou. Se o painel subir em `lease_lost`, verifique a duração dos envios e da autorização antes de culpar a caixa de correio do cliente.
+
 ## Passe do processo ao painel
 
 | Componente | O que faz com o sinal |
@@ -56,7 +58,7 @@ O overlay `compose.observability.yaml` define `OTEL_EXPORTER_OTLP_ENDPOINT` para
 
 Faça uma busca antes de comprar e guarde a janela de tempo. Depois da compra, registre o horário e o identificador. Se a busca continuar vazia, separe três possibilidades. O Prometheus pode ainda não ter feito outra coleta. O Tempo pode ainda estar recebendo os dados. Ou o filtro pode apontar para outro serviço ou intervalo. Amplie a janela e procure o identificador exato antes de repetir a compra. Encontrar o pedido no banco e não encontrar o rastreio aponta para uma investigação diferente de não encontrar o pedido.
 
-Na raiz da loja, rode o setup com o overlay e instale as dependências de teste com o `./m node` do capítulo 6.
+Na raiz da loja, rode o setup com o overlay e instale as dependências de teste com o `./m npm ci` do capítulo 6.
 
 ```bash
 bash scripts/setup-local.sh --observability

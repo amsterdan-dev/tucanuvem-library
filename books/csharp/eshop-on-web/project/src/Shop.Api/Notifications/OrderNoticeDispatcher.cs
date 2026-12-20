@@ -23,11 +23,18 @@ internal sealed class OrderNoticeDispatcher(ShopDb db, IShopMailer mail, TimePro
             && !ct.IsCancellationRequested)
         {
             var delay = TimeSpan.FromSeconds(5 * Math.Pow(2, Math.Min(notice.Failures, 7)));
-            await leased.ExecuteUpdateAsync(set => set
+            var rescheduled = await leased.ExecuteUpdateAsync(set => set
                 .SetProperty(x => x.Failures, x => x.Failures + 1)
                 .SetProperty(x => x.AvailableAt, clock.GetUtcNow() + delay)
                 .SetProperty(x => x.Lease, (Guid?)null)
                 .SetProperty(x => x.LeaseUntil, (DateTimeOffset?)null), ct);
+            if (rescheduled == 0)
+            {
+                ShopTelemetry.Notices.Add(1, new KeyValuePair<string, object?>("outcome", "lease_lost"));
+                log.LogWarning(new EventId(4101, "lease_lost"),
+                    "Lease lost after SMTP failure for order receipt {OrderId}.", notice.OrderId);
+                return true;
+            }
             ShopTelemetry.Notices.Add(1, new KeyValuePair<string, object?>("outcome", "retry"));
             log.LogWarning("Order receipt {OrderId} will retry after {Delay}; SMTP failure {ErrorType}.",
                 notice.OrderId, delay, error.GetType().Name);

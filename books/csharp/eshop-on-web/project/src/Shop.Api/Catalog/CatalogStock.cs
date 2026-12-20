@@ -3,6 +3,8 @@ using Shop.Api.Persistence;
 
 namespace Shop.Api.Catalog;
 
+internal sealed class MissingReservedProduct() : InvalidOperationException("Reserved product disappeared.");
+
 internal sealed class CatalogStock(ShopDb db)
 {
     public async Task<bool> Reserve(int productId, int quantity, CancellationToken ct)
@@ -23,7 +25,7 @@ internal sealed class CatalogStock(ShopDb db)
             .ExecuteUpdateAsync(product => product
                 .SetProperty(x => x.Available, x => x.Available + quantity)
                 .SetProperty(x => x.Revision, Guid.NewGuid()), ct);
-        if (affected != 1) throw new InvalidOperationException("Reserved product disappeared.");
+        if (affected != 1) throw new MissingReservedProduct();
     }
 
     private void EnsureTransaction()

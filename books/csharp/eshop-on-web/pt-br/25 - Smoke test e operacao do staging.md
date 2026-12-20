@@ -26,7 +26,7 @@ O script espera a prontidão com limite de tempo, copia a CA pública do Caddy p
 | Prontidão pelo gateway | O processo atende e o health check do banco consegue responder. |
 | Catálogo em SSR | O HTML do servidor contém o título do catálogo antes de executar JavaScript. |
 | Afirmações de segurança | `shop.csrf` chega com `Secure` e `HttpOnly` e a sessão informa que o pagamento simulado está desligado. |
-| Permissões no PostgreSQL | `shop_runtime` autentica por TCP, lê o histórico de migrations e carece de privilégios de criação no schema e de edição do histórico. |
+| Permissões no PostgreSQL | `shop_runtime` autentica por TCP, lê o histórico de migrations e não tem `CREATE` no esquema nem `UPDATE` no histórico. Essa consulta, sozinha, não verifica `INSERT` e `DELETE`. |
 | Conta sintética | O frontend repassa antiforgery e cookies, o Mailpit recebe um link HTTPS e a sessão autenticada informa a conta esperada. |
 
 Um cookie `Secure` só deve ser enviado em conexão segura no uso normal. `HttpOnly` impede o JavaScript da página de ler seu valor. Em uma requisição que muda dados, o cliente manda o cookie antiforgery e o token de requisição em `X-CSRF`. O token é lido novamente na sessão que o usa. O relay confere `Origin` antes de repassar a mudança. O modo de conta olha os headers recebidos pelo cliente e consulta a sessão depois do login para verificar o efeito da credencial, sem imprimir o token ou a senha. [Antiforgery no ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery)
@@ -47,7 +47,7 @@ Se tiver parado o staging, execute `bash scripts/staging.sh deploy`. Use as mesm
 bash scripts/staging-smoke.sh
 ```
 
-Leia quais condições foram verificadas. Para investigar uma falha de prontidão, comece por `docker compose -f compose.staging.yaml ps` e `docker compose -f compose.staging.yaml logs --tail=80 api gateway database`. Se a prontidão passar mas o catálogo falhar, leia o log do storefront. Uma resposta `403` em uma mutação pode vir da origem esperada pelo relay ou da exigência de antiforgery na API. A etapa que falhou indica em qual fronteira começar.
+Leia quais condições foram verificadas. Para investigar uma falha de prontidão, comece por `docker compose -f compose.staging.yaml ps` e `docker compose -f compose.staging.yaml logs --tail=80 api gateway database`. Se a prontidão passar mas o catálogo falhar, leia o log do storefront. Para a escrita no carrinho, compare duas tentativas. Sem a origem esperada, procure `403` e confira `Origin` no caminho até o relay. Com a origem correta, mas sem o par de cookie e token de requisição, espere `400` na validação antiforgery da API. Um `400` também pode indicar dados inválidos. Mantenha o corpo do pedido idêntico e varie uma coisa por vez.
 
 ### 2. Cadastre, autentique e reinicie a API
 

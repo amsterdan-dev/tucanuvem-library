@@ -69,7 +69,7 @@ Leia a operação `CreateTable` no `Up`. Procure a chave primária e estrangeira
 bash scripts/test-outbox-commit.sh
 ```
 
-O Chromium cria uma conta no Mailpit, confirma o e-mail e envia dois pagamentos para um mesmo pedido. Também cancela outro pedido. O script consulta apenas os dois pedidos do exercício. O resultado `Paid|1|0` indica um pedido pago com uma notificação persistida e zero envios registrados. `Cancelled|0|0` indica que cancelar não gerou um recibo. Use o banco de demonstração e mantenha estoque da caneca (`Id = 2`) para os exercícios de compra deste bloco.
+O Chromium cria uma conta na loja, usa a mensagem recebida pelo Mailpit para confirmar o e-mail e envia dois pagamentos para um mesmo pedido. Também cancela outro pedido. O script consulta apenas os dois pedidos do exercício. O resultado `Paid|1|0` indica um pedido pago com uma notificação persistida e zero envios registrados. `Cancelled|0|0` indica que cancelar não gerou um recibo. Use o banco de demonstração e mantenha estoque da caneca (`Id = 2`) para os exercícios de compra deste bloco.
 
 ### 3. Localize a transação de outro processo
 

@@ -46,6 +46,12 @@ await ReleaseAndCommit(transaction, order, ct);
 
 O worker cria um novo escopo por candidato e chama `OrderLifecycle.Expire`. A consulta serve para localizar candidatos. A decisão efetiva usa o estado relido sob o lock do pedido. Um pedido que foi pago, já foi cancelado ou ainda está dentro do prazo fica como está. Para um pendente vencido, `Expire` reaproveita a devolução e o commit do cancelamento. Se a API cair, a próxima passagem encontra os pedidos ainda pendentes.
 
+Suponha que duas reservas tenham vencido. Na primeira, o banco recusa a devolução de uma unidade porque ela violaria uma restrição. A segunda reserva é de outro produto. É justo mantê-la presa por mais um minuto?
+
+A captura dentro do `foreach` permite desfazer a transação da primeira e continuar com a segunda. Registramos o identificador do pedido em caso de produto ausente ou violação de integridade, reconhecida pela classe `23` do código SQL. O próximo ciclo pode tentar de novo. Se o banco inteiro estiver indisponível, a falha chega à captura externa. Se o serviço está parando, o cancelamento deve sair do laço.
+
+Há um limite aqui. Se os cem pedidos mais antigos falharem sempre, o mesmo lote pode ocupar todas as passagens. Conte a idade da reserva pendente mais antiga e investigue falhas recorrentes. Para uma fila maior, experimente gravar o próximo horário de tentativa por pedido antes de simplesmente aumentar o lote. O capítulo 20 testa a recuperação de duas reservas.
+
 O pagamento verifica o prazo **sob o mesmo bloqueio**. Isso importa no minuto entre a expiração lógica e a próxima varredura. O código consulta o prazo para um pedido pendente e devolve `409` se ele já venceu. Repetir um pagamento que já foi aceito antes do prazo retorna o estado pago. Esse resultado preserva a decisão que já foi gravada, mesmo se o relógio agora estiver além do limite.
 
 `TimeProvider` fornece a hora de criação e a hora da verificação. Ter a mesma fonte torna a regra mais fácil de exercitar com um relógio controlado numa suíte de testes. Neste capítulo vamos manter o temporizador real e alterar a data de registros de teste para simular a passagem do tempo sem esperar 30 minutos.

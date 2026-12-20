@@ -276,7 +276,7 @@ SQL
 ./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=10001'
 ```
 
-Antes de apagar as amostras, filtre pela marca `Margem Lab` com `./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Margem Lab' --data-urlencode 'page=2'`. Preveja o total e quantos itens aparecerão nessa página. Repita com `page=1`. Só as duas amostras passam pelo filtro, ambas na primeira página. A segunda existe como consulta e devolve uma lista vazia com total dois. Compare com pedir um produto inexistente no exercício seguinte. Volte agora às consultas sem filtro.
+`Margem Lab` é uma marca fictícia usada para separar as amostras dos produtos da loja. Antes de apagar as amostras, filtre pela marca `Margem Lab` com `./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Margem Lab' --data-urlencode 'page=2'`. Preveja o total e quantos itens aparecerão nessa página. Repita com `page=1`. Só as duas amostras passam pelo filtro, ambas na primeira página. A segunda existe como consulta e devolve uma lista vazia com total dois. Compare com pedir um produto inexistente no exercício seguinte. Volte agora às consultas sem filtro.
 
 O total é `14` em todas as chamadas. A primeira página mantém os 12 produtos do seed. A segunda tem só as duas amostras, em ordem de ID. A terceira tem `items: []`. A consulta com `0` resulta em `page: 1`, e a consulta com `10001` resulta em `page: 10000` com `items: []`. O tamanho dos resultados e o número da página são informações diferentes. Também é possível devolver uma página vazia sem concluir que o catálogo inteiro está vazio.
 

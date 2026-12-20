@@ -39,8 +39,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 25 | [Galeria](../../../books/csharp/galeria/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](galeria.md) · [bdb8778](https://github.com/caranguejo-mg/margem-library/actions/runs/50584298712) · [Ler](https://tucanuvem.vercel.app/livros/graphql-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) |
 | 26 | [Frota](../../../books/csharp/frota/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](frota.md) · [c4b8299](https://github.com/caranguejo-mg/margem-library/actions/runs/50584939828) · [Ler](https://tucanuvem.vercel.app/livros/kubernetes-para-aplicacoes-net-1-edicao-2026-12-19/pt-br/sumario) |
 | 27 | [Razão](../../../books/csharp/razao/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](razao.md) · [c0874ab](https://github.com/caranguejo-mg/margem-library/actions/runs/50585635896) · [Ler](https://tucanuvem.vercel.app/livros/processamento-financeiro-e-consistencia-de-dados-1-edicao-2026-12-19/pt-br/sumario) |
-| 28 | [Legado](../../../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](legado.md) |
-| 29 | [Balcão](../../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 28 | [Legado](../../../books/csharp/legado/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](legado.md) · [311e51a](https://github.com/caranguejo-mg/margem-library/actions/runs/50586237099) · [Ler](https://tucanuvem.vercel.app/livros/arquitetura-evolutiva-e-modernizacao-de-sistemas-legados-1-edicao-2026-12-19/pt-br/sumario) |
+| 29 | [Balcão](../../../books/csharp/eshop-on-web/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](eshop-on-web.md) |
 | 30 | [Encontros](../../../books/csharp/mymeetings/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 31 | [Pátio](../../../books/csharp/patio/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 32 | [Travessa](../../../books/csharp/travessa/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

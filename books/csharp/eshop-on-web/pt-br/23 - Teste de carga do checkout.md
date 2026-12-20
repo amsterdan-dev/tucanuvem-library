@@ -38,6 +38,16 @@ thresholds: {
 
 O cenário precisa realizar vinte checkouts, passar em todos os checks, ficar abaixo de 1% de erros HTTP na fase de carga e ter p95 do checkout abaixo de 1.000 ms. Esses valores são critérios do laboratório. O ambiente, o perfil de acesso e o objetivo do produto entram na decisão sobre metas de uma loja real. Um `check` registra o que uma resposta fez. Um **threshold** usa métricas acumuladas para decidir o código de saída da execução. O último check roda no `teardown` e compara o saldo final com a leitura anterior à carga. [Thresholds do k6](https://grafana.com/docs/k6/latest/using-k6/thresholds/)
 
+Na aplicação de referência, uma rodada com outras compilações em andamento passou nas 187 verificações, mas o p95 da compra ficou em 1,42 segundo. Com menos trabalho concorrente, repetimos a mesma carga no mesmo computador. As 187 verificações passaram de novo e o p95 caiu para 376 ms. A primeira rodada falhou no critério de duração. A segunda passou. O limite continuou em um segundo.
+
+O que podemos concluir? O comportamento exigido apareceu nas duas amostras. A experiência de espera foi diferente. Antes de mexer no código da compra, registre o que mais disputava o computador e repita a medição. Vinte pedidos são poucos para atribuir a diferença a uma causa específica. Para investigar, mantenha uma variável de cada vez sob controle e compare várias rodadas com os registros do servidor.
+
+### Vinte respostas podem esconder cinco compras
+
+Imagine que a loja guarde o primeiro pedido de cada comprador e o devolva nas quatro rodadas. Cancelar outra vez um pedido já cancelado pode responder com sucesso. O estoque volta ao valor inicial. O contador chega a vinte. Quantos pedidos novos você consegue encontrar?
+
+É por isso que cada comprador mantém um conjunto de identificadores. Em cada rodada, exija um identificador novo, estado `AwaitingPayment` e uma unidade do produto escolhido. Confira a identidade de novo ao cancelar. No fim da quarta rodada, a conta criada só para este ensaio precisa listar os mesmos quatro pedidos distintos, todos cancelados. Compare esse histórico com as vinte chamadas e com o estoque final. Cada evidência testa uma propriedade diferente.
+
 ## Exercícios
 
 ### 1. Execute a carga e confira o invariante

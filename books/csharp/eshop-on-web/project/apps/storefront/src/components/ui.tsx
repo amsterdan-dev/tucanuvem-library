@@ -25,6 +25,14 @@ export function useInteractive() {
   return interactive
 }
 
+// Assigned only by browser click handlers. No session data lives on the SSR server.
+let cartWrites = Promise.resolve()
+function enqueueAdd(id: number) {
+  const next = cartWrites.then(() => addCartItem(id))
+  cartWrites = next.then(() => undefined, () => undefined)
+  return next
+}
+
 export function AddToCart(props: { id: number; available: number }) {
   const interactive = useInteractive()
   const [busy, setBusy] = createSignal(false)
@@ -35,7 +43,7 @@ export function AddToCart(props: { id: number; available: number }) {
     setAdded(false)
     setBusy(true)
     try {
-      await addCartItem(props.id)
+      await enqueueAdd(props.id)
       setAdded(true)
     } catch (error) { setError(errorMessage(error)) }
     finally { setBusy(false) }

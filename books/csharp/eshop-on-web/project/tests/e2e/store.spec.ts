@@ -59,6 +59,32 @@ test('renders the catalog and product on the server with JavaScript disabled', a
   await context.close()
 })
 
+test('two first additions share the guest cart even when the first request pauses', async ({ page }) => {
+  const names = ['Prism White T-Shirt · Classic', '.NET Black & White Mug']
+  await page.goto('/')
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let writes = 0
+  await page.route('**/api/cart/items/*/increment', async (route) => {
+    if (++writes === 1) await gate
+    await route.continue()
+  })
+  const add = (name: string) => page.getByRole('article').filter({ hasText: name })
+    .getByRole('button', { name: 'Adicionar ao carrinho' }).click()
+  try {
+    await add(names[0]!)
+    await expect.poll(() => writes).toBe(1)
+    await add(names[1]!)
+    await expect(page.getByRole('button', { name: 'Adicionando…' })).toHaveCount(2)
+  } finally { release() }
+  await expect(page.getByText('Adicionado', { exact: true })).toHaveCount(2)
+  expect(writes).toBe(2)
+  await page.getByRole('link', { name: 'Carrinho' }).click()
+  await expect(page.getByRole('heading', { name: 'Carrinho' })).toBeVisible()
+  await page.reload()
+  for (const name of names) await expect(page.getByText(name, { exact: true })).toBeVisible()
+})
+
 test('filters on mobile and keeps the catalog within the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')

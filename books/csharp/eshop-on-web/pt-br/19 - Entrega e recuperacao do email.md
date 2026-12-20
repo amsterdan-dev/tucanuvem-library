@@ -49,6 +49,8 @@ Em `OrderNoticeDispatcher.DispatchOne`, pare no `catch`. Para a caixa de entrada
 
 **Compare.** A consulta `leased` seleciona o pedido e a autorização desta tentativa. Sobre ela, escreva uma atualização que some um a `Failures`, agende `AvailableAt` e limpe `Lease` e `LeaseUntil`. Mantenha `SentAt` vazio. A primeira espera é de cinco segundos. Depois de uma nova falha, dez. O expoente para de crescer em sete. Se a autorização mudou, a atualização do processo antigo não deve alterar a linha do novo dono.
 
+Imagine que A informou uma falha depois de B já ter enviado o recibo. Qual frase você espera ler no registro? Para escolher, conte as linhas que `ExecuteUpdateAsync` alterou. Uma linha confirma o agendamento. Zero linhas indicam que A perdeu a autorização, mesmo que o erro SMTP de A tenha sido real. Nesse caso o evento `lease_lost` evita anunciar uma tentativa que ninguém agendou.
+
 ## Exercícios
 
 ### 1. A loja perdeu o pagamento ou o recibo?
@@ -73,6 +75,6 @@ Imagine uma aplicação que avisa por webhook quando uma matrícula é confirmad
 
 ## Confira e guarde
 
-O pagamento e o envio agora avançam em ritmos diferentes e podem ser acompanhados no banco. Preserve o ambiente para o E2E do próximo capítulo. Vamos comparar o que se aprende com um teste unitário, com o PostgreSQL isolado do Testcontainers e com um navegador de verdade.
+O pagamento e o envio agora avançam em ritmos diferentes e podem ser acompanhados no banco. Preserve o ambiente para o E2E do próximo capítulo. Vamos comparar o que se aprende com um teste unitário, com o PostgreSQL descartável do Compose e com um navegador de verdade. A mesma preparação também admite Testcontainers quando o executor tem acesso direto ao Docker.
 
 [Voltar ao capítulo 18](18%20-%20Pagamento%20e%20outbox.md) · [Sumário](Sum%C3%A1rio.md) · [Próximo capítulo · Integração e E2E](20%20-%20Integracao%20e%20E2E.md)

@@ -26,8 +26,23 @@ internal sealed class ReservationExpiry(IServiceScopeFactory scopes, TimeProvide
 
         foreach (var order in expired)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<OrderLifecycle>().Expire(order, ct);
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<OrderLifecycle>().Expire(order, ct);
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested &&
+                error.GetBaseException() is Npgsql.PostgresException { SqlState: var state } &&
+                state.StartsWith("23", StringComparison.Ordinal))
+            {
+                log.LogWarning("Reservation {OrderId} failed a constraint ({SqlState}). Retry on the next sweep.",
+                    order.OrderId, state);
+            }
+            catch (Shop.Api.Catalog.MissingReservedProduct) when (!ct.IsCancellationRequested)
+            {
+                log.LogWarning("Reservation {OrderId} could not return stock. Check the catalog.", order.OrderId);
+            }
         }
     }
 }

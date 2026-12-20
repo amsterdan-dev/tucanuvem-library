@@ -66,7 +66,7 @@ Atualize os lockfiles do NuGet porque a aplicação ganhou o pacote de integraç
 ./m refresh
 ```
 
-`base.OnModelCreating(models)` registra o modelo do Identity. Sem essa etapa, o EF Core deixaria de ter a configuração que descreve as tabelas de usuários, papéis e seus relacionamentos. Leia `Up` e procure `AspNetUsers` e `AspNetRoles`. As linhas em `products` e `cart_lines` ficam onde já estavam. Como o banco já contém carrinhos, esta mudança precisa preservar as linhas da visita anônima. Abra o mesmo navegador e confirme que o carrinho continua lá.
+`base.OnModelCreating(models)` registra o modelo do Identity. Sem essa etapa, o EF Core deixaria de ter a configuração que descreve as tabelas de usuários, papéis e seus relacionamentos. Leia `Up` e procure `AspNetUsers` e `AspNetRoles`. As linhas em `products` e `cart_lines` ficam onde já estavam. Como o banco já contém carrinhos, esta mudança precisa preservar as linhas da visita anônima. Antes de entrar na conta, abra o carrinho no mesmo navegador e endereço do exercício anterior. Espere uma caneca, com quantidade 1. Se a lista estiver vazia, confira a origem, o cookie da visita e o volume em uso antes de atribuir a perda à mudança de esquema.
 
 ## Exercícios
 

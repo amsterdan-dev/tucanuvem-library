@@ -188,6 +188,42 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
     }
 
     [Fact]
+    public async Task BrokenReturnDoesNotStopTheNextExpiredOrder()
+    {
+        using var client = store.Client();
+        await StoreFixture.Login(client, await store.UserAsync());
+        async Task<Guid> Reserve(int product, int hours)
+        {
+            await Quantity(client, product, 1);
+            var order = await ReadOrder(await StoreFixture.Mutate(client, HttpMethod.Post, "/api/orders",
+                await StoreFixture.ConfirmCheckout(client, Ct)));
+            await store.AgeOrder(order.Id, Ct, hours);
+            return order.Id;
+        }
+        async Task Check(Guid id, int product, string status, int stock)
+        {
+            Assert.Equal(status, (await client.GetFromJsonAsync<OrderView>($"/api/orders/{id}", Ct))!.Status);
+            Assert.Equal(stock, (await client.GetFromJsonAsync<CatalogItem>($"/api/catalog/{product}", Ct))!.Available);
+        }
+        var a = await store.ProductAsync(1, 9.87m);
+        var b = await store.ProductAsync(1);
+        var first = await Reserve(a, 3);
+        var second = await Reserve(b, 2);
+        await store.BlockReturn(true, Ct);
+        try
+        {
+            await store.RunExpiry(Ct);
+            await Check(first, a, "AwaitingPayment", 0);
+            await Check(second, b, "Cancelled", 1);
+        }
+        finally { await store.BlockReturn(false, Ct); }
+        await store.RunExpiry(Ct);
+        await store.RunExpiry(Ct);
+        await Check(first, a, "Cancelled", 1);
+        await Check(second, b, "Cancelled", 1);
+    }
+
+    [Fact]
     public async Task ExpiredReservationRejectsPaymentAndReturnsStockExactlyOnce()
     {
         var product = await store.ProductAsync(available: 1);

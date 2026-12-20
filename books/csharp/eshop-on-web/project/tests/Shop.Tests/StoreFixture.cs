@@ -99,13 +99,26 @@ public sealed class StoreFixture : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
-    public async Task AgeOrder(Guid id, CancellationToken ct)
+    public async Task AgeOrder(Guid id, CancellationToken ct, int hours = 1)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ShopDb>();
         var order = await db.Orders.SingleAsync(x => x.Id == id, ct);
-        db.Entry(order).Property(x => x.PlacedAt).CurrentValue = DateTimeOffset.UtcNow - TimeSpan.FromHours(1);
+        db.Entry(order).Property(x => x.PlacedAt).CurrentValue = DateTimeOffset.UtcNow - TimeSpan.FromHours(hours);
         await db.SaveChangesAsync(ct);
+    }
+
+    internal async Task BlockReturn(bool block, CancellationToken ct)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShopDb>();
+        if (block)
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE products ADD CONSTRAINT lab_block_return
+                CHECK ("Price" <> 9.87 OR "Available" = 0) NOT VALID
+                """, ct);
+        else
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE products DROP CONSTRAINT lab_block_return", ct);
     }
 
     public Task RunExpiry(CancellationToken ct) =>
@@ -145,17 +158,18 @@ public sealed class StoreFixture : IAsyncLifetime
         notice.AvailableAt = DateTimeOffset.UtcNow.AddMinutes(-3);
         if (abandoned)
         {
-            notice.Lease = Guid.NewGuid();
+            notice.Lease ??= Guid.NewGuid();
             notice.LeaseUntil = DateTimeOffset.UtcNow.AddMinutes(-1);
         }
         await db.SaveChangesAsync(ct);
     }
 
-    internal async Task<bool> DispatchOne(IShopMailer mail, CancellationToken ct)
+    internal async Task<bool> DispatchOne(IShopMailer mail, CancellationToken ct,
+        ILogger<OrderNoticeDispatcher>? logger = null)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var dispatcher = new OrderNoticeDispatcher(scope.ServiceProvider.GetRequiredService<ShopDb>(), mail,
-            TimeProvider.System, scope.ServiceProvider.GetRequiredService<ILogger<OrderNoticeDispatcher>>());
+            TimeProvider.System, logger ?? scope.ServiceProvider.GetRequiredService<ILogger<OrderNoticeDispatcher>>());
         return await dispatcher.DispatchOne(ct);
     }
 

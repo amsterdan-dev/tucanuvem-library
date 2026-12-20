@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Net.Mail;
@@ -104,6 +105,57 @@ public sealed class OrderNoticeTests(StoreFixture store) : IClassFixture<StoreFi
             payment.EnsureSuccessStatusCode();
         }
         return (order, buyer);
+    }
+
+    [Fact]
+    public async Task LateSmtpFailureAfterAnotherWorkerDeliveredIsNotARetry()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (order, _) = await PayOrder(ct);
+        var first = new DelayedMailer();
+        var log = new Outcomes();
+        var delivery = store.DispatchOne(first, ct, log);
+        try
+        {
+            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            await store.MakeNoticeDue(order, abandoned: true, ct);
+            var second = new RecordingMailer();
+            Assert.True(await store.DispatchOne(second, ct));
+            Assert.Equal($"order-paid-{order:N}", Assert.Single(second.Attempts));
+            Assert.NotNull((await store.Notice(order, ct)).SentAt);
+        }
+        finally
+        {
+            first.Finish.TrySetResult();
+            await delivery;
+        }
+        var receipt = await store.Notice(order, ct);
+        Assert.Equal(0, receipt.Failures);
+        Assert.NotNull(receipt.SentAt);
+        Assert.Null(receipt.Lease);
+        Assert.Equal("lease_lost", Assert.Single(log.Events).Name);
+        Assert.False(await store.DispatchOne(new RecordingMailer(), ct));
+    }
+
+    private sealed class Outcomes : ILogger<OrderNoticeDispatcher>
+    {
+        public List<EventId> Events { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error,
+            Func<TState, Exception?, string> format) => Events.Add(id);
+    }
+
+    private sealed class DelayedMailer : IShopMailer
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Finish { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task Send(string email, string subject, string path, string? messageId, CancellationToken ct)
+        {
+            Started.TrySetResult();
+            await Finish.Task.WaitAsync(ct);
+            throw new SmtpException("Late SMTP failure");
+        }
     }
 
     private sealed class RecordingMailer : IShopMailer

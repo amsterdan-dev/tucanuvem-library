@@ -79,6 +79,8 @@ export function setup() {
   return { emails, product: product.id, stock: product.available }
 }
 
+// Cada usuário virtual conserva suas próprias chaves entre as quatro rodadas.
+const created = new Set()
 export default function ({ emails, product }) {
   if (vu.iterationInScenario === 0) {
     requireOk(mutation('POST', '/api/account/login', { email: emails[vu.idInTest - 1], password }, 'login', 'load'), 'sessão criada')
@@ -92,8 +94,21 @@ export default function ({ emails, product }) {
     street: 'Rua Teste, 1', city: 'São Paulo', postalCode: '01200-000',
     confirmedItems: summary.items.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
   }, 'checkout', 'load'), 'pedido criado')
+  if (!check(order, {
+    'pedido novo do comprador': (x) => typeof x.id === 'string' && x.id.length > 0 && !created.has(x.id),
+    'reserva aberta com o produto correto': (x) => x.status === 'AwaitingPayment' &&
+      x.items?.length === 1 && x.items[0].productId === product && x.items[0].quantity === 1,
+  })) fail('A reserva não corresponde a esta rodada.')
+  created.add(order.id)
   const cancelled = requireOk(mutation('POST', `/api/orders/${order.id}/cancel`, null, 'cancel', 'load'), 'pedido cancelado')
-  check(cancelled, { 'pedido não mantém a reserva': (result) => result.status === 'Cancelled' })
+  check(cancelled, { 'mesmo pedido cancelado': (x) => x.id === order.id && x.status === 'Cancelled' })
+  if (vu.iterationInScenario === iterations - 1) {
+    const history = requireOk(request('GET', '/api/orders', undefined, 'history', 'load'), 'histórico lido')
+    check(history, { 'quatro pedidos distintos no histórico desta conta': (rows) =>
+      created.size === iterations && rows.length === iterations &&
+      new Set(rows.map((x) => x.id)).size === iterations &&
+      rows.every((x) => created.has(x.id) && x.status === 'Cancelled') })
+  }
 }
 
 export function teardown({ product, stock }) {

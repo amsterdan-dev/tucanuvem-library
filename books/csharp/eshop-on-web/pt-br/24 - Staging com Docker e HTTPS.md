@@ -80,11 +80,12 @@ O Caddy cria a CA e o certificado local. Copie apenas a parte pública da CA e a
     "$origin/health/ready"
   printf '\n'
   ./m curl --cacert "$cert" -fsS "$origin/" -o .local/staging/home.html
-  grep -oE 'id="catalog-title">Catálogo|Nenhum produto encontrado' .local/staging/home.html
+  grep -oF 'id="catalog-title">Catálogo' .local/staging/home.html
+  grep -oF 'Nenhum produto encontrado' .local/staging/home.html
 )
 ```
 
-Se a primeira cópia ocorrer enquanto o Caddy ainda gera a CA, execute o bloco novamente. Enquanto a API sobe, o Caddy pode devolver `502` e o `curl` repete a consulta até a prontidão. O esperado é `Healthy`, a marca do título e a mensagem de catálogo vazio em um volume novo. A última leitura inspeciona HTML recebido diretamente do servidor, sem executar JavaScript. Uma página de erro do SSR pode responder com HTML também, por isso o comando procura conteúdo próprio do catálogo.
+Se a primeira cópia ocorrer enquanto o Caddy ainda gera a CA, execute o bloco novamente. Enquanto a API sobe, o Caddy pode devolver `502` e o `curl` repete a consulta até a prontidão. Na primeira instalação, espere `Healthy`, a marca do título e a mensagem de catálogo vazio. As duas buscas são independentes. Encontrar só o título também seria possível se a consulta falhasse. Se reutilizou um volume com produtos, troque o texto da segunda busca pelo nome de um produto que aparece na primeira página. A última leitura inspeciona HTML recebido diretamente do servidor, sem executar JavaScript. Uma página de erro do SSR pode responder com HTML também, por isso o comando procura conteúdo próprio do catálogo.
 
 ### 3. Compare os dois modos de instalar a loja
 

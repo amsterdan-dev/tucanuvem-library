@@ -33,7 +33,7 @@ archive="$HOME/Downloads/eshop-capitulo-20.tar.gz"
 
 ## Entenda o isolamento do banco de teste
 
-O Compose inicia um PostgreSQL 18.7 efêmero na rede privada. Cada instância de `StoreFixture` escolhe um banco com nome único no servidor `db`. As migrations criam a estrutura antes da primeira chamada. Assim, dois conjuntos de testes podem usar os mesmos identificadores sem dividir as compras. `WebApplicationFactory<Program>` inicia o ASP.NET Core no processo de teste. O `HttpClient` envia JSON e recebe cookies, inclusive para reproduzir a proteção antiforgery. Ao final, a fixture libera a aplicação e o Compose descarta o servidor e os dados. No executor com acesso direto ao Docker, sem `LAB_DB_KEY`, a mesma fixture usa Testcontainers para criar um servidor por instância. [Testes de integração no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) · [Testcontainers para .NET](https://dotnet.testcontainers.org/)
+O Compose inicia um PostgreSQL 18.7 efêmero na rede privada. Cada instância de `StoreFixture` escolhe um banco com nome único no servidor `db`. As migrations criam a estrutura antes da primeira chamada. Assim, dois conjuntos de testes podem usar os mesmos identificadores sem dividir as compras. `WebApplicationFactory<Program>` inicia o ASP.NET Core no processo de teste. O `HttpClient` envia JSON e recebe cookies, inclusive para reproduzir a proteção antiforgery. Ao final, a fixture libera a aplicação e o Compose descarta o servidor e os dados. No executor com acesso direto ao Docker, sem `LAB_DB_KEY`, a mesma fixture usa Testcontainers para criar um servidor por instância. O trecho a seguir ilustra essa segunda opção. Na bancada do livro, mantenha o Compose e acompanhe o caminho que recebe `LAB_DB_KEY`. O executor usa a conexão de rede com o banco e dispensa acesso ao serviço do Docker. [Testes de integração no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) · [Testcontainers para .NET](https://dotnet.testcontainers.org/)
 
 ```csharp
 await database.StartAsync();
@@ -48,6 +48,12 @@ No teste de rollback da outbox, uma constraint temporária impede novas escritas
 
 Em `OrderNoticeTests`, um `RecordingMailer` simula o SMTP e conta tentativas com o mesmo `Message-ID`. O teste força uma falha, torna a mensagem elegível e chama dois dispatchers concorrentes, cada um com seu próprio escopo. Outro teste simula o lease vencido. Isso torna as provas sobre PostgreSQL previsíveis. O Mailpit da compra E2E continua verificando a integração real com o transporte SMTP.
 
+### Faça a segunda tentativa terminar primeiro
+
+Em `LateSmtpFailureAfterAnotherWorkerDeliveredIsNotARetry`, deixe A parado no envio. Marque sua autorização como vencida no banco e peça a B que trabalhe. Antes de soltar A, confira `SentAt`. Agora faça A voltar com uma falha. Procure zero falhas gravadas, a data preservada, uma única indicação de `lease_lost` no registro de A e nenhuma mensagem disponível para nova tentativa.
+
+Em `BrokenReturnDoesNotStopTheNextExpiredOrder`, a falha é de outro tipo. No banco descartável, uma restrição só impede a reposição do produto marcado pelo preço de 9,87. O pedido dele é o mais antigo. Depois de uma passagem, procure o primeiro pedido pendente com zero unidades livres e o segundo cancelado com uma. Remova a restrição e faça duas passagens. Ambos devem terminar cancelados, com uma unidade de cada produto. O preço é uma marca do ensaio e nunca deve decidir a reposição na loja.
+
 ## Exercícios
 
 ### 1. Observe a diferença entre unitário e integração
@@ -55,17 +61,19 @@ Em `OrderNoticeTests`, um `RecordingMailer` simula o SMTP e conta tentativas com
 Volte ao carrinho com dois produtos do capítulo 14. Um teste com um substituto do banco consegue observar que `Commit` não foi chamado quando a segunda reserva falhou. Agora imagine que alguém execute a primeira baixa em outra conexão, fora da transação. O substituto continuaria vendo a mesma sequência de chamadas. O primeiro produto, porém, teria perdido uma unidade. Para detectar o defeito, consulte o saldo por outra conexão depois que a tentativa terminar. No ensaio de duas linhas, o primeiro produto precisa continuar disponível e o carrinho deve manter ambas as linhas.
 
 ```bash
-export COMPOSE_PROJECT_NAME="loja-provas-$$-$RANDOM" COMPOSE_DISABLE_ENV_FILE=1
-LAB_DB_KEY=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
-export LAB_DB_KEY
-lab() { docker compose -f compose.provas.yaml "$@"; }
-lab up -d --wait db
-lab run --rm --no-deps tests --configuration Release
-lab down --volumes
-unset LAB_DB_KEY COMPOSE_PROJECT_NAME COMPOSE_DISABLE_ENV_FILE
+(
+  set -euo pipefail
+  export COMPOSE_PROJECT_NAME="loja-provas-$$-$RANDOM" COMPOSE_DISABLE_ENV_FILE=1
+  LAB_DB_KEY=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+  export LAB_DB_KEY
+  lab() { docker compose -f compose.provas.yaml "$@"; }
+  trap 'lab down --volumes' EXIT
+  lab up -d --wait db
+  lab run --rm --no-deps tests --configuration Release
+)
 ```
 
-O nome único separa este ensaio da loja aberta no navegador. A chave aleatória dura só o ensaio. `--wait` espera o banco ficar saudável. `--no-deps` roda apenas o executor indicado, que trabalha sobre uma cópia da solução. Se algum passo falhar, rode a linha de encerramento antes de limpar as variáveis. Confira no código de `scripts/test-integration.sh` como `trap` garante a limpeza mesmo quando uma asserção falha.
+O nome único separa este ensaio da loja aberta no navegador. A chave aleatória dura só o ensaio. `--wait` espera o banco ficar saudável. `--no-deps` roda apenas o executor indicado, que trabalha sobre uma cópia da solução. Os parênteses abrem um processo filho. Se você escolheu outro nome ao retomar a loja, o terminal continua com esse nome ao sair do bloco. Antes de iniciar o banco, registramos o encerramento com `trap`. Ele ainda conhece o nome do ensaio quando um teste falha. Confira o mesmo cuidado em `scripts/test-integration.sh`.
 
 Para repetir, use o atalho a seguir. Primeiro rode o subconjunto sem banco. Depois compare com a execução completa.
 
