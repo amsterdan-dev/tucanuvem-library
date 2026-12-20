@@ -24,12 +24,20 @@ static partial class Viagem
                 Environment.Exit(23);
             }
             await Iniciar("caixa", args[0], "pago");
-            await Mudar("central", args[0], "cobrar", "embarcar");
+            if (await Estado("caixa", args[0]) == "pago")
+                await Mudar("central", args[0], "cobrar", "embarcar");
             return;
         }
         await Preparar();
         int queda = await Processo("primeiro");
+        if (queda != 23 || await Estado("central", "V7") != "cobrar" ||
+            await Estado("caixa", "V7") != "pago")
+            throw new Exception("queda fora da janela");
         int novo = await Processo(erro ? "V8" : "V7");
+        await Iniciar("central", "V9", "cobrar");
+        await Iniciar("caixa", "V9", "estornado");
+        if (await Processo("V9") != 0 || await Estado("central", "V9") != "cobrar" ||
+            await Estado("caixa", "V9") != "estornado") throw new Exception("embarque sem pagamento");
         var fase = await Estado("central", "V7");
         Console.WriteLine($"saídas={queda}/{novo} retomada={fase}");
         Exigir(queda == 23 && novo == 0 && fase == "embarcar" &&

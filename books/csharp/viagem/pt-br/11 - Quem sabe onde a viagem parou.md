@@ -21,7 +21,8 @@ using Grpc.Core;
 
 static partial class Viagem
 {
-    static async Task<string> Avancar(HttpClient hotel, string terminal, string id, bool erro = false)
+    static async Task<string> Avancar(HttpClient hotel, string terminal, string id, bool erro = false,
+                                      Action<StatusCode>? semResposta = null)
     {
         await Iniciar("central", id, "hospedar");
         string de = await Estado("central", id);
@@ -37,6 +38,7 @@ static partial class Viagem
                 break;
             case "cobrar":
                 await Iniciar("caixa", id, "pago");
+                if (await Estado("caixa", id) != "pago") return de;
                 para = erro ? "confirmada" : "embarcar";
                 break;
             case "embarcar":
@@ -48,6 +50,7 @@ static partial class Viagem
                 catch (RpcException ex) when (ex.StatusCode is StatusCode.Unavailable
                                                    or StatusCode.DeadlineExceeded)
                 {
+                    semResposta?.Invoke(ex.StatusCode);
                     return de;
                 }
                 break;
@@ -65,7 +68,20 @@ static partial class Viagem
         await using var linha = await Terminal();
         List<string> passos = [];
         for (int i = 0; i < 4; i++)
+        {
             passos.Add(await Avancar(hotel, linha.Urls.Single(), "V7", erro));
+            if (await Estado("central", "V7") != passos[^1])
+                throw new Exception("etapa só na resposta");
+        }
+        foreach (var (id, registro, proximo) in new[] {
+            ("V8", "pago", "embarcar"), ("V9", "estornado", "cobrar") })
+        {
+            await Avancar(hotel, linha.Urls.Single(), id);
+            await Iniciar("caixa", id, registro);
+            if (await Avancar(hotel, linha.Urls.Single(), id) != proximo ||
+                await Estado("caixa", id) != registro || await Estado("onibus", id) != "ausente")
+                throw new Exception("pagamento não conferido");
+        }
         Console.WriteLine(string.Join(" → ", passos));
         Exigir(passos.SequenceEqual(["cobrar", "embarcar", "confirmada", "confirmada"]) &&
             await Estado("onibus", "V7") == "emitida", "etapa esquecida");
@@ -83,6 +99,12 @@ docker compose run --rm -T dev bash validar 11
 ```
 
 A sequência correta termina com duas leituras de `confirmada`. A quarta chamada exercita um estado terminal. Ela não deve comprar uma nova passagem. Na versão de erro, o passo de cobrar pula diretamente para a confirmação. Se conferíssemos somente o último estado da agência, o teste aprovaria uma viagem sem lugar. Por isso a prova consulta também a emissão de quem opera o ônibus.
+
+## Duas cobranças que não criam uma linha
+
+A central voltou ao passo `cobrar`. No caixa, V8 está paga e V9 já teve o estorno. As duas chamadas a `Iniciar` devolvem `false` porque já encontraram um registro. Esse retorno só responde se uma linha nova entrou. Qual passageiro pode avançar?
+
+Consulte o estado antes de autorizar a emissão. Em V8, o pagamento anterior permite seguir sem cobrar de novo. Em V9, preservamos a pendência e não alteramos o caixa. Deixar `cobrar` à vista é uma barreira para investigação. Um serviço real precisaria avisar quem trata o impasse e limitar as tentativas. A consulta é suficiente para este ensaio sequencial. Ela não reserva o pagamento contra um estorno concorrente.
 
 ## Quando ficar parado é a decisão certa
 

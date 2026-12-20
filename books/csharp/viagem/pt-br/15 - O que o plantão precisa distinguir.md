@@ -58,7 +58,7 @@ docker compose run --rm -T dev bash validar 15
 
 ## Teste a omissão mais traiçoeira
 
-Retire o sinal de V9 na montagem do cenário, conservando a viagem. Espere `V7,V9`. Se uma junção interna fizer V9 desaparecer, a ausência de observação acaba protegendo justamente os casos que mais precisam de atenção. Agora troque o instante do sinal de V7 para dois segundos atrás a cada tentativa malsucedida. O que acontece com a espera da passageira? Ela continua crescendo enquanto o painel parece saudável.
+Retire a última linha do `INSERT INTO sinais` e termine a anterior com ponto e vírgula. Preserve V9 em `mov`. Execute a aula. Ela imprime `V7,V9` e termina com 42 porque a comparação ainda espera só V7. Troque temporariamente a condição por `fila == "V7,V9"`, rode de novo e confira a aprovação. Restaure a linha e a comparação originais após a experiência. Se uma junção interna fizer V9 desaparecer, a ausência de observação acaba protegendo justamente os casos que mais precisam de atenção. Agora troque o instante do sinal de V7 para dois segundos atrás a cada tentativa malsucedida. O que acontece com a espera da passageira? Ela continua crescendo enquanto o painel parece saudável.
 
 Por isso o sinal que alimenta o prazo deve representar progresso real. Guarde o último sucesso e a última tentativa em campos distintos. Atualize o primeiro junto com a mudança de estado. A bancada monta um recorte fictício para exercitar a consulta. No fluxo de produção, medir a idade do caso mais antigo por etapa e a quantidade parada por intervalo ajuda a identificar concentração de falhas.
 

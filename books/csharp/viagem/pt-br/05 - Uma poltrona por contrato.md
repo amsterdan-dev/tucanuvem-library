@@ -35,28 +35,30 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 static partial class Viagem
 {
-    sealed class Linha(bool negar) : Onibus.OnibusBase
+    sealed class Linha(bool negar, bool interromper) : Onibus.OnibusBase
     {
         public override async Task<Resposta> Reservar(Pedido pedido, ServerCallContext ctx)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
             if (pedido.Viagem == "lotado")
                 return new Resposta { Aceita = false, Motivo = "sem lugar" };
-            await Iniciar("onibus", pedido.Viagem, negar ? "recusada" : "emitida");
+            bool gravou = await Iniciar("onibus", pedido.Viagem, negar ? "recusada" : "emitida");
+            if (gravou && interromper)
+                throw new RpcException(new Status(StatusCode.Unavailable, "sem resposta de negócio"));
             if (await Estado("onibus", pedido.Viagem) != "emitida")
                 return new Resposta { Aceita = false, Motivo = "recusa anterior" };
             return new Resposta { Aceita = true, Motivo = "emitida" };
         }
     }
 
-    static async Task<WebApplication> Terminal(bool negar = false)
+    static async Task<WebApplication> Terminal(bool negar = false, bool interromper = false)
     {
         var b = WebApplication.CreateSlimBuilder();
         b.Logging.ClearProviders();
         b.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0,
             opt => opt.Protocols = HttpProtocols.Http2));
         b.Services.AddGrpc();
-        b.Services.AddSingleton(new Linha(negar));
+        b.Services.AddSingleton(new Linha(negar, interromper));
         var app = b.Build();
         app.MapGrpcService<Linha>();
         await app.StartAsync();
@@ -78,6 +80,13 @@ static partial class Viagem
         var destino = app.Urls.Single();
         var a = await Pedir(destino, "V7");
         var b = await Pedir(destino, "lotado");
+        await using var outra = await Terminal(true);
+        var repetida = await Pedir(outra.Urls.Single(), "V7");
+        var recusada = await Pedir(outra.Urls.Single(), "V8");
+        var deNovo = await Pedir(destino, "V8");
+        if (!repetida.Aceita || recusada.Aceita || deNovo.Aceita ||
+            await Estado("onibus", "V7") != "emitida" || await Estado("onibus", "V8") != "recusada")
+            throw new Exception("a decisão mudou");
         bool prometeu = erro || b.Aceita;
         Console.WriteLine($"primeira={a.Motivo} segunda={b.Motivo} prometeu={prometeu}");
         Exigir(a.Aceita && !prometeu && await Estado("onibus", "lotado") == "ausente",
@@ -97,11 +106,17 @@ docker compose run --rm -T dev bash validar 05
 
 Espere `primeira=emitida segunda=sem lugar prometeu=False`. A contraprova interpreta uma resposta de transporte bem-sucedida como autorização para embarcar. O registro de emissão continua ausente. Confira também o comportamento dos pedidos normais quando `negar` vale verdadeiro. O serviço grava a primeira decisão para a viagem e a consulta antes de responder. Uma repetição posterior precisa respeitar a recusa anterior.
 
+## Duas respostas que sobrevivem à troca de turno
+
+E se a nova atendente não tiver lugares para vender? Para a mesma viagem V7, vale a passagem que já saiu. Abrimos uma segunda instância que recusa novos pedidos e perguntamos por V7. Em seguida ela recusa V8. Ao repetir V8 no primeiro servidor, a recusa também deve permanecer. Os dois servidores consultam a decisão gravada pela viação.
+
+O parâmetro `interromper` prepara uma experiência da última aula. Ele só age quando acaba de entrar um registro. Assim conseguimos provocar uma falha de comunicação depois da decisão, sem perder a decisão em si.
+
 ## Dê um prazo ao pedido
 
 `deadline` marca até quando o cliente espera. A [documentação de prazos e cancelamento](https://learn.microsoft.com/en-us/aspnet/core/grpc/deadlines-cancellation?view=aspnetcore-10.0) explica como levar o limite a chamadas dependentes. O servidor consulta o sinal antes de começar. Cancelar a espera depois de uma gravação não a desfaz. Um serviço longo precisa propagar o sinal também às operações que admitem cancelamento.
 
-O cliente cria um canal por exercício para simplificar o encerramento. Em uma aplicação que faz muitas chamadas, reutilize os canais compatíveis com o destino e a configuração. Uma assinatura tipada não elimina conexões, atrasos ou mudanças de versão.
+O cliente cria e descarta um canal a cada chamada de `Pedir` para simplificar o encerramento. Em uma aplicação que faz muitas chamadas, reutilize os canais compatíveis com o destino e a configuração. Uma assinatura tipada não elimina conexões, atrasos ou mudanças de versão.
 
 Uma transportadora aceita o pedido de cotação mas devolve `aceita=false` para carga acima do limite. Repetir imediatamente ajudaria? A carga continua pesada. Um prazo esgotado pede outra investigação. Primeiro descubra se o serviço decidiu algo antes de perder o contato.
 

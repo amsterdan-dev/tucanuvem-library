@@ -31,8 +31,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 17 | [Cofre](../../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](cofre.md) · [4ff19c7](https://github.com/caranguejo-mg/margem-library/actions/runs/50578728489) · [Ler](https://tucanuvem.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario) |
 | 18 | [Esteira](../../../books/csharp/esteira/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](esteira.md) · [0092545](https://github.com/caranguejo-mg/margem-library/actions/runs/50579392084) · [Ler](https://tucanuvem.vercel.app/livros/programacao-assincrona-concorrencia-e-internals-do-net-1-edicao-2026-12-19/pt-br/sumario) |
 | 19 | [Conector](../../../books/csharp/conector/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](conector.md) · [ec06839](https://github.com/caranguejo-mg/margem-library/actions/runs/50579967227) · [Ler](https://tucanuvem.vercel.app/livros/design-avancado-de-apis-e-integracoes-publicas-1-edicao-2026-12-19/pt-br/sumario) |
-| 20 | [Condomínio](../../../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](condominio.md) |
-| 21 | [Viagem](../../../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 20 | [Condomínio](../../../books/csharp/condominio/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](condominio.md) · [f18435a](https://github.com/caranguejo-mg/margem-library/actions/runs/50580634991) · [Ler](https://tucanuvem.vercel.app/livros/aplicacoes-saas-e-multi-tenancy-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario) |
+| 21 | [Viagem](../../../books/csharp/viagem/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](viagem.md) |
 | 22 | [Central](../../../books/csharp/central/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 23 | [Placar](../../../books/csharp/placar/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 24 | [Acervo](../../../books/csharp/acervo/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

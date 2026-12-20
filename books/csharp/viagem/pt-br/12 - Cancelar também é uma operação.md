@@ -17,23 +17,30 @@ Em `aulas/12.cs` o argumento `fora` representa um caixa indisponível antes de r
 ```csharp
 static partial class Viagem
 {
-    static async Task<string> Compensar(HttpClient hotel, string id, bool fora, bool erro = false)
+    static async Task<string> Compensar(HttpClient hotel, string id, bool fora, bool erro = false,
+                                         bool pararAntesDeRegistrar = false, Action? semCaixa = null)
     {
         string de = await Estado("central", id);
         if (de == "estornar")
         {
-            if (fora && !erro) return de;
+            if (fora && !erro)
+            {
+                semCaixa?.Invoke();
+                return de;
+            }
             if (!fora)
             {
                 await Mudar("caixa", id, "pago", "estornado");
                 if (await Estado("caixa", id) != "estornado") return de;
             }
+            if (pararAntesDeRegistrar) return de;
             await Mudar("central", id, de, "liberar");
         }
         else if (de == "liberar")
         {
             using var r = await hotel.DeleteAsync("/quartos/" + id);
-            if (r.IsSuccessStatusCode) await Mudar("central", id, de, "cancelada");
+            if (r.IsSuccessStatusCode && !pararAntesDeRegistrar)
+                await Mudar("central", id, de, "cancelada");
         }
         return await Estado("central", id);
     }
@@ -49,6 +56,22 @@ static partial class Viagem
         await Compensar(hotel, "V7", false);
         await Compensar(hotel, "V7", false);
         string fim = await Compensar(hotel, "V7", false);
+        for (int i = 0; i < 3; i++) await Avancar(hotel, onibus.Urls.Single(), "V8");
+        if (await Compensar(hotel, "V8", false, pararAntesDeRegistrar: true) != "estornar" ||
+            await Estado("central", "V8") != "estornar" || await Estado("caixa", "V8") != "estornado" ||
+            await Estado("hotel", "V8") != "reservado") throw new Exception("após o estorno");
+        if (await Compensar(hotel, "V8", false) != "liberar" ||
+            await Compensar(hotel, "V8", false, pararAntesDeRegistrar: true) != "liberar" ||
+            await Estado("central", "V8") != "liberar" || await Estado("hotel", "V8") != "livre")
+            throw new Exception("após a liberação");
+        if (await Compensar(hotel, "V8", false) != "cancelada" ||
+            await Estado("hotel", "V8") != "livre" || await Estado("caixa", "V8") != "estornado")
+            throw new Exception("retomada incompleta");
+        await Iniciar("hotel", "V9", "reservado");
+        await Iniciar("central", "V9", "estornar");
+        if (await Compensar(hotel, "V9", false) != "estornar" ||
+            await Estado("central", "V9") != "estornar" || await Estado("caixa", "V9") != "ausente" ||
+            await Estado("hotel", "V9") != "reservado") throw new Exception("estorno sem registro");
         var caixa = await Estado("caixa", "V7");
         Console.WriteLine($"pausa={pausa} fim={fim} caixa={caixa}");
         Exigir(pausa == "estornar" && fim == "cancelada" && caixa == "estornado" &&
@@ -56,6 +79,8 @@ static partial class Viagem
     }
 }
 ```
+
+Compare V8 e V9 quando o caixa atualiza zero linhas. Em V8 já existe um estorno. Em V9 falta o registro inteiro. Sem prova da devolução, o hotel ainda não deve liberar o quarto. A pendência da V9 exige investigação.
 
 ```bash
 docker compose run --rm -T dev bash montar 12 aula
@@ -69,6 +94,14 @@ docker compose run --rm -T dev bash validar 12
 A saída correta inclui `pausa=estornar fim=cancelada caixa=estornado`. A contraprova deixa a agência avançar mesmo quando a devolução não foi realizada. Ao fim, ela exibe cancelada e o caixa continua pago. A beleza da palavra “cancelada” na tela não altera o valor devido.
 
 Troque a interrupção por outra situada entre mudar o caixa e atualizar a central. Ao recomeçar, `Mudar` encontrará zero linhas porque o pagamento já está estornado. A leitura seguinte reconhece a situação alcançada. Se removêssemos essa leitura e tratássemos toda atualização de zero linhas como fracasso definitivo, a viagem poderia esperar eternamente por um estorno que já ocorreu.
+
+## O caixa terminou, mas a agência não anotou
+
+Na viagem V8, pare no instante em que o estorno já existe e a central ainda tem `estornar` no caderno. Quem ler apenas o caderno pode pensar que o dinheiro ainda não voltou. Na repetição, a mudança de `pago` para `estornado` não afeta outra linha. A consulta ao caixa confirma o resultado já alcançado. Agora é seguro avançar.
+
+Repita o corte no hotel. O quarto já está livre, embora a central ainda mostre `liberar`. O segundo `DELETE` encontra o quarto livre e confirma o resultado para a mesma viagem. Pare aqui e confira o capítulo 3. Qual condição impede que a repetição libere o quarto de outra pessoa?
+
+Usamos um retorno antecipado para separar os efeitos da anotação na central. O teste controla a ordem desses dois pontos. Ainda não encerramos o processo de verdade.
 
 ## Até onde confiar na simulação?
 

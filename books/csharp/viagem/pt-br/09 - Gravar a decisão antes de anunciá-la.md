@@ -39,12 +39,25 @@ static partial class Viagem
         await Trocar(fila, async c =>
         {
             await using var db = await Abrir("hotel");
+            await using var observador = await Abrir("hotel");
+            async Task Conferir(bool enviado)
+            {
+                if (await Valor(observador, "SELECT estado FROM mov WHERE id='V7'") is not "reservado")
+                    throw new Exception("aviso sem reserva");
+                var marca = await Valor(observador, "SELECT enviado FROM saida WHERE id='V7'");
+                var pendentes = await Valor(observador, "SELECT count(*) FROM saida WHERE NOT enviado");
+                if (marca is not bool atual || atual != enviado || (long)pendentes! != (enviado ? 0L : 1L))
+                    throw new Exception("saída inconsistente");
+            }
+            await Conferir(false);
             for (int turno = 1; turno <= 2; turno++)
             {
                 var id = (string)(await Valor(db, "SELECT id FROM saida WHERE NOT enviado"))!;
                 await Enviar(c, fila, id);
-                if (turno == 1) continue;
-                await Alterar(db, "UPDATE saida SET enviado=true WHERE id=$1", id);
+                if (turno == 1) { await Conferir(false); continue; }
+                if (await Alterar(db, "UPDATE saida SET enviado=true WHERE id=$1 AND NOT enviado", id) != 1)
+                    throw new Exception("sem baixa");
+                await Conferir(true);
             }
             int efeitos = 0;
             for (int n = 0; n < 2; n++)
@@ -73,6 +86,10 @@ docker compose run --rm -T dev bash validar 09
 A fila recebeu duas publicações. Cada uma pode aparecer ao consumidor como uma entrega inicial. `Iniciar` usa a chave da viagem na tabela de emissão. A primeira inclusão produz um efeito, a segunda encontra o mesmo identificador e afeta zero linhas. `avisos=2 efeitos=1` conta exatamente o que o compromisso exige.
 
 No defeito, a posição de leitura vira parte da identidade. Observe como fica fácil gerar dois bilhetes com chaves válidas. A duplicidade está no significado comercial, fora do alcance de uma restrição que compara identificadores diferentes.
+
+## Ainda falta alguma coisa para o hotel enviar?
+
+A viação pode ter emitido uma só passagem e, mesmo assim, o hotel estar enviando o mesmo pedido para sempre. Abra outra conexão. Antes da primeira publicação e depois do corte, ela vê uma pendência. Depois da segunda publicação, espera a linha de V7 marcada e nenhuma pendência. Comente o bloco que faz o `UPDATE` e confira que `Conferir(true)` denuncia a diferença. Restaure o bloco.
 
 ## Descubra o limite da chave
 

@@ -37,12 +37,20 @@ static partial class Viagem
                 Environment.Exit(23);
             }
             await Iniciar("caixa", args[0], "pago");
-            await Mudar("central", args[0], "cobrar", "embarcar");
+            if (await Estado("caixa", args[0]) == "pago")
+                await Mudar("central", args[0], "cobrar", "embarcar");
             return;
         }
         await Preparar();
         int queda = await Processo("primeiro");
+        if (queda != 23 || await Estado("central", "V7") != "cobrar" ||
+            await Estado("caixa", "V7") != "pago")
+            throw new Exception("queda fora da janela");
         int novo = await Processo(erro ? "V8" : "V7");
+        await Iniciar("central", "V9", "cobrar");
+        await Iniciar("caixa", "V9", "estornado");
+        if (await Processo("V9") != 0 || await Estado("central", "V9") != "cobrar" ||
+            await Estado("caixa", "V9") != "estornado") throw new Exception("embarque sem pagamento");
         var fase = await Estado("central", "V7");
         Console.WriteLine($"saídas={queda}/{novo} retomada={fase}");
         Exigir(queda == 23 && novo == 0 && fase == "embarcar" &&
@@ -70,6 +78,10 @@ docker compose exec -T db psql -U postgres -d viagens -v ON_ERROR_STOP=1 -c 'SEL
 ```
 
 Depois da recuperação procure apenas V7, com o valor pago no caixa e a emissão pendente na central. A preparação reinicia as tabelas quando uma nova execução principal começa. Faça as consultas antes de passar ao próximo exercício.
+
+Antes de entregar a viagem ao sucessor, confira os dois lados. O caixa já reconhece o pagamento e a central ainda pede a cobrança. Se o caixa estivesse vazio, o segundo processo poderia pagar pela primeira vez. Veríamos o mesmo embarque no fim, sem ter testado a repetição.
+
+Leve agora a V9 da aula 11 para a retomada. Ela tem um registro no caixa, mas o dinheiro já voltou. O filho encontra a mesma chave e não insere outra linha. Só a leitura do estado distingue o pagamento válido de V7 do estorno de V9. O segundo caso permanece em `cobrar` para reconciliação.
 
 ## O que acabamos de separar?
 

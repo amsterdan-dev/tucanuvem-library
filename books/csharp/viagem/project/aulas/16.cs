@@ -17,7 +17,9 @@ static partial class Viagem
             if (args[0] == "retomar")
             {
                 if (await Avancar(parceiro, args[2], "V7") != "estornar") throw new Exception("recusa");
-                await Compensar(parceiro, "V7", true);
+                bool indisponivel = false;
+                if (await Compensar(parceiro, "V7", true, semCaixa: () => indisponivel = true) != "estornar"
+                    || !indisponivel) throw new Exception("estorno não tentou o caixa");
                 Environment.Exit(27);
             }
             for (int i = 0; i < 3; i++)
@@ -29,13 +31,28 @@ static partial class Viagem
         using var hotel = await Cliente(h);
         await using var linha = await Terminal();
         string primeira = linha.Urls.Single();
+        await using (var corte = await Terminal(interromper: true))
+        {
+            for (int i = 0; i < 3; i++) await Avancar(hotel, corte.Urls.Single(), "V8");
+            if (await Estado("central", "V8") != "embarcar" ||
+                await Estado("onibus", "V8") != "emitida") throw new Exception("emissão incerta");
+        }
         await Avancar(hotel, primeira, "V7");
         await Avancar(hotel, primeira, "V7");
         await linha.StopAsync();
-        var pendente = await Avancar(hotel, primeira, "V7");
+        Grpc.Core.StatusCode? motivo = null;
+        var pendente = await Avancar(hotel, primeira, "V7", semResposta: codigo => motivo = codigo);
+        if (motivo is not (Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded))
+            throw new Exception("sem prova da interrupção");
+        Console.WriteLine($"chamada sem resposta={motivo}");
         string a = await Quadro();
         await using var nova = await Terminal(true);
         string destino = nova.Urls.Single();
+        if (await Avancar(hotel, destino, "V8") != "confirmada" ||
+            await Estado("central", "V8") != "confirmada" ||
+            await Estado("hotel", "V8") != "reservado" || await Estado("onibus", "V8") != "emitida" ||
+            await Estado("caixa", "V8") != "pago") throw new Exception("perdeu a emissão");
+        Console.WriteLine("V8 confirmada pelo recibo anterior");
         string endereco = hotel.BaseAddress!.AbsoluteUri;
         int falha = await Processo("retomar", endereco, destino);
         string b = await Quadro();

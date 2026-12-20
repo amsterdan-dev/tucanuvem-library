@@ -5,28 +5,30 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 static partial class Viagem
 {
-    sealed class Linha(bool negar) : Onibus.OnibusBase
+    sealed class Linha(bool negar, bool interromper) : Onibus.OnibusBase
     {
         public override async Task<Resposta> Reservar(Pedido pedido, ServerCallContext ctx)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
             if (pedido.Viagem == "lotado")
                 return new Resposta { Aceita = false, Motivo = "sem lugar" };
-            await Iniciar("onibus", pedido.Viagem, negar ? "recusada" : "emitida");
+            bool gravou = await Iniciar("onibus", pedido.Viagem, negar ? "recusada" : "emitida");
+            if (gravou && interromper)
+                throw new RpcException(new Status(StatusCode.Unavailable, "sem resposta de negócio"));
             if (await Estado("onibus", pedido.Viagem) != "emitida")
                 return new Resposta { Aceita = false, Motivo = "recusa anterior" };
             return new Resposta { Aceita = true, Motivo = "emitida" };
         }
     }
 
-    static async Task<WebApplication> Terminal(bool negar = false)
+    static async Task<WebApplication> Terminal(bool negar = false, bool interromper = false)
     {
         var b = WebApplication.CreateSlimBuilder();
         b.Logging.ClearProviders();
         b.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0,
             opt => opt.Protocols = HttpProtocols.Http2));
         b.Services.AddGrpc();
-        b.Services.AddSingleton(new Linha(negar));
+        b.Services.AddSingleton(new Linha(negar, interromper));
         var app = b.Build();
         app.MapGrpcService<Linha>();
         await app.StartAsync();
@@ -48,6 +50,13 @@ static partial class Viagem
         var destino = app.Urls.Single();
         var a = await Pedir(destino, "V7");
         var b = await Pedir(destino, "lotado");
+        await using var outra = await Terminal(true);
+        var repetida = await Pedir(outra.Urls.Single(), "V7");
+        var recusada = await Pedir(outra.Urls.Single(), "V8");
+        var deNovo = await Pedir(destino, "V8");
+        if (!repetida.Aceita || recusada.Aceita || deNovo.Aceita ||
+            await Estado("onibus", "V7") != "emitida" || await Estado("onibus", "V8") != "recusada")
+            throw new Exception("a decisão mudou");
         bool prometeu = erro || b.Aceita;
         Console.WriteLine($"primeira={a.Motivo} segunda={b.Motivo} prometeu={prometeu}");
         Exigir(a.Aceita && !prometeu && await Estado("onibus", "lotado") == "ausente",

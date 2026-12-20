@@ -36,7 +36,9 @@ static partial class Viagem
             if (args[0] == "retomar")
             {
                 if (await Avancar(parceiro, args[2], "V7") != "estornar") throw new Exception("recusa");
-                await Compensar(parceiro, "V7", true);
+                bool indisponivel = false;
+                if (await Compensar(parceiro, "V7", true, semCaixa: () => indisponivel = true) != "estornar"
+                    || !indisponivel) throw new Exception("estorno não tentou o caixa");
                 Environment.Exit(27);
             }
             for (int i = 0; i < 3; i++)
@@ -48,13 +50,28 @@ static partial class Viagem
         using var hotel = await Cliente(h);
         await using var linha = await Terminal();
         string primeira = linha.Urls.Single();
+        await using (var corte = await Terminal(interromper: true))
+        {
+            for (int i = 0; i < 3; i++) await Avancar(hotel, corte.Urls.Single(), "V8");
+            if (await Estado("central", "V8") != "embarcar" ||
+                await Estado("onibus", "V8") != "emitida") throw new Exception("emissão incerta");
+        }
         await Avancar(hotel, primeira, "V7");
         await Avancar(hotel, primeira, "V7");
         await linha.StopAsync();
-        var pendente = await Avancar(hotel, primeira, "V7");
+        Grpc.Core.StatusCode? motivo = null;
+        var pendente = await Avancar(hotel, primeira, "V7", semResposta: codigo => motivo = codigo);
+        if (motivo is not (Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded))
+            throw new Exception("sem prova da interrupção");
+        Console.WriteLine($"chamada sem resposta={motivo}");
         string a = await Quadro();
         await using var nova = await Terminal(true);
         string destino = nova.Urls.Single();
+        if (await Avancar(hotel, destino, "V8") != "confirmada" ||
+            await Estado("central", "V8") != "confirmada" ||
+            await Estado("hotel", "V8") != "reservado" || await Estado("onibus", "V8") != "emitida" ||
+            await Estado("caixa", "V8") != "pago") throw new Exception("perdeu a emissão");
+        Console.WriteLine("V8 confirmada pelo recibo anterior");
         string endereco = hotel.BaseAddress!.AbsoluteUri;
         int falha = await Processo("retomar", endereco, destino);
         string b = await Quadro();
@@ -78,6 +95,16 @@ docker compose run --rm -T dev bash validar 16
 ```
 
 Observe `reservado/ausente/pago/embarcar`. A ausência da poltrona é uma informação privilegiada do observador do teste. A central que acabou de perder o contato só sabe que a emissão permanece incerta. O segundo quadro confirma a recusa e conserva a dívida. Na variante defeituosa o último quadro traz `livre/recusada/pago/cancelada`. A palavra final parece tranquilizadora. A coluna anterior denuncia o prejuízo.
+
+## Mesma dúvida, dois desfechos
+
+V7 chegou com o terminal desligado. V8 chegou a tempo e a viação emitiu a passagem. Simulamos a perda da resposta de negócio de V8 devolvendo `Unavailable` logo após a gravação. A central conserva `embarcar` nas duas situações. Até aqui, ela não dispõe da informação que distingue as duas viagens.
+
+O servidor de substituição está recusando novos pedidos. V7 recebe uma recusa gravada e entra no caminho do estorno. E V8? A viação encontra a emissão anterior pelo identificador da viagem. O quarto continua reservado, o caixa continua pago e a central confirma o embarque. Procure `V8 confirmada pelo recibo anterior` no terminal. Se a viação respondesse só com a disponibilidade do turno atual, Nina poderia receber o dinheiro de volta e ainda ter uma passagem válida.
+
+O quadro e as consultas de conferência abaixo acompanham V7. O teste de V8 usa outra chave e confere os quatro registros separadamente.
+
+Na aula 11 deixamos uma forma de observar o erro gRPC. Agora usamos essa função para distinguir a tentativa sem resposta de uma consulta que só leu a etapa anterior. Na aula 12 abrimos outro ponto de observação para o caixa. Ele indica que a simulação passou pelo ramo de indisponibilidade. O caixa continua sendo uma simulação local e a chamada gRPC atravessa a rede do laboratório.
 
 ## Confira o encerramento por outro caminho
 
