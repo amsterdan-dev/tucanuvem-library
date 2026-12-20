@@ -60,3 +60,15 @@ Cada bloco começa no local indicado. Em uma nova janela refaça variáveis e di
 12. [Plantão na Travessa](12%20-%20Plant%C3%A3o%20na%20Travessa.md)
 
 Abra `README.md` no pacote para recuperar uma etapa e leia `registro.md` antes de medir. Use dados inventados. Nenhuma falha deste livro deve ser aplicada a uma rede pública, interface do host, serviço em uso ou banco existente.
+
+## Montagem sem o pacote
+
+Monte o diretório completo em ordem, com editor, Bash e Docker. A montagem reproduz os arquivos de estudo. Provisionar máquinas, ativar serviços externos e publicar uma aplicação são decisões separadas.
+
+- [A · Um pedido em duas bancadas](Montagem%20A%20-%20Um%20pedido%20em%20duas%20bancadas.md)
+- [B · A tela que chega ao navegador](Montagem%20B%20-%20A%20tela%20que%20chega%20ao%20navegador.md)
+- [C · A estação recebe a primeira chamada](Montagem%20C%20-%20A%20esta%C3%A7%C3%A3o%20recebe%20a%20primeira%20chamada.md)
+- [D · Quem ficou autorizado a gravar](Montagem%20D%20-%20Quem%20ficou%20autorizado%20a%20gravar.md)
+- [E · A fronteira da máquina virtual](Montagem%20E%20-%20A%20fronteira%20da%20m%C3%A1quina%20virtual.md)
+- [F · O que guardar de cada ensaio](Montagem%20F%20-%20O%20que%20guardar%20de%20cada%20ensaio.md)
+- [G · O mapa e a folha de plantão](Montagem%20G%20-%20O%20mapa%20e%20a%20folha%20de%20plant%C3%A3o.md)

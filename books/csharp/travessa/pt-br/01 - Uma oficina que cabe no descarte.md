@@ -11,7 +11,7 @@ O **host** é o computador físico que você administra. Um **guest**, convidado
 KVM 2 é o nome de uma oferta da Hostinger mencionada no outro volume. O número comercial não é uma versão do hipervisor nem indica quantas VMs você poderá abrir no seu notebook. Aqui você controla o hospedeiro e decide quanto dele ceder.
 
 ```bash
-# H, usuário comum, na pasta extraída
+# H, usuário comum, na pasta do projeto
 cat /etc/os-release
 uname -m
 lscpu
@@ -58,6 +58,8 @@ Chamamos de **domínio de falha** o conjunto que pode ser atingido pelo mesmo ev
 Faça também a conta do perfil padrão. Somando 1 + 1,5 + 1,5 + 2, chegamos a 6 GiB só de convidados. Acrescentar db02 leva a 8 GiB **antes** do host, hipervisor, navegador e cache. Em uma máquina que oferece 8 GB, já há um problema mesmo sem discutir a diferença entre GB e GiB. Escolha Docker ou o perfil compacto de acordo com a memória disponível. Se o host estiver trocando páginas para disco, um atraso que parece ser da rede pode ter nascido no próprio laboratório.
 
 ## Uma bancada identificável
+
+Escolha a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Um%20pedido%20em%20duas%20bancadas.md) ou use o pacote. Os dois caminhos levam à mesma pasta. Se montou à mão, pule a extração e continue com o inventário.
 
 Extraia o [pacote do livro](arquivos/travessa.tar.gz) com o gerenciador de arquivos em uma pasta vazia. Abra `travessa/` no Zed. Abra `vm/inventario.md` para registrar a identidade por máquina e use `registro.md` para anotar as medidas. Guarde suas anotações fora do pacote. Escolha um nome novo para cada experiência, começando por letra minúscula, até 14 letras minúsculas ou algarismos. Usaremos `oficina`. Se houver projeto Compose de mesmo nome, escolha outro.
 
