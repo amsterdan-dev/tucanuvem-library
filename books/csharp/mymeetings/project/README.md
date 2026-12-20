@@ -2265,3 +2265,7 @@ The project is under [MIT license](https://opensource.org/licenses/MIT).
 - ["Versioning in an Event Sourced System"](https://leanpub.com/esversioning) book, Greg Young
 - [Hands-On-Domain-Driven-Design-with-.NET-Core](https://github.com/PacktPublishing/Hands-On-Domain-Driven-Design-with-.NET-Core) GH repository, Alexey Zimarev
 - [EventSourcing.NetCore](https://github.com/oskardudycz/EventSourcing.NetCore) GH repository, Oskar Dudycz
+
+## Comparação de contratos em dois SDKs
+
+O capítulo 04 contém o programa completo de [comparação](docs/modernidade/Propostas.cs) e a execução em Docker. A bancada é independente da solução. Mantenha o arquivo em sincronia com o exemplo do capítulo.

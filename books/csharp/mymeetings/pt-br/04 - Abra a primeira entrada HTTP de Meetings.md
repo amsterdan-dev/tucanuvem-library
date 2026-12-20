@@ -308,4 +308,90 @@ test "$(./m curl -fsS "$PROPOSTAS")" = '[]'
 
 O processo da cópia continua respondendo ao teste de vida. A rota de Meetings retorna `500` porque o ASP.NET Core a encontrou e falhou ao criar o controller. O log identifica o contrato `IMeetingsModule` como a dependência que não pôde ser resolvida. O último teste volta à API do exercício 1 e confirma que a configuração válida ainda responde com a lista vazia.
 
+## Uma rota nova exige outro controller?
+
+A tela de propostas precisa mostrar o nome do grupo e se ele aguarda decisão. Suponha que você queira escrever essa consulta com uma Minimal API. Se o endereço e o conteúdo mudarem juntos, uma falha da tela vai deixar a equipe em dúvida. Vamos comparar o conteúdo primeiro.
+
+Crie uma pasta vazia fora da solução e salve `Propostas.cs`. Usaremos um servidor com duas portas de entrada no mesmo endereço. Os prefixos `/mvc` e `/nova` servem para escolher uma delas no ensaio. Ambas pedem a lista ao mesmo serviço e encaminham o sinal de cancelamento da requisição. Um controlador recebe o serviço no construtor. A outra rota recebe o serviço diretamente como argumento da função.
+
+Reduzimos o módulo a uma interface de leitura. Um número identifica a proposta de exemplo. Assim fica fácil reconhecer os dados que chegam à tela. O contrato real de Meetings continua sendo o das aulas. Não copie este modelo reduzido para o agregado.
+
+```csharp
+#:sdk Microsoft.NET.Sdk.Web
+#:property PublishAot=false
+using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.Services.AddScoped<IPropostas, Lista>();
+builder.Services.AddControllers();
+await using var app = builder.Build();
+app.Urls.Clear();
+app.Urls.Add("http://127.0.0.1:0");
+app.MapControllers();
+var grupo = app.MapGroup("/nova/api/meetings");
+grupo.MapGet("/meetingGroupProposals", async (IPropostas modulo, CancellationToken ct) =>
+{
+    var dados = await modulo.Ler(ct);
+    return TypedResults.Ok(dados);
+});
+await app.StartAsync();
+using var cliente = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+var esperado = JsonNode.Parse("""[{"id":7,"name":"Leitura","statusCode":"Waiting"}]""");
+foreach (string prefixo in new[] { "/mvc", "/nova" })
+{
+    using var resposta = await cliente.GetAsync(prefixo + "/api/meetings/meetingGroupProposals");
+    var corpo = await resposta.Content.ReadFromJsonAsync<JsonNode>();
+    if (resposta.StatusCode != HttpStatusCode.OK ||
+        resposta.Content.Headers.ContentType?.MediaType != "application/json" ||
+        !JsonNode.DeepEquals(corpo, esperado))
+        throw new InvalidOperationException("Quebra de contrato em " + prefixo);
+    Console.WriteLine($"{prefixo} 200, uma proposta conferida");
+}
+
+public record Proposta(int Id, string Name, string StatusCode);
+public interface IPropostas { Task<Proposta[]> Ler(CancellationToken ct); }
+public sealed class Lista : IPropostas
+{
+    public Task<Proposta[]> Ler(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<Proposta[]>([new(7, "Leitura", "Waiting")]);
+    }
+}
+[ApiController]
+[Route("mvc/api/meetings/meetingGroupProposals")]
+public sealed class ListaController(IPropostas modulo) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<Proposta[]>> Get(CancellationToken ct)
+        => Ok(await modulo.Ler(ct));
+}
+```
+
+O arquivo usa o [SDK Web em um programa de arquivo único](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps). A primeira linha escolhe o SDK. A segunda desliga a publicação nativa para este exemplo. Use Bash dentro da pasta do ensaio. O Docker baixa a imagem na primeira vez. Dentro do contêiner, a rede fica restrita ao próprio processo e aos vizinhos daquele mesmo espaço de rede. O servidor escolhe uma porta livre no endereço local. Nenhuma porta é publicada na máquina.
+
+```bash
+(
+for sdk in 10.0.405 11.0.101; do
+  echo "SDK $sdk"
+  docker run --rm --init --network none --user "$(id -u):$(id -g)" \
+    --memory 600m --cpus=2 -e DOTNET_PROCESSOR_COUNT=2 \
+    -e DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true -e HOME=/tmp -e DOTNET_NOLOGO=1 \
+    -v "$PWD:/lab:ro" -w /lab "mcr.microsoft.com/dotnet/sdk:$sdk" \
+    bash -ec 'mkdir /tmp/app; cp Propostas.cs /tmp/app; cd /tmp/app; exec dotnet run --file Propostas.cs' || exit "$?"
+done
+)
+```
+
+O contêiner copia o arquivo para compilar em uma pasta gravável. `--init` dá a um processo auxiliar a responsabilidade de recolher os processos filhos que terminam. Os parênteses isolam o laço. Uma falha interrompe o ensaio e devolve seu código sem fechar o terminal. Se quiser repetir, salve esse bloco em `comparar.sh` e execute `bash comparar.sh`. Continuamos usando o SDK fixado da solução no restante do livro.
+
+Procure `/mvc 200, uma proposta conferida` e `/nova 200, uma proposta conferida`. Troque `TypedResults.Ok(dados)` por `TypedResults.Ok(dados.Take(0))`. O servidor ainda responde 200 nas duas rotas. A tela nova perderia a proposta. O programa acusa “Quebra de contrato em /nova” porque compara o JSON com o que a tela espera, inclusive os nomes dos campos. Restaure a linha e repita nos dois SDKs.
+
+Para uma [API HTTP nova](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/apis?view=aspnetcore-11.0), a Microsoft recomenda começar por Minimal APIs. Neste estudo mantemos o controller para acompanhar a estrutura da referência e localizar falhas de ativação como a que acabamos de provocar. Se o serviço depender de filtros de ação ou de negociação de conteúdo do MVC, inclua esses comportamentos na comparação antes de trocar. Um exemplo feliz com uma proposta ainda deixa de fora autorização, paginação e falhas do módulo.
+
+Volte ao terminal na raiz da solução antes de continuar.
+
 Ao terminar, use `docker compose down` para encerrar o ambiente principal. Guarde o projeto. No [próximo capítulo](05%20-%20Modele%20a%20proposta%20como%20um%20agregado.md) vamos modelar a proposta que aparecerá nessa lista.
