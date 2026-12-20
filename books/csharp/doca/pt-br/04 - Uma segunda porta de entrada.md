@@ -22,8 +22,7 @@ public sealed class Programar(IAgenda agenda)
 {
     public Task<int> Executar(Pedido p)
     {
-        if (p.Hora is < 0 or > 23 || string.IsNullOrWhiteSpace(p.Carga)
-            || string.IsNullOrWhiteSpace(p.Empresa)) return Task.FromResult(400);
+        if (!p.Valido()) return Task.FromResult(400);
         return Salvar(p);
     }
 
@@ -54,6 +53,8 @@ public sealed class Faixa() : Etapa(4, "400,201", "201,409")
 ```
 
 ## Registre a primeira decisão
+
+O importador pode chamar `Programar.Executar` sem enviar JSON. Por isso ambos os caminhos usam `Pedido.Valido()`. Ainda existe uma responsabilidade na porta de entrada. Se o arquivo vier sem hora e o importador fabricar um zero, o caso de uso receberá um pedido legítimo para a meia-noite. Preserve a ausência até validar a linha. O teste daqui chama o caso de uso diretamente. A leitura de um arquivo CSV ficaria a cargo de outro adaptador.
 
 No caderno, dê um número à escolha, anote a data, o contexto, duas opções viáveis e uma condição para rever. Esse registro curto é um ADR. Para a agenda, compare usar o mesmo caso de uso dentro de um único programa e chamar uma API interna. Guardar a decisão ao lado da prova preserva o motivo para o próximo turno. Aumentar o número de arquivos por si só não cria uma fronteira de implantação.
 

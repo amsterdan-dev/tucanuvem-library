@@ -6,10 +6,16 @@ Uma chave única no início do trabalho permitiria 1h29. Reservar cada minuto em
 
 `int4range` recebe inteiros e os sinais dos limites. `&&` pergunta se dois conjuntos têm interseção. A restrição de exclusão usa um índice GiST para recusar essa situação entre linhas. A validação da rota limita a janela ao dia. A função interna assume parâmetros já validados. Ainda há um único equipamento, sem coluna de identidade.
 
+Existe ainda a pergunta sobre quem pode pedir o equipamento. O cais permite agendar apenas o guindaste. Sem ficha na agenda, esse uso avulso é válido. Se a ficha existe, os estados `cancelada` e `saiu` encerram o atendimento. O capítulo seguinte vai explicar como se chega a eles.
+
+Na instrução SQL, `with ficha` dá nome à consulta que procura a carga e `for update` trava a linha encontrada até o fim da transação. A inserção usa o resultado dessa consulta. Se a ficha já estiver encerrada, nada será inserido. Travar uma linha existente não bloqueia uma ficha que ainda não nasceu. As restrições sobre o intervalo e a carga continuam no banco. Se o cais proibir usos avulsos, também precisaremos exigir a existência de uma reserva.
+
 ### Arquivo `aulas/07Guindaste.cs`
 
 ```csharp
-public record Uso(int Inicio, int Fim, string Carga);
+using System.Text.Json.Serialization;
+
+public record Uso([property: JsonRequired] int Inicio, [property: JsonRequired] int Fim, string Carga);
 
 public sealed class Guindaste() : Etapa(7, "1,0,1", "1,1,0")
 {
@@ -21,7 +27,12 @@ public sealed class Guindaste() : Etapa(7, "1,0,1", "1,1,0")
 
     public static Task<int> Ocupar(Banco db, int inicio, int fim, string carga) =>
         db.Mudar("""
-            insert into equipamento values(int4range($1,$2,'[)'),$3)
+            with ficha as (
+                select estado from agenda where carga=$3 for update
+            )
+            insert into equipamento
+            select int4range($1,$2,'[)'),$3
+            where not exists (select from ficha where estado in ('cancelada','saiu'))
             on conflict do nothing
             """, inicio, fim, carga);
 
@@ -30,13 +41,15 @@ public sealed class Guindaste() : Etapa(7, "1,0,1", "1,1,0")
         app.MapPost("/guindaste", async Task<IResult> (Uso u) =>
         {
             if (u.Inicio < 0 || u.Fim > 1440 || u.Inicio >= u.Fim ||
-                string.IsNullOrWhiteSpace(u.Carga)) return Results.BadRequest();
+                !Pedido.CodigoValido(u.Carga)) return Results.BadRequest();
             return Results.StatusCode(await Ocupar(db,u.Inicio,u.Fim,u.Carga) == 1 ? 201 : 409);
         });
     }
 
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
+        Mesa.Exigir(await mesa.Post("/guindaste",new { fim=60,carga="G0" })==400,
+            "faltou o início do uso");
         var a = await Ocupar(mesa.Db, 60, 90, "G1");
         var b = await Ocupar(mesa.Db, risco ? 90 : 89, 95, "G2");
         var c = await Ocupar(mesa.Db, 90, 110, "G3");

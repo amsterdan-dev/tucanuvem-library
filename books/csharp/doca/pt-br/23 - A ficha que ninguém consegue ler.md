@@ -4,7 +4,9 @@ Uma mensagem vem sem o tipo de saída. Tentar novamente a cada segundo pode atra
 
 Recusar definitivamente e desistir temporariamente são decisões diferentes. Um formato desconhecido pede investigação do contrato. Uma conexão indisponível pede intervalo e nova tentativa. Nosso exercício mantém o corpo, conta falhas de leitura e tira a ficha de circulação automática ao chegar a três.
 
-`Tentar` seleciona uma mensagem ativa. Um corpo incompleto gera retorno nulo do tradutor. O banco rejeita JSON malformado na gravação. Um corpo válido com uma lista no lugar do instante chega ao leitor, mas dispara `JsonException` por incompatibilidade de tipo. Exercitamos os dois caminhos com mensagens diferentes. A atualização limita o contador mesmo diante de duas tentativas sobrepostas. Outros erros continuam visíveis ao chamador. Não tratamos qualquer exceção como mensagem inválida.
+`Entrega.Enviar` só lê fichas ativas. Uma mensagem vazia como `{}` é JSON válido, mas não descreve uma saída. Uma lista onde deveria haver uma data também é JSON válido. No primeiro caso, o leitor não encontra o contrato e a entrega sinaliza `InvalidDataException`. No segundo, a conversão lança `JsonException`. Uma identidade trocada ou reaproveitada para outro fato também impede a confirmação.
+
+`Tentar` conta essas duas classes de erro e preserva a ficha para investigação. Se a conexão com o PostgreSQL cair, a exceção atravessa o método. Classificar uma indisponibilidade do banco como defeito de todas as mensagens esvaziaria a fila justamente quando precisamos preservá-la.
 
 ### Arquivo `aulas/23Quarentena.cs`
 
@@ -13,19 +15,13 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
 {
     public static async Task Tentar(Banco db, string id)
     {
-        var corpo = await db.Ler("""
-            select corpo::text from caixa where id=$1 and tentativas<3 and not entregue
-            """,id);
-        if (corpo == "-") return;
         try
         {
-            if (Ponte.Ler(corpo) != null)
-            {
-                await Entrega.Enviar(db,id,false);
-                return;
-            }
+            await Entrega.Enviar(db,id,false);
+            return;
         }
-        catch (JsonException) { /* formato ilegível */ }
+        catch (JsonException) { /* tipo ilegível */ }
+        catch (InvalidDataException) { /* corpo ou identidade incompatível */ }
         await db.Mudar("""
             update caixa set tentativas=tentativas+1
             where id=$1 and tentativas<3 and not entregue
@@ -41,6 +37,20 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
             """);
         await Tentar(db,"tipo");
         Mesa.Exigir(await db.Ler("select tentativas from caixa where id='tipo'")=="1","tipo incompatível");
+        await db.Mudar("""
+            insert into caixa(id,corpo) values
+            ('outra','{"tipo":"saida.v1","id":"erro","carga":"A","instante":"2026-12-20T03:00:00Z"}'),
+            ('colisao','{"tipo":"saida.v1","id":"colisao","carga":"A","instante":"2026-12-20T03:00:00Z"}');
+            insert into destino values ('colisao','B','2026-12-20T03:00:00Z')
+            """);
+        await Tentar(db,"outra");
+        await Tentar(db,"colisao");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from caixa where id in ('outra','colisao')
+            and not entregue and tentativas=1
+            """)=="2","confirmação indevida de identidade");
+        Mesa.Exigir(await db.Ler("select count(*) from destino where id='erro'")=="0",
+            "efeito da ficha trocada");
         for (var i=0; i<(risco?2:6); i++) await Tentar(db,"veneno");
         return await db.Ler("""
             select tentativas || ',' || case when tentativas < 3 then 1 else 0 end
@@ -51,6 +61,8 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
 ```
 
 ## O que observar
+
+A ficha `outra` contém o identificador `erro`. O ensaio verifica que nenhum efeito com esse código nasceu. Na ficha `colisao` o destino já vinculou a chave à carga B, enquanto o novo aviso descreve A. As duas obrigações precisam continuar em aberto, cada uma com uma tentativa registrada.
 
 O ensaio oferece seis oportunidades à mesma ficha. A partir da terceira falha não há nova leitura elegível. O primeiro número é o contador e o segundo indica elegibilidade pelo limite. Com apenas duas tentativas a ficha permanece na fila. O seletor de laboratório do capítulo anterior precisaria incluir esse limite antes de ser usado aqui.
 

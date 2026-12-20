@@ -6,10 +6,14 @@ A origem da conta importa para contestar o pagamento. A identidade é a carga, o
 
 A instrução `insert ... select` só encontra origem elegível depois da saída. É seguro para este modelo porque saiu é terminal. Em disputa, a chave da fatura escolhe uma emissão. A leitura seguinte distingue repetição da mesma duração de um pedido incompatível. Carga ausente e permanência em aberto ainda compartilham a mesma recusa.
 
+Considere a mensagem `{"carga":"F15"}`. Ela não afirma que a permanência durou zero minutos. Se virasse uma conta gratuita, a chave da carga impediria registrar os 31 minutos quando o comprovante chegasse. A proteção começa antes do SQL, na leitura do JSON. Depois de confirmar a saída, o teste envia essa mensagem, espera 400 e verifica que nenhuma fatura foi criada. Só então passa o tempo medido ao caixa.
+
 ### Arquivo `aulas/15Fatura.cs`
 
 ```csharp
-public record Conta(string Carga,int Minutos);
+using System.Text.Json.Serialization;
+
+public record Conta(string Carga, [property: JsonRequired] int Minutos);
 
 public sealed class Fatura() : Etapa(15, "409,201,200,1250", "409,201,409,1250")
 {
@@ -20,7 +24,7 @@ public sealed class Fatura() : Etapa(15, "409,201,200,1250", "409,201,409,1250")
 
     public static async Task<int> Emitir(Banco db, Conta p)
     {
-        if (p.Minutos is < 0 or > 1440 || string.IsNullOrWhiteSpace(p.Carga)) return 400;
+        if (p.Minutos is < 0 or > 1440 || !Pedido.CodigoValido(p.Carga)) return 400;
         var valor = new BlocoIniciado().Centavos(p.Minutos);
         var n = await db.Mudar("""
             insert into fatura select carga,$2,$3 from agenda
@@ -43,14 +47,22 @@ public sealed class Fatura() : Etapa(15, "409,201,200,1250", "409,201,409,1250")
         await Portaria.Mover(db,new Movimento("F15",1,"patio"));
         var a = await mesa.Post("/faturas", p);
         await Portaria.Mover(db,new Movimento("F15",2,"saiu"));
+        Mesa.Exigir(await mesa.Post("/faturas",new { carga=p.Carga })==400,
+            "duração ausente virou fatura");
+        Mesa.Exigir(await db.Ler("select count(*) from fatura where carga='F15'")=="0",
+            "a recusa gravou uma fatura");
         var b = await mesa.Post("/faturas", p);
         var c = await mesa.Post("/faturas", p with { Minutos = risco ? 32 : 31 });
+        Mesa.Exigir(await db.Ler("select minutos from fatura where carga='F15'")=="31",
+            "a repetição trocou a duração");
         return $"{a},{b},{c},{await db.Ler("select valor from fatura where carga='F15'")}";
     }
 }
 ```
 
 ## O que observar
+
+O banco conserva também os minutos. Aos 31 e aos 32 a conta dá R$ 12,50. Se alguém trocar a duração original pela da tentativa recusada, olhar apenas o dinheiro deixará passar o erro. É por isso que o teste lê os minutos de volta.
 
 O primeiro 409 protege a cobrança prematura. O 201 marca a emissão e o 200 reconhece uma repetição. Trocar 31 por 32 no último pedido devolve 409 e preserva os 1250 centavos. Investigue tanto a recusa quanto o valor mantido.
 

@@ -17,8 +17,11 @@ public sealed class Compensacao() : Etapa(27, "cancelada,0", "cancelada,1")
         Mesa.Exigir(await Portaria.Mover(db,new Movimento("C20",1,"cancelada"))==204,"cancelar");
         if (!risco)
         {
-            await Liberar(db);
-            await Liberar(db);
+            Mesa.Exigir(await Liberar(db)==1 && await Liberar(db)==0,"liberação repetida");
+            Mesa.Exigir(await mesa.Post("/guindaste",new Uso(1200,1230,"C20"))==409,
+                "uma carga cancelada retomou o guindaste");
+            Mesa.Exigir(await mesa.Post("/guindaste",new Uso(1200,1230,"VIZINHA"))==201,
+                "o intervalo continuou bloqueado");
         }
         return await db.Ler("""
             select estado || ',' || (select count(*) from equipamento where carga='C20')

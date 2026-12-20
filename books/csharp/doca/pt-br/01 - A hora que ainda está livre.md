@@ -16,7 +16,7 @@ mkdir -p aulas
 
 O primeiro comando precisa mostrar também o servidor. Se aparecer só o cliente, inicie o Docker. Se você já usa o Compose em outro projeto, entre numa pasta própria e confira que não exportou `COMPOSE_PROJECT_NAME` para outro ambiente. Cada ensaio precisa de um banco só dele.
 
-O arquivo do projeto escolhe o SDK da Web e a versão de .NET. O Npgsql é o motorista entre o C# e o PostgreSQL. Vamos ver o SQL que ele recebe. O segundo arquivo fixa o resultado da resolução de pacotes. O modo travado interrompe a preparação se a lista de dependências mudar sem revisão.
+O arquivo do projeto escolhe o SDK da Web e a versão do .NET. O Npgsql é o componente que envia comandos SQL ao PostgreSQL e traz o resultado para o C#. Chamamos esse componente de provedor de dados. O segundo arquivo registra quais versões foram resolvidas. A restauração em modo travado interrompe a preparação se a lista de dependências mudar sem revisão.
 
 ### Arquivo `Terminal.csproj`
 
@@ -126,6 +126,8 @@ docker compose run --rm -T dev dotnet --version
 ```
 
 Espere `10.0.405`. O primeiro comando restaura pela rede durante a construção. O segundo roda com a rede de estudo, abre mão de um terminal interativo com `-T` e remove o contêiner temporário no fim. Uma falha no download pede verificação da conexão e nova construção. Preserve a trava. Veja [quais opções pertencem a compose run](https://docs.docker.com/reference/cli/docker/compose/run/).
+
+Faça uma pausa. Por enquanto temos a oficina, ainda sem aplicação. O contêiner `dev` enxerga os arquivos editados no computador em `/livro`, mas só pode lê-los. A compilação usará cópias em `/home/app`. Se o compilador escrever `bin` no computador, confira onde você executou o comando. O contêiner `db` guarda os dados em outro lugar, um volume. É por isso que podemos descartar um contêiner de compilação sem apagar a agenda.
 
 ## Como a prova observa o programa
 
@@ -299,7 +301,7 @@ for fonte in /livro/aulas/*.cs; do
 done
 if [[ $modo == api || $modo == validar ]]; then
   compilar
-  rodar "$modo"
+  exec dotnet bin/Debug/net10.0/Terminal.dll "$modo"
 else
   echo "Falta o arquivo da aula $limite" >&2
   exit 3
@@ -366,7 +368,11 @@ docker compose exec -T db psql -U postgres -d doca -v ON_ERROR_STOP=1 -c 'select
 docker compose down
 ```
 
-`validar` refaz o caminho disponível, provoca cada divergência e repete a prova saudável. Por fim roda o conjunto atual. A consulta deve mostrar `doca`. `down` para e remove os serviços, preservando o volume. Na próxima aula `run` iniciará o banco novamente. O modo persistente usa `docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api`. Ele ocupa o terminal até Ctrl+C. Use-o só para estudo local com dados fictícios. As rotas são intencionalmente abertas para experimentação. Há uma prática guiada no fim.
+`validar` refaz o caminho disponível, provoca cada divergência e repete a prova saudável. Por fim roda o conjunto atual. A consulta deve mostrar `doca`. `down` remove os serviços e preserva o volume. Na próxima aula `run` iniciará o banco novamente.
+
+O modo persistente é opcional. Se quiser acessar a API pelo computador, use `docker compose run --rm -T --name doca-estudo -p 127.0.0.1:5080:5080 dev bash montar api`. O servidor ocupa o terminal. Em outro terminal, use `docker stop doca-estudo` para encerrá-lo e depois `docker compose down` na pasta do projeto. O script usa `exec` depois de compilar para que o processo .NET receba o sinal de parada. Interromper o cliente do Compose com Ctrl+C pode deixar o serviço ativo.
+
+Abra uma única bancada interativa por vez. Se o nome já estiver em uso, identifique a execução com `docker ps` antes de começar. Encerre apenas a sua. Os ensaios automáticos usam portas internas e nomes próprios. As rotas da prática são abertas, destinadas a dados fictícios. No capítulo final vamos fazer as requisições dentro do Docker, sem publicar a porta.
 
 Agora economize digitação. O script só encaminha argumentos. A forma `"$@"` preserva inclusive um argumento com espaços. Você ainda pode usar a CLI completa e abrir um shell.
 
@@ -380,7 +386,7 @@ acao=${1:-ajuda}
 if (($#)); then shift; fi
 case "$acao" in
   aula|erro|validar) docker compose run --rm -T dev bash montar "$acao" "$@" ;;
-  api) docker compose run --rm -T -p 127.0.0.1:5080:5080 dev bash montar api ;;
+  api) docker compose run --rm -T --name doca-estudo -p 127.0.0.1:5080:5080 dev bash montar api ;;
   dotnet) docker compose run --rm -T dev dotnet "$@" ;;
   shell) docker compose run --rm dev bash "$@" ;;
   sql) docker compose exec -T db psql -U postgres -d doca -v ON_ERROR_STOP=1 "$@" ;;
@@ -396,6 +402,8 @@ chmod +x m
 ./m sql -c 'select current_database()'
 ./m down
 ```
+
+Os testes abrem uma área nova do banco para cada execução. Essa área se chama esquema. Ao sair, o programa remove o esquema temporário, até quando a prova falha. Para inspecionar o que um ensaio gravou, faça a consulta em `Medir` antes de retornar. A API que você deixa aberta para explorar usa o esquema `terminal`. Procurar nele as linhas do teste levaria a uma conclusão errada.
 
 As outras formas curtas são `./m erro 01`, `./m validar`, `./m shell` e `./m api`. Se o sistema de arquivos não conservar o bit de execução, chame `bash m aula 01`. Não misture os arquivos deste percurso com os do pacote de conferência.
 

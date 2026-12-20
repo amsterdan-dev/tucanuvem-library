@@ -58,6 +58,8 @@ Coloque uma exceção na reação em um ensaio separado. Consultar o estado apó
 
 ## Uma forma de conferir
 
+Para fazer a experiência, substitua a reação por `_ => throw new InvalidOperationException("campainha")`. Dentro de `Medir`, declare `int a;` antes do `try`. Mova apenas a primeira chamada de `Concluir` para dentro do `try`, trocando `var a = await` por `a = await`. Assim o teste que usa `a` depois do bloco continua compilando. Capture a exceção esperada com `catch (InvalidOperationException e) when (e.Message == "campainha")` e, ali mesmo, leia `await db.Ler("select estado from agenda where carga='A16'")`. Imprima o resultado e relance a exceção com `throw`. Assim você consegue verificar a escrita antes da limpeza do ensaio. Esse erro extra não é a saída 42. Desfaça a experiência e rode novamente a aula.
+
 A atualização já terminou em uma conexão independente. A carga continua como saiu. Repetir o movimento encontrará uma transição proibida. Para não depender de sobreviver a esse intervalo precisamos deixar uma obrigação durável junto do fato.
 
 [Como evitar o efeito duplicado de uma mensagem](https://learn.microsoft.com/pt-br/dotnet/architecture/microservices/multi-container-microservice-net-applications/subscribe-events)

@@ -1,4 +1,4 @@
-public sealed class Restauro() : Etapa(34, "0 lacunas", "1 lacunas")
+public sealed class Restauro() : Etapa(34, "0,0", "1,1")
 {
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
@@ -10,12 +10,15 @@ public sealed class Restauro() : Etapa(34, "0 lacunas", "1 lacunas")
             where not (carga='R22' and versao=$1)
             order by carga,versao desc
             """,risco ? 3 : -1);
-        var faltas = await db.Ler("""
-            select count(*) from (
-                select carga,estado,versao from agenda
-                except select carga,estado,versao from reconstruida
-            ) delta
+        Task<string> Diferencas() => db.Ler("""
+            with original as (select carga,estado,versao from agenda),
+                 faltas as (table original except all table reconstruida),
+                 sobras as (table reconstruida except all table original)
+            select (select count(*) from faltas) || ',' || (select count(*) from sobras)
             """);
-        return $"{faltas} lacunas";
+        var antes = await Diferencas();
+        await db.Mudar("insert into reconstruida select * from reconstruida where carga='R22'");
+        Mesa.Exigir(await Diferencas()==(risco ? "1,2" : "0,1"),"duplicata invisível");
+        return antes;
     }
 }

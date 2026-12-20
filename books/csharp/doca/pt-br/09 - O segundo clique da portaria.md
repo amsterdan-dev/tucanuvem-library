@@ -6,16 +6,20 @@ A regra sobre estados e a atualidade da decisão são problemas separados. A sol
 
 `Mover` consulta a origem e usa a regra anterior. Entre o `select` e o `update` alguém pode agir. Por isso o filtro da atualização repete a origem e compara a versão. Zero linhas significa que a decisão perdeu a base. O cliente precisa recarregar a situação e decidir novamente. Repetir automaticamente com a versão mais nova tiraria essa decisão dele.
 
+O número da versão precisa vir da tela que pediu a mudança. Omiti-lo não diz ao servidor qual era a decisão do operador. Assim como a hora da reserva, o campo é obrigatório. Uma versão ausente gera 400. Uma versão positiva que já ficou para trás gera 409. No segundo caso, mostre a nova situação antes de pedir outra confirmação.
+
 ### Arquivo `aulas/09Portaria.cs`
 
 ```csharp
-public record Movimento(string Carga, int Versao, string Destino);
+using System.Text.Json.Serialization;
+
+public record Movimento(string Carga, [property: JsonRequired] int Versao, string Destino);
 
 public sealed class Portaria() : Etapa(9, "204,409", "204,204")
 {
     public static async Task<int> Mover(Banco db, Movimento m)
     {
-        if (string.IsNullOrWhiteSpace(m.Carga)) return 400;
+        if (!Pedido.CodigoValido(m.Carga) || m.Versao<1 || string.IsNullOrWhiteSpace(m.Destino)) return 400;
         var de = await db.Ler("select estado from agenda where carga=$1", m.Carga);
         if (de == "-") return 404;
         if (!Fluxo.Permite(de,m.Destino)) return 409;
@@ -34,6 +38,8 @@ public sealed class Portaria() : Etapa(9, "204,409", "204,204")
     {
         var p = new Pedido(10, "PX10", "Sul");
         await Reenvio.Reservar(mesa.Db,p);
+        Mesa.Exigir(await mesa.Post("/mover",new { carga=p.Carga,destino="patio" })==400,
+            "versão ausente");
         var a = await mesa.Post("/mover", new Movimento(p.Carga,1,"patio"));
         var b = await mesa.Post("/mover", new Movimento(p.Carga,risco ? 2 : 1,"saiu"));
         return $"{a},{b}";

@@ -10,6 +10,8 @@ Siga apenas uma tentativa que conseguiu a vaga. A decisão do equipamento determ
 
 O exemplo fixa trinta minutos de uso a partir da hora marcada. Os dois comandos compartilham a mesma conexão aberta com uma transação. Se o segundo não inserir nada, sair do método descarta a transação pendente. A primeira linha desaparece também. O parâmetro `parcial` existe apenas para a experiência, fora da entrada HTTP.
 
+Repare no custo de manter duas portas de entrada. Se `/reservas` recusar uma carga com barra e `/combo` a aceitar, será possível fechar a operação sem conseguir consultar o histórico pelo endereço. O pedido traz a mesma regra para as duas portas. Na prova, tentamos ainda omitir a hora pelo caminho conjunto antes de disputar o guindaste.
+
 ### Arquivo `aulas/10Combo.cs`
 
 ```csharp
@@ -17,8 +19,7 @@ public sealed class Combo() : Etapa(10, "409,livre", "409,ocupada")
 {
     public static async Task<int> Marcar(Banco db, Pedido p, bool parcial = false)
     {
-        if (p.Hora is < 0 or > 23 || string.IsNullOrWhiteSpace(p.Carga)
-            || string.IsNullOrWhiteSpace(p.Empresa)) return 400;
+        if (!p.Valido()) return 400;
         await using var c = await db.Abrir();
         await using var tx = await c.BeginTransactionAsync();
         await using var vaga = Banco.Comando(c, """
@@ -41,6 +42,10 @@ public sealed class Combo() : Etapa(10, "409,livre", "409,ocupada")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db = mesa.Db;
+        Mesa.Exigir(await mesa.Post("/combo",new { carga="H",empresa="Sol" })==400,
+            "reserva conjunta sem hora");
+        Mesa.Exigir(await mesa.Post("/combo",new Pedido(11,"M/11","Sol"))==400,
+            "identificador inválido no combo");
         await Guindaste.Ocupar(db,660,700,"fora");
         var pedido = new Pedido(11,"M11","Sol");
         var status = await Marcar(db,pedido,risco);

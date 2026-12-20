@@ -28,6 +28,10 @@ public sealed class Turno() : Etapa(35, "201,204,204,201,2500,1", "201,204,204,2
         mesa.Http.DefaultRequestHeaders.Remove("X-Turno");
         var f = await mesa.Post("/faturas",Traducao.Adaptar(new Recibo("ULT",3601,"s")));
         var valor = await db.Ler("select valor from fatura where carga='ULT'");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from caixa where id='ULT:3' and not entregue
+            and corpo->>'carga'='ULT' and corpo->>'id'=id
+            """)=="1","o turno não gerou uma obrigação");
         if (!risco)
         {
             await Entrega.Enviar(db,"ULT:3",true);
@@ -46,6 +50,8 @@ public sealed class Turno() : Etapa(35, "201,204,204,201,2500,1", "201,204,204,2
 ```
 
 ## O que observar
+
+Antes de escolher se o trabalhador vai atuar, a prova procura a obrigação `ULT:3`, ainda aberta e com a carga certa. Sem essa consulta, o zero no destino poderia significar duas coisas. Talvez o trabalhador esteja parado. Talvez nunca tenha havido mensagem para ele entregar. Apenas o primeiro caso admite recuperação por reenvio.
 
 A sequência é criação, duas mudanças sem corpo, emissão, centavos e quantidade recebida. Ao omitir o trabalhador, só a última coluna muda. Essa é a vantagem e o custo da independência temporal. O cais consegue encerrar seu trabalho enquanto a integração acumula uma dívida observável.
 
@@ -75,18 +81,40 @@ A disponibilidade conjunta das condições obrigatórias para iniciar um procedi
 
 ## Abra o portão manualmente
 
-Com os arquivos completos, inicie `./m api`. Em outro terminal da mesma pasta rode os comandos abaixo uma vez. Criamos uma carga fictícia nova, uma credencial aleatória de laboratório e duas passagens para obter um aviso. As chamadas usam somente o computador local. O banco do modo API sobrevive a reinícios. Em caso de conflito de hora, consulte `./m sql -c 'table terminal.agenda'` e escolha outra hora e outra carga. Os caminhos antigos continuam bloqueados.
+Com os arquivos completos, abra dois terminais na pasta do Doca. Para esta prática vamos deixar o servidor e o cliente HTTP dentro do mesmo contêiner. Assim o endereço local aponta para o próprio contêiner. O nome `doca-estudo` permite encontrá-lo no segundo terminal. Se o modo `./m api` já estiver rodando, encerre-o antes. O banco do modo API sobrevive a reinícios.
+
+No primeiro terminal, inicie o servidor e deixe-o aberto.
 
 ```bash
-curl -i -H 'Content-Type: application/json' -d '{"hora":14,"carga":"CX9","empresa":"Lua"}' http://127.0.0.1:5080/combo
-turno=$(./m sql -Atq -c "insert into terminal.cracha values(gen_random_uuid()::text,'portao') returning chave")
-curl -i -H "X-Turno: $turno" -H 'Content-Type: application/json' -d '{"carga":"CX9","versao":1,"destino":"patio"}' http://127.0.0.1:5080/operacao
-curl -i -H "X-Turno: $turno" -H 'Content-Type: application/json' -d '{"carga":"CX9","versao":2,"destino":"saiu"}' http://127.0.0.1:5080/operacao
-unset turno
-curl -i http://127.0.0.1:5080/eventos/CX9:3
+docker compose run --rm -T --name doca-estudo dev bash montar api
 ```
 
-Use curl se já estiver disponível. Para realizar a mesma experiência só com o Docker, o ensaio deste capítulo percorre a operação e a aula 19 lê o aviso. A última resposta manual contém `saida.v1`, `CX9:3`, `CX9` e um instante com deslocamento. Guarde apenas o JSON dessa resposta se quiser cruzar o porto com o projeto Rastro. Em ambiente de estudo, Ctrl+C e `./m down` encerram o turno. Não reutilize a credencial do exercício.
+No segundo terminal, espere até que a consulta abaixo responda. Se ela disser `ocupada`, consulte `./m sql -c 'table terminal.agenda'`. Use uma hora livre, com o primeiro intervalo de meia hora também disponível, e uma carga nova em todos os passos. Se preferir um banco separado, encerre o servidor e use o mesmo nome novo de projeto do Compose nos dois terminais.
+
+```bash
+docker exec doca-estudo curl -i http://127.0.0.1:5080/agenda/14
+```
+
+Para poupar digitação, defina a função abaixo no segundo terminal. Ela entrega cada argumento ao `curl` já instalado na imagem do SDK. A função vale só nesta sessão do Bash. Vamos reservar, emitir um crachá fictício, registrar a entrada e a saída e ler a mensagem que o próximo programa receberá.
+
+```bash
+doca_http() { docker exec doca-estudo curl "$@"; }
+doca_http -i -H 'Content-Type: application/json' -d '{"hora":14,"carga":"CX9","empresa":"Lua"}' http://127.0.0.1:5080/combo
+turno=$(./m sql -Atq -c "insert into terminal.cracha values(gen_random_uuid()::text,'portao') returning chave")
+doca_http -i -H "X-Turno: $turno" -H 'Content-Type: application/json' -d '{"carga":"CX9","versao":1,"destino":"patio"}' http://127.0.0.1:5080/operacao
+doca_http -i -H "X-Turno: $turno" -H 'Content-Type: application/json' -d '{"carga":"CX9","versao":2,"destino":"saiu"}' http://127.0.0.1:5080/operacao
+echo "delete from terminal.cracha where chave=:'chave'" | ./m sql -v chave="$turno"
+unset turno
+doca_http -i http://127.0.0.1:5080/eventos/CX9:3
+```
+
+Espere 201, 204 e 204 nos três envios. O comando `echo` envia o SQL pela entrada padrão do cliente do banco. A opção `-v` fornece a chave em separado, e `:'chave'` faz o cliente tratá-la como texto. Espere `DELETE 1` antes de limpar a variável. Apagar a variável sozinha deixaria a chave válida no banco. A última resposta deve trazer 200 e conter `saida.v1`, `CX9:3`, `CX9` e um instante com deslocamento. Guarde apenas o JSON dessa resposta se quiser cruzar o porto com o projeto Rastro. Para encerrar, rode a sequência abaixo no segundo terminal. O primeiro volta ao prompt. Como usamos `--rm`, a consulta final deve mostrar só o cabeçalho. O volume do banco permanece.
+
+```bash
+docker stop doca-estudo
+./m down
+docker ps -a --filter name=doca-estudo
+```
 
 ## A decisão que fica
 

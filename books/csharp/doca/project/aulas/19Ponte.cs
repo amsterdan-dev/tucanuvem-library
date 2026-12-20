@@ -6,7 +6,7 @@ public sealed class Ponte() : Etapa(19, "aceito", "incompatível")
     {
         var msg = JsonSerializer.Deserialize<Saida>(json,JsonSerializerOptions.Web);
         return msg is { Tipo:"saida.v1", Instante:var t } && t != default
-            && !string.IsNullOrWhiteSpace(msg.Carga) && !string.IsNullOrWhiteSpace(msg.Id) ? msg : null;
+            && Pedido.CodigoValido(msg.Carga) && !string.IsNullOrWhiteSpace(msg.Id) ? msg : null;
     }
     public static async Task Sair(Banco db,int hora,string carga)
     {

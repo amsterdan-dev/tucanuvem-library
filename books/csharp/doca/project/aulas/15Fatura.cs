@@ -1,4 +1,6 @@
-public record Conta(string Carga,int Minutos);
+using System.Text.Json.Serialization;
+
+public record Conta(string Carga, [property: JsonRequired] int Minutos);
 
 public sealed class Fatura() : Etapa(15, "409,201,200,1250", "409,201,409,1250")
 {
@@ -9,7 +11,7 @@ public sealed class Fatura() : Etapa(15, "409,201,200,1250", "409,201,409,1250")
 
     public static async Task<int> Emitir(Banco db, Conta p)
     {
-        if (p.Minutos is < 0 or > 1440 || string.IsNullOrWhiteSpace(p.Carga)) return 400;
+        if (p.Minutos is < 0 or > 1440 || !Pedido.CodigoValido(p.Carga)) return 400;
         var valor = new BlocoIniciado().Centavos(p.Minutos);
         var n = await db.Mudar("""
             insert into fatura select carga,$2,$3 from agenda
@@ -32,8 +34,14 @@ public sealed class Fatura() : Etapa(15, "409,201,200,1250", "409,201,409,1250")
         await Portaria.Mover(db,new Movimento("F15",1,"patio"));
         var a = await mesa.Post("/faturas", p);
         await Portaria.Mover(db,new Movimento("F15",2,"saiu"));
+        Mesa.Exigir(await mesa.Post("/faturas",new { carga=p.Carga })==400,
+            "duração ausente virou fatura");
+        Mesa.Exigir(await db.Ler("select count(*) from fatura where carga='F15'")=="0",
+            "a recusa gravou uma fatura");
         var b = await mesa.Post("/faturas", p);
         var c = await mesa.Post("/faturas", p with { Minutos = risco ? 32 : 31 });
+        Mesa.Exigir(await db.Ler("select minutos from fatura where carga='F15'")=="31",
+            "a repetição trocou a duração");
         return $"{a},{b},{c},{await db.Ler("select valor from fatura where carga='F15'")}";
     }
 }

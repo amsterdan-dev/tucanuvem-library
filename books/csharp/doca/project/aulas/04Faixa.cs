@@ -7,8 +7,7 @@ public sealed class Programar(IAgenda agenda)
 {
     public Task<int> Executar(Pedido p)
     {
-        if (p.Hora is < 0 or > 23 || string.IsNullOrWhiteSpace(p.Carga)
-            || string.IsNullOrWhiteSpace(p.Empresa)) return Task.FromResult(400);
+        if (!p.Valido()) return Task.FromResult(400);
         return Salvar(p);
     }
 

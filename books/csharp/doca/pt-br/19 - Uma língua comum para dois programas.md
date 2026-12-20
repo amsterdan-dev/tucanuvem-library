@@ -1,6 +1,6 @@
 # 19. Uma língua comum para dois programas
 
-O centro de rastreamento recebe uma mensagem com uma caixa chamada carga e outra chamada instante. Amanhã o porto pode mandar uma versão em que o instante representa o fim da conferência, e não a passagem pelo portão.
+O centro de rastreamento recebe o código da carga e o instante em que ela passou pelo portão. Amanhã o porto pode começar a preencher esse mesmo campo com a hora em que um funcionário terminou a conferência. Os dois horários são válidos. O programa do outro lado conseguiria distinguir a mudança?
 
 O contrato precisa especificar tanto o formato quanto o significado. Um consumidor que aceita campos adicionais consegue conviver com melhorias pequenas. Uma mudança de interpretação exige uma versão distinta. A equipe que produz deve manter tempo suficiente para os consumidores antigos migrarem.
 
@@ -17,7 +17,7 @@ public sealed class Ponte() : Etapa(19, "aceito", "incompatível")
     {
         var msg = JsonSerializer.Deserialize<Saida>(json,JsonSerializerOptions.Web);
         return msg is { Tipo:"saida.v1", Instante:var t } && t != default
-            && !string.IsNullOrWhiteSpace(msg.Carga) && !string.IsNullOrWhiteSpace(msg.Id) ? msg : null;
+            && Pedido.CodigoValido(msg.Carga) && !string.IsNullOrWhiteSpace(msg.Id) ? msg : null;
     }
     public static async Task Sair(Banco db,int hora,string carga)
     {

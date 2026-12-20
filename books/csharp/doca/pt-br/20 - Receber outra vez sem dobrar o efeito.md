@@ -4,7 +4,11 @@ O painel de destino registrou a saída. O remetente não recebeu a confirmação
 
 A rede pode duplicar entregas. O efeito local é registrar uma linha por mensagem. Fazemos a identidade da própria mensagem coincidir com a chave da linha de destino. Se houvesse também um saldo para atualizar, a deduplicação e a mudança de saldo teriam de pertencer à mesma transação.
 
-`Receber` transforma o instante recebido em UTC e delega a disputa à chave primária. A primeira tentativa retorna uma linha. A repetição retorna zero. Ambas podem ser reconhecidas pelo remetente. Este receptor pressupõe que o emissor nunca reutiliza uma identidade com outro corpo.
+`Receber` guarda o instante em UTC. Uma inserção devolve 1. Se a chave já existe, a escrita devolve zero, o que ainda não permite confirmar a mensagem. Imagine a ficha X:3 de ontem associada à carga X e uma segunda X:3 que descreve Y. Se reconhecermos as duas, o painel continuará mostrando X e o remetente de Y apagará a própria pendência.
+
+Para reconhecer uma repetição, lemos a linha aceita e verificamos carga e instante. O teste muda uma coisa de cada vez, primeiro a carga, depois o instante. Os dois casos precisam interromper o recebimento. Por fim enviamos o original de novo. Ele precisa continuar reconhecível. Guardamos apenas um tipo de saída, `saida.v1`, já validado na entrada. Se houver outros tipos, inclua a versão do contrato na comparação.
+
+Por que a leitura seguinte é suficiente aqui? A chave é estável, os dados aceitos são imutáveis e não removemos linhas do destino. No isolamento padrão do banco, se o outro escritor confirmar a inserção, a próxima consulta já verá o resultado. Se você planeja limpar a tabela, defina antes por quanto tempo um reenvio ainda precisa ser reconhecido.
 
 ### Arquivo `aulas/20Destino.cs`
 
@@ -15,15 +19,34 @@ public sealed class Destino() : Etapa(20, "1,0", "1,1")
         create table if not exists destino(
             id text primary key, carga text not null, instante timestamptz not null)
         """;
-    public static Task<int> Receber(Banco db, Saida s) =>
-        db.Mudar("insert into destino values($1,$2,$3) on conflict do nothing",
-            s.Id,s.Carga,s.Instante.UtcDateTime);
+    public static async Task<int> Receber(Banco db, Saida s)
+    {
+        var instante = s.Instante.UtcDateTime;
+        var n = await db.Mudar("insert into destino values($1,$2,$3) on conflict do nothing",
+            s.Id,s.Carga,instante);
+        if (n == 1) return 1;
+        var igual = await db.Ler("""
+            select 1 from destino where id=$1 and carga=$2 and instante=$3
+            """,s.Id,s.Carga,instante);
+        if (igual != "1") throw new InvalidDataException("identidade com outro conteúdo");
+        return 0;
+    }
 
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var s = new Saida("X:3","X","saida.v1",DateTimeOffset.UnixEpoch);
         var um = await Receber(mesa.Db,s);
         var dois = await Receber(mesa.Db,s with { Id = risco ? "X:4" : s.Id });
+        foreach (var trocada in new[]{s with {Carga="Y"}, s with {Instante=s.Instante.AddSeconds(1)}})
+        {
+            try
+            {
+                await Receber(mesa.Db,trocada);
+                throw new InvalidOperationException("colisão aceita como repetição");
+            }
+            catch (InvalidDataException) { /* o aviso será investigado */ }
+        }
+        Mesa.Exigir(await Receber(mesa.Db,s)==0,"o primeiro aviso mudou");
         return $"{um},{dois}";
     }
 }
@@ -49,11 +72,11 @@ Com o atalho, rode `./m aula 20`, depois `./m erro 20` (saída 42) e novamente `
 
 ## Agora é com você
 
-Como detectar uma mesma identidade com duas cargas diferentes sem descartar a prova do conflito?
+E se o aviso trouxer o mesmo instante escrito com outro fuso? Parta de `s` e passe `s.Instante.ToOffset(TimeSpan.FromHours(-3))` no segundo envio, mantendo a identidade. Que resultado espera?
 
 ## Uma forma de conferir
 
-Após a colisão, compare os campos relevantes com a linha já aceita. Guarde a divergência em uma área de investigação e não substitua a primeira linha. Uma representação canônica ajuda quando você compara um resumo de conteúdo. A ordem das propriedades JSON sozinha não deveria alterar o resultado.
+A hora mostrada no relógio muda, mas os dois instantes representam o mesmo momento. O segundo envio deve devolver zero. Já somar uma hora com `AddHours(1)` muda o instante e precisa levar à recusa. Comparar o texto bruto de dois documentos JSON não distinguiria bem essas situações. Restaure o teste ao terminar.
 
 [Conflitos de inserção no PostgreSQL](https://www.postgresql.org/docs/18/sql-insert.html) · [Como evitar o efeito duplicado de uma mensagem](https://learn.microsoft.com/pt-br/dotnet/architecture/microservices/multi-container-microservice-net-applications/subscribe-events)
 

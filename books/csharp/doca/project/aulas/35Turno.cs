@@ -13,6 +13,10 @@ public sealed class Turno() : Etapa(35, "201,204,204,201,2500,1", "201,204,204,2
         mesa.Http.DefaultRequestHeaders.Remove("X-Turno");
         var f = await mesa.Post("/faturas",Traducao.Adaptar(new Recibo("ULT",3601,"s")));
         var valor = await db.Ler("select valor from fatura where carga='ULT'");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from caixa where id='ULT:3' and not entregue
+            and corpo->>'carga'='ULT' and corpo->>'id'=id
+            """)=="1","o turno não gerou uma obrigação");
         if (!risco)
         {
             await Entrega.Enviar(db,"ULT:3",true);

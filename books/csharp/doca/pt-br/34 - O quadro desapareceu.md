@@ -6,10 +6,14 @@ Reconstruir uma visão exige que o histórico contenha os fatos necessários. Pa
 
 `distinct on` conserva a primeira linha de cada grupo na ordenação definida. Versão decrescente põe o fim primeiro. A prova guarda o resultado em outra tabela e compara triplas de carga, estado e versão. `except` encontra fatos esperados ausentes. Mantemos o quadro de origem intacto como testemunha.
 
+Imagine duas listas. Na agenda real há `R22, saiu, 3`. Na cópia aparece `R22, patio, 2`. As duas têm uma linha. Falta a versão certa e sobra a errada. Vamos imprimir esses dois números nessa ordem.
+
+`EXCEPT` lê a diferença da esquerda para a direita. Inverter as tabelas revela o que só a cópia tem. A palavra `ALL` preserva a quantidade de repetições. Se a carga correta aparecer duas vezes na cópia, a segunda passagem pela comparação devolve uma sobra. O teste guarda o resultado inicial, acrescenta uma duplicata de propósito e exige que o segundo número aumente. Imprimimos o resultado anterior à duplicação.
+
 ### Arquivo `aulas/34Restauro.cs`
 
 ```csharp
-public sealed class Restauro() : Etapa(34, "0 lacunas", "1 lacunas")
+public sealed class Restauro() : Etapa(34, "0,0", "1,1")
 {
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
@@ -21,13 +25,16 @@ public sealed class Restauro() : Etapa(34, "0 lacunas", "1 lacunas")
             where not (carga='R22' and versao=$1)
             order by carga,versao desc
             """,risco ? 3 : -1);
-        var faltas = await db.Ler("""
-            select count(*) from (
-                select carga,estado,versao from agenda
-                except select carga,estado,versao from reconstruida
-            ) delta
+        Task<string> Diferencas() => db.Ler("""
+            with original as (select carga,estado,versao from agenda),
+                 faltas as (table original except all table reconstruida),
+                 sobras as (table reconstruida except all table original)
+            select (select count(*) from faltas) || ',' || (select count(*) from sobras)
             """);
-        return $"{faltas} lacunas";
+        var antes = await Diferencas();
+        await db.Mudar("insert into reconstruida select * from reconstruida where carga='R22'");
+        Mesa.Exigir(await Diferencas()==(risco ? "1,2" : "0,1"),"duplicata invisível");
+        return antes;
     }
 }
 ```
@@ -43,22 +50,24 @@ docker compose run --rm -T dev bash montar aula 34
 ```
 
 ```text
-34 OK | 0 lacunas | alvo 0 lacunas
-34 DIVERGIU | 1 lacunas | alvo 0 lacunas
-34 OK | 0 lacunas | alvo 0 lacunas
+34 OK | 0,0 | alvo 0,0
+34 DIVERGIU | 1,1 | alvo 0,0
+34 OK | 0,0 | alvo 0,0
 ```
 
 Com o atalho, rode `./m aula 34`, depois `./m erro 34` (saída 42) e novamente `./m aula 34`.
 
 ## Agora é com você
 
-Uma carga fantasma na cópia apareceria na consulta de diferenças? Que consulta falta?
+A equipe excluiu sem querer a passagem intermediária de R22. Para simular isso, na cópia de trabalho, troque `risco ? 3 : -1` por `risco ? 3 : 2`. O que a aula saudável ainda conseguirá provar? O que faltaria para garantir uma história completa?
 
 ## Uma forma de conferir
 
-A operação é direcional. Acrescente a comparação inversa e verifique a unicidade de carga na cópia. Para encontrar um evento intermediário perdido mesmo com a versão final certa, confira a continuidade das versões por carga. Reconstruir o último estado não certifica todo o histórico.
+A versão 3 continua presente. O controle ainda dá `0,0`, mesmo sem a versão 2 na leitura usada para reconstruir o quadro. Para comprovar continuidade a partir de 1, agrupe as passagens por carga e compare o menor número, o maior e a quantidade de versões distintas. Para R22, 1 e 3 são dois números onde esperávamos três. Confira também o último número contra uma fonte independente. Restaure a consulta antes de prosseguir.
 
 [Comandos, conexões e parâmetros no Npgsql](https://www.npgsql.org/doc/basic-usage.html) · [O que outra transação consegue ver](https://www.postgresql.org/docs/18/transaction-iso.html)
+
+[Diferenças de conjuntos e o efeito de ALL no PostgreSQL](https://www.postgresql.org/docs/18/queries-union.html)
 
 ---
 

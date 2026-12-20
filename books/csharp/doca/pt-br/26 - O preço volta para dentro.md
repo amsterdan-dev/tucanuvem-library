@@ -18,12 +18,16 @@ public sealed class Retorno() : Etapa(26, "3 iguais", "2 iguais")
         foreach (var m in new[]{30,31,60})
         {
             var tempo = Stopwatch.StartNew();
-            var externo = await Servico.Consultar(m);
+            var externo = await Servico.Consultar(m)
+                ?? throw new InvalidOperationException($"preço indisponível em {m} min");
             var remoto = tempo.Elapsed.TotalMilliseconds;
             tempo.Restart();
             var local = risco ? new Piso().Centavos(m) : regra.Centavos(m);
             var interno = tempo.Elapsed.TotalMilliseconds;
-            Console.WriteLine($"min={m} processo_ms={remoto:F3} local_ms={interno:F4}");
+            Console.WriteLine($"min={m} processo={externo} local={local} processo_ms={remoto:F3} local_ms={interno:F4}");
+            var correto = m == 30 ? 0 : 1250;
+            Mesa.Exigir(externo == correto && local == (risco && m == 31 ? 0 : correto),
+                $"preço inesperado em {m} min");
             if (local == externo) acertos++;
         }
         return $"{acertos} iguais";
@@ -33,7 +37,19 @@ public sealed class Retorno() : Etapa(26, "3 iguais", "2 iguais")
 
 ## Faça a prova
 
-Procure três pares de valores iguais. Ao trocar a política local pela divisão com descarte de resto, o minuto 31 denuncia a diferença. Anote os tempos em três execuções. Não use a razão entre dois números pequenos como previsão de tráfego. Partida fria, compilação e agendamento estão misturados. Faltam um processo persistente e uma carga controlada para medir um serviço remoto.
+Leia primeiro os preços em centavos. A coluna `processo` representa o cálculo no processo filho. A coluna `local` vem da política candidata.
+
+| Minutos | Processo | Local no controle | Local com a divisão incorreta |
+| --- | --- | --- | --- |
+| 30 | 0 | 0 | 0 |
+| 31 | 1250 | 1250 | 0 |
+| 60 | 1250 | 1250 | 1250 |
+
+Aos 31 minutos sobra um minuto pago. A divisão inteira usada por `Piso` joga esse resto fora. Aos 60, o bloco está completo e as duas formas concordam. É por isso que o nome do minuto divergente vale mais que a contagem de acertos.
+
+E se o processo filho cair justamente aos 31? Para descobrir, numa cópia, altere a chamada para `Servico.Consultar(m, m == 31)` e rode `./m erro 26`. Procure `preço indisponível em 31 min`. O comando deve falhar antes de anunciar dois preços iguais. O código 42 só faz sentido quando recebemos todos os valores e a única diferença está onde a previmos. Restaure a chamada e confira a sequência abaixo.
+
+Anote os tempos de três execuções. Abertura do processo, compilação e agendamento estão misturados. Para estimar o custo de um serviço remoto precisaríamos também de um processo persistente, uma rede e uma carga controlada.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 26

@@ -28,8 +28,11 @@ public sealed class Compensacao() : Etapa(27, "cancelada,0", "cancelada,1")
         Mesa.Exigir(await Portaria.Mover(db,new Movimento("C20",1,"cancelada"))==204,"cancelar");
         if (!risco)
         {
-            await Liberar(db);
-            await Liberar(db);
+            Mesa.Exigir(await Liberar(db)==1 && await Liberar(db)==0,"liberação repetida");
+            Mesa.Exigir(await mesa.Post("/guindaste",new Uso(1200,1230,"C20"))==409,
+                "uma carga cancelada retomou o guindaste");
+            Mesa.Exigir(await mesa.Post("/guindaste",new Uso(1200,1230,"VIZINHA"))==201,
+                "o intervalo continuou bloqueado");
         }
         return await db.Ler("""
             select estado || ',' || (select count(*) from equipamento where carga='C20')
@@ -40,6 +43,8 @@ public sealed class Compensacao() : Etapa(27, "cancelada,0", "cancelada,1")
 ```
 
 ## O que observar
+
+Volte ao pedido avulso do capítulo 7. Se o operador repetir a ficha C20 depois da limpeza, o intervalo já estará livre. Autorizar só por esse critério ressuscitaria um atendimento cancelado. Por isso tentamos ocupar 1200 a 1230 duas vezes. C20 deve receber 409, mas VIZINHA precisa receber 201. Se as duas receberem 409, talvez o equipamento continue preso. Se C20 receber 201, a proteção do estado terminal falhou. O teste também confere quantas linhas cada limpeza removeu, primeiro uma e depois nenhuma.
 
 A reserva conjunta inicial precisa dar 201 e a mudança precisa dar 204. A falha omite a compensação. O par cancelada e 1 revela uma obrigação residual. No caminho correto executamos a limpeza duas vezes. Para reservas integralmente locais, uma única transação no cancelamento evitaria o intervalo. A compensação também serve para reparar um atraso já ocorrido.
 

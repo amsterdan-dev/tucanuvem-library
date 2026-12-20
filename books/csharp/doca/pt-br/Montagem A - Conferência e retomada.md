@@ -35,7 +35,7 @@ Começaremos com uma pergunta que cabe no telefone de Lia. Ao fim, você terá a
 
 Abra esta pasta no Bash com Docker e Compose. Dados sintéticos. Não publique os serviços. A imagem usa .NET SDK 10.0.405, Npgsql 10.0.4 e PostgreSQL 18.7. A rede do Compose, o volume de PostgreSQL e o usuário app isolam o estudo. Execute `docker compose build dev`. Confira `docker compose run --rm -T dev dotnet --version` e `./m dotnet --version`. Explore `./m shell`. Cada linha abaixo parte dos arquivos anteriores e inclui a fonte indicada. O ensaio cria um esquema novo, registra o sinal na saída e o remove. Com `set -o pipefail`, grave `docker compose run --rm -T dev bash montar validar 2>&1 | tee ../prova.log` fora da pasta de distribuição ou use `./m validar`. O serviço livro em compose.editorial.yaml repete essa sequência na revisão.
 
-Para cada NN, preveja o efeito descrito na página, execute `./m aula NN`, isole `./m erro NN`, confirme a coluna de divergência e o código 42 e repita `./m aula NN`. Um erro de compilação, comunicação ou preparação invalida a prova. A última coluna descreve uma contraprova intencional. As medidas de tempo variam. Para observar o banco durável, abra `./m api` e em outro terminal `./m sql -c '\dt terminal.*'`. Use Ctrl+C e `./m down` para parar. A recuperação de um teste não depende de excluir o volume. Os exercícios de transferência e as soluções estão na seção final de cada capítulo.
+Para cada NN, preveja o efeito descrito na página, execute `./m aula NN`, isole `./m erro NN`, confirme a coluna de divergência e o código 42 e repita `./m aula NN`. Um erro de compilação, comunicação ou preparação invalida a prova. A última coluna descreve uma contraprova intencional. As medidas de tempo variam. Para observar o banco durável, abra `./m api` e em outro terminal `./m sql -c '\dt terminal.*'`. Pare o contêiner que iniciou com `docker stop doca-estudo` e depois rode `./m down`. O nome é exclusivo desta prática. A recuperação de um teste não depende de excluir o volume. Os exercícios de transferência e as soluções estão na seção final de cada capítulo.
 
 | Aula | Previsão e decisão | Incremento | Controle e recuperação | Divergência |
 | --- | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ Para cada NN, preveja o efeito descrito na página, execute `./m aula NN`, isole
 | 31 | Costurar duas pontas de uma investigação | `aulas/31Rastreio.cs` | `ligada` | `solta` |
 | 32 | O painel que parece rápido | `aulas/32Orcamento.cs` | `dentro` | `fora` |
 | 33 | Uma coluna atravessa duas versões | `aulas/33Mudanca.cs` | `2,2` | `2,1` |
-| 34 | O quadro desapareceu | `aulas/34Restauro.cs` | `0 lacunas` | `1 lacunas` |
+| 34 | O quadro desapareceu | `aulas/34Restauro.cs` | `0,0` | `1,1` |
 | 35 | O turno das onze | `aulas/35Turno.cs` | `201,204,204,201,2500,1` | `201,204,204,201,2500,0` |
 ```
 

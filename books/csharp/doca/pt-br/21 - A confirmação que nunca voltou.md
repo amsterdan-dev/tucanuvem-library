@@ -10,6 +10,8 @@ Leia de cima para baixo. A perda acontece depois da gravação do destinatário.
 
 `Enviar` busca apenas pendências. A opção de interrupção abandona o fluxo logo depois do recebimento, antes do último comando. As tabelas estão no mesmo PostgreSQL por economia de laboratório, mas as escritas usam confirmações separadas. Estamos isolando a fronteira de falha, sem simular todos os problemas de uma rede.
 
+Antes de entregar, confira o envelope. Procuramos `TR19:3` na caixa. Se o corpo dissesse `TR18:3`, o receptor poderia aceitar uma saída perfeitamente válida e o remetente encerraria a obrigação errada. O identificador da ficha precisa coincidir com o do corpo. O filtro de três tentativas prepara a regra de tratamento de falhas que vamos construir no capítulo 23.
+
 ### Arquivo `aulas/21Entrega.cs`
 
 ```csharp
@@ -17,9 +19,10 @@ public sealed class Entrega() : Etapa(21, "1,True", "1,False")
 {
     public static async Task Enviar(Banco db,string id,bool interromper)
     {
-        var json = await db.Ler("select corpo::text from caixa where id=$1 and not entregue",id);
+        var json = await db.Ler("select corpo::text from caixa where id=$1 and not entregue and tentativas<3",id);
         if (json == "-") return;
         var s = Ponte.Ler(json) ?? throw new InvalidDataException();
+        if (s.Id != id) throw new InvalidDataException("id da ficha diferente do corpo");
         await Destino.Receber(db,s);
         if (interromper) return;
         await db.Mudar("update caixa set entregue=true where id=$1",id);
@@ -30,6 +33,10 @@ public sealed class Entrega() : Etapa(21, "1,True", "1,False")
         var db = mesa.Db;
         await Ponte.Sair(db,19,"TR19");
         await Enviar(db,"TR19:3",true);
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from caixa join destino using(id)
+            where id='TR19:3' and not entregue
+            """)=="1","faltou perder a confirmação depois do recebimento");
         if (!risco) await Enviar(db,"TR19:3",false);
         var n = await db.Ler("select count(*) from destino where id='TR19:3'");
         var ok = await db.Ler("select entregue from caixa where id='TR19:3'");
@@ -39,6 +46,8 @@ public sealed class Entrega() : Etapa(21, "1,True", "1,False")
 ```
 
 ## Antes de conferir
+
+Por que interromper e consultar antes de repetir? Uma única linha no fim também seria compatível com perder a primeira mensagem antes da entrega. A junção logo após a interrupção exige que o destinatário já tenha a linha e que a origem ainda deva a confirmação. Agora sabemos em qual intervalo a falha aconteceu.
 
 A linha de destino existe nos dois casos. No cenário saudável, o novo envio encontra uma duplicata e ainda assim marca a confirmação. Sem ele, a obrigação segue aberta. A palavra True se refere à origem. O número 1 vem do destinatário.
 
