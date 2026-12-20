@@ -21,6 +21,7 @@ case "$command" in
         if [ ! -f .env ]; then
             (set -C; printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env)
         fi
+        chmod 600 .env
         if ! grep -q '^BANCO_CHAVE=.' .env; then
             chave=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
             printf 'BANCO_CHAVE=%s\n' "$chave" >> .env

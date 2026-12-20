@@ -15,14 +15,21 @@ public sealed class Bilheteria(Banco banco)
     {
         var fatos = await banco.Listar(id, ct);
         var anterior = fatos.SingleOrDefault(f => f.Operacao == pedido.Operacao);
-        if (anterior is not null) return Confirmar(anterior, pedido);
+        if (anterior is not null)
+        {
+            Escrita.Repor(fatos.TakeWhile(f => f.Versao <= anterior.Versao));
+            return Confirmar(anterior, pedido);
+        }
 
         var fato = Escrita.Repor(fatos).Decidir(pedido);
         if (fato is null) return null;
         if (await banco.Adicionar(id, fato, ct)) return fato.Recibo;
 
         var atual = await banco.Listar(id, ct);
-        return Confirmar(atual.SingleOrDefault(f => f.Operacao == pedido.Operacao), pedido);
+        var vencedor = atual.SingleOrDefault(f => f.Operacao == pedido.Operacao);
+        if (vencedor is null) return null;
+        Escrita.Repor(atual.TakeWhile(f => f.Versao <= vencedor.Versao));
+        return Confirmar(vencedor, pedido);
     }
 
     private static Recibo? Confirmar(Fato? f, Pedido p)

@@ -15,17 +15,26 @@ public sealed class Projetor(NpgsqlDataSource fonte, Banco banco)
     {
         await using var c = await fonte.OpenConnectionAsync(ct);
         await using var tx = await c.BeginTransactionAsync(ct);
-        var atual = await Bloquear(c, id, ct);
-        if (refazer) atual = Consulta.Montar([]);
+        var atual = await Bloquear(c, id, ct, refazer);
         var fila = await banco.Listar(id, ct, atual.Versao, c);
+        if (DepoisDeLer is { } observar) await observar();
         if (refazer) Escrita.Repor(fila);
+        else if (fila.Any(f => f.Cancelada is not null))
+        {
+            var historia = atual.Versao == 0
+                ? fila
+                : await banco.Listar(id, ct, 0, c, fila[^1].Versao);
+            Escrita.Repor(historia);
+        }
         var mapa = Consulta.Continuar(atual, fila);
         if (refazer || fila.Count > 0) await Salvar(c, id, mapa, ct);
         await tx.CommitAsync(ct);
         return mapa;
     }
 
-    private static async Task<Mapa> Bloquear(NpgsqlConnection c, Guid id, CancellationToken ct)
+    public Func<Task>? DepoisDeLer { get; init; }
+
+    private static async Task<Mapa> Bloquear(NpgsqlConnection c, Guid id, CancellationToken ct, bool refazer)
     {
         await using var inicio = new NpgsqlCommand("""
             INSERT INTO mapas VALUES ($1, 0, ARRAY[1,2,3,4]) ON CONFLICT DO NOTHING
@@ -38,6 +47,7 @@ public sealed class Projetor(NpgsqlDataSource fonte, Banco banco)
         cmd.Parameters.AddWithValue(id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) throw new InvalidDataException("Mapa ausente");
+        if (refazer) return Consulta.Montar([]);
         return new(r.GetInt32(0), r.GetFieldValue<int[]>(1));
     }
 

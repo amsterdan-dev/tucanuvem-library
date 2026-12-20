@@ -49,7 +49,10 @@ Criamos `provas` como cópia inicial de `ingressos`. Os bancos seguem independen
       db:
         condition: service_healthy
     volumes:
-      - .:/work
+      - ./src:/work/src
+      - ./tests:/work/tests
+      - ./global.json:/work/global.json:ro
+      - ./Ingressos.slnx:/work/Ingressos.slnx:ro
 ```
 
 **Em `compose.yaml`, substitua**
@@ -86,10 +89,15 @@ volumes:
   perfil:
 ```
 
-O serviço `dev` recebe só a chave da aplicação. `db` também precisa da chave administrativa para inicializar o volume. A verificação de saúde aguarda o servidor em TCP na rede interna. A máquina continua sem porta publicada para PostgreSQL.
+No capítulo 1, `.:/work` nos deixou criar a solução numa pasta vazia. Agora existe uma diferença importante. Vamos guardar duas chaves locais em `.env`. Mesmo que o Compose entregue ao processo só uma delas, o que aconteceria se continuássemos a montar a pasta inteira? Bastaria abrir o arquivo para ler a outra.
+
+Por isso o serviço `dev` monta `src` e `tests` para edição, além de `global.json` e `Ingressos.slnx` para leitura. Se precisar alterar a solução, edite o arquivo pelo editor na máquina. A imagem do capítulo 1 reserva `/work/TestResults` com permissão de escrita. Antes, a montagem completa escondia esse diretório. Agora o executor de testes pode gravar seus relatórios ali, mesmo sem acesso de escrita à raiz de `/work`. Esses relatórios ficam no contêiner. Se estiver voltando de uma edição que não preparava a pasta, inclua `RUN mkdir -m 1777 /work/TestResults` logo depois de `WORKDIR /work` e antes de `USER` em `dev/Dockerfile`. Recrie o serviço com o comando de construção a seguir.
+
+Os atalhos continuam a aceitar comandos livres do SDK. Crie arquivos novos em um dos diretórios montados para escrita se quiser conservá-los. O serviço `dev` recebe só a chave da aplicação. `db` também precisa da chave administrativa para inicializar o volume. A verificação de saúde aguarda o servidor em TCP na rede interna. A máquina continua sem porta publicada para PostgreSQL.
 
 ```bash
 # Máquina, preserve as duas linhas já existentes em .env
+chmod 600 .env
 if ! grep -q '^BANCO_CHAVE=.' .env; then
     chave=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
     printf 'BANCO_CHAVE=%s\n' "$chave" >> .env
@@ -99,7 +107,10 @@ if ! grep -q '^ADMIN_CHAVE=.' .env; then
     printf 'ADMIN_CHAVE=%s\n' "$chave" >> .env
 fi
 docker compose up -d --build --wait
+docker compose exec -T dev sh -ec 'test -n "$BANCO_CHAVE"; test -z "${ADMIN_CHAVE:-}"; test ! -e /work/.env; echo "montagem conferida"'
 ```
+
+Espere `montagem conferida`. Os testes verificam presença e ausência sem mostrar os valores. Só faça isso na bancada local. Quem administra o Docker ou a pasta na máquina ainda tem acesso ao laboratório.
 
 Os dois valores aleatórios são gerados no Docker. Guarde o arquivo local fora do Git. Essas variáveis servem ao laboratório. Num ambiente compartilhado, use um gestor de segredos. Trocar o valor no arquivo não altera a senha de um papel já criado. Em caso de erro de autenticação, confira se está usando o `.env` correspondente ao volume. Evite recriar o banco como primeiro diagnóstico.
 
@@ -117,6 +128,7 @@ Os dois valores aleatórios são gerados no Docker. Guarde o arquivo local fora 
 ```bash
             (set -C; printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env)
         fi
+        chmod 600 .env
         if ! grep -q '^BANCO_CHAVE=.' .env; then
             chave=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
             printf 'BANCO_CHAVE=%s\n' "$chave" >> .env

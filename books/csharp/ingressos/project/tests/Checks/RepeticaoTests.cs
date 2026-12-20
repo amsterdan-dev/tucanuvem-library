@@ -69,5 +69,16 @@ public class RepeticaoTests
         Assert.Null(await loja.Executar(id, depois, ct));
         await loja.Executar(id, p, ct);
         Assert.NotNull(await loja.Executar(id, depois, ct));
+
+        var outra = Guid.NewGuid();
+        var outroLugar = p with { Lugar = 1 };
+        var outraVia = await loja.Executar(outra, outroLugar, ct);
+        Assert.Equal(new Recibo(p.Operacao, 1), outraVia);
+        Assert.Equal(outraVia, await loja.Executar(outra, outroLugar, ct));
+        Assert.Equal(new Recibo(p.Operacao, 1), await loja.Executar(id, p, ct));
+        var primeiraSessao = await loja.Ver(id, ct);
+        var segundaSessao = await loja.Ver(outra, ct);
+        Assert.Equal([1, 2], primeiraSessao.Livres);
+        Assert.Equal([2, 3, 4], segundaSessao.Livres);
     }
 }

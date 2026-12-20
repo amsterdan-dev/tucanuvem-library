@@ -11,6 +11,7 @@ ENV HOME=/state/student \
     DOTNET_USE_POLLING_FILE_WATCHER=1 \
     DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1
 WORKDIR /work
+RUN mkdir -m 1777 /work/TestResults
 USER 1000:1000
 ENTRYPOINT ["bash", "-c", "mkdir -p -m 700 \"$HOME\" && exec \"$@\"", "--"]
 CMD ["sleep", "infinity"]

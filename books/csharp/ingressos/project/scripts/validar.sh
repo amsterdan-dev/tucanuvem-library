@@ -69,6 +69,10 @@ for key in {01..13}; do
             sed -i 's/if (!await r.ReadAsync(ct)) return Consulta.Montar(\[\]);/if (!await r.ReadAsync(ct)) return Consulta.Montar(await banco.Listar(id, ct));/' src/Api/Projetor.cs
             negative PainelTests.LeituraAtrasada 'Expected: 0' ;;
         09)
+            cp src/Api/Projetor.cs "$work/projetor.cs"
+            sed -i 's/ FOR UPDATE$//' src/Api/Projetor.cs
+            negative MarcadorTests.Concorrentes 'Assert.Throws() Failure'
+            cp "$work/projetor.cs" src/Api/Projetor.cs
             sed -i 's/versao > \$2/versao >= $2/' src/Api/Banco.cs
             negative MarcadorTests.SoDepois 'Assert.Single() Failure' ;;
         10)
@@ -78,7 +82,7 @@ for key in {01..13}; do
             sed -i 's/Math.Max(pico, reservas - cancelamentos)/reservas - cancelamentos/' src/Api/Balanco.cs
             negative TempoTests.MesmoMapaOutraSessaoDeVendas 'Assert.Equal() Failure' ;;
         12)
-            sed -i 's/if (refazer) Escrita.Repor(fila);/if (!refazer) Escrita.Repor(fila);/' src/Api/Projetor.cs
+            sed -i 's/if (refazer) Escrita.Repor(fila);/if (refazer) { }/' src/Api/Projetor.cs
             negative ReparoTests.DesfazPrimeiraLinha 'Assert.Throws() Failure' ;;
         13)
             sed -i 's/RespectRequiredConstructorParameters = true/RespectRequiredConstructorParameters = false/' src/Api/Program.cs

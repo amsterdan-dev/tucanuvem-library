@@ -2,7 +2,7 @@
 
 Lia deixa um bilhete no projetor. “Já conferi até a linha 38.” Há quarenta fatos na sessão. Quais você precisa ler? E se a linha 40 estiver lá, mas a 39 sumiu?
 
-O bilhete vale junto com o mapa que ele descreve. Se alguém atualizar os lugares e esquecer a posição, o próximo leitor pode tentar vender a mesma cadeira duas vezes durante o replay. Se adiantar a posição sem os lugares, uma venda some do mapa. Vamos gravar os dois valores no mesmo `UPDATE`.
+O bilhete vale junto com o mapa que ele descreve. Se alguém atualizar os lugares e esquecer a posição, o projetor pode tentar aplicar de novo a reserva de uma cadeira que já aparece ocupada. A atualização para porque essa passagem é inválida. A venda continua registrada uma única vez. Se adiantar a posição sem os lugares, uma venda some do mapa. Vamos gravar os dois valores no mesmo `UPDATE`.
 
 ## Um marcador por sessão
 
@@ -105,11 +105,14 @@ Não generalize o marcador para várias sessões juntando tudo em uma sequência
         await using var tx = await c.BeginTransactionAsync(ct);
         var atual = await Bloquear(c, id, ct);
         var fila = await banco.Listar(id, ct, atual.Versao, c);
+        if (DepoisDeLer is { } observar) await observar();
         var mapa = Consulta.Continuar(atual, fila);
         if (fila.Count > 0) await Salvar(c, id, mapa, ct);
         await tx.CommitAsync(ct);
         return mapa;
     }
+
+    public Func<Task>? DepoisDeLer { get; init; }
 
     private static async Task<Mapa> Bloquear(NpgsqlConnection c, Guid id, CancellationToken ct)
     {
@@ -143,6 +146,14 @@ Não generalize o marcador para várias sessões juntando tudo em uma sequência
 A inserção inicial resolve o caso em que ainda não há linha para bloquear. [FOR UPDATE](https://www.postgresql.org/docs/18/explicit-locking.html) faz o concorrente que também quer atualizar essa linha esperar. Depois de obter a posição, lemos o sufixo, aplicamos e confirmamos a transação. O leitor de eventos é descartado antes de usar a conexão para salvar.
 
 Esse bloqueio protege a projeção. Um escritor pode acrescentar um evento depois da leitura do sufixo. O mapa continua correto para a versão anunciada. O próximo avanço recolhe o que ficou de fora.
+
+## A gravação que poderia voltar no tempo
+
+Seis pessoas lendo a mesma versão podem concordar mesmo quando a trava está faltando. Mude a ordem dos acontecimentos. O mapa está em 1. O primeiro projetor lê a venda 2 e para. O guichê confirma a venda 3. Se outro projetor puder gravar o mapa 3 e o primeiro gravar o 2 depois, a cadeira 4 voltará a parecer livre.
+
+A propriedade opcional `DepoisDeLer` é uma pausa controlada pelo teste. Sem ela, a aplicação segue em frente. Enquanto o primeiro está parado, pergunte ao banco por outra conexão se você pode travar a mesma linha **agora**. O [`NOWAIT` do PostgreSQL](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE) faz a pergunta sem esperar. Esperamos a recusa específica de trava indisponível. Um tempo esgotado por lentidão do computador não serviria como prova.
+
+Depois iniciamos o segundo projetor e liberamos o primeiro. Um entrega o mapa 2, o outro o 3. A leitura final precisa encontrar apenas a cadeira 2 livre. A verificação direta da trava evita depender da ordem em que o computador escolheu executar as duas tarefas.
 
 **Arquivo `tests/Checks/MarcadorTests.cs`**
 
@@ -199,6 +210,42 @@ public class MarcadorTests
             Assert.Equal(1, mapa.Versao);
             Assert.Equal([1, 2, 4], mapa.Livres);
         });
+
+        using var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        prazo.CancelAfter(TimeSpan.FromSeconds(30));
+        var limite = prazo.Token;
+        var leu = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liberar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lento = new Projetor(fonte, banco)
+        {
+            DepoisDeLer = async () =>
+            {
+                leu.SetResult();
+                await liberar.Task.WaitAsync(limite);
+            }
+        };
+        await banco.Adicionar(id, new(2, Guid.NewGuid(), 1, null), limite);
+        var primeiro = lento.Avancar(id, limite);
+        Task<Mapa> segundo;
+        try
+        {
+            await leu.Task.WaitAsync(limite);
+            await banco.Adicionar(id, new(3, Guid.NewGuid(), 4, null), limite);
+            await using var consulta = fonte.CreateCommand(
+                "SELECT versao FROM mapas WHERE sessao=$1 FOR UPDATE NOWAIT");
+            consulta.Parameters.AddWithValue(id);
+            var erro = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+                consulta.ExecuteScalarAsync(limite));
+            Assert.Equal(Npgsql.PostgresErrorCodes.LockNotAvailable, erro.SqlState);
+            segundo = painel.Avancar(id, limite);
+        }
+        finally { liberar.TrySetResult(); }
+
+        Assert.Equal(2, (await primeiro).Versao);
+        Assert.Equal(3, (await segundo).Versao);
+        var salvo = await painel.Ler(id, limite);
+        Assert.Equal(3, salvo.Versao);
+        Assert.Equal([2], salvo.Livres);
     }
 }
 ```

@@ -29,14 +29,21 @@ Combinemos um protocolo. Antes de enviar, o cliente cria e guarda a chave da ope
     {
         var fatos = await banco.Listar(id, ct);
         var anterior = fatos.SingleOrDefault(f => f.Operacao == pedido.Operacao);
-        if (anterior is not null) return Confirmar(anterior, pedido);
+        if (anterior is not null)
+        {
+            Escrita.Repor(fatos.TakeWhile(f => f.Versao <= anterior.Versao));
+            return Confirmar(anterior, pedido);
+        }
 
         var fato = Escrita.Repor(fatos).Decidir(pedido);
         if (fato is null) return null;
         if (await banco.Adicionar(id, fato, ct)) return fato.Recibo;
 
         var atual = await banco.Listar(id, ct);
-        return Confirmar(atual.SingleOrDefault(f => f.Operacao == pedido.Operacao), pedido);
+        var vencedor = atual.SingleOrDefault(f => f.Operacao == pedido.Operacao);
+        if (vencedor is null) return null;
+        Escrita.Repor(atual.TakeWhile(f => f.Versao <= vencedor.Versao));
+        return Confirmar(vencedor, pedido);
     }
 
     private static Recibo? Confirmar(Fato? f, Pedido p)
@@ -48,11 +55,13 @@ Combinemos um protocolo. Antes de enviar, o cliente cria e guarda a chave da ope
 }
 ```
 
-Primeiro procuramos a chave entre os fatos aceitos. Só depois vale comparar o estado atual com a expectativa. A reserva da versão 1 pode ter sido cancelada na versão 2 e mesmo assim precisamos responder à repetição original com o recibo 1. Esse papel confirma o que aconteceu à operação. Para saber se a cadeira continua ocupada, consulte a sessão.
+Primeiro procuramos a chave entre os fatos aceitos. Antes de devolver uma segunda via, conferimos o histórico até a versão do recibo. Isso vale também quando outro guichê acabou de ganhar a disputa. Um cancelamento gravado com a compra errada não vira prova só porque o pedido recebido repete os mesmos campos. A conferência custa uma passagem pelo trecho correspondente da lista já carregada. Na aula 12 criaremos esse defeito no banco de testes. Só depois vale comparar o estado atual com a expectativa. A reserva da versão 1 pode ter sido cancelada na versão 2 e mesmo assim precisamos responder à repetição original com o recibo 1. Esse papel confirma o que aconteceu à operação. Para saber se a cadeira continua ocupada, consulte a sessão.
 
 Há ainda o caso de duas tentativas que começam juntas. As duas leituras podem vir vazias. Quem perder a inserção faz uma nova consulta. No [isolamento Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html), um novo comando pode enxergar uma transação concorrente que já confirmou a mudança. A nova leitura permite reconhecer a chave vencedora.
 
 Reconstruímos `Esperada` subtraindo um da versão do fato. Isso só funciona pelo acordo de um evento por comando, com comparação exata da versão. Se amanhã um comando gerar vários eventos, guarde uma representação estável do pedido e o resultado na mesma transação. Aqui recusas não consomem a chave. Um pedido recusado por esperar a versão 1 pode ser aceito depois que o fluxo chegar a 1.
+
+O número da operação vale dentro de uma sessão. Experimente reutilizá-lo amanhã. A sessão de hoje já vendeu os lugares 3 e 4. Na sessão de amanhã, o mesmo número pede o lugar 1. Os dois recibos dessa operação podem dizer versão 1. Para saber a qual compra cada um se refere, guarde também a sessão. As duas listas de lugares livres permitem conferir se uma venda interferiu na outra.
 
 **Arquivo `tests/Checks/RepeticaoTests.cs`**
 
@@ -128,6 +137,17 @@ public class RepeticaoTests
         Assert.Null(await loja.Executar(id, depois, ct));
         await loja.Executar(id, p, ct);
         Assert.NotNull(await loja.Executar(id, depois, ct));
+
+        var outra = Guid.NewGuid();
+        var outroLugar = p with { Lugar = 1 };
+        var outraVia = await loja.Executar(outra, outroLugar, ct);
+        Assert.Equal(new Recibo(p.Operacao, 1), outraVia);
+        Assert.Equal(outraVia, await loja.Executar(outra, outroLugar, ct));
+        Assert.Equal(new Recibo(p.Operacao, 1), await loja.Executar(id, p, ct));
+        var primeiraSessao = await loja.Ver(id, ct);
+        var segundaSessao = await loja.Ver(outra, ct);
+        Assert.Equal([1, 2], primeiraSessao.Livres);
+        Assert.Equal([2, 3, 4], segundaSessao.Livres);
     }
 }
 ```

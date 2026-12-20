@@ -12,7 +12,10 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - .:/work
+      - ./src:/work/src
+      - ./tests:/work/tests
+      - ./global.json:/work/global.json:ro
+      - ./Ingressos.slnx:/work/Ingressos.slnx:ro
       - perfil:/state
     ports:
       - "127.0.0.1:${INGRESSOS_PORT:-5600}:5600"

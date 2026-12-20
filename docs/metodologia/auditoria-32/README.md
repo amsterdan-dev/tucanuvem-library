@@ -22,8 +22,8 @@ Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicar a [auditoria indepen
 | 08 | [Oficina](../../../books/csharp/oficina/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](oficina.md) · [d669bc6](https://github.com/caranguejo-mg/margem-library/actions/runs/50570098838) · [Ler](https://tucanuvem.vercel.app/livros/ddd-aplicado-com-c-1-edicao-2026-12-17/pt-br/sumario) |
 | 09 | [Reembolsos](../../../books/csharp/reembolsos/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](reembolsos.md) · [469b02a](https://github.com/caranguejo-mg/margem-library/actions/runs/50571504462) · [Ler](https://tucanuvem.vercel.app/livros/clean-architecture-em-asp-net-core-1-edicao-2026-12-17/pt-br/sumario) |
 | 10 | [Avisos](../../../books/csharp/avisos/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](avisos.md) · [79dcadd](https://github.com/caranguejo-mg/margem-library/actions/runs/50572660550) · [Ler](https://tucanuvem.vercel.app/livros/integracoes-filas-e-processamento-assincrono-1-edicao-2026-12-17/pt-br/sumario) |
-| 11 | [Vitrine](../../../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](vitrine.md) |
-| 12 | [Ingressos](../../../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
+| 11 | [Vitrine](../../../books/csharp/vitrine/pt-br/Sum%C3%A1rio.md) | END · produção conferida | [Parecer](vitrine.md) · [635780e](https://github.com/caranguejo-mg/margem-library/actions/runs/50573580968) · [Ler](https://tucanuvem.vercel.app/livros/desempenho-observabilidade-e-operacao-de-apis-1-edicao-2026-12-17/pt-br/sumario) |
+| 12 | [Ingressos](../../../books/csharp/ingressos/pt-br/Sum%C3%A1rio.md) | C · pronta para publicar | [Parecer](ingressos.md) |
 | 13 | [Sonda](../../../books/csharp/sonda/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 14 | [Radar](../../../books/csharp/radar/pt-br/Sum%C3%A1rio.md) | Aguardando | — |
 | 15 | [Escala](../../../books/csharp/escala/pt-br/Sum%C3%A1rio.md) | Aguardando | — |

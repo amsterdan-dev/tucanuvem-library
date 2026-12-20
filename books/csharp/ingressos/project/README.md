@@ -18,7 +18,7 @@ export COMPOSE_PROJECT_NAME=ingressos-estudo INGRESSOS_PORT=5600
 ./m watch
 ```
 
-Espere o SDK 10.0.405, 49 casos e o anúncio da porta de escuta. A pasta `/work` é a mesma que você edita. `perfil` guarda os pacotes e `dados` guarda o cluster PostgreSQL com os bancos `ingressos` e `provas`. A API usa `caixa`. Os testes usam o segundo banco e identificadores novos. Os testes que fabricam lacunas não devem rodar com dados reais. A validação editorial mais abaixo ainda separa o cluster, as chaves, os volumes e a rede da bancada de estudo.
+Espere o SDK 10.0.405, 49 casos e o anúncio da porta de escuta. O serviço `dev` monta `src` e `tests` para edição e os dois arquivos da raiz usados pelo SDK para leitura. O `.env` permanece fora de `/work`. `perfil` guarda os pacotes e `dados` guarda o cluster PostgreSQL com os bancos `ingressos` e `provas`. A API usa `caixa`. Os testes usam o segundo banco e identificadores novos. Os testes que fabricam lacunas não devem rodar com dados reais. A validação editorial mais abaixo ainda separa o cluster, as chaves, os volumes e a rede da bancada de estudo.
 
 ```bash
 # Máquina B
@@ -112,6 +112,8 @@ A partir de `project/`, reserve alguns minutos. O script lê somente os blocos d
     BANCO_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
     ADMIN_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
     export BANCO_CHAVE ADMIN_CHAVE
+    # Use uma cópia limpa e sem .env. A validação editorial monta a árvore inteira.
+    test ! -e .env || exit 1
     trap 'docker compose down --volumes --rmi local' EXIT
     docker compose up -d --wait db
     for nome in ingressos provas; do
