@@ -44,3 +44,9 @@ Separe um editor, Bash e Docker com Compose. O [projeto da edição](arquivos/ce
 12. [O reencontro entre passado e presente](12%20-%20O%20reencontro%20entre%20passado%20e%20presente.md)
 13. [O que fazer quando a conversa cai](13%20-%20O%20que%20fazer%20quando%20a%20conversa%20cai.md)
 14. [A última troca de turno](14%20-%20A%20%C3%BAltima%20troca%20de%20turno.md)
+
+## Montagem sem o pacote
+
+Com um editor, Bash e Docker, construa a bancada e acrescente um arquivo C# por aula. Se você já escolheu a cópia pronta, consulte esta montagem quando quiser entender como o laboratório reconhece um defeito.
+
+- [A · Quando acender o sinal de entregue](Montagem%20A%20-%20Quando%20acender%20o%20sinal%20de%20entregue.md)
