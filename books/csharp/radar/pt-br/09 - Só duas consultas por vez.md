@@ -27,7 +27,11 @@ sealed class Portaria(int limite) : IDisposable
     public async Task Usar(Func<Task> trabalho, CancellationToken ct, bool reter = false)
     {
         await vagas.WaitAsync(ct);
-        try { await trabalho(); }
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            await trabalho();
+        }
         finally { if (!reter) vagas.Release(); }
     }
 
@@ -69,6 +73,8 @@ sealed class Portaria(int limite) : IDisposable
 ```
 
 A linha decisiva é `await vagas.WaitAsync(ct)` **antes** do `try`. Se a espera for cancelada, não houve aquisição a compensar. Se passar, até uma exceção no primeiro passo do trabalho deve atravessar a devolução. A opção `reter` existe para simular a perda na primeira chamada. Em código de serviço, remova esse desvio e devolva sempre no `finally`.
+
+A fila avança ao mesmo tempo que alguém pede o cancelamento. Se a espera terminar com sucesso, a vaga já é nossa. Antes de iniciar o trabalho, `ThrowIfCancellationRequested` confere mais uma vez o sinal. Faça essa verificação **dentro** do `try`. Assim, se ela interromper a chamada, o `finally` pode devolver a vaga. A verificação cobre o cancelamento já sinalizado. O trabalho ainda precisa observar cancelamentos posteriores.
 
 O programa usa o mecanismo do capítulo 4. As primeiras aquisições completam de imediato. A execução das duas primeiras chamadas chega até o portão ainda fechado. Quando criamos as outras, o semáforo já está vazio. Não precisamos dormir para supor que a fila se formou.
 

@@ -29,7 +29,7 @@ static class Falhas
                 {
                     var oferta = await tarefa;
                     Console.WriteLine($"parcial {oferta.Loja}={oferta.Total}");
-                    aceitas++;
+                    if (oferta is { Loja: "Sul", Total: 4000 }) aceitas++;
                 }
                 else if (tarefa.IsFaulted &&
                     tarefa.Exception!.InnerException is HttpRequestException erro)

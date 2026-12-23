@@ -165,6 +165,6 @@ Para duas réplicas com estado durável, a memória de cada uma é independente.
 
 Se o compromisso se refere a qualquer vaga disponível ao preço atual, talvez a nova disponibilidade seja aceitável. Se o comprador confirmou um preço, sessão ou condição anterior, o valor numérico igual pode esconder mudança de significado. Compare também a identidade ou a versão do objeto de oferta. Esse retorno aparente ao estado inicial é conhecido como problema ABA.
 
-Dois sucessos independentes podem deixar uma reserva parcial quando a segunda fileira se esgotar. Uma saída é reunir as duas posições sob a mesma autoridade e proteger a decisão conjunta. Se a solução precisar tomar duas travas distintas, a próxima pergunta é em que ordem adquiri-las.
+Não. Se a primeira troca reservar um lugar e a segunda falhar por falta de vagas, a empresa ficará com uma reserva parcial. Uma saída é reunir as duas posições sob a mesma autoridade e proteger a decisão conjunta. Se a solução precisar tomar duas travas distintas, a próxima pergunta é em que ordem adquiri-las.
 
 [Voltar ao sumário](Sum%C3%A1rio.md)

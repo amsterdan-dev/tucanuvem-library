@@ -6,7 +6,11 @@ sealed class Portaria(int limite) : IDisposable
     public async Task Usar(Func<Task> trabalho, CancellationToken ct, bool reter = false)
     {
         await vagas.WaitAsync(ct);
-        try { await trabalho(); }
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            await trabalho();
+        }
         finally { if (!reter) vagas.Release(); }
     }
 

@@ -2,7 +2,7 @@
 
 [Sumário](../pt-br/Sum%C3%A1rio.md) · [Padrão editorial](../../../../docs/didatica.md) · [Roteiro de provas](../../../../docs/validacao.md)
 
-Os 15 capítulos formam três partes. A primeira separa espera, concorrência e custo de CPU. A segunda reproduz falhas de coordenação e protege recursos. A terceira mede o que chega ao painel sob carga e fecha com um parecer de plantão. O aluno parte de uma pasta vazia e constrói os arquivos a partir do texto. Esta pasta guarda a referência. Os roteiros em `scripts/` são privados e dispensáveis para estudar.
+Os 15 capítulos formam três partes. A primeira separa espera, concorrência e custo de CPU. A segunda reproduz falhas de coordenação e protege recursos. A terceira mede o que chega ao painel sob carga e fecha com um parecer de plantão. O aluno parte de uma pasta vazia e constrói os arquivos a partir do texto. Esta pasta guarda a referência. Os roteiros em `scripts/` apoiam a conferência editorial e são dispensáveis para estudar.
 
 ## Repetir manualmente
 
@@ -49,21 +49,21 @@ Rode os casos negativos em um Bash interativo e confira `echo "$?"` imediatament
 | 4 | `./m pausa pendente` e `./m pausa pronta` | 0. As ordens diferem e o desconto é 3900. Fingir o valor pronto no primeiro caso devolve 16. |
 | 5 | `./m encontro fila`, depois `RADAR_CPUS=1 ./m encontro juntas` | 17 com uma chegada e HTTP 409. Depois 0 com três visitas em andamento e a mesma escolha do capítulo 3. |
 | 6 | `./m paralelo 480 1` e `./m paralelo 480 2` | 0. Seis igualdades por grau com 110592000 visitas, 6312574 aceitas e soma 35031924984. Omitir a última fatia devolve 18, divergência no lote devolve 19. |
-| 7 | `./m falhas primeira` e `./m falhas todas` | 20 e 0. Duas falhas agregadas, uma ou duas registradas. Preservar Sul por 4000 sem autorizar compra. |
+| 7 | `./m falhas primeira` e `./m falhas todas` | 20 e 0. Duas falhas agregadas, uma ou duas registradas. O parcial deve ser Sul por 4000. Alterar o frete em um centavo também devolve 20. A compra permanece suspensa. |
 | 8 | `./m cancelar local`, `./m cancelar usuario` e `./m cancelar prazo` | 21, 0 e 0. Com cancelamento propagado a origem observa um cancelamento. Limpeza com zero ativos. 22 sinaliza resposta inesperada. |
-| 9 | `./m limite reter` e `./m limite liberar` | 23 e 0. Um pedido cancelado na fila, outro executado. Restam uma e duas vagas, respectivamente. 24 aponta falha no roteiro. |
+| 9 | `./m limite reter` e `./m limite liberar` | 23 e 0. Um pedido cancelado na fila, outro executado. Ao adquirir a vaga, a portaria verifica de novo o token antes de começar o trabalho, já sob a proteção do `finally`. Restam uma e duas vagas, respectivamente. 24 aponta falha no roteiro. |
 | 10 | `./m vaga ler` e `./m vaga trocar` | 25 e 0. Duas leituras da única vaga, duas vendas na versão defeituosa e uma com a troca atômica. |
 | 11 | `./m caixas ciclo` e `./m caixas ordem` | 26 e 0. Duas esperas circulares ou dois atendimentos. As duas permissões voltam. 27 indica quebra da prova. |
 | 12 | `./m pool bloquear` e `./m pool aguardar` | 28 e 0. No bloqueio, fila pendente e nenhum trabalhador livre. Nos dois casos o recibo chega até o fim. 29 exige rever a configuração ou a janela de observação. |
 | 13 | `./m canal perder` e `./m canal esperar` | 30 e 0. O leitor termina nos dois casos, mas recebe dois ou três identificadores. 31 sinaliza premissa violada. |
-| 14 | `./m painel exceder` e `./m painel limitar` | 32 e 0. Duas consultas em voo recebem o cancelamento. O painel completa nove consultas. Enquanto o primeiro ocupa uma vaga, o segundo recebe 200 ou 503. A repetição recebe 200 com conteúdo íntegro. 33 indica desvio da bancada. |
+| 14 | `./m painel exceder` e `./m painel limitar` | 32 e 0. Duas consultas em voo recebem o cancelamento. O painel completa nove consultas e executa três cálculos no modo exceder e dois no modo limitar. Um pedido recusado com 503 não pode calcular o lote. Enquanto o primeiro ocupa uma vaga, o segundo recebe 200 ou 503. A repetição recebe 200 com conteúdo íntegro. 33 indica desvio da bancada. |
 | 15 | `./m plantao solto` e `./m plantao justo` | 34 e 0. Dois sucessos em cada rajada. B recebe 503 na primeira e 200 na segunda, quando A2 recebe 429. A prova inverte os papéis e exige os mesmos resultados para A e B2. A3 confirma a recuperação. 35 indica falha de controle. |
 
 Argumentos inválidos devolvem 2. Evite transformar uma duração ou a ordem de chegada das requisições simultâneas em condição de aprovação.
 
 ## Reconstruir o livro
 
-Na raiz de `tucanuvem-library`, o [executor](../../../../.github/validar-livro.sh) usa o serviço `dev` e monta os originais para leitura. A montagem temporária começa vazia. A prova em C# restringe os arquivos por etapa, recusa trechos ausentes ou repetidos, compila em Release e verifica estado, saída e retorno. Na última aula repete os dois lados das experiências dos capítulos 7 a 15 e compara byte a byte os arquivos do aluno com a referência. Não executa blocos de terminal extraídos do livro na máquina. O ensaio dos atalhos que chamam Docker é separado.
+Na raiz de `tucanuvem-library`, o [executor](../../../../.github/validar-livro.sh) usa o serviço `dev` e monta os originais para leitura. A montagem temporária começa vazia. A prova em C# restringe os arquivos por etapa, recusa trechos ausentes ou repetidos, compila em Release e verifica estado, saída e retorno. Na última aula repete os dois lados das experiências dos capítulos 7 a 15 e compara byte a byte os arquivos do aluno com a referência. Também recusa fontes C# extras em `Radar/` fora de `bin/` e `obj/`. Não executa blocos de terminal extraídos do livro na máquina. O ensaio dos atalhos que chamam Docker é separado. Na etapa 14, uma cópia repete a prova em memória de `VitrinePausada` 32 vezes antes de seguir até a API. Exigimos duas chamadas em voo, dois avisos e só duas chamadas iniciadas em cada ciclo. Essa repetição aumenta a chance de encontrar a corrida. Não demonstra que todas as ordens de execução foram cobertas.
 
 ```bash
 # Máquina A, raiz do acervo
@@ -78,14 +78,17 @@ Em `project/`, forneça um número de dois algarismos de `01` a `15`. A edição
 
 ```bash
 # Máquina A
-export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
-docker compose run --rm -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 05
-docker compose down
-cd etapas/05
-export COMPOSE_PROJECT_NAME=radar-etapa05
-./m help
-./m encontro juntas
-./m down
+(
+  set -eu
+  export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="radar-etapa05-${id:?}"
+  docker compose run --rm -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 05
+  cd etapas/05
+  trap './m down' EXIT
+  ./m help
+  ./m encontro juntas
+)
 ```
 
 O roteiro recusa um destino existente. Se houver uma experiência a preservar, guarde-a em outra pasta antes de pedir uma nova cópia. Evite usar um projeto Compose de outra pessoa ou limpar globalmente imagens e volumes.

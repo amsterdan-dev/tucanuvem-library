@@ -88,7 +88,7 @@ static class Falhas
                 {
                     var oferta = await tarefa;
                     Console.WriteLine($"parcial {oferta.Loja}={oferta.Total}");
-                    aceitas++;
+                    if (oferta is { Loja: "Sul", Total: 4000 }) aceitas++;
                 }
                 else if (tarefa.IsFaulted &&
                     tarefa.Exception!.InnerException is HttpRequestException erro)
@@ -147,6 +147,8 @@ agregadas=2 registradas=2 Norte=502 Leste=503
 Comparação incompleta. Compra suspensa.
 ```
 
+Uma oferta parcial também pode estar errada. Em uma cópia, troque apenas o frete da resposta simulada de Sul de 200 para 201. Rode o segundo comando. A lista de falhas continua completa, mas o parcial vale 4001 e o programa devolve 20. Restaure o frete e confira a volta a zero. Os 4000 são uma previsão para esta prova, sem impor preço fixo às lojas de uma feira real.
+
 Se o primeiro comando devolver 20 por haver apenas uma exceção agregada, investigue o simulador. A falha que procuramos exige `agregadas=2 registradas=1`. Agora acrescente a ação ao mesmo `case` que já encaminha os argumentos. O padrão a seguir, com `"$@"`, será mantido nas demais aulas.
 
 **Em `m`, substitua**
@@ -170,7 +172,7 @@ echo "$?"
 echo "$?"
 ```
 
-Ao repetir, confirme a quantidade de GETs nas linhas “pedi”. Uma tentativa de obter o preço perdido enumerando a consulta LINQ outra vez faria outras três chamadas e misturaria dois instantes da feira.
+Em cada execução, procure três linhas “pedi”. Elas contam as entradas em `Ler`, antes do envio. Para saber quantos GETs chegaram ao servidor, conte na origem. Um redirecionamento, por exemplo, pode produzir outro GET sem uma nova entrada em `Ler`. Enumerar a consulta LINQ outra vez para tentar obter o preço perdido chamaria `Ler` mais três vezes e misturaria dois instantes da feira.
 
 ## E se o preço de ontem ainda estivesse disponível?
 

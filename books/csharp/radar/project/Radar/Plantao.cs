@@ -64,10 +64,13 @@ static class Plantao
                 abrir[1].TrySetResult();
                 await repetida;
             }
-            finally
+            catch
             {
                 foreach (var porta in abrir) porta.TrySetResult();
+                await Boletim.Drenar(inicial, repetida);
+                throw;
             }
+            abrir[0].TrySetResult();
 
             int um = await inicial, dois = await repetida;
             int volta = await Pedir(primeira + "/3");

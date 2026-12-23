@@ -2,7 +2,7 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
     : IDisposable
 {
     readonly Portaria rede = new(2);
-    int consultas;
+    int consultas, execucoes;
     readonly SemaphoreSlim cpu = new(calculos, calculos);
 
     async Task<Oferta> Consultar(string loja, CancellationToken ct)
@@ -11,6 +11,12 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
         await rede.Usar(async () => oferta = await Cotacao.Ler(origem, loja, ct), ct);
         Interlocked.Increment(ref consultas);
         return oferta!;
+    }
+
+    Resumo Calcular()
+    {
+        Interlocked.Increment(ref execucoes);
+        return Pacotes.Contar(2, 0, 2);
     }
 
     public async Task<IResult> Atender(CancellationToken ct)
@@ -22,7 +28,7 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
         {
             await aposAdmissao(ct);
             ct.ThrowIfCancellationRequested();
-            var lote = Pacotes.Contar(2, 0, 2);
+            var lote = Calcular();
             return Results.Ok(new Boletim(ofertas.Min(o => o.Total), lote));
         }
         finally { cpu.Release(); }
@@ -73,12 +79,20 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
                 await dentro.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 segundo = await Boletim.Pedir(cliente, "/painel");
             }
-            finally { abrir.TrySetResult(); }
+            catch
+            {
+                abrir.TrySetResult();
+                await Boletim.Drenar(primeiro);
+                throw;
+            }
+            abrir.TrySetResult();
             int inicial = await primeiro;
             int depois = await Boletim.Pedir(cliente, "/painel");
             Console.WriteLine($"primeiro={inicial} segundo={segundo} depois={depois}");
             Console.WriteLine($"consultas concluídas={painel.consultas}");
-            if (!painel.Conferir() || inicial != 200 || depois != 200 || painel.consultas != 9)
+            Console.WriteLine($"cálculos executados={painel.execucoes}");
+            if (!painel.Conferir() || inicial != 200 || depois != 200 || painel.consultas != 9 ||
+                painel.execucoes != (exceder ? 3 : 2))
                 return 33;
             return segundo switch { 503 => 0, 200 => 32, _ => 33 };
         });
@@ -87,6 +101,19 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
 
 record Boletim(int Entregue, Resumo Lote)
 {
+    public static async Task Drenar(params Task?[] pedidos)
+    {
+        foreach (var pedido in pedidos)
+        {
+            if (pedido is null) continue;
+            try { await pedido; }
+            catch (Exception erro)
+            {
+                Console.Error.WriteLine($"Pedido aguardado na limpeza: {erro.Message}");
+            }
+        }
+    }
+
     public static async Task<int> Pedir(HttpClient cliente, string rota)
     {
         using var resposta = await cliente.GetAsync(rota);

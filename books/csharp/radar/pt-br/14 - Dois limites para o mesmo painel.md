@@ -41,7 +41,7 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
     : IDisposable
 {
     readonly Portaria rede = new(2);
-    int consultas;
+    int consultas, execucoes;
     readonly SemaphoreSlim cpu = new(calculos, calculos);
 
     async Task<Oferta> Consultar(string loja, CancellationToken ct)
@@ -50,6 +50,12 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
         await rede.Usar(async () => oferta = await Cotacao.Ler(origem, loja, ct), ct);
         Interlocked.Increment(ref consultas);
         return oferta!;
+    }
+
+    Resumo Calcular()
+    {
+        Interlocked.Increment(ref execucoes);
+        return Pacotes.Contar(2, 0, 2);
     }
 
     public async Task<IResult> Atender(CancellationToken ct)
@@ -61,7 +67,7 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
         {
             await aposAdmissao(ct);
             ct.ThrowIfCancellationRequested();
-            var lote = Pacotes.Contar(2, 0, 2);
+            var lote = Calcular();
             return Results.Ok(new Boletim(ofertas.Min(o => o.Total), lote));
         }
         finally { cpu.Release(); }
@@ -112,12 +118,20 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
                 await dentro.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 segundo = await Boletim.Pedir(cliente, "/painel");
             }
-            finally { abrir.TrySetResult(); }
+            catch
+            {
+                abrir.TrySetResult();
+                await Boletim.Drenar(primeiro);
+                throw;
+            }
+            abrir.TrySetResult();
             int inicial = await primeiro;
             int depois = await Boletim.Pedir(cliente, "/painel");
             Console.WriteLine($"primeiro={inicial} segundo={segundo} depois={depois}");
             Console.WriteLine($"consultas concluídas={painel.consultas}");
-            if (!painel.Conferir() || inicial != 200 || depois != 200 || painel.consultas != 9)
+            Console.WriteLine($"cálculos executados={painel.execucoes}");
+            if (!painel.Conferir() || inicial != 200 || depois != 200 || painel.consultas != 9 ||
+                painel.execucoes != (exceder ? 3 : 2))
                 return 33;
             return segundo switch { 503 => 0, 200 => 32, _ => 33 };
         });
@@ -126,6 +140,19 @@ sealed class Painel(HttpClient origem, int calculos, Func<CancellationToken, Tas
 
 record Boletim(int Entregue, Resumo Lote)
 {
+    public static async Task Drenar(params Task?[] pedidos)
+    {
+        foreach (var pedido in pedidos)
+        {
+            if (pedido is null) continue;
+            try { await pedido; }
+            catch (Exception erro)
+            {
+                Console.Error.WriteLine($"Pedido aguardado na limpeza: {erro.Message}");
+            }
+        }
+    }
+
     public static async Task<int> Pedir(HttpClient cliente, string rota)
     {
         using var resposta = await cliente.GetAsync(rota);
@@ -209,7 +236,7 @@ Siga um pedido por dentro.
 Um funcionário pode devolver a chave depois de ter deixado três pessoas passar. O saldo final parece correto. Precisamos olhar **durante** a espera. `VitrinePausada` ocupa o lugar do transporte do `HttpClient`. O endereço `http://bancada/` fica dentro do teste. Nenhum pacote precisa sair do processo.
 
 1. Cada chamada de `Atender` começa a enumerar três consultas. As duas primeiras passam pelo semáforo livre e chegam a `SendAsync` antes de encontrar uma espera pendente. As demais param na entrada. Quando temos as duas tarefas em mãos, já podemos contar quantas entraram. Essa observação depende da ordem do código até o primeiro `await` pendente.
-2. Pedimos o cancelamento das duas chamadas. Cada transporte registra um aviso. O portão continua fechado até `Cancel` terminar, para que uma consulta encerrada cedo demais não libere lugar para outra. O resultado esperado é `em voo=2 avisos=2 iniciadas=2`. Quatro pedidos devem ter desistido na fila.
+2. Pedimos o cancelamento das duas chamadas. Cada transporte registra um aviso. O portão continua fechado até `Cancel` terminar, para que uma consulta encerrada cedo demais não libere lugar para outra. O resultado esperado é `em voo=2 avisos=2 iniciadas=2`. As quatro consultas restantes devem terminar sem chegar ao transporte. Quando o portão abre, uma delas ainda pode ganhar a vaga antes de sair da fila por cancelamento. A conferência do sinal dentro do `try` da portaria impede o início desse trabalho. Com uma verificação só antes da espera, a mesma prova pode registrar mais de duas consultas iniciadas.
 3. Liberamos as tarefas e conferimos o cancelamento das duas e o saldo de vagas. Se alguém esquecer de passar o sinal à rede, o transporte ainda pode responder. Ele usa o nome da loja pedida para que a falha observada seja a ausência de cancelamento. Uma oferta de Leste em resposta a Norte provocaria outro erro e esconderia a causa. Em seguida usamos o cliente já liberado para entregar três cotações de Leste. Só a que declara frete zero pode participar da disputa.
 
 O método `Pedir` comprova o conteúdo dos sucessos. Receber HTTP 200 com uma combinação faltando reprovaria o exercício. O `record` permite comparar os valores lidos do JSON com a amostra do capítulo 2.
@@ -254,6 +281,10 @@ O primeiro caso devolveu mais respostas bem-sucedidas. Por que reprovar? O prime
 
 Nos dois modos, procure `consultas concluídas=9`. São três visitas por pedido no painel real do ensaio. No segundo caso, a recusa aconteceu depois das consultas. O terceiro pedido comprova recuperação, e os contadores finais verificam se alguma permissão desapareceu. O código 33 pede que você investigue um resultado inesperado antes de interpretar a política.
 
+Uma recusa pode esconder trabalho feito em vão. Procure `cálculos executados=3` no modo `exceder` e `cálculos executados=2` no modo `limitar`. Na cópia de treino, mova `var lote = Calcular();` para logo antes de tentar a vaga de CPU. Repita o modo `limitar`. A sequência 200, 503, 200 ainda parece correta, mas há três cálculos e a prova devolve 33. Devolva a linha ao interior do `try` depois da verificação de cancelamento. Confira dois cálculos e saída zero.
+
+E se o segundo boletim estiver errado? O `catch` abre o portão do primeiro pedido, espera seu término com `Boletim.Drenar` e relança a falha original. Se o primeiro também falhar, a mensagem de limpeza registra o segundo problema. Assim, o cliente continua disponível até observarmos os pedidos iniciados.
+
 **Em `m`, substitua**
 
 ```bash
@@ -283,10 +314,10 @@ O [significado de 503 no HTTP](https://www.rfc-editor.org/rfc/rfc9110.html#secti
 
 ## Sua vez
 
-A feira paga por consulta ao painel. Na saída aparecem 14 linhas `pedi` por rodada. Quantas pertencem às provas preparatórias e quantas correspondem aos três pedidos das escolas? Usando `consultas concluídas`, quanto custaram os dois ensaios juntos? Se a escola soubesse da indisponibilidade antes da primeira consulta, quantas chamadas pouparia? Proponha uma mudança e identifique o novo risco.
+A feira paga por consulta que o painel faz a uma loja para atender uma escola. As sondas de teste são gratuitas. Na saída aparecem 14 linhas `pedi` por rodada. Quantas pertencem às provas preparatórias e quantas correspondem aos três pedidos das escolas? Usando `consultas concluídas`, quantas consultas foram cobradas nos dois ensaios juntos? Se a escola soubesse da indisponibilidade antes da primeira consulta, quantas chamadas pouparia? Proponha uma mudança e identifique o novo risco.
 
 ### Depois da tentativa
 
-Em cada rodada, cinco registros vêm das sondas. Dois exercitam o cancelamento e três conferem as ofertas. Separe-os das três visitas por pedido do painel. São nove consultas no painel por rodada, dezoito nas duas. O pedido que devolveu 503 também fez suas três visitas. Recusar o segundo pedido logo na entrada pouparia três naquela rodada. Adquirir a vaga de cálculo cedo demais, porém, a manteria parada durante a rede. Ler `CurrentCount` antes de consultar também não reserva nada. Outra chamada pode chegar entre a leitura e a tentativa. No plantão final vamos limitar o número de pedidos inteiros em andamento, preservar os limites de cada fase e medir quem consegue atendimento.
+Em cada rodada, cinco registros vêm das sondas. Dois exercitam o cancelamento e três conferem as ofertas. Separe-os das três visitas por pedido do painel. Por rodada, o painel recebe três pedidos e consulta as lojas nove vezes. Nas duas rodadas, são seis pedidos ao painel e dezoito consultas cobradas. O pedido que devolveu 503 também fez suas três visitas. Recusar o segundo pedido logo na entrada pouparia três naquela rodada. Adquirir a vaga de cálculo cedo demais, porém, a manteria parada durante a rede. Ler `CurrentCount` antes de consultar também não reserva nada. Outra chamada pode chegar entre a leitura e a tentativa. No plantão final vamos limitar o número de pedidos inteiros em andamento, preservar os limites de cada fase e medir quem consegue atendimento.
 
 [Voltar ao sumário](Sum%C3%A1rio.md)

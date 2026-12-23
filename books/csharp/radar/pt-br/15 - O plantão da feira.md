@@ -91,10 +91,13 @@ static class Plantao
                 abrir[1].TrySetResult();
                 await repetida;
             }
-            finally
+            catch
             {
                 foreach (var porta in abrir) porta.TrySetResult();
+                await Boletim.Drenar(inicial, repetida);
+                throw;
             }
+            abrir[0].TrySetResult();
 
             int um = await inicial, dois = await repetida;
             int volta = await Pedir(primeira + "/3");
@@ -109,13 +112,13 @@ static class Plantao
 }
 ```
 
-Quem chegou primeiro nesta prova? A escola A. E se tivéssemos dado duas permissões só à escola B por engano? B nunca pediria a segunda vaga e o erro passaria despercebido. Por isso `Comparar` inverte os papéis na segunda rodada. Agora B mantém a primeira aba aberta e tenta abrir a segunda enquanto A aguarda sua vez. Cada rodada ganha um painel novo.
+Na primeira rodada, só A tenta abrir duas abas. No modo `justo`, dar duas permissões a B por engano já faria a conferência do saldo final falhar. Mas e se o serviço devolvesse 503 em vez de 429 apenas quando B atingisse a própria cota? A primeira rodada passaria. Por isso `Comparar` inverte os papéis em um painel novo. Agora B mantém a primeira aba aberta e tenta abrir a segunda. Com a resposta errada, a prova termina com 35 mesmo que todas as vagas sejam devolvidas.
 
 Leia os dois `try` de dentro para fora. Se o serviço não tem mais vagas, o `return` ainda passa pela liberação da permissão da escola. Se foi a própria escola que chegou à cota, não há nada a liberar. O código 429 comunica o limite daquele cliente. O 503 comunica falta de capacidade compartilhada neste serviço. Os dois motivos são importantes para a operação e para quem decide quando tentar novamente.
 
 A segunda aba cria uma dificuldade no teste. Se for aceita, precisamos aguardar até ela entrar. Se for rejeitada, esse sinal nunca virá. `WhenAny` permite avançar diante do sinal **ou** do término do pedido. Ele apenas informa que um dos dois terminou. Ainda precisamos aguardar `repetida` para observar falhas e o resultado HTTP. Aguardar uma tarefa mais de uma vez não repete o pedido.
 
-Os portões abrem em ordem para que as operações aceitas não disputem por acaso a vaga de cálculo. O efeito dessa outra disputa foi isolado no capítulo 14. O `finally` abre ambos mesmo que a conferência estoure o prazo. No caminho normal, só começamos A3 quando as solicitações anteriores já terminaram.
+Os portões abrem em ordem para que as operações aceitas não disputem por acaso a vaga de cálculo. O efeito dessa outra disputa foi isolado no capítulo 14. Se a conferência falhar ou estourar o prazo, o `catch` abre ambos os portões e aguarda com `Boletim.Drenar` as tarefas já iniciadas antes de relançar o erro. Se a segunda ainda não começou, a variável `repetida` vale `null` e a limpeza a ignora. No caminho normal, só começamos A3 quando as solicitações anteriores já terminaram.
 
 **Em `Radar/Program.cs`, substitua**
 

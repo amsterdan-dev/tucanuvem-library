@@ -40,6 +40,17 @@ static async Task Conferir(string[] args)
     if (args.Length > 1 || (args.Length == 1 && !numeros.Contains(args[0])))
         throw new ArgumentException("Informe uma etapa de " + numeros.First() + " a " + numeros.Last());
 
+    if (args.Length == 0)
+    {
+        var previstos = mudancas.SelectMany(grupo => grupo).ToHashSet();
+        foreach (var fonte in Directory.EnumerateFiles("/work/Radar", "*.cs", SearchOption.AllDirectories))
+        {
+            var nome = Path.GetRelativePath("/work", fonte);
+            if (nome.Split('/')[1] is "bin" or "obj") continue;
+            if (!previstos.Contains(nome)) throw new Exception("Fonte sem capítulo: " + nome);
+        }
+    }
+
     string pasta = Directory.CreateTempSubdirectory("radar-").FullName;
     var gerados = new HashSet<string>();
     for (int i = 0; i < aulas.Length; i++)
@@ -237,6 +248,9 @@ static async Task Conferir(string[] args)
             await Cli("falhas primeira", 20, "parcial Sul=4000", "agregadas=2 registradas=1 Norte=502");
             await Cli("falhas todas", 0, "parcial Sul=4000", "agregadas=2 registradas=2 Norte=502 Leste=503",
                 "Compra suspensa.");
+            if (etapa == 7)
+                await Desvio("Falhas.cs", "3800, 200)),", "3800, 201)),",
+                    "falhas todas", 20, "parcial Sul=4001", "parcial Sul=4000");
         }
         if (etapa is 8 or 15)
         {
@@ -299,12 +313,29 @@ static async Task Conferir(string[] args)
         }
         if (etapa is 14 or 15)
         {
-            await Cli("painel exceder", 32, sul, "primeiro=200 segundo=200 depois=200", "rede=2 cálculo=2");
+            await Cli("painel exceder", 32, sul, "primeiro=200 segundo=200 depois=200", "rede=2 cálculo=2",
+                "cálculos executados=3");
             await Cli("painel limitar", 0, sul, "primeiro=200 segundo=503 depois=200", "rede=2 cálculo=1",
-                "em voo=2 avisos=2 iniciadas=2", "consultas concluídas=9",
+                "em voo=2 avisos=2 iniciadas=2", "consultas concluídas=9", "cálculos executados=2",
                 "Frete zero aceito, ausência e estouro recusados");
             if (etapa == 14)
             {
+                string caminho = Path.Combine(pasta, "Radar", "Painel.cs");
+                var original = File.ReadAllBytes(caminho);
+                try
+                {
+                    Trocar(caminho, "if (!await VitrinePausada.Medir()) return 33;",
+                        "for (int i = 0; i < 32; i++) if (!await VitrinePausada.Medir()) return 33;");
+                    await Compilar();
+                    string serie = await Cli("painel limitar", 0);
+                    if (serie.Split('\n').Count(l => l == "em voo=2 avisos=2 iniciadas=2") != 32)
+                        throw new Exception("Faltam ciclos de cancelamento do painel");
+                    Console.WriteLine("  32 ciclos da fila cancelada conferidos");
+                }
+                finally { File.WriteAllBytes(caminho, original); }
+                await Desvio("Painel.cs", "return Results.StatusCode(503);",
+                    "{ Calcular(); return Results.StatusCode(503); }",
+                    "painel limitar", 33, "cálculos executados=3", "cálculos executados=2");
                 await Desvio("Painel.cs", "Portaria rede = new(2)", "Portaria rede = new(3)",
                     "painel limitar", 33, "em voo=3 avisos=3", "em voo=2 avisos=2");
                 await Desvio("Painel.cs", "Cotacao.Ler(origem, loja, ct)", "Cotacao.Ler(origem, loja)",
