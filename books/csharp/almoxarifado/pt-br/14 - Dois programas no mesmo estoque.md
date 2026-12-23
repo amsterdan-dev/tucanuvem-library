@@ -114,13 +114,19 @@ dotnet build src/Estoque -warnaserror -o "$tmp/atual"
 start() {
     touch "$tmp/$2.log"
     dotnet "$1" --urls http://127.0.0.1:0 > "$tmp/$2.log" 2>&1 &
-    pids+=("$!")
+    local pid=$!
+    pids+=("$pid")
     for i in {1..250}; do
         url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\).*/\1/p' "$tmp/$2.log")
         if [[ -n $url ]]; then return; fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "A API $2 encerrou antes de anunciar a porta." >&2
+            sed -nE 's/^Unhandled exception[.] ([[:alnum:]_.]+Exception):.*/Tipo de erro: \1/p' "$tmp/$2.log" >&2
+            exit 1
+        fi
         sleep 0.1
     done
-    echo "Sem porta para $2" >&2
+    echo "A API $2 não anunciou a porta no tempo esperado." >&2
     exit 1
 }
 start "$old" anterior
@@ -132,21 +138,54 @@ test "$a" != "$b"
 code=$(cat /proc/sys/kernel/random/uuid)
 input=$(jq -nc --arg code "$code" '{code:$code,balance:2}')
 id=$(curl -fsS "$a/pecas" --json "$input" | jq -er .id)
-test "$(curl -sS -o /dev/null -w '%{http_code}' "$a/pecas/$id/local")" = 404
+status=$(curl -sS -o /dev/null -w '%{http_code}' "$a/pecas/$id/local")
+if [[ $status != 404 ]]; then
+    echo "A versão 12 deveria devolver 404 em /local, recebi $status. Confira .anterior." >&2
+    exit 1
+fi
 locality="$b/pecas/$id/local"
 curl -fsS "$locality" | jq -e '.label=="PENDENTE"' >/dev/null
-curl -fsS -X PUT "$locality" --json '{"label":"B-09"}'
+test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT "$locality" --json '{"label":"B-09"}')" = 204
 op=$(cat /proc/sys/kernel/random/uuid)
 order=$(jq -nc --arg k "$op" '{operation:$k,quantity:1}')
-curl -fsS "$a/pecas/$id/pedidos" --json "$order" > "$tmp/recibo"
-curl -fsS "$b/pecas/$id/pedidos" --json "$order" > "$tmp/repetido"
+receipt() {
+    local status
+    status=$(curl -sS --max-time 15 -o "$tmp/$2" -w '%{http_code}' "$1/pecas/$id/pedidos" --json "$order")
+    if [[ $status != 200 ]]; then
+        echo "$2 recebeu $status em /pedidos, esperava 200." >&2
+        exit 1
+    fi
+    jq -es --arg k "$op" --argjson i "$id" \
+        'length==1 and .[0].operation==$k and .[0].partId==$i and .[0].quantity==1' \
+        "$tmp/$2" >/dev/null || {
+        echo "Comprovante ausente ou divergente em $2." >&2
+        exit 1
+    }
+}
+verify() {
+    for api in "$a" "$b"; do
+        curl -fsS "$api/pecas/$id" | jq -e '.balance==1' >/dev/null || {
+            echo "Saldo incorreto após $1." >&2
+            exit 1
+        }
+        curl -fsS "$api/pecas/$id/historico" | jq -e --arg k "$op" \
+            'has("next") and .next==null and (.items|length)==1 and
+             .items[0].operation==$k and .items[0].quantity==1' >/dev/null || {
+            echo "Histórico incorreto após $1." >&2
+            exit 1
+        }
+    done
+}
+receipt "$a" recibo
+verify "a primeira saída"
+receipt "$b" repetido
+verify "a repetição"
 cmp "$tmp/recibo" "$tmp/repetido"
-for api in "$a" "$b"; do
-    curl -fsS "$api/pecas/$id" | jq -e '.balance==1' >/dev/null
-done
 curl -fsS "$locality" | jq -e '.label=="B-09"' >/dev/null
 echo "OK — duas versões, peça $id, saldo 1 e local B-09"
 ```
+
+Se um processo terminar antes de anunciar a porta, o roteiro identifica qual versão parou e procura o tipo da exceção no log, sem exibir a mensagem completa. Confira se a configuração de conexão existe e se o executável antigo foi publicado. Se o processo estiver vivo ao fim da espera, confira a demora na partida e o formato da linha `Now listening on`.
 
 O script compila a versão atual em uma pasta temporária. O primeiro processo usa a saída congelada no capítulo 12. Cada processo pede ao sistema uma porta livre no loopback do próprio container. O cliente lê as portas dos logs de inicialização. A lista de processos permite encerrá-los quando o ensaio terminar, inclusive em caso de erro.
 
@@ -155,11 +194,15 @@ O script compila a versão atual em uma pasta temporária. O primeiro processo u
 docker compose exec dev bash scripts/convivencia.sh
 ```
 
+Confira o saldo e o extrato nas duas APIs **antes** de reapresentar a operação. Se a antiga entregasse um recibo sem gravar nada, a nova poderia fazer a primeira retirada e o saldo final sozinho esconderia a falha. Repita a leitura depois da segunda via para descartar outra baixa.
+
+Para cada pedido verificamos o status 200, a operação, a peça e a quantidade. A opção `-s` do `jq` reúne os documentos em uma lista. Um corpo vazio gera uma lista vazia e falha no teste de tamanho. Comparar os arquivos com `cmp` sozinho aceitaria dois arquivos vazios.
+
 O `404` no recurso de localização do primeiro processo é uma prova importante. Se tivéssemos sobrescrito a versão antiga com a nova, as duas responderiam à rota e o ensaio pararia. O resultado esperado é uma peça de saldo um em ambas, recibos iguais e etiqueta `B-09` preservada após a baixa.
 
 ## Guarde os dois comandos separadamente
 
-Preencher dados pendentes e exercitar duas versões têm efeitos diferentes. O segundo cria uma peça de teste e consome uma unidade a cada execução. O primeiro atua sobre **todas** as linhas sem etiqueta da bancada. Para a prova com base nova, incluiremos o preenchimento. A convivência depende da versão anterior que só o percurso entre capítulos produz.
+Preencher dados pendentes e exercitar duas versões têm efeitos diferentes. O segundo cria uma peça de teste e consome uma unidade a cada execução. O primeiro atua sobre **todas** as linhas sem etiqueta da bancada. Para a prova com base nova, incluiremos o preenchimento. Com o esquema final do capítulo 15, essa base já nasce sem linhas nulas. O sucesso de `./m test` no projeto pronto não demonstra a conversão de registros antigos. Faça a experiência dos lotes e da linha bloqueada nesta etapa, antes de tornar a coluna obrigatória. A convivência depende da versão anterior que só o percurso entre capítulos produz.
 
 **Em `m`, substitua**
 

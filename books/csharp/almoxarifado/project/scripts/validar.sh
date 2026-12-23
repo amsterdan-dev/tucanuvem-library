@@ -55,9 +55,14 @@ for stage in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
     if [[ $stage != 01 ]]; then
         dotnet ef migrations has-pending-model-changes --project src/Estoque --no-build
         dotnet ef database update --project src/Estoque --no-build
+        if [[ $stage == 15 ]]; then dotnet run --file "$prova" -- depois; fi
     fi
     dll=src/Estoque/bin/Debug/net10.0/Estoque.dll
     touch server.log
+    if [[ $stage == 12 ]]; then
+        cp /work/scripts/Bancada.cs scripts/
+        export ConnectionStrings__Estoque="${ConnectionStrings__Estoque};Application Name=prova12"
+    fi
     dotnet "$dll" --urls http://127.0.0.1:0 >server.log 2>&1 &
     pid=$!
     base=
@@ -87,6 +92,10 @@ for stage in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
     if (( 10#$stage >= 13 )); then
         curl -fsS "$base/pecas/$id/local" | jq -e '.label=="PENDENTE"'
     fi
+    if [[ $stage == 12 ]]; then
+        prova=$PWD/scripts/Bancada.cs
+        dotnet run --file "$prova" -- "$base"
+    fi
     stop
     if (( 10#$stage >= 3 )); then
         dotnet "$dll" --Experimento=disputa >race.log
@@ -102,7 +111,14 @@ for stage in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
         dotnet publish src/Estoque -c Release -o "$tmp/anterior"
     fi
     if (( 10#$stage >= 14 )); then
-        dotnet "$dll" --Experimento=preencher
+        if [[ $stage == 14 ]]; then
+            dotnet run --file "$prova" -- antes
+            dotnet "$dll" --Experimento=preencher | tee conversao.log
+            grep -Ex 'Preenchidas=[1-9][0-9]* pendentes de conversão=0' conversao.log
+            dotnet run --file "$prova" -- depois
+        else
+            dotnet "$dll" --Experimento=preencher
+        fi
         dotnet "$dll" --Experimento=preencher | grep -x 'Preenchidas=0 pendentes de conversão=0'
         bash scripts/convivencia.sh "$tmp/anterior/Estoque.dll"
     fi

@@ -33,7 +33,7 @@ CREATE TEMP TABLE amostra_saidas (
 ) ON COMMIT DROP;
 INSERT INTO amostra_pecas SELECT generate_series(1, 10000);
 INSERT INTO amostra_saidas
-SELECT n, 1 + (n - 1) % 10000, 2 FROM generate_series(1, 100000) AS s(n);
+SELECT n, 1 + (n - 1) % 10000, 1 + 2 * (n % 2) FROM generate_series(1, 100000) AS s(n);
 ANALYZE amostra_pecas;
 ANALYZE amostra_saidas;
 
@@ -51,15 +51,19 @@ DO $$
 BEGIN
     IF (SELECT count(*) FROM relatorio) <> 100
        OR (SELECT sum(total) FROM relatorio) <> 2000
+       OR EXISTS (SELECT FROM relatorio WHERE id NOT BETWEEN 5001 AND 5100
+                  OR total <> 10 + 20 * (id % 2))
        OR EXISTS (SELECT * FROM antes EXCEPT ALL SELECT * FROM relatorio)
     THEN RAISE EXCEPTION 'O conteúdo mudou';
     END IF;
 END $$;
 SELECT count(*) AS linhas, sum(total) AS unidades FROM relatorio;
+SELECT pg_backend_pid() AS sessao, to_regclass('pg_temp.antes') IS NOT NULL AS presente;
 ROLLBACK;
+SELECT pg_backend_pid() AS sessao, to_regclass('pg_temp.antes') IS NOT NULL AS presente;
 ```
 
-`generate_series` fornece inteiros consecutivos. O resto da divisão distribui as saídas entre dez mil peças e volta à primeira a cada dez mil linhas. Cada peça recebe dez saídas de duas unidades. As peças 5001 a 5100 devem somar **2 mil unidades**.
+`generate_series` fornece inteiros consecutivos. O resto da divisão distribui as saídas entre dez mil peças e volta à primeira a cada dez mil linhas. Cada peça recebe dez saídas. Como dez mil é par, `n` e o número da peça têm a mesma paridade. Cada saída vale uma unidade para uma peça par e três para uma ímpar. A peça 5001 deve somar 30 e a 5002 deve somar 10. Há cinquenta pares dessas peças entre 5001 e 5100, num total de **2 mil unidades**. Se a subconsulta esquecer a correlação e somar sempre as saídas da mesma peça, os valores individuais vão denunciar o erro.
 
 Há dois usos de `ANALYZE`. Nos comandos após a carga, o PostgreSQL coleta estatísticas para o planejador. Dentro de `EXPLAIN`, executa a consulta para informar o que ocorreu. Tome cuidado ao usar essa opção com uma escrita. O comando realmente pode modificar dados. Aqui trabalhamos sobre tabelas temporárias e terminamos com `ROLLBACK`.
 
@@ -130,10 +134,11 @@ HELP
 ```bash
 # Máquina
 ./m plan
-./m sql -c "SELECT to_regclass('amostra_saidas') IS NULL AS amostra_encerrada;"
 ```
 
-Espere `100` e `2000` antes da reversão e `t` na sessão seguinte.
+Espere `100` e `2000` e compare as duas linhas que cercam o `ROLLBACK`. O número da sessão deve ser o mesmo. A coluna `presente` muda de `t` para `f`. A função `to_regclass` procura a tabela `antes` no esquema temporário desta sessão e retorna nulo quando não a encontra.
+
+Por que consultar `antes`? Ela foi criada na transação sem `ON COMMIT DROP`. Continuaria disponível na mesma sessão se confirmássemos a criação. A reversão a desfaz. Abrir outro `psql` também esconderia a tabela, mesmo se ela ainda existisse na primeira sessão.
 
 ## Exercício · Quanto vale a segunda coluna?
 

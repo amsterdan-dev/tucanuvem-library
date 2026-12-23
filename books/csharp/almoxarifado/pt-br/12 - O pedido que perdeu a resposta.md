@@ -100,7 +100,7 @@ echo 'OK — três movimentos em duas páginas'
 echo 'OK — três movimentos em duas páginas'
 
 new=$(cat /proc/sys/kernel/random/uuid)
-call 201 /pecas --json "$(jq -nc --arg c "$new" '{code:$c,balance:2}')"
+call 201 /pecas --json "$(jq -nc --arg c "$new" '{code:$c,balance:3}')"
 target=$(jq -er .id "$dir/body")
 key=$(cat /proc/sys/kernel/random/uuid)
 request=$(jq -nc --arg op "$key" '{operation:$op,quantity:1}')
@@ -108,27 +108,35 @@ path="/pecas/$target/pedidos"
 call 400 "$path" --json "$(jq '.operation="00000000-0000-0000-0000-000000000000"' <<<"$request")"
 call 400 "$path" --json "$(jq '.quantity=0' <<<"$request")"
 call 200 "/pecas/$target"
-jq -e '.balance==2' "$dir/body" >/dev/null
+jq -e '.balance==3' "$dir/body" >/dev/null
 call 200 "/pecas/$target/historico"
-jq -e '.items==[] and .next==null' "$dir/body" >/dev/null
+jq -e 'has("next") and .items==[] and .next==null' "$dir/body" >/dev/null
 send() {
     curl --max-time 15 -sS -o "$dir/$1" -w '%{http_code}' "$base$path" \
         --json "$request" > "$dir/$1.code"
-    test "$(cat "$dir/$1.code")" = 200
+    local status
+    status=$(cat "$dir/$1.code")
+    if [[ $status != 200 ]]; then
+        echo "Envio $1 em $path recebeu $status, esperava 200." >&2
+        return 1
+    fi
 }
 send a & left=$!
 send b & right=$!
-wait "$left"
-wait "$right"
+left_status=0
+right_status=0
+wait "$left" || left_status=$?
+wait "$right" || right_status=$?
+if (( left_status )); then exit "$left_status"; fi
+if (( right_status )); then exit "$right_status"; fi
 cmp "$dir/a" "$dir/b"
 call 200 "$path" --json "$request"
 cmp "$dir/a" "$dir/body"
 jq -e --arg k "$key" --argjson t "$target" \
     '.operation==$k and .partId==$t and .quantity==1' "$dir/body" >/dev/null
 call 409 "$path" --json "$(jq '.quantity=2' <<<"$request")"
-call 409 "/pecas/$id/pedidos" --json "$request"
 call 200 "/pecas/$target"
-jq -e '.balance==1' "$dir/body" >/dev/null
+jq -e '.balance==2' "$dir/body" >/dev/null
 call 200 "/pecas/$target/historico"
 jq -e --arg k "$key" '(.items|length)==1 and .items[0].operation==$k' "$dir/body" >/dev/null
 # Uma peça distinta, duas operações, uma segunda via.
@@ -136,6 +144,11 @@ new=$(cat /proc/sys/kernel/random/uuid)
 call 201 /pecas --json "$(jq -nc --arg c "$new" '{code:$c,balance:3}')"
 item=$(jq -er .id "$dir/body")
 path="/pecas/$item/pedidos"
+call 409 "$path" --json "$request"
+call 200 "/pecas/$item"
+jq -e '.balance==3' "$dir/body" >/dev/null
+call 200 "/pecas/$item/historico"
+jq -e 'has("next") and .items==[] and .next==null' "$dir/body" >/dev/null
 first_key=$(cat /proc/sys/kernel/random/uuid)
 second_key=$(cat /proc/sys/kernel/random/uuid)
 first_order=$(jq -nc --arg x "$first_key" '{operation:$x,quantity:2}')
@@ -153,6 +166,8 @@ call 200 "/pecas/$item"
 jq -e '.balance==0' "$dir/body" >/dev/null
 call 200 "$path" --json "$first_order"
 cmp "$dir/first" "$dir/body"
+third_key=$(cat /proc/sys/kernel/random/uuid)
+call 409 "$path" --json "$(jq -nc --arg x "$third_key" '{operation:$x,quantity:1}')"
 call 200 "/pecas/$item"
 jq -e '.balance==0' "$dir/body" >/dev/null
 call 200 "/pecas/$item/historico"
@@ -173,11 +188,13 @@ echo 'OK — três confirmações, uma saída'
 docker compose exec dev bash scripts/http.sh http://127.0.0.1:5096
 ```
 
-Primeiro separe um UUID bem formado de uma operação aceitável. A sequência de zeros cabe em `Guid`, mas aqui representa o valor vazio. No segundo pedido o identificador já é válido e apenas a quantidade vale zero. Exija duas recusas com `400`, duas unidades disponíveis e extrato vazio **antes** de iniciar a disputa. Se usássemos saldo zero nessa prova, uma recusa por estoque insuficiente poderia esconder a falta de validação. A chave do pedido com quantidade zero continua disponível para a primeira retirada válida.
+Primeiro separe um UUID bem formado de uma operação aceitável. A sequência de zeros cabe em `Guid`, mas aqui representa o valor vazio. No segundo pedido o identificador já é válido e apenas a quantidade vale zero. Exija duas recusas com `400`, três unidades disponíveis e extrato vazio **antes** de iniciar a disputa. Se usássemos saldo zero nessa prova, uma recusa por estoque insuficiente poderia esconder a falta de validação. A chave do pedido com quantidade zero continua disponível para a primeira retirada válida.
 
-Espere **três confirmações, uma saída**. Dois processos enviam a mesma intenção. Um terceiro pedido repete a operação já confirmada, como faria o cliente sem acesso à primeira resposta. `cmp` compara os corpos. A prova confere também a operação, o saldo e a quantidade de linhas do extrato. Esses envios não forçam uma ordem precisa entre as leituras e escritas dos dois processos nem derrubam a rede. A propriedade exigida vale qualquer que seja o vencedor. Pare A.
+Espere **três confirmações, uma saída**. Dois processos enviam a mesma intenção. O cliente espera pelos dois mesmo se um falhar. Assim a limpeza só remove os arquivos depois que ambos terminam e uma resposta inesperada identifica o envio e o status. Um terceiro pedido repete a operação já confirmada, como faria o cliente sem acesso à primeira resposta. `cmp` compara os corpos. A prova confere também a operação, o saldo e a quantidade de linhas do extrato. Esses envios não forçam uma ordem precisa entre as leituras e escritas dos dois processos nem derrubam a rede. A propriedade exigida vale qualquer que seja o vencedor. Pare A.
 
-Na segunda peça, há uma armadilha. Ana retira duas unidades, Bruno leva a última e Ana pede a segunda via. Se o programa consultasse o saldo antes de procurar o recibo, responderia falta de estoque. Se devolvesse sempre a operação mais recente, Ana receberia o comprovante de Bruno. Confronte o resultado com `first`, com o saldo zero e com as duas linhas do histórico. O número de pedidos recebidos é três. Só houve duas saídas.
+Agora varie uma coisa de cada vez. Depois da única saída ainda há duas unidades na primeira peça. Pedir duas com a chave confirmada muda a quantidade. Reenviar a chave e a quantidade original para uma peça nova com três unidades muda só a peça. Os dois pedidos devem receber `409` apesar do saldo suficiente. Se faltassem unidades, a recusa por estoque poderia esconder o erro de identificação.
+
+Com a segunda peça ainda intacta, acompanhe os quatro envios seguintes. Ana retira duas unidades, Bruno leva a última e Ana pede a segunda via. Se o programa consultasse o saldo antes de procurar o recibo, responderia falta de estoque. Se devolvesse sempre a operação mais recente, Ana receberia o comprovante de Bruno. Confronte o resultado com `first`, com o saldo zero e com as duas linhas do histórico. O quarto envio usa uma chave nova e pede uma unidade. Sem saldo e sem recibo para essa chave, o servidor deve responder `409`. Dos quatro envios, três devolveram recibos e só dois deram origem a saídas.
 
 ## Congele esta versão da API
 
@@ -203,6 +220,8 @@ __pycache__/
 docker compose exec dev dotnet publish src/Estoque -c Release -o /work/.anterior
 docker compose exec dev test -f /work/.anterior/Estoque.dll
 ```
+
+Guarde também uma cópia dos fontes desta etapa fora da pasta do projeto. Evite copiar `.env`. Se perder a publicação, poderá montar novamente a pasta `.anterior` com esses fontes. Para isso, restaure a pasta `src` da etapa 12 em uma pasta separada como `etapas/12/src` e, na raiz da bancada, use `./m dotnet publish etapas/12/src/Estoque -c Release -o /work/.anterior`. Se já houver arquivos de outra versão em `.anterior`, mova essa pasta para fora do projeto antes de publicar.
 
 `publish` reúne a aplicação e suas dependências. `-c Release` escolhe a configuração e `-o` fixa o destino na pasta montada. Para esta etapa, `./m dotnet publish src/Estoque -c Release -o /work/.anterior` é a forma equivalente. Escolha uma delas. **Não repita a publicação nessa pasta após mudar os fontes.** O teste de convivência perderia sua versão de controle.
 

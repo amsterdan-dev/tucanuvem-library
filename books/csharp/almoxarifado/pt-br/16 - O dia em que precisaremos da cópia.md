@@ -139,7 +139,11 @@ Inclua a leitura dos planos logo depois da preparação do banco descartável. D
 ```sh
         trial run --rm --build -T -v .:/work:ro dev bash scripts/preparar.sh
         trial up -d --build api
-        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080
+        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080 || {
+            status=$?
+            trial logs --tail=60 api >&2 || :
+            exit "$status"
+        }
         ;;
 ```
 
@@ -149,7 +153,11 @@ Inclua a leitura dos planos logo depois da preparação do banco descartável. D
         trial run --rm --build -T -v .:/work:ro dev bash scripts/preparar.sh
         trial exec -T db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque < scripts/plano.sql
         trial up -d --build api
-        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080
+        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080 || {
+            status=$?
+            trial logs --tail=60 api >&2 || :
+            exit "$status"
+        }
         trial exec -T db sh -s < scripts/restaurar.sh
         ;;
 ```
@@ -187,28 +195,25 @@ HELP
 ```bash
 # Máquina
 ./m help
-./m recover
-./m test
+./m recover && ./m test
 echo $?
 ```
 
-O primeiro ensaio usa o banco de estudo como origem. O segundo cria o projeto Compose do capítulo 7 e faz a prova com a imagem Release e uma instalação nova. Espere código zero. Se uma etapa falhar, investigue a primeira divergência.
+O `&&` impede que um teste bem-sucedido esconda uma falha ao recuperar o banco de estudo. O primeiro ensaio usa esse banco como origem. O segundo cria o projeto Compose do capítulo 7 e faz a prova com a imagem Release e uma instalação nova. Espere código zero. Se uma etapa falhar, investigue a primeira divergência.
 
 | Sinal | Onde procurar |
 | --- | --- |
 | Mais de uma saída para a última peça | Versão original, condição do débito e transação |
 | 101 leituras na projeção | Consulta executada dentro do laço |
 | Três respostas e saldo insuficiente para explicá-las | Chave da operação e fronteira da transação |
-| Cadastro antigo sem acesso ao local | Ordem de implantação do esquema e das APIs |
+| A API nova não lê o local da peça criada pela antiga | Ordem de implantação do esquema e das APIs. Na versão 12, o `404` em `/local` é esperado |
 | Totais iguais, mas `cmp` falhou | Valores por linha, ordem e escritas durante a coleta |
 
 A prova de convivência ainda é separada. Ela exige o binário do capítulo 12. Se o preservou, termine com uma última passagem pelas duas versões e restaure a história resultante.
 
 ```bash
 # Máquina
-./m coexist
-./m recover
-./m down
+./m coexist && ./m recover && ./m down
 ```
 
 ## Exercício final · Reabra o balcão
@@ -217,7 +222,9 @@ A versão 12 recebeu uma retirada e perdeu a resposta. A versão nova está aten
 
 **Pista opcional.** Divida uma folha em duas colunas. À esquerda, escreva como demonstrar que uma tentativa de retirada já estava registrada. À direita, liste quais operações ainda podem faltar numa cópia das oito. Uma cópia que abre normalmente responde a qual dessas perguntas?
 
-**Uma resposta possível.** Primeiro guardaria a operação, a peça e a quantidade do pedido original. Reapresentaria a mesma intenção em `/pedidos` e compararia o comprovante. Conferiria o histórico daquela peça e o saldo. A prova com as duas versões mostra por que trocar o servidor não exige trocar a chave. Se o pedido encontrar uma intenção diferente, interromperia a entrega para investigar. Uma resposta perdida, por si só, não justifica substituir o banco.
+**Uma resposta possível.** Primeiro guardaria a operação, a peça e a quantidade do pedido original. Antes de qualquer novo envio, procuraria em `withdrawals` a linha com aquele UUID em `operation`. Compararia `part_id` e `quantity` com o pedido. Se os dados divergirem, interromperia a entrega para investigar. Se coincidirem, já há um comprovante confirmado. Se a linha faltar, a operação ainda pode estar em curso.
+
+Só reapresentaria a mesma intenção em `/pedidos` se ainda fosse para concluir a retirada. Esse POST pode fazer o primeiro débito. Receber `200` depois de repetir não prova que a saída existia antes da repetição. Compararia o comprovante, o histórico e o saldo. A prova com as duas versões mostra por que trocar o servidor não exige trocar a chave. Uma resposta perdida, por si só, não justifica substituir o banco.
 
 Se houver perda real de dados, restauraria a cópia em outro destino e verificaria o que falta desde as oito. O negócio precisa definir a perda de dados tolerável, o **RPO**, e o tempo aceitável para voltar ao serviço, o **RTO**. A cópia isolada das oito não contém as duas horas seguintes. Para recuperar até um instante escolhido, avalie uma cópia física de base e o [arquivamento contínuo dos registros WAL](https://www.postgresql.org/docs/18/continuous-archiving.html).
 

@@ -212,15 +212,42 @@ app.MapCatalog();
 app.Run();
 ```
 
-Execute `./m build` e `./m run` em A. Entre por `./m shell` em B. Use uma base sem um cadastro anterior de ANEL-42. Se estiver retomando com a peça pronta, use seu ID na leitura.
+Execute `./m build` e `./m run` em A. Em B, ainda na máquina, procure a peça.
+
+```bash
+# Máquina B
+./m sql -c "SELECT id,code,balance FROM parts WHERE code='ANEL-42';"
+./m shell
+```
+
+Se a consulta trouxe uma linha, anote seu ID. Prepare os dois valores a seguir em qualquer caso.
 
 ```bash
 # dev B
 base=http://127.0.0.1:5096
 p='{"code":"ANEL-42","balance":1}'
+```
+
+**Sem a peça**, cadastre uma vez e leia o ID da resposta.
+
+```bash
+# dev B
 curl -fsS -D /tmp/cab -o /tmp/peca "$base/pecas" --json "$p"
 cat /tmp/cab
 id=$(jq -er .id /tmp/peca)
+```
+
+**Com a peça já cadastrada**, pule o cadastro e informe o número anotado. Uma tentativa repetida dará conflito e um arquivo antigo em `/tmp` pode pertencer a outra resposta.
+
+```bash
+# dev B
+read -r -p 'ID de ANEL-42: ' id
+```
+
+Agora os dois caminhos se encontram. Confira o ID, o código e o saldo da leitura antes de provocar os erros.
+
+```bash
+# dev B
 curl -i "$base/pecas/$id"
 curl -i "$base/pecas" --json "$p"
 curl -i "$base/pecas" --json '{"code":"OUTRA","balance":-1}'
@@ -231,7 +258,7 @@ curl -i "$base/pecas" --json '{"code":"A\u0000B","balance":1}'
 
 ## Exercício · Quem impede a escrita direta?
 
-Na máquina, em outro terminal ou depois de parar A, execute cada tentativa separadamente. Ambas devem falhar. Pense em qual regra falta se uma delas passar.
+Volte de `dev` para a máquina com `exit` em B. Execute cada tentativa separadamente nesse terminal. Ambas devem falhar. Pense em qual regra falta se uma delas passar.
 
 ```bash
 # Máquina

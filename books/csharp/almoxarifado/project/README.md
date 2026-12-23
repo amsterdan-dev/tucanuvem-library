@@ -87,13 +87,16 @@ Mantenha `../pt-br` ao lado do projeto. A conferência usa o conteúdo dos bloco
   set -eu
   ALMOX_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
   export ALMOX_PASSWORD
-  export COMPOSE_PROJECT_NAME="almox-editorial-$$"
+  trial_id=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="almox-editorial-${trial_id:?}"
   trap 'docker compose down --volumes --rmi local' EXIT
   docker compose run --build --rm -T -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
 )
 ```
 
 `scripts/etapas.py` verifica a lista de arquivos, rejeita uma troca ambígua e confere o resultado com o projeto. `scripts/validar.sh` monta os estados em uma pasta nova. Na etapa 02 insere ANEL-42, nas seguintes exige que o cadastro sobreviva à atualização. O EF gera migrations novas. Ao final, o teste compara os arquivos C# gerados e o snapshot com a referência, normalizando apenas os prefixos de data e hora.
+
+Na etapa 12, `scripts/Bancada.cs` segura a linha da última unidade até observar os dois débitos esperando no banco exclusivo da prova. Depois de liberar a linha, exige duas respostas 200 para a mesma operação e uma única saída. Repete a disputa com três unidades, a mesma chave e quantidades distintas. Só a intenção confirmada pode alterar o saldo. O cliente HTTP também exige 409 para uma chave nova sem saldo. Na etapa 14, a bancada confere no banco a conversão de ANEL-42 e a preservação de C-14 antes da mudança para campo obrigatório. O arquivo é um instrumento da reconstrução editorial, fora da aplicação e da montagem do aluno.
 
 | Etapa | Pergunta | O que falharia |
 | --- | --- | --- |
@@ -122,20 +125,23 @@ A partir da pasta da referência e de uma bancada já inicializada, escolha `01`
 
 ```bash
 # Máquina
-./m up
-docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 04
-cd etapas/04
-export COMPOSE_PROJECT_NAME=almox-quatro
-export ALMOX_PORT=5098
-./m up
-./m dotnet tool restore
-./m dotnet restore src/Estoque
-./m ef database update
-./m race
-./m down
-unset COMPOSE_PROJECT_NAME ALMOX_PORT
-cd ../..
-./m down
+(
+  set -eu
+  ./m up
+  docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 04
+  (
+    cd etapas/04
+    export COMPOSE_PROJECT_NAME=almox-quatro
+    export ALMOX_PORT=5098
+    ./m up
+    ./m dotnet tool restore
+    ./m dotnet restore src/Estoque
+    ./m ef database update
+    ./m race
+    ./m down
+  )
+  ./m down
+)
 ```
 
 A etapa 01 dispensa a ferramenta e a atualização de esquema. As etapas 01 e 02 ainda não têm `race`. Na etapa 03 duas saídas reproduzem a falha deliberada. A partir da etapa 04 o teste exige uma. A segunda estratégia entra na etapa 05. Não compartilhe o volume de uma etapa com outra reconstrução que tenha identificadores de migration regenerados.

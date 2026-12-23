@@ -2,7 +2,7 @@
 
 Uma segunda remessa chega ao almoxarifado. Agora há duas unidades. Lia quer uma, Mauro quer outra e os dois viram o mesmo saldo inicial. Se a primeira retirada mudar a versão de toda a linha, a segunda precisa mesmo ser recusada?
 
-A regra comercial aceita as duas saídas, desde que a subtração considere o saldo existente **na hora de gravar**. No capítulo anterior protegemos a versão vista pelo operador. Neste vamos proteger diretamente a quantidade que resta.
+A regra comercial aceita as duas saídas, desde que a subtração considere o saldo existente **na hora de gravar**. No capítulo anterior protegemos a versão que o EF leu dentro da operação de retirada. Neste vamos proteger diretamente a quantidade que resta.
 
 ## Coloque a conta no banco
 
@@ -223,6 +223,10 @@ Cada passagem cria uma peça nova com uma unidade. Na segunda, as leituras conti
 ./m race
 ```
 
+A disputa automática ainda usa **uma** unidade para confrontar as duas estratégias no limite do estoque. Volte às duas unidades da abertura e preveja o resultado com pedidos distintos. Se os dois contextos do EF já leram a mesma versão antes de qualquer escrita e cada operador quer uma unidade, a primeira escrita muda a versão. A outra falha no caminho que compara a versão, mesmo sobrando uma unidade. Na baixa direta, depois de esperar pela primeira escrita, o segundo comando ainda encontra saldo suficiente. As duas retiradas podem ser confirmadas.
+
+**E se os dois viram saldo dois na tela, mas o segundo POST só começou depois que o primeiro terminou?** O GET devolve `PartView` sem versão. O pedido leva a chave e a quantidade. Em `Debits.Take`, cada POST faz sua própria leitura. Nesse caso, o segundo contexto já lê saldo um e a versão nova. As duas retiradas podem passar até no caminho rastreado. A barreira da disputa sincroniza as leituras dos contextos, não as telas dos operadores.
+
 Espere duas ocorrências de `Aceitas=1 saldo=0 retiradas=1 total=1`. Entre elas procure `Saldo rastreado=1`. Parece uma contradição. O contexto de Lia já rastreava a entidade com saldo um e o `FindAsync` pôde devolvê-la sem consultar a base. `ExecuteUpdateAsync` não atualizou essa cópia. A projeção posterior leu o zero persistido.
 
 Quando outro comando alterar fora do rastreamento uma linha que você já carregou, escolha entre reler explicitamente, usar um novo contexto ou organizar o trabalho para que os dois caminhos não se misturem. Limpar o rastreador também descarta a ligação com alterações ainda não salvas.
@@ -245,7 +249,7 @@ curl -fsS "$base/pecas/$id" | jq .
 echo "$id"
 ```
 
-`jq -n` cria o objeto sem ler a entrada e `-c` entrega uma linha compacta. `--arg` passa o valor como texto. A primeira resposta deve ser `204` e a segunda `409`. O log pode registrar a tentativa recusada pelo índice. Verifique o saldo dois e anote o ID. Na máquina, substitua o valor de exemplo pelo ID impresso, usando somente os dígitos.
+`jq -n` cria o objeto sem ler a entrada e `-c` entrega uma linha compacta. `--arg` passa o valor como texto. A primeira resposta deve ser `204` e a segunda `409`. O log pode registrar a tentativa recusada pelo índice. Verifique o saldo dois e anote o ID. Deixe B aberto para conservar o ID e a URL. Em A, pare a API com Ctrl+C. Na máquina, em A, substitua o valor de exemplo pelo ID impresso em B, usando somente os dígitos.
 
 ```bash
 # Máquina
@@ -261,8 +265,8 @@ Procure `2 | 1 | 1`. Se encontrar `1 | 1 | 1`, uma unidade saiu sem comprovante.
 
 ## Exercício · A peça que sobrou
 
-No mesmo Bash de B, crie outro `op`, reconstrua `pedido` com quantidade dois e envie uma vez pela rota de baixas. Depois use uma nova operação de uma unidade. Preveja os dois status e o histórico.
+Reinicie a API com `./m run` em A. No mesmo Bash de B, crie outro `op`, reconstrua `pedido` com quantidade dois e envie uma vez pela rota de baixas. Depois use uma nova operação de uma unidade. Preveja os dois status e o histórico.
 
-**Resposta comentada.** A primeira operação consome as duas unidades e devolve `204`. A última encontra saldo insuficiente e devolve `409`. O saldo deve ser zero. Há dois comprovantes válidos, mas a soma das quantidades é três. O relatório do próximo capítulo terá de distinguir contar linhas de somar unidades.
+**Resposta comentada.** A primeira operação consome as duas unidades e devolve `204`. A última encontra saldo insuficiente e devolve `409`. O saldo deve ser zero. Há dois comprovantes válidos, mas a soma das quantidades é três. Pare a API em A e repita ali a consulta SQL com o ID que anotou. Espere `0 | 2 | 3`. Digite `exit` em B para voltar à máquina. O relatório do próximo capítulo terá de distinguir contar linhas de somar unidades.
 
 **A seguir** · [O preço de cem linhas](06%20-%20O%20pre%C3%A7o%20de%20cem%20linhas.md)

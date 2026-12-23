@@ -209,6 +209,8 @@ HELP
 ./m run
 ```
 
+Mantenha a API em A. Na máquina, em B, use `./m shell` para voltar a `dev`. Lá dentro use a porta 5096 mesmo se tiver escolhido outra porta na máquina.
+
 ```bash
 # dev B
 base=http://127.0.0.1:5096
@@ -219,7 +221,7 @@ curl -fsS "$base/pecas?after=$ultimo&limit=2" | jq .
 curl -i "$base/pecas?limit=101"
 ```
 
-O exemplo pressupõe que a base já contém as peças do laboratório. Em uma base vazia, `[]` é uma resposta válida e não há último ID. As aspas na URL impedem que o Bash interprete `&` como uma instrução para executar em segundo plano. O limite fora do contrato recebe `400`.
+Após as consultas, volte à máquina com `exit` em B. O exemplo pressupõe que a base já contém as peças do laboratório. Em uma base vazia, `[]` é uma resposta válida e não há último ID. As aspas na URL impedem que o Bash interprete `&` como uma instrução para executar em segundo plano. O limite fora do contrato recebe `400`.
 
 ## Exercício · Faça a implementação pior passar na conferência dos dados
 

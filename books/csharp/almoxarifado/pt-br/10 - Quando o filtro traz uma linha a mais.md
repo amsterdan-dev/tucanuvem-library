@@ -51,7 +51,8 @@ static class Loading
         var reused = await filtered.SingleAsync();
         var fresh = await filtered.AsNoTracking().SingleAsync();
         Console.WriteLine($"Filtro com rastreamento={reused.Withdrawals.Count} sem={fresh.Withdrawals.Count}");
-        if (reused.Withdrawals.Count != 3 || fresh.Withdrawals.Count != 2)
+        if (!reused.Withdrawals.Select(w => w.Quantity).Order().SequenceEqual([2, 3, 4]) ||
+            !fresh.Withdrawals.Select(w => w.Quantity).Order().SequenceEqual([3, 4]))
             throw new Exception("Confira o estado do contexto");
         await tx.RollbackAsync();
     }
@@ -65,6 +66,8 @@ static class Loading
     }
 }
 ```
+
+Por que ordenar e comparar as quantidades? Um filtro por valores menores que quatro também traz duas linhas, mas traz 2 e 3. Queremos 3 e 4 na consulta sem rastreamento. Ordenar as quantidades antes de comparar evita depender da ordem em que o banco entrega as linhas.
 
 A transação permite montar o caso inteiro e desfazer os dados no fim. Depois de `SaveChangesAsync`, o contexto já conhece a peça **e** todas as saídas que acabamos de criar. `Clear` remove essa informação do rastreador antes da primeira medição. Use esse recurso com cuidado. Ele também deixa de acompanhar edições ainda não salvas.
 
@@ -179,8 +182,8 @@ Insira temporariamente `db.ChangeTracker.Clear();` logo antes de `var filtered`,
 
 ## Qual observação separa as hipóteses?
 
-Se o banco tivesse realmente gravado uma saída extra, uma consulta em um contexto novo deveria voltar a mostrar as mesmas três linhas depois do filtro?
+Se o banco tivesse realmente gravado uma saída extra, uma consulta sem rastreamento na mesma transação deveria voltar a mostrar as mesmas três linhas depois do filtro?
 
-**Resposta comentada.** Compare as chaves devolvidas pelo SQL com as que estão na coleção. Se o SQL traz apenas as duas saídas acima de duas unidades, mas o objeto inclui a de duas, investigue a associação automática com entidades já rastreadas. Repetir em outro contexto mantém os dados e muda a memória usada para montar a relação.
+**Resposta comentada.** Compare as chaves devolvidas pelo SQL com as que estão na coleção. Se o SQL traz apenas as duas saídas acima de duas unidades, mas o objeto inclui a de duas, investigue a associação automática com entidades já rastreadas. Nesta amostra, continue na mesma transação. Uma conexão independente não enxerga os dados que acabamos de inserir e ainda não confirmamos. Use `AsNoTracking()` para comparar ou limpe o rastreamento antes da consulta, como no exercício anterior.
 
 **A seguir** · [O saldo mudou entre duas leituras](11%20-%20O%20saldo%20mudou%20entre%20duas%20leituras.md)

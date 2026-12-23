@@ -259,7 +259,7 @@ curl -i "$base/pronto"
 curl -fsS "$base/pronto" | jq -e '.banco=="estoque"'
 ```
 
-A primeira chamada reúne cabeçalhos e corpo. Espere `200`. Na segunda, `-f` sinaliza erro HTTP, `-sS` conserva mensagens de falha sem o medidor e `jq -e` sinaliza uma comparação falsa. Espere `true`. O `psql` entrou pelo próprio container do banco. A requisição fez o caminho pela rede, pelo provedor e pelo contexto. O nome bate nas duas leituras. Isso ainda não comprova que existe uma tabela ou que o usuário pode alterá-la.
+A primeira chamada reúne cabeçalhos e corpo. Espere `200`. Na segunda, `-f` sinaliza erro HTTP, `-sS` conserva mensagens de falha sem o medidor e `jq -e` sinaliza uma comparação falsa. Espere `true`. O `psql` entrou pelo próprio container do banco. A requisição fez o caminho pela rede, pelo provedor e pelo contexto. O nome bate nas duas leituras. Dois servidores diferentes podem ter bases com o mesmo nome. No próximo capítulo, procure pelo SQL a peça cadastrada pela API e compare o ID e o saldo. Isso ainda não comprova que existe uma tabela ou que o usuário pode alterá-la.
 
 ## Confira a alteração que seu editor gravou
 
@@ -347,8 +347,8 @@ Para repetir a experiência de recarga, escolha `./m watch` no lugar de `./m run
 
 ## Exercício · A API parou ou o banco parou?
 
-Pare só o processo da API em A. Em B repita a chamada HTTP. Na máquina execute `./m sql -c 'SELECT 1;'`. Qual dos dois deve falhar? Como retomar amanhã?
+Pare só o processo da API em A. Em B, na máquina, use `./m shell`, repita `curl -i http://127.0.0.1:5096/pronto` dentro de `dev` e volte com `exit`. Na máquina execute `./m sql -c 'SELECT 1;'`. Qual dos dois deve falhar? Como retomar amanhã?
 
-**Resposta comentada.** A conexão HTTP falha porque o processo terminou. A consulta devolve 1. Para encerrar a bancada use `./m down`. Para retomar use `./m up` e `./m run`. Se o teste SQL também falhar, veja `docker compose ps` antes de investigar o mapeamento. No próximo capítulo vamos acrescentar uma tabela e descobrir quem pode impedir a duplicação de um código.
+**Resposta comentada.** A conexão HTTP falha porque o processo terminou. A consulta devolve 1. Para encerrar a bancada use `./m down`. Antes de retomar, confira se o `.env` original está na pasta. Se o arquivo sumiu, recupere-o primeiro. O atalho `./m up` geraria outra senha, mas o volume guardaria a anterior. Com a configuração original, execute `./m up`, depois `./m run` e consulte `/pronto` de novo. O sucesso de `./m sql` sozinho não testa a conexão usada pela API. Se o teste SQL também falhar, veja `docker compose ps` antes de investigar o mapeamento. No próximo capítulo vamos acrescentar uma tabela e descobrir quem pode impedir a duplicação de um código.
 
 **A seguir** · [A primeira migration e o código repetido](02%20-%20A%20primeira%20migration%20e%20o%20c%C3%B3digo%20repetido.md)

@@ -129,6 +129,9 @@ amounts() {
     local mode=$1 item path order operation quantity available=3
     call 201 /pecas --json "$(jq -nc --arg c "$(cat /proc/sys/kernel/random/uuid)" '{code:$c,balance:3}')"
     item=$(jq -er .id "$dir/body")
+    call 200 "/pecas?after=$((item-1))&limit=1"
+    jq -e --argjson i "$item" \
+        'length==1 and .[0].id==$i and .[0].balance==3 and .[0].issued==0' "$dir/body" >/dev/null
     path=/pecas/$item/$mode
     for quantity in 2 2 1; do
         operation=$(cat /proc/sys/kernel/random/uuid)
@@ -141,7 +144,8 @@ amounts() {
         fi
         call 200 "/pecas/$item"
         jq -e --argjson n "$available" '.balance==$n' "$dir/body" >/dev/null || {
-            echo "$mode perdeu a quantidade solicitada. Esperava saldo $available." >&2
+            actual=$(jq -r '.balance' "$dir/body")
+            echo "$mode perdeu a quantidade solicitada. Esperava saldo $available, recebi $actual." >&2
             exit 1
         }
         call 200 "/pecas?after=$((item-1))&limit=1"
@@ -186,11 +190,11 @@ Em `amounts`, partimos de três unidades. Cada pedido tem um número inédito. F
 | 2 | 409 | 1 | 2 |
 | 1 | 204 | 0 | 3 |
 
+Antes da primeira retirada, procure a peça na listagem. Ela precisa aparecer com saldo três e zero unidades entregues. Se a consulta incluir só peças com saídas, as verificações posteriores podem passar mesmo que o cadastro novo fique invisível.
+
 A variável local `available` começa em três a cada chamada da função. Ela acompanha a previsão do aluno. O programa consulta o saldo de uma peça e também o relatório de saídas. A soma deve continuar igual a três mesmo quando o balcão recusa o pedido.
 
 Na segunda história criamos outra peça com três unidades. Confirmamos a saída de uma e repetimos a mesma operação. Há saldo para atender de novo. Só a identidade repetida deve impedir a segunda baixa. Essa é a peça que usaremos para estudar as páginas do extrato.
-
-**Tente enganar a prova.** Em `StockLedger.Withdraw`, troque apenas a subtração de `order.Quantity` pela de `1`. Conserve a quantidade no comprovante. A rota `retiradas` ainda funciona. Na rota `baixas`, qual saldo aparece logo depois da primeira solicitação de duas? Espere encontrar dois em vez de um. Restaure a fórmula e confirme a sequência completa.
 
 O teste roda os mesmos casos nas duas rotas. Os casos escolhidos devem coincidir. O ID ausente teria semântica diferente, como observamos no capítulo 5. Uma comparação que exige igualdade de tudo esconderia essa decisão.
 
@@ -204,24 +208,31 @@ Na máquina, abra um novo Bash na raiz do projeto. Use este mesmo terminal até 
   set -eu
   ALMOX_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
   export ALMOX_PASSWORD
-  nome="almox-prova-$$"
+  trial_id=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+  nome="almox-prova-${trial_id:?}"
   trap 'docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml down --volumes --rmi local' EXIT
   docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml run \
     --rm --build -T -v .:/work:ro dev bash scripts/preparar.sh
   docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml up -d --build api
   docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml run \
-    --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080
+    --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080 || {
+      status=$?
+      docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml logs --tail=60 api >&2 || :
+      exit "$status"
+    }
 )
 echo $?
 ```
 
-- `-p` separa redes e volumes pelo nome do projeto. `$$` diferencia os processos do shell. Confira em `docker compose ls` se não há uma rodada interrompida com o mesmo nome. Use sempre um nome de ensaio livre.
+- `-p` separa redes e volumes pelo nome do projeto. Geramos um UUID próprio para a prova, independente da senha. Um número de processo poderia se repetir depois de uma interrupção. `${trial_id:?}` impede prosseguir com um identificador vazio.
 - `-f` combina as definições na ordem indicada. A variável exportada prevalece sobre a senha de estudo em `.env` somente nesse subshell.
 - `run --rm` cria um container temporário para o comando indicado e o retira no fim. `-T` dispensa o terminal interativo. `:ro` protege a árvore de fontes durante a execução. O Compose não publica a porta do serviço `dev` nessas chamadas de `run`.
 - `up -d --build api` usa a imagem recém-construída e deixa o servidor em segundo plano. O teste HTTP aguarda por tempo limitado a primeira resposta. Uma espera pela base não garante que a API já esteja pronta.
 - `down --volumes --rmi local` descarta o banco, o perfil e as imagens locais desse projeto de prova. Use essa limpeza só no ensaio. A bancada de estudo continua com `./m down` sem remoção de volumes.
 
-Procure duas mensagens de uma retirada aceita na disputa, as contagens `2/1` e `101/1`, as confirmações de saldo e histórico das duas rotas e o código final `0`. Se o teste parar antes da primeira chamada HTTP, confira a restauração e a última migration aplicada. Se chegar à chamada e devolver `500`, leia o erro do servidor antes de mudar a expectativa do teste.
+Procure duas mensagens de uma retirada aceita na disputa, as contagens `2/1` e `101/1`, as confirmações de saldo e histórico das duas rotas e o código final `0`. Se o teste parar antes da primeira chamada HTTP, confira a restauração e a última migration aplicada. Se o cliente HTTP falhar, o bloco depois de `||` mostra as últimas linhas da API antes de a limpeza remover o container. Salvamos o código do cliente em `status` e saímos com ele mesmo se a leitura dos logs falhar. Em caso de `500`, investigue a exceção antes de mudar a expectativa do teste. Mantenha os logs locais. Não compartilhe dados de conexão.
+
+**Tente enganar a prova.** Em `StockLedger.Withdraw`, troque apenas a subtração de `order.Quantity` pela de `1`. Conserve a quantidade no comprovante. A rota `retiradas` ainda funciona. Na rota `baixas`, qual saldo aparece logo depois da primeira solicitação de duas? Repita o bloco completo no Bash e procure a mensagem `Esperava saldo 1, recebi 2`. Restaure a fórmula e confirme a sequência completa.
 
 ## Guarde o ensaio no projeto
 
@@ -242,13 +253,19 @@ Acrescente o ramo ao script e atualize a ajuda. A função `trial` agrupa os par
         fixed "$@"
         ALMOX_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
         export ALMOX_PASSWORD
+        trial_id=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+        nome="almox-prova-${trial_id:?}"
         trial() {
-            docker compose -p "almox-prova-$$" -f compose.yaml -f compose.prova.yaml "$@"
+            docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml "$@"
         }
         trap 'trial down --volumes --rmi local' 0
         trial run --rm --build -T -v .:/work:ro dev bash scripts/preparar.sh
         trial up -d --build api
-        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080
+        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080 || {
+            status=$?
+            trial logs --tail=60 api >&2 || :
+            exit "$status"
+        }
         ;;
     help|-h|--help)
 ```
@@ -288,7 +305,7 @@ Em uma cópia de estudo acrescente `public string? Shelf { get; set; }` a `Part`
 
 Escreva quatro linhas para a equipe. Diga qual risco merece uma prova automática, qual operação você escolheu, como mediu o resultado e que evidência faria você rever a decisão.
 
-**Uma resposta possível.** Para uma baixa que depende apenas da quantidade, eu escolheria o UPDATE condicional com o comprovante na mesma transação. Com uma unidade, duas conexões produziram uma confirmação e uma saída. Ao repetir uma operação já aceita com saldo suficiente, o erro do comprovante não consumiu a segunda unidade. Se o operador precisar aprovar exatamente a versão que viu, eu voltaria a exigir a versão original.
+**Uma resposta possível.** Para uma baixa que depende apenas da quantidade, eu escolheria o UPDATE condicional com o comprovante na mesma transação. Com uma unidade, duas conexões produziram uma confirmação e uma saída. Ao repetir uma operação já aceita com saldo suficiente, o erro do comprovante não consumiu a segunda unidade. Se o operador precisar aprovar exatamente a versão que viu, eu teria de entregar a versão na leitura, recebê-la de volta e conferi-la na escrita. A rota rastreada de hoje só protege o intervalo entre a leitura do EF no POST e a gravação.
 
 Não confunda a prova com autorização para expor o serviço. A bancada usa dados fictícios e uma única credencial privilegiada para montar o banco. A API não autentica atendentes. A experiência também não mediu espera por bloqueios sob carga, recuperação após queda na confirmação nem o custo do plano com uma tabela grande. A contagem de uma leitura é o início da investigação do relatório.
 

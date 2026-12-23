@@ -58,8 +58,9 @@ static class Isolation
         }
         var result = await other.Parts.Where(p => p.Id == item.Id)
             .Select(p => new { p.Balance, Count = p.Withdrawals.Count,
+                HasKey = p.Withdrawals.Any(w => w.Operation == key),
                 Total = p.Withdrawals.Sum(w => w.Quantity) }).SingleAsync(ct);
-        if (result.Balance != 0 || result.Count != 2 || result.Total != 2 ||
+        if (result.Balance != 0 || result.Count != 2 || result.Total != 2 || !result.HasKey ||
             retries != (level == IsolationLevel.ReadCommitted ? 0 : 1))
             throw new Exception("Saldo, histórico ou repetições incorretos.");
         Console.WriteLine($"{level} repetições={retries} saldo=0 saídas=2");

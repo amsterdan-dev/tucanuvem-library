@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(4/34) Almoxarifado · C · revisão local.** O [parecer de Almoxarifado](auditoria-almoxarifado-projeto-livro.md) registra as correções, a reconstrução independente de *EF Core e PostgreSQL* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(3/34) Pauta · C · revisão local.** O [parecer de Pauta](auditoria-pauta-projeto-livro.md) registra as correções, a reconstrução independente de *APIs REST com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(2/34) Sonda · C · revisão local.** O [parecer de Sonda](auditoria-sonda-projeto-livro.md) registra as correções, a reconstrução independente de *Redes de computadores e HTTP para quem desenvolve APIs* e os limites das provas. Sem envio ao GitHub ou à Railway.

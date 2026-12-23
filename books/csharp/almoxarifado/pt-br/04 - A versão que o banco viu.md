@@ -137,7 +137,7 @@ As linhas antigas com duas retiradas continuam no histórico. Acrescentar uma co
 
 ## Exercício · Tire a proteção sem mexer na tabela
 
-Em uma cópia de estudo, troque temporariamente a chamada `part.Property(p => p.Version).IsRowVersion();` por `part.Ignore(p => p.Version);`. Antes de executar `./m race`, diga se a coluna de sistema vai desaparecer do banco. Não gere nem aplique migrations para essa experiência. Restaure a linha original e rode de novo.
+Guarde fora do projeto uma cópia de `Inventory.cs`. Na mesma bancada, com a migration `Versao` já aplicada, troque temporariamente a chamada `part.Property(p => p.Version).IsRowVersion();` por `part.Ignore(p => p.Version);`. Antes de executar `./m race`, diga se a coluna de sistema vai desaparecer do banco. Não gere nem aplique migrations para essa experiência. Restaure a linha original e rode de novo.
 
 **Resposta comentada.** O PostgreSQL continua com `xmin`. O contexto deixa de utilizar essa informação ao atualizar. Com o mesmo teste espera-se a exceção “Apenas uma retirada deveria ter sido confirmada” depois de ver duas confirmações. Se a falha foi de compilação, você ainda não mostrou a regressão. Restaure a configuração e verifique a saída de uma confirmação.
 

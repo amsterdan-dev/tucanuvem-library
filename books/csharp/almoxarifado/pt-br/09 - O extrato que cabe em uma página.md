@@ -115,9 +115,69 @@ Com limite dois, guarde uma fotografia da página quando há exatamente duas sa�
 
 ![O banco lê 41, 45 e 59. O cliente recebe 41 e 45 e começa depois de 45. O movimento 59 aparece na segunda página.](imagens/pagina.png)
 
-A primeira página tem duas linhas em ambos os ensaios. Só a presença da linha adicional justifica anunciar continuação. Troque temporariamente a condição `rows.Length > size` por `rows.Length >= size`. Preveja a primeira verificação que falhará, rode o cliente desta aula e depois restaure o sinal. O erro aparece **antes** de inserirmos a terceira saída. Se o teste começasse com três, a primeira página ainda pareceria correta.
+A primeira página tem duas linhas em ambos os ensaios. Só a presença da linha adicional justifica anunciar continuação. Preveja o que aconteceria com duas saídas se a condição fosse `rows.Length >= size`. Espere até montar e executar o cliente abaixo para testar a previsão.
 
 ## Atravesse a fronteira entre páginas
+
+Retome a sequência de duas, duas e uma unidade do capítulo 7. O saldo e a soma das saídas não dizem se o banco gravou os números de pedido certos. Guarde no vetor `accepted` as chaves dos pedidos que receberam 204 e compare o extrato com elas. O segundo pedido, recusado, deve ficar fora. Faça a troca dentro de `amounts` e mantenha o laço que chama a função.
+
+**Em `scripts/http.sh`, substitua**
+
+```bash
+    for quantity in 2 2 1; do
+        operation=$(cat /proc/sys/kernel/random/uuid)
+        order=$(jq -nc --arg x "$operation" --argjson n "$quantity" '{operation:$x,quantity:$n}')
+        if (( quantity > available )); then
+            call 409 "$path" --json "$order"
+        else
+            call 204 "$path" --json "$order"
+            available=$((available-quantity))
+        fi
+        call 200 "/pecas/$item"
+        jq -e --argjson n "$available" '.balance==$n' "$dir/body" >/dev/null || {
+            actual=$(jq -r '.balance' "$dir/body")
+            echo "$mode perdeu a quantidade solicitada. Esperava saldo $available, recebi $actual." >&2
+            exit 1
+        }
+        call 200 "/pecas?after=$((item-1))&limit=1"
+        jq -e --argjson i "$item" --argjson n "$available" \
+            'length==1 and .[0].id==$i and .[0].balance==$n and .[0].issued==(3-$n)' \
+            "$dir/body" >/dev/null
+    done
+}
+```
+
+**Por**
+
+```bash
+    local accepted=()
+    for quantity in 2 2 1; do
+        operation=$(cat /proc/sys/kernel/random/uuid)
+        order=$(jq -nc --arg x "$operation" --argjson n "$quantity" '{operation:$x,quantity:$n}')
+        if (( quantity > available )); then
+            call 409 "$path" --json "$order"
+        else
+            call 204 "$path" --json "$order"
+            accepted+=("$operation")
+            available=$((available-quantity))
+        fi
+        call 200 "/pecas/$item"
+        jq -e --argjson n "$available" '.balance==$n' "$dir/body" >/dev/null || {
+            actual=$(jq -r '.balance' "$dir/body")
+            echo "$mode perdeu a quantidade solicitada. Esperava saldo $available, recebi $actual." >&2
+            exit 1
+        }
+        call 200 "/pecas?after=$((item-1))&limit=1"
+        jq -e --argjson i "$item" --argjson n "$available" \
+            'length==1 and .[0].id==$i and .[0].balance==$n and .[0].issued==(3-$n)' \
+            "$dir/body" >/dev/null
+    done
+    call 200 "/pecas/$item/historico"
+    jq -e --arg a "${accepted[0]}" --arg b "${accepted[1]}" \
+        '[.items[].operation]==[$a,$b] and [.items[].quantity]==[2,1] and .next==null' \
+        "$dir/body" >/dev/null
+}
+```
 
 No fim do laço de `scripts/http.sh`, `id` designa a última peça criada e `route` aponta para as baixas dela. Há uma saída confirmada e duas unidades disponíveis. Vamos consumir as duas antes de consultar. Antes da segunda baixa do laço, o teste confere as duas operações pelo número de pedido e exige `next` explicitamente nulo. Ao final, pede a última página com dois limites distintos. Os números de movimento vêm do banco. Os números das operações vêm do cliente. Conferir os dois protege a ordem e a identidade das linhas.
 
@@ -142,7 +202,10 @@ for i in 1 2; do
     if [[ $i == 1 ]]; then
         middle=$op
         curl -fsS "$history?limit=2" | jq -e --arg a "$initial" --arg b "$middle" \
-            'has("next") and .next==null and [.items[].operation]==[$a,$b]' >/dev/null
+            'has("next") and .next==null and [.items[].operation]==[$a,$b]' >/dev/null || {
+                echo 'Com dois movimentos e limite dois, esperava as duas operações e next nulo.' >&2
+                exit 1
+            }
     fi
 done
 first=$(curl -fsS "$history?limit=2")
@@ -152,7 +215,7 @@ next=$(jq -er '.next' <<<"$first")
 jq -e '(.items|length)==2 and .items[0].id<.items[1].id and .next==.items[1].id' \
     <<<"$first" >/dev/null
 curl -fsS "$history?after=$next&limit=2" | jq -e --arg op "$op" --argjson n "$next" \
-    '(.items|length)==1 and .items[0].id>$n and .items[0].operation==$op and .next==null' >/dev/null
+    '(.items|length)==1 and .items[0].id>$n and .items[0].operation==$op and .items[0].quantity==1 and has("next") and .next==null' >/dev/null
 curl -fsS "$history?after=$next&limit=1" | jq -e --arg op "$op" \
     'has("next") and .next==null and [.items[].operation]==[$op]' >/dev/null
 echo 'OK — três movimentos em duas páginas'
@@ -171,6 +234,8 @@ docker compose exec dev bash scripts/http.sh http://127.0.0.1:5096
 ```
 
 Na sessão persistente de `./m shell`, a forma equivalente é `bash scripts/http.sh http://127.0.0.1:5096`. Escolha uma delas. Depois de conferir a mensagem de três movimentos em duas páginas, pare A com Ctrl+C. A prova em banco descartável do capítulo 7 agora inclui esse caso.
+
+**Confira sua previsão.** Com A parado, troque em `History.cs` apenas `rows.Length > size` por `rows.Length >= size`. Reinicie A com `./m run` e repita o cliente em B. A mensagem sobre os dois movimentos e o limite dois aparece **antes** de inserirmos a terceira saída. Se o teste começasse com três, a primeira página ainda pareceria correta. Pare A, restaure o sinal `>`, reinicie e confira que o cliente volta a passar. Pare a API.
 
 ## Exercício · O movimento que chegou tarde
 

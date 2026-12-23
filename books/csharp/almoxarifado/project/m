@@ -39,14 +39,20 @@ case "$command" in
         fixed "$@"
         ALMOX_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
         export ALMOX_PASSWORD
+        trial_id=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
+        nome="almox-prova-${trial_id:?}"
         trial() {
-            docker compose -p "almox-prova-$$" -f compose.yaml -f compose.prova.yaml "$@"
+            docker compose -p "$nome" -f compose.yaml -f compose.prova.yaml "$@"
         }
         trap 'trial down --volumes --rmi local' 0
         trial run --rm --build -T -v .:/work:ro dev bash scripts/preparar.sh
         trial exec -T db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque < scripts/plano.sql
         trial up -d --build api
-        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080
+        trial run --rm -T -v .:/work:ro dev bash scripts/http.sh http://api:8080 || {
+            status=$?
+            trial logs --tail=60 api >&2 || :
+            exit "$status"
+        }
         trial exec -T db sh -s < scripts/restaurar.sh
         ;;
     plan) fixed "$@"; compose_exec db psql -X -v ON_ERROR_STOP=1 -U estoque -d estoque < scripts/plano.sql ;;

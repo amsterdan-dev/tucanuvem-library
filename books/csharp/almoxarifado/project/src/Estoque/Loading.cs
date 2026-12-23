@@ -36,7 +36,8 @@ static class Loading
         var reused = await filtered.SingleAsync();
         var fresh = await filtered.AsNoTracking().SingleAsync();
         Console.WriteLine($"Filtro com rastreamento={reused.Withdrawals.Count} sem={fresh.Withdrawals.Count}");
-        if (reused.Withdrawals.Count != 3 || fresh.Withdrawals.Count != 2)
+        if (!reused.Withdrawals.Select(w => w.Quantity).Order().SequenceEqual([2, 3, 4]) ||
+            !fresh.Withdrawals.Select(w => w.Quantity).Order().SequenceEqual([3, 4]))
             throw new Exception("Confira o estado do contexto");
         await tx.RollbackAsync();
     }
