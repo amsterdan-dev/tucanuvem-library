@@ -128,6 +128,7 @@ Leia `ver` antes de `prova`. Ela abre um navegador novo, observa os pedidos, agu
 const { chromium } = require("playwright")
 const assert = require("node:assert/strict")
 const raiz = "http://feira:8080/turnos"
+const urlFicha = "http://feira:8080/api/livros/42"
 const campos = ["livro", "rota", "porta"]
 
 function validar(url) {
@@ -151,8 +152,10 @@ async function ver(url) {
     try {
         const aba = await navegador.newPage()
         const trilha = []
+        let respostaFicha
         const posicoes = new Map()
         aba.on("response", r => {
+            if (r.url() === urlFicha) respostaFicha = r
             const pedido = r.request()
             const anterior = posicoes.get(pedido.redirectedFrom())
             posicoes.set(pedido, trilha.length)
@@ -170,7 +173,8 @@ async function ver(url) {
         const texto = await estado.innerText()
         console.table(trilha)
         console.log("Tela:", texto)
-        return { texto, trilha }
+        const ficha = await respostaFicha?.json().catch(() => null)
+        return { texto, trilha, ficha }
     } finally { await navegador.close() }
 }
 
@@ -178,9 +182,11 @@ function tipoDe(campo) {
     return campo?.split(";")[0].trim().toLowerCase()
 }
 
-function recuperada({ texto, trilha }) {
-    return texto === "A terceira margem" && trilha.some(([s, u, t]) =>
-        s === 200 && u === "http://feira:8080/api/livros/42" && tipoDe(t) === "application/json")
+function recuperada({ texto, trilha, ficha }) {
+    const respostas = trilha.filter(([, url]) => url === urlFicha)
+    return respostas.length === 1 && respostas[0][0] === 200 &&
+        tipoDe(respostas[0][2]) === "application/json" &&
+        ficha?.id === 42 && ficha.titulo === texto && texto === "A terceira margem"
 }
 
 function explica(campo, trilha) {
@@ -210,11 +216,14 @@ async function conferirPorta() {
 }
 
 async function prova() {
-    const urlFicha = "http://feira:8080/api/livros/42"
     const texto = "A terceira margem"
-    assert.equal(recuperada({ texto, trilha: [] }), false)
-    assert.equal(recuperada({ texto, trilha: [[200, urlFicha, "application/jsonp"]] }), false)
-    assert.equal(recuperada({ texto, trilha: [[200, urlFicha, "Application/JSON; charset=utf-8"]] }), true)
+    const ficha = { id: 42, titulo: texto }
+    const trilha = [[200, urlFicha, "Application/JSON; charset=utf-8"]]
+    assert.equal(recuperada({ texto, ficha, trilha: [] }), false)
+    assert.equal(recuperada({ texto, ficha, trilha: [[200, urlFicha, "application/jsonp"]] }), false)
+    for (const invalida of [null, { id: 43, titulo: texto }, { id: 42, titulo: "Outro" }])
+        assert.equal(recuperada({ texto, trilha, ficha: invalida }), false)
+    assert.equal(recuperada({ texto, trilha, ficha }), true)
     const ruido = [[404, "http://feira:8080/favicon.ico"]]
     assert.equal(explica("livro", ruido), false)
     assert.equal(explica("rota", [[302, "http://feira:8080/atalho"]]), false)
@@ -238,7 +247,7 @@ async function prova() {
             assert.ok(explica(campo, controle.trilha), campo)
             await operar(url + "/" + campo, "PUT", 204)
             const depois = await ver(url)
-            assert.ok(recuperada(depois), "Confira o título, o endereço, o status e o tipo da ficha")
+            assert.ok(recuperada(depois), "Confira o título, o endereço, o status, o tipo e o corpo da ficha")
             assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }
@@ -263,7 +272,9 @@ main(process.argv.slice(2)).catch(e => { console.error(e); process.exitCode = 1 
 
 ## Antes de confiar no teste
 
-Experimente contar qualquer 404 como falha na busca do livro. O primeiro exemplo de `prova` inventa uma visita em que falta apenas o ícone da aba. Se essa visita condenar o endereço do livro, a regra ficou ampla demais. Restaure a condição que exige o caminho do 43.
+Experimente contar qualquer 404 como falha na busca do livro. O exemplo `ruido` de `prova` inventa uma visita em que falta apenas o ícone da aba. Se essa visita condenar o endereço do livro, a regra ficou ampla demais. Restaure a condição que exige o caminho do 43.
+
+A resposta guardada em `respostaFicha` é a mesma que o navegador recebeu. Leia o JSON antes de fechar o navegador. Se ele for inválido, `catch` devolve `null` e a prova recusa a recuperação. Um título escrito diretamente no HTML também poderia parecer correto. Por isso conferimos o número 42, o título recebido e o texto visível, junto de uma única resposta da URL esperada.
 
 Nas três investigações, registre **a frase visível e a sequência de pedidos**. A tentativa de controle mexe num campo que já estava correto. Se a tela continuar vazia e a causa mudar, precisamos recomeçar. Por isso `explica` examina também a segunda visita. Na terceira, exigimos que o sinal anterior desapareça, a ficha 42 venha como JSON e o título apareça. No caso da porta, o evento de falha também apareceria se a 8082 estivesse fora do ar. A função `conferirPorta` pede a mesma ficha pelo Node com a origem da página. Exigimos 200, JSON, identificador 42 e ausência do cabeçalho de permissão. Assim distinguimos um servidor acessível sem permissão de leitura no navegador de um servidor indisponível.
 
@@ -285,7 +296,7 @@ Espere uma URL de `http://feira:8080/turnos/`, o documento com 200 e `Tela: Sem 
 ### Primeiro, escreva o que sabe
 
 1. Registre a URL e copie apenas as linhas que indicam pedidos, códigos e tipos. Separe o documento do pedido de dados e de eventuais redirecionamentos.
-2. Diga até onde os bytes chegaram. Qual era o endereço esperado da ficha 42? Qual endereço a página usou? Se eles coincidem, compare as origens da página e dos dados.
+2. Diga até onde os bytes chegaram. Qual era o caminho esperado da ficha 42? Compare-o com o caminho que a página usou. Mesmo que coincidam, compare também o esquema, o nome do servidor e a porta da página com os do pedido de dados. As origens coincidem?
 3. Escolha um controle. Pode ser repetir a visita em uma ferramenta com outro comportamento ou consultar a origem diretamente. Declare de antemão que hipótese o resultado poderia descartar.
 
 Se estiver travado, use uma pista por vez. O primeiro pedido abaixo lê o HTML que produziu a trilha. O segundo lê a ficha esperada sem depender da página. O terceiro mede um caminho HTTPS separado e só serve de referência para aquele destino. O último consulta a perspectiva do servidor.
@@ -318,7 +329,7 @@ docker compose run --rm -T dev node testes/plantao.cjs ver "$turno"
 echo "$?"
 ```
 
-Retome os relógios do capítulo 14. A Sonda pode concluir uma medição com código zero ao receber uma resposta 2xx. E se o corpo dessa resposta fosse a página HTML do atalho? Ainda faltaria o dado que Lia veio buscar. Volte ao teste do capítulo 9 e procure o tipo da resposta, o número 42 e um título legível antes de encerrar o chamado.
+Retome os relógios do capítulo 14. Uma página HTML pode chegar inteira com 200 e em poucos milissegundos. A Sonda confere a ficha no corpo depois de medir a transferência. Que evidência ainda falta? Só o navegador confirma se o título recebido ficou visível para Lia.
 
 Exija quatro sinais juntos. O documento original continua com 200. A chamada de dados aponta para `http://feira:8080/api/livros/42`. A resposta é JSON com 200. O título aparece na tela e o processo termina com zero. Se continuar em 25, registre a hipótese refutada. Volte à evidência antes de trocar outro campo.
 

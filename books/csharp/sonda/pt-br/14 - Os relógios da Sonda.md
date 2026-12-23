@@ -6,7 +6,9 @@ Vamos deixar o terminal responder com a identidade da conexão, os intervalos me
 
 ## Defina onde o relógio começa
 
-Retome o capítulo 13. Vamos seguir dois GETs sucessivos da ficha 42 no mesmo processo e no mesmo cliente HTTPS. A API é a do primeiro capítulo. Desta vez o relatório observa uma operação real do `HttpClient` por vez. As provas isoladas de DNS, TCP e TLS continuam disponíveis para investigar hipóteses.
+Retome o capítulo 13. Se a Feira estiver parada ou você tiver voltado a uma cópia sem `.cache/raiz.pem`, execute `./m up` na raiz do projeto antes do primeiro `probe`. O atalho recria a Feira e espera que ela esteja pronta. Ao iniciar, ela grava a raiz de confiança usada pelo cliente.
+
+Vamos seguir dois GETs sucessivos da ficha 42 no mesmo processo e no mesmo cliente HTTPS. A API é a do primeiro capítulo. Desta vez o relatório observa uma operação real do `HttpClient` por vez. As provas isoladas de DNS, TCP e TLS continuam disponíveis para investigar hipóteses.
 
 | Medição | Início | Fim |
 | --- | --- | --- |
@@ -74,7 +76,7 @@ O observador serve a um programa curto, com um destino IPv4 do Compose e uma cha
 
 O evento `ConnectionEstablished` informa o identificador local da conexão criada pelo cliente e o endereço remoto. `RequestHeadersStart` permite relacionar um envio à conexão escolhida. Não espere que esse número coincida com a string do Kestrel no capítulo 12. Cada processo dá nomes aos próprios recursos.
 
-- Um estabelecimento observado com o mesmo identificador conhecido do envio é evidência de abertura. Dois valores ausentes também seriam iguais em C#. Por isso a comparação exige antes um identificador de envio. Em uma cópia, troque `Campo("connectionId")` por `null` em `Rede.cs`. Espere `Conexão ? indisponível` nas duas visitas, mesmo com HTTP 200. Restaure a leitura do campo.
+- Um estabelecimento observado com o mesmo identificador conhecido do envio é evidência de abertura. Dois valores ausentes também seriam iguais em C#. Por isso a comparação exige antes um identificador de envio.
 - Se os dois envios usam o mesmo identificador conhecido, a segunda operação aproveitou a conexão. O IP exibido na segunda visita vem da observação anterior.
 - Se não encontramos o identificador ou os marcadores de uma fase, não inventamos uma duração. `indisponível` é uma resposta útil.
 
@@ -84,10 +86,23 @@ O relatório aceita apenas dois endereços previstos para a bancada. Essa decis�
 
 ```csharp
 using System.Net;
+using System.Text.Json;
 using System.Security.Authentication;
 
 static class Relatorio
 {
+    private record Ficha(int Id, string Titulo);
+
+    private static bool FichaValida(byte[] corpo)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Ficha>(corpo, JsonSerializerOptions.Web)
+                is { Id: 42, Titulo: "A terceira margem" };
+        }
+        catch (JsonException) { return false; }
+    }
+
     public static async Task<int> Medir(string alvo)
     {
         if (alvo is not ("https://feira:8443/api/livros/42" or "https://feira:8443/api/livros/43"))
@@ -131,6 +146,14 @@ static class Relatorio
             Console.WriteLine($"Até cabeçalhos {cabecalhos:F2} ms, leitura {fim - cabecalhos:F2} ms");
             Console.WriteLine($"Total {fim:F2} ms, {corpo.Length} bytes");
             if (!r.IsSuccessStatusCode) return 24;
+            if (r.StatusCode != HttpStatusCode.OK ||
+                !string.Equals(r.Content.Headers.ContentType?.MediaType,
+                    "application/json", StringComparison.OrdinalIgnoreCase) ||
+                !FichaValida(corpo))
+            {
+                Console.Error.WriteLine("Esperava 200 com a ficha 42 em JSON.");
+                return 1;
+            }
             anterior = envio?.Id;
             ipAnterior = ip;
         }
@@ -138,6 +161,8 @@ static class Relatorio
     }
 }
 ```
+
+Duas fichas podem ter o mesmo tamanho. A de número 43 também caberia nos 38 bytes do exemplo se trocássemos apenas o último algarismo do número. Depois de parar o relógio, confira o status 200, o tipo JSON sem os parâmetros, o identificador e o título. Se uma resposta 2xx falhar nessa conferência, a Sonda retorna 1. A leitura usa as convenções Web de JSON, como nas rotas da Feira.
 
 O primeiro relógio é reiniciado depois da criação do cliente. O último instante é registrado antes de escrever no terminal. O caminho de sucesso faz duas visitas. Um status fora de 2xx imprime a medição recebida e termina com 24. Esse número pertence à CLI do projeto. O status HTTP real aparece em outra linha.
 
@@ -237,14 +262,17 @@ export COMPOSE_PROJECT_NAME=sonda-erro14 SONDA_PORT=15194
 ./m probe https://feira:8443/api/livros/42
 ```
 
-Espere 200 e duas visitas. A porta 15194 pertence à máquina. Entre os serviços continua valendo `feira:8443`. A mudança abaixo afeta só o cliente, que o atalho recompila a cada execução. Ao terminar, rode `./m down` nesse mesmo terminal.
+Espere 200 e duas visitas. A porta 15194 pertence à máquina. Entre os serviços continua valendo `feira:8443`. As duas alterações de código a seguir afetam só o cliente, que o atalho recompila a cada execução. Ao terminar, rode `./m down` nesse mesmo terminal.
 
 1. Na cópia, remova apenas `"System.Net.NameResolution" or` da seleção de fontes em `Sonda/Rede.cs`. Execute o modo `probe` para o livro 42. Preveja o texto da linha DNS nas duas visitas. Restaure a fonte e confira os marcadores.
-2. Um aluno soma 70 ms de conexão, 80 de TLS e 200 até os cabeçalhos e anuncia 350 ms. Mostre a ambiguidade em uma linha do tempo. Que dado adicional pediria para responsabilizar o servidor?
+2. Com o DNS restaurado, troque apenas `Campo("connectionId")` por `null` em `Sonda/Rede.cs`. Que evidência sobra para afirmar que a conexão foi reutilizada? Repita o comando `probe` do livro 42, restaure a leitura do campo e execute outra vez.
+3. Um aluno soma 70 ms de conexão, 80 de TLS e 200 até os cabeçalhos e anuncia 350 ms. Mostre a ambiguidade em uma linha do tempo. Que dado adicional pediria para responsabilizar o servidor?
 
 ### Depois da tentativa
 
 Na primeira visita, o DNS fica indisponível para o observador. Na segunda, a identidade repetida da conexão ainda indica que a chamada dispensou uma nova abertura. Não aprendemos se o cache de DNS estava quente. O programa não precisou perguntar.
+
+Sem o identificador, espere `Conexão ? indisponível` nas duas visitas, mesmo com HTTP 200. Dois valores ausentes não provam reuso. Ao restaurar a coleta, confira se o mesmo identificador aparece nos dois envios.
 
 No relatório do aluno, se os 200 ms começam antes de conectar, as parcelas podem já estar incluídas. Peça a origem de cada relógio e os instantes inicial e final. Para medir a duração no servidor, siga uma identidade de pedido até a aplicação, registre início e fim do processamento lá e distinga essa duração da espera percebida pelo cliente.
 

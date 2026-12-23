@@ -90,7 +90,7 @@ def servir(pasta):
     try:
         aguardar(ativo.exists)
         aguardar(lambda: subprocess.run(
-            ['curl', '-fs', '--max-time', '1', 'http://feira:8080/livros/42'],
+            ['curl', '--noproxy', '*', '-fs', '--max-time', '1', 'http://feira:8080/livros/42'],
             stdout=subprocess.DEVNULL).returncode == 0)
         yield
     finally:
@@ -150,10 +150,23 @@ def investigar(pasta, etapa):
         base = 'https://feira:8443/api/livros/'
         exigir(cli('probe', base + '43', rc=24), 'HTTP/2.0 404')
         relatorio = cli('probe', base + '42')
-        exigir(relatorio, 'DNS [', 'TCP [', 'TLS [', 'TLS negociado', 'HTTP/2.0 200',
-               ' nova', ' reutilizada', 'DNS dispensado pelo pool', '38 bytes')
-        if relatorio.count('Até cabeçalhos') != 2:
-            raise ValueError('14: faltou uma medição de cabeçalhos')
+        visitas = re.split(r'(?m)^Visita ', relatorio)[1:]
+        if len(visitas) != 2:
+            raise ValueError('14: esperava duas visitas')
+        conexoes = []
+        for n, (visita, uso) in enumerate(zip(visitas, ('nova', 'reutilizada')), 1):
+            if not visita.startswith(f'{n} {base}42 IP='):
+                raise ValueError(f'14: confira o destino da visita {n}')
+            dados = re.search(r'IP=(\S+)\nConexão (\d+) ' + uso + r'\n', visita)
+            if not dados or dados[1] == 'indisponível':
+                raise ValueError(f'14: conexão ou IP ausente na visita {n}')
+            conexoes.append(dados.groups())
+            exigir(visita, 'HTTP/2.0 200 ', 'Até cabeçalhos ', 'Total ', ', 38 bytes')
+            for fase in ('DNS', 'TCP', 'TLS'):
+                exigir(visita, fase + (' [' if n == 1 else ' dispensado pelo pool'))
+        exigir(visitas[0], 'TLS negociado')
+        if conexoes[0] != conexoes[1]:
+            raise ValueError('14: o IP e o identificador precisam se repetir')
         print('14: fases da primeira conexão, reuso, corpo e 404')
     if etapa == '15':
         exigir(node('plantao', 'prova'), 'Recuperado: livro', 'Recuperado: rota', 'Recuperado: porta')
@@ -178,9 +191,9 @@ def provar(pasta, etapa):
     executar(pasta, './m', 'ausente', codigo=2, sinal='Comando desconhecido')
     with servir(pasta):
         print(executar(pasta, 'node', 'testes/tela.cjs', sinal='Ficha indisponível (404)').strip())
-        executar(pasta, 'curl', '-fsS', 'http://feira:8080/api/livros/43', codigo=22, sinal='404')
+        executar(pasta, 'curl', '--noproxy', '*', '-fsS', 'http://feira:8080/api/livros/43', codigo=22, sinal='404')
         if etapa >= '02':
-            executar(pasta, 'curl', '-fsS', '--max-time', '3',
+            executar(pasta, 'curl', '--noproxy', '*', '-fsS', '--max-time', '3',
                      'http://127.0.0.1:8080/conexao', codigo=7, sinal='port 8080')
             executar(pasta, 'dotnet', 'build', 'Sonda', '-warnaserror')
             print(executar(pasta, 'dotnet', 'run', '--no-build', '--project', 'Sonda',

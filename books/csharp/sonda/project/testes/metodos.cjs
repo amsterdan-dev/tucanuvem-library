@@ -57,7 +57,9 @@ async function prova() {
     for (const [metodo, caminho, pedido] of [
         ["PATCH", item, '{"avisar":true,"avisar":false}'],
         ["PATCH", item, {}], ["PATCH", item, { avisar: null }],
-        ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }]
+        ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }],
+        ["PUT", item, { livro: 43, avisar: false }],
+        ["POST", "", { livro: 43, avisar: false }]
     ]) {
         await enviar(metodo, caminho, 400, pedido)
         await contar(1)

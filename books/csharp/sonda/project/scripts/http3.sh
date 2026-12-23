@@ -39,7 +39,7 @@ CADDY
 caddy run --config /tmp/Caddyfile >log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-curl --retry-connrefused --retry 4 --max-time 6 -fsSi \
+curl --noproxy '*' --retry-connrefused --retry 4 --max-time 6 -fsSi \
   http://127.0.0.1:9080/etiqueta >resposta 2>cliente || {
     cat cliente log >&2
     exit 1

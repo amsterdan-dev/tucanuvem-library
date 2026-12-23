@@ -57,10 +57,14 @@ static class Interesses
         {
             if (pedido.Livro != 42) return Results.BadRequest();
             var itens = Itens(lista);
-            if (itens.TryAdd(chave, pedido))
-                return Results.Created($"/listas/{lista}/{chave}", pedido);
-            itens[chave] = pedido;
-            return Results.NoContent();
+            while (true)
+            {
+                if (itens.TryAdd(chave, pedido))
+                    return Results.Created($"/listas/{lista}/{chave}", pedido);
+                if (itens.TryGetValue(chave, out var atual) &&
+                    itens.TryUpdate(chave, pedido, atual))
+                    return Results.NoContent();
+            }
         });
         raiz.MapPatch(item, (Guid lista, Guid chave, Aviso ajuste) =>
         {
@@ -91,7 +95,7 @@ Lia ativou o aviso ontem. Hoje o aplicativo envia `{}` por engano. Ela pediu par
 
 `JsonRequired` exige a presença de `avisar`. Em um registro com parâmetros no construtor, `property:` põe a exigência na propriedade criada pelo C#. O tipo `bool` também recusa `null`. Um pedido incompleto recebe `400` antes de entrar na função. Para desligar, Lia envia `{"avisar":false}`. Exigimos a mesma clareza na criação e na substituição de uma inscrição.
 
-O dicionário concorrente protege operações individuais em memória. `TryAdd` e uma atribuição posterior não são uma transação. A prova abaixo usa chamadas sequenciais e listas isoladas. Para lidar com edições concorrentes, seria preciso definir uma política, por exemplo comparar a versão lida pelo cliente com uma precondição `If-Match`. Para sobreviver a reinícios, também precisaríamos de persistência. A escolha do método HTTP não fornece nenhuma dessas garantias sozinha.
+O dicionário concorrente protege operações individuais em memória. Imagine que o PUT encontre o item e que um DELETE o retire antes da substituição. Uma atribuição cega recriaria o item com resposta 204. Por isso o PUT tenta criar com `TryAdd`. Se a chave existir, tenta substituir com `TryUpdate` usando o valor lido. Se o item sumiu ou mudou, o laço tenta de novo. Quando o PUT precisa recriar a chave, o cliente recebe 201. A prova abaixo usa chamadas sequenciais e listas isoladas. Para lidar com edições concorrentes, seria preciso definir uma política, por exemplo comparar a versão lida pelo cliente com uma precondição `If-Match`. Para sobreviver a reinícios, também precisaríamos de persistência. A escolha do método HTTP não fornece nenhuma dessas garantias sozinha.
 
 E se a mesma mensagem trouxer `{"avisar":true,"avisar":false}`? A presença do campo está garantida, mas os dois valores se contradizem. Vamos [recusar nomes repetidos](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) na leitura do JSON das rotas mínimas. Configure o serviço antes de construir a aplicação. O pedido deve receber 400 e preservar a escolha de Lia.
 
@@ -129,7 +133,7 @@ Vamos usar o Node da bancada como cliente. `crypto.randomUUID()` separa cada ens
 
 O corpo de `Aviso` só define `avisar`. Nesta edição, o desserializador ignora um campo desconhecido como `livro` nesse PATCH. Ele não muda o livro da inscrição. Para conferir, acrescente `livro: 43` ao pedido de aviso e verifique se a leitura continua mostrando 42.
 
-Dois pedidos iguais também passariam se o servidor ignorasse todas as substituições. Vamos ligar, repetir e desligar o aviso no mesmo endereço. Depois de cada PUT, um GET precisa mostrar o valor solicitado e a lista deve continuar com uma única inscrição. No PATCH, faça a leitura e a contagem dentro do laço. Se apenas a segunda tentativa funcionasse, uma leitura no fim esconderia a falha da primeira. Confira também se `Allow` enumera os seis métodos que a rota aceita. Para enviar a chave repetida no PATCH, passamos o JSON como texto. Um objeto JavaScript já teria perdido um dos valores antes do envio.
+Dois pedidos iguais também passariam se o servidor ignorasse todas as substituições. Vamos ligar, repetir e desligar o aviso no mesmo endereço. Depois de cada PUT, um GET precisa mostrar o valor solicitado e a lista deve continuar com uma única inscrição. No PATCH, faça a leitura e a contagem dentro do laço. Se apenas a segunda tentativa funcionasse, uma leitura no fim esconderia a falha da primeira. Confira também se `Allow` enumera os seis métodos que a rota aceita. O livro 43 não faz parte do catálogo. Experimente tanto um PUT no endereço já criado quanto um POST na lista. Ambos precisam recusar a troca e preservar o item. Para enviar a chave repetida no PATCH, passamos o JSON como texto. Um objeto JavaScript já teria perdido um dos valores antes do envio.
 
 **Arquivo `testes/metodos.cjs`**
 
@@ -193,7 +197,9 @@ async function prova() {
     for (const [metodo, caminho, pedido] of [
         ["PATCH", item, '{"avisar":true,"avisar":false}'],
         ["PATCH", item, {}], ["PATCH", item, { avisar: null }],
-        ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }]
+        ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }],
+        ["PUT", item, { livro: 43, avisar: false }],
+        ["POST", "", { livro: 43, avisar: false }]
     ]) {
         await enviar(metodo, caminho, 400, pedido)
         await contar(1)
@@ -230,7 +236,7 @@ A prova preserva a primeira resposta apenas para conferir e remover o que criou.
 | Repetição do PUT | 1 | A mesma chave continua com os mesmos dados |
 | Substituições por PUT | 1 | O GET confirma a mudança, a repetição e a volta ao valor inicial |
 | Dois PATCHs com `true` | 1 | O segundo valor já era verdadeiro |
-| Cinco pedidos inválidos | 1 | Cada `400` mantém o aviso ligado e a lista com um único item |
+| Sete pedidos inválidos | 1 | Cada `400` mantém o aviso ligado e a lista com um único item |
 | PATCH com `false` | 1 | O livro continua na lista com o aviso desligado |
 | DELETE, GET, PATCH e novo DELETE | 0 | O item ausente continua ausente, mesmo após o PATCH |
 
@@ -261,13 +267,13 @@ Na cópia de ensaio, dentro do PUT, substitua `itens.TryAdd(chave, pedido)` por 
 
 Em outra tentativa, use `itens.TryAdd(chave, pedido with { Avisar = true })`. A chave agora está certa. Qual leitura mostra o erro que a repetição apagaria? Procure `O primeiro PUT gravou outra escolha`. Restaure o código e recrie a feira antes de prosseguir.
 
-Experimente agora remover apenas `itens[chave] = pedido;`. A segunda chamada ainda responde 204. Qual GET denuncia o erro? Procure a mensagem `PUT respondeu sem substituir o estado` na primeira mudança de falso para verdadeiro. Restaure a atribuição, recrie a feira e repita o ensaio.
+Experimente agora trocar apenas `itens.TryUpdate(chave, pedido, atual)` por `itens.TryUpdate(chave, atual, atual)`. A segunda chamada ainda responde 204. Qual GET denuncia o erro? Procure a mensagem `PUT respondeu sem substituir o estado` na primeira mudança de falso para verdadeiro. Restaure o argumento `pedido`, recrie a feira e repita o ensaio.
 
 Para Lia, salve a identidade da tentativa antes de enviar o pedido e reutilize-a depois da falha. Uma chave nova por clique derruba a solução. Se só o servidor puder decidir a identidade, uma alternativa é associar ao POST uma chave de idempotência, o conteúdo do pedido e um recibo durável. Defina o prazo de retenção e a resposta para quem reutilizar a chave com outros dados.
 
 ## Sua vez de defender a escolha
 
-1. Na cópia de ensaio, encontre `await enviar("PATCH", item, 204, { avisar: false })`, logo antes da primeira exclusão. Troque só essa chamada por `await enviar("PUT", item, 204, dados)`. Preveja o estado e confira a leitura seguinte. Agora imagine enviar o mesmo PUT **depois** da exclusão. Que status e saldo você esperaria?
+1. Na cópia de ensaio, encontre `await enviar("PATCH", item, 204, { avisar: false })`, logo antes da primeira exclusão do item criado por PUT. Troque só essa chamada por `await enviar("PUT", item, 204, dados)`. Preveja o estado e confira a leitura seguinte. Agora imagine enviar o mesmo PUT **depois** da exclusão. Que status e saldo você esperaria?
 2. Uma escola tem duas operações, “definir o limite de faltas para cinco” e “acrescentar uma falta”. Proponha dois contratos que suportem perda da resposta. Descreva o que continua arriscado se dois professores agirem ao mesmo tempo.
 
 ### Depois da tentativa

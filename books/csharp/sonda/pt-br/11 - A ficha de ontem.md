@@ -113,7 +113,7 @@ const raiz = "http://feira:8080/mural/" + crypto.randomUUID()
 async function ler(perfil, headers = {}, mural = raiz) {
     const r = await fetch(mural + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
     return { status: r.status, tag: r.headers.get("etag"),
-        politica: r.headers.get("cache-control"),
+        politica: r.headers.get("cache-control"), vary: r.headers.get("vary"),
         marca: r.headers.get("x-execucao"), texto: await r.text() }
 }
 
@@ -160,6 +160,7 @@ async function prova() {
     assert.equal((await publica({}, pt.texto)).marca, pt.marca)
     const inicial = await ler("validar")
     assert.equal(inicial.status, 200)
+    assert.equal(inicial.texto, "A terceira margem")
     assert.ok(inicial.tag)
     const condicao = { "If-None-Match": inicial.tag }
     const igual = await ler("validar", condicao)
@@ -187,8 +188,18 @@ async function prova() {
     assert.equal((await fetch(raiz, { method: "PUT", signal: AbortSignal.timeout(5000) })).status, 204)
     const mudou = await ler("validar", condicao)
     assert.equal(mudou.status, 200)
+    assert.equal(mudou.texto, "A terceira margem revista")
+    assert.ok(mudou.tag)
     assert.notEqual(mudou.tag, inicial.tag)
-    assert.match(mudou.texto, /revista/)
+    const revisada = await ler("validar", { "If-None-Match": mudou.tag })
+    assert.equal(revisada.status, 304)
+    assert.equal(revisada.texto, "")
+    assert.equal(revisada.tag, mudou.tag)
+    for (const resposta of [inicial, igual, mudou, revisada]) {
+        const regras = resposta.politica?.toLowerCase().split(",").map(v => v.trim())
+        assert.ok(regras?.includes("private") && regras.includes("no-cache"))
+        assert.ok(resposta.vary?.toLowerCase().split(",").some(v => v.trim() === "accept-language"))
+    }
     assert.equal((await publica({}, pt.texto)).marca, pt.marca)
     assert.equal((await publica(ingles, en.texto)).marca, en.marca)
     const novo = await ler("publico", { "Cache-Control": "no-cache" })
@@ -223,7 +234,7 @@ docker compose run --rm -T dev node testes/cache.cjs
 echo "$?"
 ```
 
-Espere `Chromium reutilizou a resposta privada`, `Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída` e saída zero. Observe como muda o significado de duas respostas aparentemente iguais.
+Espere `Chromium reutilizou a resposta privada`, `Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída` e saída zero. Observe como muda o significado de duas respostas aparentemente iguais. Após a revisão, um campo ausente também seria diferente da etiqueta inicial. Por isso exigimos uma nova etiqueta e a enviamos em outra consulta. Espere 304 sem corpo e com a mesma etiqueta revista. Confira também se `Vary` e a política de revalidação continuam presentes.
 
 | Comparação | Observação | Conclusão permitida |
 | --- | --- | --- |

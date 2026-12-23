@@ -25,6 +25,10 @@ static class Versoes
         using var r = await cliente.GetAsync(rota);
         r.EnsureSuccessStatusCode();
         var v = await r.Content.ReadFromJsonAsync<Visita>() ?? throw new InvalidDataException();
+        string protocolo = r.Version == HttpVersion.Version20 ? "HTTP/2" : $"HTTP/{r.Version}";
+        if (v.Protocolo != protocolo || string.IsNullOrWhiteSpace(v.Conexao) ||
+            string.IsNullOrWhiteSpace(v.Pedido))
+            throw new InvalidDataException("Confira o protocolo e os identificadores da visita.");
         Console.WriteLine($"{v.Protocolo} conexão={v.Conexao} pedido={v.Pedido}");
         return v;
     }

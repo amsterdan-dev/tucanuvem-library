@@ -90,7 +90,7 @@ services:
     ports:
       - "127.0.0.1:${SONDA_PORT:-5182}:8080"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/livros/42"]
+      test: ["CMD", "curl", "--noproxy", "*", "-fsS", "http://127.0.0.1:8080/livros/42"]
       interval: 2s
       timeout: 3s
       retries: 45
@@ -124,10 +124,14 @@ docker compose run --rm dev bash
 # dev
 pwd
 id
+ls -nd /work
+test -w /work && echo "Escrita permitida"
 exit
 ```
 
-Você deve ter visto `/work` e um UID diferente de zero. Se faltou permissão para criar os arquivos, confira a pasta compartilhada e os números usados no Compose antes de continuar.
+Procure `/work`, o UID e a mensagem `Escrita permitida`. A primeira coluna numérica de dono em `ls -nd` indica quem pode criar arquivos se só o dono tiver permissão de escrita. Em uma instalação comum, espere o UID do seu usuário. Sem escrita, confira primeiro a pasta compartilhada e os números usados no Compose.
+
+Se usa Docker rootless, sua pasta pode aparecer como `0:0` dentro do contêiner. Apenas se esse for o mapeamento observado e a gravação tiver falhado, execute `export DEV_UID=0 DEV_GID=0` na máquina, na mesma sessão. Repita a entrada em `dev` e confira a escrita. Ao mudar de terminal, repita a exportação. Para voltar ao cálculo automático do atalho, use `unset DEV_UID DEV_GID`.
 
 Em algumas execuções do SDK 10.0.405, a primeira compilação em um contêiner novo exibe `An issue was encountered verifying workloads`. Reproduzimos o aviso também na imagem oficial. Os componentes opcionais chamados *workloads* não são necessários para as aplicações de console e Web deste livro. Verifique a versão, a saída da compilação e o retorno do teste. Se houver erro de compilação ou falha na prova, investigue-o antes de seguir.
 
@@ -210,7 +214,7 @@ docker compose run --rm -T dev curl -si http://feira:8080/api/livros/42
 
 `up` inicia o serviço em segundo plano com `-d`. `--wait` aguarda a verificação de saúde. `--force-recreate` recria o contêiner mesmo se apenas o código na pasta montada mudou. `dotnet run` compila o projeto indicado, ignora perfis pessoais com `--no-launch-profile` e escuta em todas as interfaces IPv4 do contêiner na porta 8080. A porta 5182 foi publicada apenas no endereço local da máquina. Se já estiver ocupada, escolha outra com `export SONDA_PORT=15182` e repita o `up`. O endereço interno continua igual.
 
-O verificador automático usa `curl -fsS` a cada dois segundos. A opção `-f` trata erros HTTP como falhas do comando, `-s` tira o medidor de progresso e `-S` preserva mensagens de erro. O verificador pede `/livros/42`. Ele nunca executa o JavaScript. Já nas três consultas manuais queremos inspecionar os cabeçalhos com `-i`, inclusive os de uma resposta 404. As aspas protegem caracteres especiais do Bash.
+O verificador automático usa `curl --noproxy '*' -fsS` a cada dois segundos. A opção `-f` trata erros HTTP como falhas do comando, `-s` tira o medidor de progresso e `-S` preserva mensagens de erro. O verificador pede `/livros/42`. Ele nunca executa o JavaScript. Já nas três consultas manuais queremos inspecionar os cabeçalhos com `-i`, inclusive os de uma resposta 404. As aspas protegem caracteres especiais do Bash.
 
 | Recurso | Código | O que buscar |
 | --- | --- | --- |
@@ -324,7 +328,7 @@ Crie o arquivo sem extensão na raiz. O Bash muda para a pasta do próprio scrip
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")"
-export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+export DEV_UID="${DEV_UID:-$(id -u)}" DEV_GID="${DEV_GID:-$(id -g)}"
 acao=${1:-help}
 if (( $# )); then shift; fi
 dev() { exec docker compose run --rm -T dev "$@"; }
@@ -335,7 +339,7 @@ case "$acao" in
   up) exec docker compose up -d --wait --force-recreate feira "$@" ;;
   logs) exec docker compose logs feira "$@" ;;
   tela) dev node testes/tela.cjs "$@" ;;
-  curl) dev curl "$@" ;;
+  curl) dev curl --noproxy '*' "$@" ;;
   dotnet) dev dotnet "$@" ;;
   shell) exec docker compose run --rm dev bash "$@" ;;
   down) exec docker compose down "$@" ;;
@@ -351,6 +355,8 @@ chmod +x m
 ./m tela
 ./m curl -si 'http://feira:8080/livros/43?origem=cartaz#ficha'
 ```
+
+O atalho preserva os IDs que você exportou. A forma `${DEV_UID:-$(id -u)}` usa o número do usuário da sessão quando a variável está vazia ou ausente. O verificador e o atalho `curl` usam `--noproxy '*'` para manter os pedidos do laboratório fora de um proxy configurado na máquina.
 
 `chmod +x` permite executar o arquivo. Daqui em diante, escolha a forma longa **ou** a curta. `./m build` prepara as imagens, `./m up` recria o servidor, `./m logs` consulta os registros e `./m down` encerra o laboratório. `./m shell` abre um Bash. A ação `dotnet` deixa a CLI inteira disponível. Ao estudar outra opção de `dotnet run`, experimente-a sem criar um novo atalho. No Windows, use o terminal Bash com integração do Docker, por exemplo no WSL.
 

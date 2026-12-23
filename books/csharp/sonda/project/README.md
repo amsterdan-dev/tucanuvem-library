@@ -6,11 +6,13 @@ Os 15 capítulos estão implementados e validados localmente. O mapa ao fim do g
 
 ## Conferência manual em uma cópia de trabalho
 
+O atalho `m` respeita `DEV_UID` e `DEV_GID` quando definidos. Depois de exportar os IDs e montar a imagem, confira a permissão com `docker compose run --rm -T dev sh -c 'id && ls -nd /work && test -w /work'`. No Docker rootless, se seu diretório aparecer como `0:0` dentro do contêiner e a escrita falhar, use `export DEV_UID=0 DEV_GID=0` no lugar da exportação abaixo, apenas nessa sessão rootless. Confira novamente. Para voltar aos valores automáticos, use `unset DEV_UID DEV_GID`.
+
 Use um Bash sem privilégios na raiz de `project/`. Editor e Docker com Compose para Linux são suficientes. O primeiro build precisa de rede. As aplicações de estudo trabalham com dados fictícios. Nenhum contêiner usa o socket do Docker. A imagem reúne SDK, Chromium e ferramentas de rede. A bancada é de desenvolvimento. O servidor de nomes, a autoridade de laboratório e as rotas de diagnóstico foram desenhados para este ambiente isolado.
 
 ```bash
 export COMPOSE_PROJECT_NAME=sonda-manual
-export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+export DEV_UID="${DEV_UID:-$(id -u)}" DEV_GID="${DEV_GID:-$(id -g)}"
 docker compose build
 docker compose run --rm -T dev dotnet --version
 docker compose up -d --wait --force-recreate feira
@@ -53,7 +55,7 @@ Na mesma pasta, escolha a forma extensa ou os atalhos. `./m dotnet` preserva a C
 | 5 | `./m tcp feira`, `./m tcp recusada`, `./m tcp silencio`, `./m tcp fim` e `./m tcp pronta` | 0, 10, 12, 13 e 0. A troca de 2A por 2B só no emissor exige 14. |
 | 6 | `./m tls cadeia`, `./m tls nome` e `./m tls ok` | 22 por autoridade desconhecida, 21 por nome incompatível e 0 com `ALPN=h2`. |
 | 7 | `./m bytes corte` e `./m bytes ok` | 23 após um 200 com corpo incompleto e 0 após receber os seis bytes. |
-| 8 | `./m metodos` | 0. Dois interesses com POST, um com PUT, estado e saldo conferidos antes e depois da repetição, cinco recusas sem perder o aviso e saldo zero mesmo após tentar alterar o item excluído. |
+| 8 | `./m metodos` | 0. Dois interesses com POST, um com PUT, estado e saldo conferidos antes e depois da repetição, sete recusas sem perder o aviso e saldo zero mesmo após tentar alterar o item excluído. |
 | 9 | `./m contrato` | 0. Separa identidade de título ausente ou em branco. Detecta HTML após 302 e 200, verifica 404, 405, 406 e 415 e confirma o JSON esperado. |
 | 10 | `./m proxy` | 0. Em seis visitas, separa dois 404, um corte com 502 e uma espera com 504. Confirma o 200 final. |
 | 11 | `./m cache` | 0. Confere o reuso no Chromium, duas marcas distintas em `/local` pelo Node e as duas variantes públicas com status 200, corpo e marca por idioma. No segundo mural, só o português ficou em cache antes da edição. Na revalidação, 200 → 304 → 200. A etiqueta portuguesa exige 200 em inglês, a inglesa permite 304. |
@@ -71,13 +73,13 @@ Desligue com `./m down`. A pasta do projeto guarda o código, `bin/`, `obj/` e `
 Na pasta de referência, escolha `01` a `15`. O comando a seguir monta o texto para leitura e cria `etapas/03` apenas se esse destino ainda não existir. Ele aplica os blocos de arquivo e substituição, sem copiar binários ou usar o projeto final como base. Os roteiros de validação pertencem aos originais. O ensaio opcional `scripts/http3.sh` aparece no capítulo 12. O aluno que só tem o leitor monta os arquivos pelo texto.
 
 ```bash
-export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+export DEV_UID="${DEV_UID:-$(id -u)}" DEV_GID="${DEV_GID:-$(id -g)}"
 docker compose build dev
 docker compose run --rm -T -v ../pt-br:/pt-br:ro dev python3 scripts/validar.py 03
 docker compose down
 ```
 
-Entre na pasta gerada em um terminal próprio, defina outro nome de projeto e outra porta e execute as provas válidas até aquela etapa. Não construa o próximo capítulo por cima de uma cópia onde um defeito ficou ativo.
+Na mesma sessão, ou depois de repetir a exportação dos IDs em outro terminal, entre na pasta gerada, defina outro nome de projeto e outra porta e execute as provas válidas até aquela etapa. Não construa o próximo capítulo por cima de uma cópia onde um defeito ficou ativo.
 
 ```bash
 cd etapas/03

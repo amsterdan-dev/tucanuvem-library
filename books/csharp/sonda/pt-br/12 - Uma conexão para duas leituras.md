@@ -113,6 +113,10 @@ static class Versoes
         using var r = await cliente.GetAsync(rota);
         r.EnsureSuccessStatusCode();
         var v = await r.Content.ReadFromJsonAsync<Visita>() ?? throw new InvalidDataException();
+        string protocolo = r.Version == HttpVersion.Version20 ? "HTTP/2" : $"HTTP/{r.Version}";
+        if (v.Protocolo != protocolo || string.IsNullOrWhiteSpace(v.Conexao) ||
+            string.IsNullOrWhiteSpace(v.Pedido))
+            throw new InvalidDataException("Confira o protocolo e os identificadores da visita.");
         Console.WriteLine($"{v.Protocolo} conexão={v.Conexao} pedido={v.Pedido}");
         return v;
     }
@@ -184,7 +188,7 @@ docker compose run --rm -T dev dotnet run --project Sonda -- versoes
 echo "$?"
 ```
 
-Espere a mensagem `Pedido isolado recebeu 409` e sete linhas de observação com os identificadores. Substitua os identificadores das conexões por letras em ordem de aparição. Em nosso ensaio o desenho ficou assim.
+A Sonda faz oito pedidos. Sete passam por `Ver` e imprimem os identificadores da conexão e do pedido. A chamada isolada, entre o aquecimento e o par de participantes, usa `GetAsync` diretamente e imprime `Pedido isolado recebeu 409`. Substitua os identificadores das conexões por letras em ordem de aparição. Em nosso ensaio o desenho ficou assim.
 
 ```text
 1.1    A  pedido 1 → resposta → A  pedido 2
@@ -200,6 +204,8 @@ Procure `HTTP/1.1 reutilizado e renovado, HTTP/2 com dois pedidos em voo` e reto
 ## O custo da reutilização
 
 A [orientação sobre HttpClient](https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior) explica que a resolução ocorre ao criar uma conexão. A vida útil no pool não acompanha automaticamente o TTL do DNS. O cliente da abertura pode continuar usando um canal aberto. Limpar o cache local de nomes não encerra esse canal.
+
+Duas respostas sem identificador produziriam a mesma comparação que dois identificadores iguais. Antes de comparar, confira que a origem informou a conexão e o pedido e que o protocolo observado pelo cliente corresponde ao que o servidor declarou.
 
 `PooledConnectionLifetime` limita por quanto tempo uma conexão pode continuar sendo reutilizada. Uma operação em curso pode terminar. O valor zero força a renovação neste teste. Escolhemos dois minutos no outro cliente para manter as conexões disponíveis durante a prova. Uma renovação frequente exige mais negociações, sockets e CPU. Uma janela longa prolonga o uso de destinos antigos. Compare a frequência de alterações de endereço, o tempo de convivência dos servidores e a latência de novas conexões. O teste observa renovação, sem simular uma mudança real de DNS durante uma requisição.
 
@@ -218,7 +224,7 @@ Via: 3.0 Caddy
 origem HTTP/3.0 GET /etiqueta 42
 ```
 
-Isso seria impossível em uma única conversa direta. Aqui há dois trechos. O curl falou HTTP/1.1 com a borda e ela usou HTTP/3 para consultar a origem. A captura não é uma medição de desempenho nem uma observação das sete chamadas da Sonda. Estudá-la dispensa suporte local a QUIC na bancada principal.
+Isso seria impossível em uma única conversa direta. Aqui há dois trechos. O curl falou HTTP/1.1 com a borda e ela usou HTTP/3 para consultar a origem. A captura mostra o protocolo de cada trecho nesse ensaio separado com Caddy. As oito chamadas da Sonda ficaram na bancada com Kestrel. Estudá-la dispensa suporte local a QUIC na bancada principal.
 
 ### Reproduza os dois trechos no Docker
 
@@ -272,7 +278,7 @@ CADDY
 caddy run --config /tmp/Caddyfile >log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-curl --retry-connrefused --retry 4 --max-time 6 -fsSi \
+curl --noproxy '*' --retry-connrefused --retry 4 --max-time 6 -fsSi \
   http://127.0.0.1:9080/etiqueta >resposta 2>cliente || {
     cat cliente log >&2
     exit 1
@@ -320,7 +326,7 @@ O atalho `versoes` continua executando o cliente da rede da feira. Já `http3` c
 
 ## Desmonte a prova
 
-1. Na cópia, troque `Task.WhenAll(Ver(dois, rota), Ver(dois, rota))` por `Task.FromResult(new[] { await Ver(dois, rota), await Ver(dois, rota) })`. O que impede a segunda chamada de chegar? Execute o modo `versoes`, observe o 409 e restaure a versão simultânea.
+1. Na cópia, troque `Task.WhenAll(Ver(dois, rota), Ver(dois, rota))` por `Task.FromResult(new[] { await Ver(dois, rota), await Ver(dois, rota) })`. O que impede a segunda chamada de chegar? Execute o modo `versoes`. O aviso `Pedido isolado recebeu 409` também aparece no ensaio saudável. Procure um segundo 409, desta vez em uma exceção, e confira a saída diferente de zero. Restaure a versão simultânea e confirme que o controle continua lá e a prova termina com sucesso.
 2. Uma empresa quer desligar um provedor de imagens exatamente quando o TTL vencer. Que registros coletaria para testar essa decisão? Defenda uma janela de transição e um critério para estendê-la.
 
 ### Depois da tentativa

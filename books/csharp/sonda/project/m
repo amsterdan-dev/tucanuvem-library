@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")"
-export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+export DEV_UID="${DEV_UID:-$(id -u)}" DEV_GID="${DEV_GID:-$(id -g)}"
 acao=${1:-help}
 if (( $# )); then shift; fi
 dev() { exec docker compose run --rm -T dev "$@"; }
@@ -27,7 +27,7 @@ case "$acao" in
   up) exec docker compose up -d --wait --force-recreate feira "$@" ;;
   logs) exec docker compose logs feira "$@" ;;
   tela) dev node testes/tela.cjs "$@" ;;
-  curl) dev curl "$@" ;;
+  curl) dev curl --noproxy '*' "$@" ;;
   dotnet) dev dotnet "$@" ;;
   shell) exec docker compose run --rm dev bash "$@" ;;
   down) exec docker compose down "$@" ;;

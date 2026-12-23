@@ -26,10 +26,14 @@ static class Interesses
         {
             if (pedido.Livro != 42) return Results.BadRequest();
             var itens = Itens(lista);
-            if (itens.TryAdd(chave, pedido))
-                return Results.Created($"/listas/{lista}/{chave}", pedido);
-            itens[chave] = pedido;
-            return Results.NoContent();
+            while (true)
+            {
+                if (itens.TryAdd(chave, pedido))
+                    return Results.Created($"/listas/{lista}/{chave}", pedido);
+                if (itens.TryGetValue(chave, out var atual) &&
+                    itens.TryUpdate(chave, pedido, atual))
+                    return Results.NoContent();
+            }
         });
         raiz.MapPatch(item, (Guid lista, Guid chave, Aviso ajuste) =>
         {

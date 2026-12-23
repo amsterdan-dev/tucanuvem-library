@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(2/34) Sonda · C · revisão local.** O [parecer de Sonda](auditoria-sonda-projeto-livro.md) registra as correções, a reconstrução independente de *Redes de computadores e HTTP para quem desenvolve APIs* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **Circula · C · auditoria local em 23/12/2026.** O [parecer do projeto e da reconstrução](auditoria-circula-projeto-livro.md) reúne as duas fases técnicas, a reconstrução inicial, a confirmação e a nova prova após ampliar o teste do relógio. A edição local `35ddbc1b6b45` de *C# para Backends* corrige a cronologia dos empréstimos e a importação, reforça os testes HTTP e organiza os exercícios de diagnóstico. O ciclo ficou restrito ao primeiro livro. Nenhum envio ao GitHub ou à Railway nesta auditoria.
 
 **Circula, Sonda e Pátio · entrega autorizada em 23/12/2026.** O autor dispensou a apresentação prévia e autorizou o envio à produção. A [terceira revisão e as duas rodadas independentes](auditoria-circula-sonda-rodada-3.md#reconstrução-para-publicação) acompanham a consolidação de `3b53d2c` e a adoção do prefixo `tucanuvem-` nas 14 skills. O leitor de referência é `1ca9f5f`. A entrega automática confere o leitor, valida as pastas alteradas e registra a ativação no [histórico da Railway no Actions](https://github.com/amsterdan-dev/tucanuvem-library/actions/workflows/entregar.yml). Grade Onze permanece fora do catálogo.

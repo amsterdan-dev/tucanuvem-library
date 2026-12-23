@@ -17,7 +17,7 @@ services:
     ports:
       - "127.0.0.1:${SONDA_PORT:-5182}:8080"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/livros/42"]
+      test: ["CMD", "curl", "--noproxy", "*", "-fsS", "http://127.0.0.1:8080/livros/42"]
       interval: 2s
       timeout: 3s
       retries: 45

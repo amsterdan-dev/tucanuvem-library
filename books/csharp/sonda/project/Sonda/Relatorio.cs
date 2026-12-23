@@ -1,8 +1,21 @@
 using System.Net;
+using System.Text.Json;
 using System.Security.Authentication;
 
 static class Relatorio
 {
+    private record Ficha(int Id, string Titulo);
+
+    private static bool FichaValida(byte[] corpo)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Ficha>(corpo, JsonSerializerOptions.Web)
+                is { Id: 42, Titulo: "A terceira margem" };
+        }
+        catch (JsonException) { return false; }
+    }
+
     public static async Task<int> Medir(string alvo)
     {
         if (alvo is not ("https://feira:8443/api/livros/42" or "https://feira:8443/api/livros/43"))
@@ -46,6 +59,14 @@ static class Relatorio
             Console.WriteLine($"Até cabeçalhos {cabecalhos:F2} ms, leitura {fim - cabecalhos:F2} ms");
             Console.WriteLine($"Total {fim:F2} ms, {corpo.Length} bytes");
             if (!r.IsSuccessStatusCode) return 24;
+            if (r.StatusCode != HttpStatusCode.OK ||
+                !string.Equals(r.Content.Headers.ContentType?.MediaType,
+                    "application/json", StringComparison.OrdinalIgnoreCase) ||
+                !FichaValida(corpo))
+            {
+                Console.Error.WriteLine("Esperava 200 com a ficha 42 em JSON.");
+                return 1;
+            }
             anterior = envio?.Id;
             ipAnterior = ip;
         }

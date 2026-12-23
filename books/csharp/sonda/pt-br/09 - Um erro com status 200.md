@@ -118,6 +118,8 @@ Observe o sentido da viagem. Em 406 mudamos o que queremos **receber**. Em 415 m
 
 O teste acompanha o atalho em dois modos. Na primeira passagem controla o redirecionamento. Na segunda deixa o cliente seguir por conta própria. A função de leitura exige exatamente o acordo da gráfica para o livro 42. Outros consumidores poderiam aceitar tipos adicionais, inclusive formatos com sufixo `+json`. Um problema em JSON também pode ser JSON válido sem ser uma ficha.
 
+Leia `Allow` como uma lista de métodos separados por vírgulas. Procurar as três letras de `GET` em qualquer posição aceitaria até `TARGET`. Para comparar o tipo do corpo, separe os parâmetros depois do ponto e vírgula. O tipo `application/problem+jsonp` começa com os mesmos caracteres de `application/problem+json`, mas identifica outra coisa.
+
 **Arquivo `testes/contrato.cjs`**
 
 ```js
@@ -126,9 +128,11 @@ const base = "http://feira:8080"
 const pedir = (rota, opcoes = {}) =>
     fetch(base + rota, { signal: AbortSignal.timeout(5000), ...opcoes })
 
+const tipoDe = r => r.headers.get("content-type")?.split(";")[0].trim().toLowerCase()
+
 async function lerFicha(r) {
     if (r.status !== 200) throw Error("Status " + r.status)
-    const tipo = r.headers.get("content-type")?.split(";")[0].trim().toLowerCase()
+    const tipo = tipoDe(r)
     if (tipo !== "application/json") throw Error("Tipo inesperado " + tipo)
     const livro = await r.json()
     if (livro?.id !== 42 || typeof livro.titulo !== "string" || !livro.titulo.trim())
@@ -153,13 +157,13 @@ async function prova() {
 
     const falta = await pedir("/fichas/43")
     assert.equal(falta.status, 404)
-    assert.match(falta.headers.get("content-type"), /^application\/problem\+json/)
+    assert.equal(tipoDe(falta), "application/problem+json")
     const problema = await falta.json()
     assert.equal(problema.status, 404)
     assert.equal(problema.type, "https://feira.test/problemas/ficha-ausente")
     const metodo = await pedir("/fichas/42", { method: "DELETE" })
     assert.equal(metodo.status, 405)
-    assert.match(metodo.headers.get("allow"), /GET/)
+    assert.ok(metodo.headers.get("allow")?.split(",").some(m => m.trim() === "GET"))
     const xml = await pedir("/fichas/42", { headers: { Accept: "application/xml" } })
     assert.equal(xml.status, 406)
     const fixa = await pedir("/api/livros/42", { headers: { Accept: "application/xml" } })

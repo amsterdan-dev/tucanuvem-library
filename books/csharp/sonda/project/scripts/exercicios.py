@@ -44,7 +44,7 @@ def rodar(pasta, etapa, alterado):
                               cwd=pasta, stdout=subprocess.DEVNULL)
     try:
         aguardar(lambda: subprocess.run(
-            ['curl', '-fs', '--max-time', '1', 'http://feira:8080/livros/42'],
+            ['curl', '--noproxy', '*', '-fs', '--max-time', '1', 'http://feira:8080/livros/42'],
             stdout=subprocess.DEVNULL).returncode == 0)
         resultado = subprocess.run(cmd, cwd=pasta, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, timeout=60)

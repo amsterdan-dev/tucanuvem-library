@@ -18,8 +18,13 @@ static class Pontas
         Console.WriteLine($"{visto.Origem}:{visto.Temporaria} -> {visto.Destino}:{visto.Porta}");
         Console.WriteLine($"HTTP pediu {visto.Autoridade}");
         if (visto.Porta != 8080 || visto.Autoridade != "feira:8080" ||
-            visto.Temporaria <= 0 || visto.Origem == visto.Destino ||
-            IPAddress.IsLoopback(IPAddress.Parse(visto.Origem)))
+            visto.Temporaria is <= 0 or > 65535 ||
+            !IPAddress.TryParse(visto.Origem, out var origem) ||
+            !IPAddress.TryParse(visto.Destino, out var destino) ||
+            IPAddress.IsLoopback(origem) || IPAddress.IsLoopback(destino) ||
+            origem.Equals(IPAddress.Any) || origem.Equals(IPAddress.IPv6Any) ||
+            destino.Equals(IPAddress.Any) || destino.Equals(IPAddress.IPv6Any) ||
+            origem.Equals(destino))
         {
             Console.Error.WriteLine("Percurso diferente do esperado");
             return 1;
