@@ -55,9 +55,7 @@ static class Memoria
         await using var cmd = new NpgsqlCommand("""
             SELECT inicio <> pg_postmaster_start_time(),
                    current_setting('fsync'), current_setting('synchronous_commit'),
-                   (SELECT relpersistence FROM pg_class WHERE oid='pedido'::regclass)::text,
-                   (SELECT count(*) FROM pedido WHERE turno='memoria' AND chave='m1'
-                       AND pessoa='Lia' AND resultado='liberada')
+                   (SELECT relpersistence FROM pg_class WHERE oid='pedido'::regclass)::text
             FROM marco WHERE nome='ensaio'
             """, c);
         bool mudou;
@@ -67,15 +65,27 @@ static class Memoria
             mudou = r.GetBoolean(0);
             Console.WriteLine($"reiniciou={mudou} fsync={r[1]} synchronous_commit={r[2]} tipo={r[3]}");
             if (r.GetString(1) != "on" || r.GetString(2) != "on" ||
-                r.GetString(3) != "p" || r.GetInt64(4) != 1) return 38;
+                r.GetString(3) != "p") return 38;
         }
-        if (await Relatorio.Lista(c, turno) != "Rui") return 38;
-        if (await Cobertura.Auditar(fonte, turno) != 0) return 38;
+        async Task<bool> Integro()
+        {
+            await using var totalPedidos = new NpgsqlCommand("""
+                SELECT count(*) = 1 AND count(*) FILTER (
+                    WHERE p.chave='m1' AND p.pessoa='Lia' AND p.resultado='liberada'
+                      AND r.pessoa IS NOT NULL) = 1
+                FROM pedido p LEFT JOIN recibo r USING (turno,pessoa)
+                WHERE p.turno='memoria'
+                """, c);
+            return await totalPedidos.ExecuteScalarAsync() is true &&
+                await Relatorio.Lista(c, turno) == "Rui" && await Cobertura.Auditar(fonte, turno) == 0;
+        }
+
+        if (!await Integro()) return 38;
         if (marcar) return 0;
         if (!mudou) return 37;
         var resposta = await Pedidos.Sair(fonte, turno, "Lia", "m1");
         Console.WriteLine($"depois={resposta.Resultado} repetida={resposta.Repetida}");
-        return resposta == new Resposta("liberada", true) ? 0 : 38;
+        return resposta == new Resposta("liberada", true) && await Integro() ? 0 : 38;
     }
 }
 ```
@@ -84,7 +94,7 @@ static class Memoria
 
 O caminho `marcar` prepara o cenário e registra o início. Depois usa a decisão do capítulo 13. Para Rui, desce ao método de gravação diretamente, dentro de uma transação que sempre será desfeita. Esse desvio é deliberado para criar um controle. Ele não representa uma segunda autorização válida.
 
-O caminho `conferir` começa pelas leituras. Confira onde o programa conta os pedidos, verifica a única pessoa ativa e audita os recibos. Se executássemos a preparação primeiro, poderíamos apagar o objeto do teste. Se tentássemos reenviar o pedido logo de saída, poderíamos recriar evidência em um banco vazio. Só depois das verificações pedimos de novo a resposta de `m1`.
+O caminho `conferir` começa pelas leituras. Por que contar duas vezes em `Integro`? Se existir um pedido extra, contar só a chave `m1` não o denuncia. Se o recibo passar para Bia junto com a presença inativa, os totais também podem continuar certos. O `LEFT JOIN` mantém inclusive os pedidos sem recibo. A primeira contagem exige um único pedido no turno. A segunda exige que esse pedido seja a liberação de Lia com o recibo dela. Conferimos ainda se Rui permanece ativo e se os recibos correspondem às presenças. Repetimos as verificações depois do reenvio para detectar uma nova gravação. Se executássemos a preparação primeiro, poderíamos apagar o objeto do teste. Se tentássemos reenviar o pedido logo de saída, poderíamos recriar evidência em um banco vazio. Só depois das verificações pedimos de novo a resposta de `m1`.
 
 **Em `Escala/Program.cs`, substitua**
 
@@ -128,6 +138,7 @@ echo "$?"
 reiniciou=True fsync=on synchronous_commit=on tipo=p
 cobertura=1 recibos=1
 depois=liberada repetida=True
+cobertura=1 recibos=1
 0
 ```
 

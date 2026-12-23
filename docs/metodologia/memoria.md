@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(10/34) Escala · C · revisão local.** O [parecer de Escala](auditoria-escala-projeto-livro.md) registra as correções, a reconstrução independente de *Transações, ACID e concorrência com PostgreSQL e C#* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(9/34) Radar · C · revisão local.** O [parecer de Radar](auditoria-radar-projeto-livro.md) registra as correções, a reconstrução independente de *Processadores, concorrência e paralelismo com C#* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(8/34) Reembolsos · C · revisão local.** O [parecer de Reembolsos](auditoria-reembolsos-projeto-livro.md) registra as correções, a reconstrução independente de *Clean Architecture em ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.

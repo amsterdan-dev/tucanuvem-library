@@ -2,7 +2,7 @@
 
 [Sumário](../pt-br/Sum%C3%A1rio.md) · [Didática](../../../../docs/didatica.md) · [Validação](../../../../docs/validacao.md)
 
-**Estado em 18/12/2026.** Os 15 capítulos estão concluídos e o projeto foi construído etapa por etapa usando Docker.  O [livro no leitor](https://tucanuvem.up.railway.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) contém o código necessário para reconstruir o projeto. A pasta de referência permanece no acervo privado.
+**Estado em 18/12/2026.** Os 15 capítulos estão concluídos e o projeto foi construído etapa por etapa usando Docker.  O [livro no leitor](https://tucanuvem.up.railway.app/livros/transacoes-acid-e-concorrencia-com-postgresql-e-c-1-edicao-2026-12-18/pt-br/sumario) contém o código necessário para reconstruir o projeto. O código de referência fica neste repositório público.
 
 ## Como reproduzir o incidente
 
@@ -23,7 +23,7 @@ echo "$?"
 ./m sql -c "SELECT p.pessoa, p.ativa, r.motivo FROM presenca p LEFT JOIN recibo r USING (turno,pessoa) WHERE turno='entrada' ORDER BY pessoa;"
 ```
 
-Use `./m init` uma vez por cópia nova. Ele recusa a substituição da chave. Guarde `.env` localmente e nunca o imprima. O SDK usa o UID e o GID do usuário local. A aplicação usa a conta `plantao` sem superusuário. O volume de dados pertence ao projeto Compose. `./m down` encerra os serviços e preserva os dados. Retome com o mesmo nome, a mesma chave e `./m up`. Reserve `docker compose down --volumes` para o descarte intencional de um banco de ensaio depois de verificar o nome com `docker compose ps`.
+Use `./m init` uma vez por cópia nova. Ele só abre o arquivo depois de obter a chave e recusa a substituição. Se uma tentativa com a versão antiga falhou, confira com `test -f .env && test ! -s .env && echo vazio`. Só se aparecer `vazio` em uma cópia nova sem dados, mova esse arquivo com `mv -n .env .env.interrompido` e tente de novo. Preserve qualquer chave já usada com o volume. Guarde `.env` localmente e nunca o imprima. O SDK usa o UID e o GID do usuário local. A aplicação usa a conta `plantao` sem superusuário. O volume de dados pertence ao projeto Compose. `./m down` encerra os serviços e preserva os dados. Retome com o mesmo nome, a mesma chave e `./m up`. Reserve `docker compose down --volumes` para o descarte intencional de um banco de ensaio depois de verificar o nome com `docker compose ps`.
 
 O resultado da primeira disputa deve ser 18 com zero presentes e dois recibos. Na segunda, espere 0 com Rui presente e só Lia com recibo. Cada cenário repõe seus próprios turnos. Não dispare dois cenários simultâneos na mesma bancada. O programa intercala duas conexões por conta própria.
 
@@ -54,12 +54,12 @@ Todos os comandos partem de `project/`, após `./m up`. Do capítulo 3 em diante
 | Etapa | Execute em sequência | Saída observada e interpretação |
 | --- | --- | --- |
 | 01 | `./m acesso postgres` e `./m acesso plantao` | 10 e 0. O SQL retorna `feira`, `plantao`, `escala`, `180007` e `super=False`. |
-| 02 | `./m inscricao repetir` e `./m inscricao nova` | 12 com `23505` e dois em cada turno. Depois 0 com três pela manhã e dois à tarde. |
-| 03 | `./m saida solta`, `./m saida atomica` e `./m saida valida` | 14, 0 e 0. Diante de `23514`, sobra uma ou duas pessoas conforme a transação. O caso válido deixa uma presença ativa e um recibo. |
-| 04 | `./m janelas prever`, `./m janelas confirmar` e `./m janelas desfazer` | 16, 0 e 0. Sessões distintas. B só vê a baixa depois da confirmação. |
+| 02 | `./m inscricao repetir` e `./m inscricao nova` | 12 com `23505` e dois em cada turno. Depois 0 com três pela manhã e dois à tarde. Ignorar silenciosamente a duplicidade produz 13. |
+| 03 | `./m saida solta`, `./m saida atomica` e `./m saida valida` | 14, 0 e 0. Diante de `23514`, sobra uma ou duas pessoas conforme a transação. O caso válido deixa uma presença ativa e um recibo. Um `23514` fora de `recibo.recibo_motivo_check` produz 15. |
+| 04 | `./m janelas prever`, `./m janelas confirmar` e `./m janelas desfazer` | 16, 0 e 0. Sessões distintas. B só vê a baixa depois da confirmação. O 16 pressupõe que a baixa e o recibo foram confirmados. Uma reversão indevida em `prever` devolve 17. |
 | 05 | `./m cobertura juntas` e `./m cobertura fila` | 18 e 0. As leituras de Rui passam de duas para uma. A ordem controlada explica a anomalia. |
 | 06 | `./m repetir gravacao` e `./m repetir decisao` | 18 e 0. Ambos provocam `40001`. A releitura recusa uma saída que deixaria o portão vazio. |
-| 07 | `./m turno ausente`, `./m turno fechado` e `./m turno aberto` | 21 com `23503`, 22 com `23514` e 0. Bia permanece inscrita depois do fechamento. Um `INSERT` de Joana Lima via SQL falha. |
+| 07 | `./m turno ausente`, `./m turno fechado` e `./m turno aberto` | 21 com `23503` e `turno_ausente`, 22 com `23514` e `turno_aberto` e 0 no turno aberto. Código SQL e regra precisam coincidir. Trocado só o SQLSTATE de ausência para 23514, a saída é 23. Bia permanece inscrita depois do fechamento. Um `INSERT` de Joana Lima via SQL falha. |
 | 08 | `./m relatorio movel` e `./m relatorio fixo` | 24 e 0. Ambos contam duas presenças. Somente o retrato fixo ainda lista Lia e Rui. Após o bloco, ambos veem Rui. |
 | 09 | `./m editar cega` e `./m editar versao` | 26 e 0. A segunda atualização afeta uma linha ou zero. Os horários finais são 16 e 17. |
 | 10 | `./m fila errada` e `./m fila turno` | 28 e 0. Uma sessão fiscal identifica A bloqueando B. O limite de espera produz `55P03` e uma nova leitura encontra uma presença. |
@@ -79,7 +79,7 @@ Depois de iniciar a bancada como acima, instale os turnos uma vez e rode as duas
 ./m prova local
 ./m balcoes
 ./m prova rede
-./m sql -c "SELECT p.pessoa,p.ativa,d.resultado,r.motivo FROM presenca p JOIN pedido d USING (turno,pessoa) LEFT JOIN recibo r USING (turno,pessoa) WHERE p.turno='final' ORDER BY p.pessoa;"
+./m sql -c "SELECT d.chave,p.pessoa,p.ativa,d.resultado,r.motivo FROM presenca p JOIN pedido d USING (turno,pessoa) LEFT JOIN recibo r USING (turno,pessoa) WHERE p.turno='final' ORDER BY p.pessoa;"
 ./m down
 ```
 
@@ -87,7 +87,7 @@ Cada balcão recebe `POST /turnos/final/saidas` com JSON como `{"pessoa":"Lia","
 
 ### Diagnóstico das falhas intencionais
 
-O retorno 37 significa que a marca ainda pertence ao processo atual. Se a rede de dois balcões falhar, confira os serviços com `docker compose ps`. Os códigos 39 a 44 separam identificação, validação e espera, disputa, repetição e auditoria. Compare as duas decisões com as presenças e os recibos antes de repetir. O observador da fila depende do SQL de `Fila.Travar`, de um banco exclusivo e de uma janela de 1,5 segundo dentro do limite de 2 segundos. Uma máquina saturada pode perder essa janela. Preserve o sinal de erro, confira a carga e repita com a bancada ociosa.
+O retorno 37 significa que a marca ainda pertence ao processo atual. O 38 pede a conferência da configuração, da presença de Rui, do recibo e do único pedido de Lia. Tanto antes quanto depois da repetição deve existir só `m1` em `memoria`, com o recibo da mesma pessoa no mesmo turno. Se a rede de dois balcões falhar, confira os serviços com `docker compose ps`. Os códigos 39 a 44 separam identificação, validação e espera, disputa, repetição e auditoria. O 45 ocorre antes da disputa. Verifique se os dois balcões rejeitam U+0000 e se o único recibo pertence à presença inativa de Eva e à liberação `nova-eva`. Confira se as chamadas de Eva produzem `U+0000=400,400 Eva=404,404 nova=200 inativa=409`. Confira os pedidos de Eva gravados até a falha e o titular do recibo. Mesmo a última recusa deve gravar `depois-eva` com o resultado `inativa`. Na disputa posterior, compare as decisões de Lia e Rui com as presenças e os recibos antes de repetir. A chave `pedido-1` deve continuar com Lia e `pedido-2` com Rui, inclusive após a troca recusada. O observador da fila depende do SQL de `Fila.Travar`, de um banco exclusivo e de uma janela de 1,5 segundo dentro do limite de 2 segundos. Uma máquina saturada pode perder essa janela. Preserve o sinal de erro, confira a carga e repita com a bancada ociosa.
 
 Para experimentar fora do roteiro use `./m dotnet build Escala -c Release -warnaserror` ou `./m shell` e `exit`. O primeiro capítulo explica o comando completo, o atalho, a recarga e como manter uma segunda bancada.
 
@@ -102,25 +102,39 @@ bash .github/validar-livro.sh escala
 
 `scripts/Prova.cs` só admite os nomes de arquivo previstos para cada etapa. Monta os blocos **Arquivo** e as trocas exatas **Em / Por** em diretório temporário. Rejeita trecho ausente ou ambíguo. A cada capítulo, verifica o Bash, compila com avisos tratados como erros, exercita o programa contra PostgreSQL e repete as provas anteriores. Ao final, compara os bytes dos 28 arquivos com a referência. Os blocos livres de terminal nunca viram um script executado na máquina. O ensaio de leitura manual inclui o Compose de desenvolvimento, os atalhos, SQL, o terminal e `dotnet watch`.
 
-Para recuperar só uma etapa, entre nesta pasta de referência já iniciada, com sua chave e o mesmo nome de projeto. O comando a seguir grava os arquivos de estudo em `etapas/05`. Troque `05` por outro número de dois dígitos entre `01` e `15`. Uma pasta existente interrompe a operação. A recuperação não copia chaves, dados ou o verificador.
+Para recuperar só uma etapa, entre nesta pasta de referência já iniciada, com sua chave e o mesmo nome de projeto. O comando a seguir grava os arquivos de estudo em `etapas/05`. Ajuste apenas a variável `etapa` para escolher de `01` a `15`. Uma pasta existente interrompe a operação. A recuperação não copia chaves, dados ou o verificador.
 
 ```bash
 # Máquina A, em project/
-export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
-docker compose run --rm -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 05
-cd etapas/05
-chmod +x m
-export COMPOSE_PROJECT_NAME=escala-revisao05
-./m init
-./m up
-./m inscricao nova
-./m cobertura juntas
-echo "$?"
-./m cobertura fila
-./m down
+(
+  set -eu
+  etapa=05
+  export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+  docker compose run --rm -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh "$etapa"
+  cd "etapas/$etapa"
+  chmod +x m
+  id=$(docker run --rm --network none postgres:18.7-alpine cat /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="escala-revisao$etapa-${id:?}"
+  echo "$COMPOSE_PROJECT_NAME"
+  ./m init
+  trap './m down' EXIT
+  ./m up
+  if [[ $etapa = 01 ]]; then
+    ./m acesso plantao
+  else
+    ./m inscricao nova
+    if (( 10#$etapa >= 5 )); then
+      codigo=0
+      ./m cobertura juntas || codigo=$?
+      echo "$codigo"
+      test "$codigo" = 18
+      ./m cobertura fila
+    fi
+  fi
+)
 ```
 
-Use `bash scripts/validar.sh --todas` em vez de `bash scripts/validar.sh 05` no mesmo comando Docker para recuperar todos os estados em um destino vazio. Uma cópia recuperada recebe apenas o material do aluno. Use `chmod +x m` nessa cópia antes de iniciar. No primeiro capítulo recuperado use somente `./m acesso plantao` depois de subir o banco. As operações disponíveis em cada ponto aparecem em `./m help`. Use outro terminal com o nome original para voltar à referência.
+Use `bash scripts/validar.sh --todas` em vez de `bash scripts/validar.sh 05` no mesmo comando Docker para recuperar todos os estados em um destino vazio. Uma cópia recuperada recebe apenas o material do aluno. Use `chmod +x m` nessa cópia antes de iniciar. O exemplo testa o acesso na etapa 01, a inscrição de 02 a 04 e também a cobertura de 05 em diante. O encerramento automático preserva o volume. As operações disponíveis em cada ponto aparecem em `./m help`. Os parênteses mantêm a pasta e o nome originais ao voltar à referência. Guarde o nome da cópia antes de sair se quiser retomar o volume.
 
 ## Prova complementar de infraestrutura
 
@@ -139,7 +153,7 @@ Se o Docker esgotar as faixas automáticas, verifique com o responsável pela m�
 
 - Em 18/12/2026, SDK .NET 10.0.405, Npgsql 10.0.4 e PostgreSQL 18.7 Alpine em Docker. O SDK emitiu um aviso de verificação de workloads opcionais. A compilação do projeto concluiu com zero erros e zero avisos. Foram usados o comando completo de cada cenário e o atalho correspondente.
 - Recuperação de 01 a 15 em diretórios vazios. Os estados contêm 6, 8, 9, 10, 11, 12, 14, 15, 17, 18, 19, 20, 23, 24 e 28 arquivos. A verificação final compara todos os 28 com a referência. No primeiro ciclo também se verificou a recusa de gravar por cima da etapa 05 e a retomada de 05 e 06 com bancos vazios.
-- Em cópia descartável, trocar Lia por Ana na inscrição repetida fez o teste parar no capítulo 2. Recebeu 0 e três presenças quando esperava 12 e duas. No capítulo 15, retornar HTTP 200 no lugar de 409 no código da aula gerou duas respostas 200 com decisões diferentes. A prova da etapa extraída devolveu 41. O original preserva a distinção e passa.
+- Em cópia descartável, trocar Lia por Ana na inscrição repetida fez o teste parar no capítulo 2. Naquela medição recebeu 0 e três presenças quando esperava 12 e duas. Hoje a mesma alteração em `inscricao repetir` devolve 13, pois o comando distingue a duplicidade de uma inscrição aceita. No capítulo 15, retornar HTTP 200 no lugar de 409 no código da aula gerou duas respostas 200 com decisões diferentes. A prova da etapa extraída devolveu 41. O original preserva a distinção e passa. Com a verificação posterior de Eva, trocar o 409 geral por 200 interrompe o exercício antes da disputa, com 45. Para reproduzir 41 agora, devolva 200 só em `sem-cobertura` numa cópia.
 - Os dois modos do capítulo 14 foram exercitados antes e depois de reinícios efetivos com volume preservado. A confirmação sem reinício retornou 37. Em seguida o início do processo mudou, o pedido de Lia reapareceu como repetição e Rui continuou ativo.
 - No capítulo 15, a prova funcionou tanto com dois servidores no mesmo processo quanto com duas instâncias distintas do runtime ASP.NET Core 10.0.16 executadas como UID 1654. As duas chamadas simultâneas geraram dois pedidos, um recibo e uma presença ativa. Uma consulta SQL externa conferiu as identidades. Um cliente adicional conferiu o 404 de uma pessoa ausente, a repetição do 404 pelo segundo balcão e o 409 de uma nova solicitação para uma pessoa já inativa.
 - O ensaio da etapa 15 recuperada reproduziu o reinício e a disputa em dois processos com volume novo. Como o Docker local havia esgotado as faixas automáticas, foi usada a opção `ESCALA_REDE` no ensaio isolado. Nenhuma alteração global foi necessária.
@@ -152,9 +166,11 @@ Se o Docker esgotar as faixas automáticas, verifique com o responsável pela m�
 
 ## Decisões sob disputa
 
+Em `./m fila turno` uma conexão cria um turno fechado sem confirmar e trava a linha de `manha`. Outra tenta inserir Eva nos dois turnos em uma única instrução. A primeira linha já deve produzir `criação=23503 regra=turno_ausente`. O gatilho recusa o turno ainda invisível. Se ele deixasse a inscrição prosseguir, a segunda linha poderia esperar pela manhã e a chave estrangeira encontrar o turno novo depois da confirmação. No ensaio com as duas transações abertas, essa espera terminaria em `55P03` e a prova devolveria 29. Desfazemos as duas transações. A chave estrangeira `fk_turno` continua garantindo a referência.
+
 `./m fila turno` também acompanha a inscrição de Eva enquanto outra conexão decide se confirma o fechamento. Compare a confirmação com a reversão. Nos dois ensaios, a sessão fiscal precisa observar a espera antes da decisão.
 
-Em `./m retorno mesma`, a primeira chamada interna usa chave vazia para falhar apenas na tabela de pedidos. A leitura seguinte exige Lia e Rui ativos, nenhum recibo e nenhum pedido. Na API esse erro de entrada é recusado antes de chamar o serviço.
+Em `./m retorno mesma`, a primeira chamada interna usa chave vazia para falhar apenas na tabela de pedidos. A leitura seguinte exige Lia e Rui ativos, nenhum recibo e nenhum pedido. A prova exige `pedido_chave_check`. Uma chave preenchida com resultado inválido também gera 23514, mas em `pedido_resultado_check`, e o ensaio devolve 36. Na API a chave vazia é recusada antes de chamar o serviço.
 
 Com os dois balcões, procure `U+0000=400,400 Eva=404,404 nova=200 inativa=409`. Uma recusa anterior continua valendo para aquela chave, mesmo depois que Eva se inscreve. A bancada reabre o turno com os dados de Lia e Rui antes de testar os pedidos simultâneos.
 

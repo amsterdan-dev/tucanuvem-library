@@ -173,6 +173,18 @@ static class Plantao
         }
     }
 
+    static async Task<bool> Registrados(NpgsqlConnection c,
+        params (string Chave, string Pessoa, string Resultado)[] esperados)
+    {
+        var faltam = esperados.ToHashSet();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT chave,pessoa,resultado FROM pedido WHERE turno='final'", c);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+            if (!faltam.Remove((r.GetString(0), r.GetString(1), r.GetString(2)))) return false;
+        return faltam.Count == 0;
+    }
+
     static async Task<bool> ConferirDecisao(NpgsqlDataSource fonte, HttpClient http,
         string a, string b)
     {
@@ -180,8 +192,7 @@ static class Plantao
         if ((await Enviar(http, a, eva with { Pessoa = "E\0va" })).Status != 400 ||
             (await Enviar(http, b, eva with { Chave = "p\0" })).Status != 400) return false;
         await using var c = await fonte.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='final'", c);
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 0 ||
+        if (!await Registrados(c) ||
             await Dados.Contar(c, "final", true) != 0 ||
             await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
         var inicial = await Enviar(http, a, eva);
@@ -190,17 +201,31 @@ static class Plantao
         if (inicial != new Leitura(404, new Resposta("ausente", false)) ||
             deNovo != new Leitura(404, new Resposta("ausente", true)) ||
             await Dados.Contar(c, "final") != 3 ||
-            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1) return false;
+            !await Registrados(c, ("pedido-eva", "Eva", "ausente"))) return false;
+        async Task<bool> ReciboDeEva()
+        {
+            await using var titular = new NpgsqlCommand("""
+                SELECT EXISTS (
+                    SELECT 1 FROM pedido d
+                    JOIN presenca p USING (turno,pessoa)
+                    JOIN recibo r USING (turno,pessoa)
+                    WHERE d.turno='final' AND d.chave='nova-eva' AND d.pessoa='Eva'
+                      AND d.resultado='liberada' AND NOT p.ativa AND r.motivo='fim')
+                """, c);
+            return await titular.ExecuteScalarAsync() is true &&
+                await Dados.Contar(c, "final", true) == 1 &&
+                await Relatorio.Lista(c, "final") == "Lia, Rui";
+        }
+
         var novo = await Enviar(http, b, eva with { Chave = "nova-eva" });
         if (novo != new Leitura(200, new Resposta("liberada", false)) ||
-            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 2 ||
-            await Dados.Contar(c, "final", true) != 1 ||
-            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+            !await Registrados(c, ("pedido-eva", "Eva", "ausente"), ("nova-eva", "Eva", "liberada")) ||
+            !await ReciboDeEva()) return false;
         var saiu = await Enviar(http, a, eva with { Chave = "depois-eva" });
         if (saiu != new Leitura(409, new Resposta("inativa", false)) ||
-            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 3 ||
-            await Dados.Contar(c, "final", true) != 1 ||
-            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+            !await Registrados(c, ("pedido-eva", "Eva", "ausente"), ("nova-eva", "Eva", "liberada"),
+                ("depois-eva", "Eva", "inativa")) ||
+            !await ReciboDeEva()) return false;
         Console.WriteLine("U+0000=400,400 Eva=404,404 nova=200 inativa=409");
         return true;
     }
@@ -220,7 +245,11 @@ static class Plantao
                 catch (HttpRequestException) when (i < 30) { await Task.Delay(200); }
             }
         }
-        if (!await ConferirDecisao(fonte, http, a, b)) return 45;
+        if (!await ConferirDecisao(fonte, http, a, b))
+        {
+            Console.Error.WriteLine("Confira a recusa de U+0000 e as decisões de Eva antes da disputa.");
+            return 45;
+        }
         await Pedidos.Preparar(fonte, "final");
         var lia = new Solicitacao("Lia", "pedido-1");
         var rui = new Solicitacao("Rui", "pedido-2");
@@ -256,8 +285,14 @@ static class Plantao
 
         string ficou = par[0] == ok ? "Rui" : "Lia";
         if (await Relatorio.Lista(fiscal, "final") != ficou) return 43;
+        if (!await Registrados(fiscal, ("pedido-1", "Lia", par[0].Corpo!.Resultado),
+                ("pedido-2", "Rui", par[1].Corpo!.Resultado)))
+        {
+            Console.Error.WriteLine("Chave, titular ou decisão divergente após a troca recusada.");
+            return 44;
+        }
         await using var cmd = new NpgsqlCommand("""
-            SELECT count(*),count(*) FILTER (WHERE p.resultado='liberada' AND r.pessoa IS NOT NULL),
+            SELECT count(*),count(*) FILTER (WHERE p.resultado='liberada' AND r.motivo='fim'),
                    count(*) FILTER (WHERE p.resultado='sem-cobertura' AND r.pessoa IS NULL)
             FROM pedido p LEFT JOIN recibo r USING (turno,pessoa) WHERE turno='final'
             """, fiscal);
@@ -270,6 +305,10 @@ static class Plantao
     }
 }
 ```
+
+O que guardar de cada pedido para reconhecer uma repetição? A chave, a pessoa e a decisão. `Registrados` recebe as trincas esperadas em qualquer ordem e monta um conjunto. Cada linha lida precisa retirar uma trinca. Se não conseguir, há uma linha inesperada. Se sobrar alguma trinca ao fim, faltou um registro. A chave primária da tabela garante uma linha por chave no turno.
+
+Antes da disputa, o cliente verifica o que aconteceu com Eva. Imagine que o programa dê baixa na presença dela e emita o recibo em nome de Rui. A lista de pessoas ativas e o total de recibos continuariam certos. Por isso `ReciboDeEva` cruza a liberação `nova-eva`, a presença inativa e o recibo pelo turno e pela pessoa. Confira o vínculo depois da liberação e de novo após a tentativa recusada. O 409 de `depois-eva` também deve deixar a decisão `inativa` gravada. Se o balcão registrasse uma liberação, o erro só apareceria para o cliente no reenvio. Fazemos a conferência agora porque, ao preparar a disputa, a bancada apaga os pedidos desse turno.
 
 `Task.WhenAll` preserva a posição das respostas em relação às tarefas entregues. A posição zero corresponde a Lia. A prova aceita qualquer ordem de vitória. Se o primeiro resultado é uma liberação, Rui tem de ficar. Caso contrário, a liberação precisa ser de Rui e Lia é quem fica. A comparação usa os valores dos `record`, incluindo o campo de repetição.
 
@@ -417,10 +456,10 @@ Cada prova recompõe o turno `final`. Para auditar o resultado, faça a consulta
 
 ```bash
 # Máquina A
-./m sql -c "SELECT p.pessoa,p.ativa,d.resultado,r.motivo FROM presenca p JOIN pedido d USING (turno,pessoa) LEFT JOIN recibo r USING (turno,pessoa) WHERE p.turno='final' ORDER BY p.pessoa;"
+./m sql -c "SELECT d.chave,p.pessoa,p.ativa,d.resultado,r.motivo FROM presenca p JOIN pedido d USING (turno,pessoa) LEFT JOIN recibo r USING (turno,pessoa) WHERE p.turno='final' ORDER BY p.pessoa;"
 ```
 
-A pessoa com `liberada` deve estar inativa, com motivo `fim`. A pessoa com `sem-cobertura` deve estar ativa e sem recibo. A tabela mostra os dois desfechos aceitos para a rodada.
+Confira primeiro as chaves. Mesmo que Rui tente usar a de Lia, `pedido-1` continua com Lia e `pedido-2` com Rui. Compare o resultado de cada linha com a resposta original. A pessoa com `liberada` deve estar inativa, com motivo `fim`. A pessoa com `sem-cobertura` deve estar ativa e sem recibo. A tabela mostra os dois desfechos aceitos para a rodada.
 
 | Pessoa que saiu | Pessoa que ficou | Recibos | Decisões persistidas |
 | --- | --- | --- | --- |
@@ -434,11 +473,12 @@ O tempo limite inicial não gerou uma terceira decisão. Repetir os pedidos tamb
 | Retorno | Onde começar |
 | --- | --- |
 | 39 | Confira se `/pronto` identifica A e B em endereços distintos. |
-| 45 | Confira os dois campos com U+0000, a negativa de Eva antes e depois da inscrição e as duas decisões seguintes, primeiro liberar e depois recusar uma nova saída. |
+| 45 | Confira os dois campos com U+0000, a negativa de Eva antes e depois da inscrição e as duas decisões seguintes, primeiro liberar e depois recusar uma nova saída. O único recibo deve ser de Eva, ligado a `nova-eva` por turno e pessoa. |
 | 40 | Verifique a validação da chave e o limite de espera da transação. |
 | 41 | Leia `fila` e os dois resultados. Confira o texto da consulta observada, o banco e a margem de tempo. |
 | 42 | Confira a busca do pedido original e a comparação de pessoa antes da releitura da ficha. |
-| 43 ou 44 | Confronte a lista de pessoas com decisões e recibos. |
+| 43 | Confira quem ficou no turno. |
+| 44 | Confira as duas chaves, os titulares e as decisões após a troca recusada. Confronte as linhas com o único recibo e seu motivo. |
 | 18 ou 19 | A auditoria final encontrou cobertura ou totais incorretos. |
 
 Uma falha de rede persistente ou exceção fora dos caminhos previstos pode interromper o programa antes desses retornos. Confira `docker compose ps`, o nome do projeto e os dois serviços. Se editar o código, use `./m balcoes` antes da prova de rede. Quando terminar, `./m down` encerra os balcões e preserva o volume. Para retomar, use `./m up` e `./m balcoes` na mesma cópia, com a mesma chave.

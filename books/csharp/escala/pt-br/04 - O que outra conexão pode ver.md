@@ -52,8 +52,8 @@ static class Janelas
         Console.WriteLine($"sessões={a.ProcessID},{b.ProcessID}");
         Console.WriteLine($"A={autora} B_antes={vizinha} B_depois={final} recibos={recibos}");
         if (autora != 1 || vizinha != 2) return 17;
-        if (modo == "prever" && autora != vizinha) return 16;
-        return (final, recibos) == (modo == "desfazer" ? (2, 0) : (1, 1)) ? 0 : 17;
+        if ((final, recibos) != (modo == "desfazer" ? (2, 0) : (1, 1))) return 17;
+        return modo == "prever" ? 16 : 0;
     }
 }
 ```
@@ -98,7 +98,7 @@ A=1 B_antes=2 B_depois=2 recibos=0
 0
 ```
 
-Estão omitidos os números das sessões, que variam. Leia a primeira linha de trás para frente. Um recibo sobreviveu. B viu a baixa depois da confirmação. Antes disso B enxergava duas pessoas e A já enxergava uma. A consulta do telão tinha motivo para trazer o número anterior sem recorrer a cache. O código 17 reserva uma falha nas demais condições da experiência.
+Estão omitidos os números das sessões, que variam. Leia a primeira linha de trás para frente. Um recibo sobreviveu. B viu a baixa depois da confirmação. Antes disso B enxergava duas pessoas e A já enxergava uma. A consulta do telão tinha motivo para trazer o número anterior sem recorrer a cache. O código 16 indica que o palpite falhou em uma experiência válida. Por isso conferimos o resultado final antes de devolver 16. Se o modo `prever` desfizer a saída por engano, B ainda verá duas pessoas e nenhum recibo ao fim. O programa deve apontar o desvio com 17, mesmo que a previsão inicial também esteja errada.
 
 Se B fosse capaz de ler o que A ainda podia desfazer, o telão poderia mostrar uma saída que nunca existiu no histórico confirmado. Essa exposição é uma *leitura suja*. No PostgreSQL, pedir o nível `Read Uncommitted` também não a produz. Confira a [tabela de isolamento do PostgreSQL](https://www.postgresql.org/docs/18/transaction-iso.html). Em outro banco, consulte o comportamento da implementação.
 

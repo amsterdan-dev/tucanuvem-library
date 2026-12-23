@@ -54,6 +54,10 @@ LANGUAGE plpgsql AS $$
 DECLARE aceita boolean;
 BEGIN
     SELECT aberto INTO aceita FROM turno WHERE nome = NEW.turno FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Turno não encontrado para a inscrição'
+            USING ERRCODE = '23503', CONSTRAINT = 'turno_ausente';
+    END IF;
     IF aceita IS FALSE THEN
         RAISE EXCEPTION 'Inscrições encerradas'
             USING ERRCODE = '23514', CONSTRAINT = 'turno_aberto';
@@ -68,7 +72,7 @@ FOR EACH ROW EXECUTE FUNCTION conferir_turno();
 
 `ON CONFLICT DO NOTHING` conserva uma linha existente, inclusive se estiver fechada. O bloco `DO` verifica se a restrição já existe nessa tabela. Criar a chave estrangeira depois de preencher o cadastro permite validar as linhas antigas. Esta migração é repetível para este esquema conhecido e um executor por vez. Em um serviço, versionaríamos o script, avaliaríamos o bloqueio em tabelas grandes e o aplicaríamos separadamente da rotina de inscrição.
 
-O [gatilho](https://www.postgresql.org/docs/18/sql-createtrigger.html) roda antes de cada linha. `NEW` traz o par proposto. Sem turno correspondente, `aceita` é nulo. O teste `IS FALSE` deixa esse caso chegar à chave estrangeira. Um turno fechado gera `23514` com um nome que escolhemos para diferenciar a causa do motivo vazio do recibo.
+O [gatilho](https://www.postgresql.org/docs/18/sql-createtrigger.html) roda antes de cada linha. `NEW` traz o par proposto. O `SELECT` ajusta `FOUND` conforme encontra ou não a linha. Quando o turno ainda não está visível, o gatilho já devolve `23503` com o nome `turno_ausente`. A chave estrangeira `fk_turno` continua protegendo a referência. Sozinha ela só exige que exista um turno quando conferir a relação. Entre a leitura e essa conferência outra sessão pode confirmar a criação de um turno fechado. No capítulo 10 vamos manter a criação aberta e conferir se o gatilho já impede a primeira inscrição, sem aguardar a confirmação do turno. Um turno fechado gera `23514` com um nome que escolhemos para diferenciar a causa do motivo vazio do recibo.
 
 Por que `FOR SHARE`? Duas inscrições podem ler o mesmo turno juntas. Fechá-lo exige uma atualização incompatível com a trava compartilhada, mantida até o fim da transação. Se o fechamento já estiver em curso, em `Read Committed` a consulta espera e verifica a versão que prevaleceu. Quem adquire a trava primeiro importa. O simples horário em que o usuário clicou não estabelece a ordem no banco.
 
@@ -110,24 +114,25 @@ static class Turnos
         await Dados.Gravar(c, "DELETE FROM presenca WHERE turno='noite' AND pessoa='Bia'");
         await Dados.Gravar(c, "UPDATE turno SET aberto = ($1 = 'aberto') WHERE nome='noite'", modo);
         string turno = modo == "ausente" ? "fantasma" : "noite";
-        string? regra = null;
+        string? estado = null, regra = null;
         try
         {
             await Dados.Gravar(c, "INSERT INTO presenca (turno,pessoa) VALUES ($1,'Bia')", turno);
         }
         catch (PostgresException e) when (e.SqlState is "23503" or "23514")
         {
+            estado = e.SqlState;
             regra = e.ConstraintName;
             Console.WriteLine($"recusa={e.SqlState} regra={regra}");
         }
         await Dados.Gravar(c, "UPDATE turno SET aberto=false WHERE nome='noite'");
         int total = await Dados.Contar(c, "noite");
         Console.WriteLine($"noite={total}");
-        return (modo, regra, total) switch
+        return (modo, estado, regra, total) switch
         {
-            ("ausente", "fk_turno", 0) => 21,
-            ("fechado", "turno_aberto", 0) => 22,
-            ("aberto", null, 1) => 0,
+            ("ausente", "23503", "turno_ausente", 0) => 21,
+            ("fechado", "23514", "turno_aberto", 0) => 22,
+            ("aberto", null, null, 1) => 0,
             _ => 23
         };
     }
@@ -166,7 +171,7 @@ echo "$?"
 ```
 
 ```text
-recusa=23503 regra=fk_turno
+recusa=23503 regra=turno_ausente
 noite=0
 21
 recusa=23514 regra=turno_aberto
@@ -176,7 +181,7 @@ noite=1
 0
 ```
 
-Os dois primeiros retornos registram recusas previstas. O 23 denuncia uma combinação que não corresponde ao roteiro. Se os três aceitarem o cadastro, confira o banco e se a migração chegou a ser executada. A compilação só transporta os scripts.
+Os dois primeiros retornos registram recusas previstas. Para aceitar uma recusa, precisamos reconhecer o código SQL e o nome da regra juntos. Imagine receber `23514` com `turno_ausente`. Bia ficou de fora, mas o gatilho indicou outro tipo de erro. O 23 denuncia essa combinação inesperada. Se os três aceitarem o cadastro, confira o banco e se a migração chegou a ser executada. A compilação só transporta os scripts.
 
 ## Acrescente o atalho e tente pela planilha
 

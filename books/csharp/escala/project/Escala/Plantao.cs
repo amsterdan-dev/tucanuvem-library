@@ -52,6 +52,18 @@ static class Plantao
         }
     }
 
+    static async Task<bool> Registrados(NpgsqlConnection c,
+        params (string Chave, string Pessoa, string Resultado)[] esperados)
+    {
+        var faltam = esperados.ToHashSet();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT chave,pessoa,resultado FROM pedido WHERE turno='final'", c);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+            if (!faltam.Remove((r.GetString(0), r.GetString(1), r.GetString(2)))) return false;
+        return faltam.Count == 0;
+    }
+
     static async Task<bool> ConferirDecisao(NpgsqlDataSource fonte, HttpClient http,
         string a, string b)
     {
@@ -59,8 +71,7 @@ static class Plantao
         if ((await Enviar(http, a, eva with { Pessoa = "E\0va" })).Status != 400 ||
             (await Enviar(http, b, eva with { Chave = "p\0" })).Status != 400) return false;
         await using var c = await fonte.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='final'", c);
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 0 ||
+        if (!await Registrados(c) ||
             await Dados.Contar(c, "final", true) != 0 ||
             await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
         var inicial = await Enviar(http, a, eva);
@@ -69,17 +80,31 @@ static class Plantao
         if (inicial != new Leitura(404, new Resposta("ausente", false)) ||
             deNovo != new Leitura(404, new Resposta("ausente", true)) ||
             await Dados.Contar(c, "final") != 3 ||
-            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1) return false;
+            !await Registrados(c, ("pedido-eva", "Eva", "ausente"))) return false;
+        async Task<bool> ReciboDeEva()
+        {
+            await using var titular = new NpgsqlCommand("""
+                SELECT EXISTS (
+                    SELECT 1 FROM pedido d
+                    JOIN presenca p USING (turno,pessoa)
+                    JOIN recibo r USING (turno,pessoa)
+                    WHERE d.turno='final' AND d.chave='nova-eva' AND d.pessoa='Eva'
+                      AND d.resultado='liberada' AND NOT p.ativa AND r.motivo='fim')
+                """, c);
+            return await titular.ExecuteScalarAsync() is true &&
+                await Dados.Contar(c, "final", true) == 1 &&
+                await Relatorio.Lista(c, "final") == "Lia, Rui";
+        }
+
         var novo = await Enviar(http, b, eva with { Chave = "nova-eva" });
         if (novo != new Leitura(200, new Resposta("liberada", false)) ||
-            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 2 ||
-            await Dados.Contar(c, "final", true) != 1 ||
-            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+            !await Registrados(c, ("pedido-eva", "Eva", "ausente"), ("nova-eva", "Eva", "liberada")) ||
+            !await ReciboDeEva()) return false;
         var saiu = await Enviar(http, a, eva with { Chave = "depois-eva" });
         if (saiu != new Leitura(409, new Resposta("inativa", false)) ||
-            Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 3 ||
-            await Dados.Contar(c, "final", true) != 1 ||
-            await Relatorio.Lista(c, "final") != "Lia, Rui") return false;
+            !await Registrados(c, ("pedido-eva", "Eva", "ausente"), ("nova-eva", "Eva", "liberada"),
+                ("depois-eva", "Eva", "inativa")) ||
+            !await ReciboDeEva()) return false;
         Console.WriteLine("U+0000=400,400 Eva=404,404 nova=200 inativa=409");
         return true;
     }
@@ -99,7 +124,11 @@ static class Plantao
                 catch (HttpRequestException) when (i < 30) { await Task.Delay(200); }
             }
         }
-        if (!await ConferirDecisao(fonte, http, a, b)) return 45;
+        if (!await ConferirDecisao(fonte, http, a, b))
+        {
+            Console.Error.WriteLine("Confira a recusa de U+0000 e as decisões de Eva antes da disputa.");
+            return 45;
+        }
         await Pedidos.Preparar(fonte, "final");
         var lia = new Solicitacao("Lia", "pedido-1");
         var rui = new Solicitacao("Rui", "pedido-2");
@@ -135,8 +164,14 @@ static class Plantao
 
         string ficou = par[0] == ok ? "Rui" : "Lia";
         if (await Relatorio.Lista(fiscal, "final") != ficou) return 43;
+        if (!await Registrados(fiscal, ("pedido-1", "Lia", par[0].Corpo!.Resultado),
+                ("pedido-2", "Rui", par[1].Corpo!.Resultado)))
+        {
+            Console.Error.WriteLine("Chave, titular ou decisão divergente após a troca recusada.");
+            return 44;
+        }
         await using var cmd = new NpgsqlCommand("""
-            SELECT count(*),count(*) FILTER (WHERE p.resultado='liberada' AND r.pessoa IS NOT NULL),
+            SELECT count(*),count(*) FILTER (WHERE p.resultado='liberada' AND r.motivo='fim'),
                    count(*) FILTER (WHERE p.resultado='sem-cobertura' AND r.pessoa IS NULL)
             FROM pedido p LEFT JOIN recibo r USING (turno,pessoa) WHERE turno='final'
             """, fiscal);

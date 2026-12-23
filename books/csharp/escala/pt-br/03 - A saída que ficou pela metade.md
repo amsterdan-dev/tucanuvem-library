@@ -76,9 +76,14 @@ static class Saida
         }
         catch (PostgresException erro) when (erro.SqlState == "23514")
         {
+            if (tx != null) await tx.RollbackAsync();
+            if (erro.TableName != "recibo" || erro.ConstraintName != "recibo_motivo_check")
+            {
+                Console.WriteLine($"Restrição inesperada={erro.TableName}.{erro.ConstraintName}");
+                return 15;
+            }
             falhou = true;
             Console.WriteLine($"motivo rejeitado={erro.SqlState}");
-            if (tx != null) await tx.RollbackAsync();
         }
 
         await using var auditor = await fonte.OpenConnectionAsync();
@@ -98,7 +103,7 @@ static class Saida
 
 Leia o `WHERE` inteiro. Se a pessoa já saiu, o comando afeta zero linhas. Uma segunda execução não deve gerar um recibo novo. O primeiro `ReadAsync` exige uma linha. A posição 0 mostra se estava ativa, a 1 se continua ativa. As posições 2 e 3 identificam a ficha. Um segundo `ReadAsync` só pode devolver falso. A chave primária já limita a uma linha enquanto o filtro estiver correto. A verificação também acusaria um filtro ampliado por engano. Ao sair das chaves de `await using`, fechamos o leitor antes de reutilizar a conexão para inserir o recibo. O método assume que quem chama avaliou a cobertura. Ele próprio ainda não pergunta se alguém ficará.
 
-O `catch` reconhece especificamente `23514`, violação de `CHECK`. O roteiro escolheria mal se tratasse queda de rede como justificativa inválida. Dentro de uma transação, depois de um erro como esse, seguir com outro comando ordinário antes de desfazer o bloco levaria ao estado `25P02`. Aqui desfazemos explicitamente. A saída do escopo também descarta a transação se surgir uma exceção não prevista.
+O `catch` reconhece `23514`, violação de `CHECK`. Só o código não informa qual regra falhou. O primeiro `UPDATE` também poderia violar uma restrição, antes mesmo de tentarmos emitir o recibo. Por isso conferimos a tabela `recibo` e o nome `recibo_motivo_check` que o PostgreSQL atribuiu à regra da coluna. Outra restrição leva ao código 15. O roteiro escolheria mal se tratasse queda de rede como justificativa inválida. Dentro de uma transação, depois de um erro como esse, seguir com outro comando ordinário antes de desfazer o bloco levaria ao estado `25P02`. Aqui desfazemos explicitamente. A saída do escopo também descarta a transação se surgir uma exceção não prevista.
 
 O auditor abre outra conexão enquanto a primeira continua em uso. Isso evita aprovar uma mudança só porque a própria conexão da escrita já consegue enxergá-la.
 

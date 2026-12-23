@@ -116,7 +116,7 @@ A trava ampla facilita o raciocínio, mas também põe pedidos diferentes do mes
 
 Lia pediu para sair. A presença já mudou e o banco já aceitou o recibo dentro da transação. Falta gravar o pedido. No método `UltimaGravacao` vamos passar uma chave vazia diretamente ao serviço para atingir a restrição da tabela. Na aula 15 o balcão vai rejeitar essa entrada mais cedo.
 
-Primeiro confira a origem da falha. O código `23514` tem de vir da tabela `pedido`. Agora pare antes de ler o restante do teste. Se o programa tivesse confirmado a transação logo depois do recibo, qual pessoa continuaria na lista?
+Primeiro confira a origem da falha. A tabela `pedido` tem dois `CHECK`. Uma chave vazia e um resultado fora da lista produzem o mesmo código `23514`. A tentativa precisa falhar em `pedido_chave_check`. Se aparecer `pedido_resultado_check`, a transação também terá sido desfeita, mas testamos outra regra. Nesse caso, o programa indica o desvio com 36. Agora pare antes de ler o restante do teste. Se o programa tivesse confirmado a transação logo depois do recibo, qual pessoa continuaria na lista?
 
 Queremos encontrar **Lia e Rui**, sem recibos nem pedidos. Uma conexão aberta depois do erro confere os três efeitos. A preparação da rodada seguinte só ocorre na próxima execução do comando. Dentro desta execução, Lia ainda poderá sair justamente porque a transação foi desfeita.
 
@@ -142,6 +142,11 @@ static class Retorno
         }
         catch (PostgresException e) when (e.SqlState == "23514" && e.TableName == "pedido")
         {
+            if (e.ConstraintName != "pedido_chave_check")
+            {
+                Console.WriteLine($"Restrição inesperada={e.TableName}.{e.ConstraintName}");
+                return false;
+            }
             await using var c = await fonte.OpenConnectionAsync();
             await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='caixa'", c);
             int pedidos = Convert.ToInt32(await cmd.ExecuteScalarAsync());

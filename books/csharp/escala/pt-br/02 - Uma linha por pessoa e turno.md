@@ -100,6 +100,7 @@ static class Dados
         await Gravar(c, await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "tabelas.sql")));
         await Preparar(c, "manha");
         await Preparar(c, "tarde");
+        bool duplicada = false;
         try
         {
             await Gravar(c, "INSERT INTO presenca (turno, pessoa) VALUES ($1, $2)",
@@ -107,11 +108,18 @@ static class Dados
         }
         catch (PostgresException erro) when (erro.SqlState == "23505")
         {
+            duplicada = erro.TableName == "presenca" && erro.ConstraintName == "presenca_pkey";
+            if (!duplicada) return 13;
             Console.WriteLine($"duplicada={erro.SqlState} regra={erro.ConstraintName}");
         }
         int manha = await Contar(c, "manha"), tarde = await Contar(c, "tarde");
         Console.WriteLine($"manhã={manha} tarde={tarde}");
-        return (manha, tarde) switch { (3, 2) => 0, (2, 2) => 12, _ => 13 };
+        return (repetir, duplicada, manha, tarde) switch
+        {
+            (false, false, 3, 2) => 0,
+            (true, true, 2, 2) => 12,
+            _ => 13
+        };
     }
 }
 ```
@@ -157,7 +165,7 @@ manhã=3 tarde=2
 0
 ```
 
-`23505` é o código SQLSTATE para violação de unicidade. O 12 é uma decisão da nossa ferramenta de linha de comando. Um vem do servidor, o outro é o estado que o Bash recebeu. O primeiro ensaio deixa duas pessoas na manhã. A tentativa seguinte prepara as mesmas duas e acrescenta Bia. Compare também o turno da tarde. A resposta ficaria incompleta se só verificássemos o total do dia.
+`23505` é o código SQLSTATE para violação de unicidade. O 12 é uma decisão da nossa ferramenta de linha de comando. Exigimos que a falha venha da chave `presenca_pkey` na tabela `presenca`. Se o banco ignorar a duplicidade com `ON CONFLICT DO NOTHING`, as contagens continuarão em duas e duas, mas não haverá exceção. O ensaio devolverá 13. Se você trocar Lia por Ana apenas no ramo de `inscricao repetir`, o comando também devolverá 13, dessa vez com três inscrições pela manhã. Um vem do servidor, o outro é o estado que o Bash recebeu. O primeiro ensaio deixa duas pessoas na manhã. A tentativa seguinte prepara as mesmas duas e acrescenta Bia. Compare também o turno da tarde. A resposta ficaria incompleta se só verificássemos o total do dia.
 
 Confira o resultado sem passar pelo método de contagem. Ainda é a forma extensa de executar SQL da aula anterior.
 

@@ -44,9 +44,14 @@ static class Saida
         }
         catch (PostgresException erro) when (erro.SqlState == "23514")
         {
+            if (tx != null) await tx.RollbackAsync();
+            if (erro.TableName != "recibo" || erro.ConstraintName != "recibo_motivo_check")
+            {
+                Console.WriteLine($"Restrição inesperada={erro.TableName}.{erro.ConstraintName}");
+                return 15;
+            }
             falhou = true;
             Console.WriteLine($"motivo rejeitado={erro.SqlState}");
-            if (tx != null) await tx.RollbackAsync();
         }
 
         await using var auditor = await fonte.OpenConnectionAsync();

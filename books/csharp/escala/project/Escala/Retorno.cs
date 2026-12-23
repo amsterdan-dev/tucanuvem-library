@@ -13,6 +13,11 @@ static class Retorno
         }
         catch (PostgresException e) when (e.SqlState == "23514" && e.TableName == "pedido")
         {
+            if (e.ConstraintName != "pedido_chave_check")
+            {
+                Console.WriteLine($"Restrição inesperada={e.TableName}.{e.ConstraintName}");
+                return false;
+            }
             await using var c = await fonte.OpenConnectionAsync();
             await using var cmd = new NpgsqlCommand("SELECT count(*) FROM pedido WHERE turno='caixa'", c);
             int pedidos = Convert.ToInt32(await cmd.ExecuteScalarAsync());

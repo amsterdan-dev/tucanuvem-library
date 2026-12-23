@@ -54,6 +54,34 @@ static class Fila
         return (bool)(await cmd.ExecuteScalarAsync())!;
     }
 
+    static async Task<bool> CriarFechado(NpgsqlConnection a, NpgsqlConnection b)
+    {
+        // A ainda não publicou o novo turno. B deve recusar o lote inteiro.
+        await using var ta = await a.BeginTransactionAsync();
+        await Dados.Gravar(a, "INSERT INTO turno VALUES ('ensaio-novo',false)");
+        await Travar(a, "manha");
+        await using var tb = await b.BeginTransactionAsync();
+        await Dados.Gravar(b, "SET LOCAL lock_timeout='2s'");
+        try
+        {
+            await Dados.Gravar(b, """
+                INSERT INTO presenca(turno,pessoa)
+                VALUES ('ensaio-novo','Eva'),('manha','Eva')
+                """);
+            return false;
+        }
+        catch (PostgresException e) when (e.SqlState is "23503" or "55P03")
+        {
+            Console.WriteLine($"criação={e.SqlState} regra={e.ConstraintName}");
+            return e.SqlState == "23503" && e.ConstraintName == "turno_ausente";
+        }
+        finally
+        {
+            await tb.RollbackAsync();
+            await ta.RollbackAsync();
+        }
+    }
+
     static async Task<bool> Fechar(NpgsqlConnection a, NpgsqlConnection b,
         NpgsqlConnection fiscal, bool confirmar)
     {
@@ -134,7 +162,8 @@ static class Fila
         int real = await Dados.Contar(b, "norte");
         await nova.CommitAsync();
         Console.WriteLine($"bloqueada={vista} B={resultado} releitura={real}");
-        if (correta && (!await Fechar(a, b, fiscal, true) ||
+        if (correta && (!await CriarFechado(a, b) ||
+                        !await Fechar(a, b, fiscal, true) ||
                         !await Fechar(a, b, fiscal, false))) return 29;
         return (vista, resultado, real) switch
         {
@@ -151,6 +180,10 @@ Veja a diferença entre iniciar uma tarefa e aguardar sua conclusão. `var pedid
 A pequena pausa de 20 ms limita a frequência de observação. Ela não cria a disputa. Quem a sustenta é a transação de A, que espera o desfecho de B para confirmar. O fiscal tem uma janela de 1,5 segundo. Mesmo quando ele encontra a dependência, ainda precisamos aguardar `pedido` e tratar o resultado. Um teste que só medisse dois segundos decorridos também aceitaria uma máquina sobrecarregada como prova de bloqueio.
 
 ## Ainda dá tempo de inscrever Eva?
+
+Em `CriarFechado`, A cria um turno já fechado sem confirmar e trava também `manha`. B tenta inscrever Eva em ambos de uma vez. Qual linha deveria impedi-la? A primeira. Como o novo turno ainda está invisível, o gatilho precisa responder `23503` com `turno_ausente` antes de B chegar à segunda linha.
+
+Se o gatilho só verificasse `aceita IS FALSE`, a leitura sem resultado deixaria a primeira linha passar. B ficaria presa em `manha`. Numa operação real, se A confirmasse nesse momento, a chave estrangeira poderia encontrar o novo turno e a inscrição acabaria aceita mesmo com ele fechado. Aqui A fica aberta de propósito. Chegar à segunda linha provocaria `55P03` e a prova devolveria 29. O `finally` desfaz as duas transações.
 
 No capítulo 7 Bia chegou depois do fechamento. Eva chega **durante** a decisão. A primeira conexão acabou de escrever que as inscrições fecharam, mas ainda pode desistir. Na segunda, o gatilho da inscrição tenta ler a mesma linha com `FOR SHARE`. Essa leitura precisa esperar o desfecho.
 
@@ -191,6 +224,7 @@ echo "$?"
 bloqueada=False B=viu-2 releitura=1
 28
 bloqueada=True B=55P03 releitura=1
+criação=23503 regra=turno_ausente
 esperou=True fechou=True inscritas=0
 esperou=True fechou=False inscritas=1
 0

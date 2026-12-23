@@ -20,6 +20,34 @@ static class Fila
         return (bool)(await cmd.ExecuteScalarAsync())!;
     }
 
+    static async Task<bool> CriarFechado(NpgsqlConnection a, NpgsqlConnection b)
+    {
+        // A ainda não publicou o novo turno. B deve recusar o lote inteiro.
+        await using var ta = await a.BeginTransactionAsync();
+        await Dados.Gravar(a, "INSERT INTO turno VALUES ('ensaio-novo',false)");
+        await Travar(a, "manha");
+        await using var tb = await b.BeginTransactionAsync();
+        await Dados.Gravar(b, "SET LOCAL lock_timeout='2s'");
+        try
+        {
+            await Dados.Gravar(b, """
+                INSERT INTO presenca(turno,pessoa)
+                VALUES ('ensaio-novo','Eva'),('manha','Eva')
+                """);
+            return false;
+        }
+        catch (PostgresException e) when (e.SqlState is "23503" or "55P03")
+        {
+            Console.WriteLine($"criação={e.SqlState} regra={e.ConstraintName}");
+            return e.SqlState == "23503" && e.ConstraintName == "turno_ausente";
+        }
+        finally
+        {
+            await tb.RollbackAsync();
+            await ta.RollbackAsync();
+        }
+    }
+
     static async Task<bool> Fechar(NpgsqlConnection a, NpgsqlConnection b,
         NpgsqlConnection fiscal, bool confirmar)
     {
@@ -100,7 +128,8 @@ static class Fila
         int real = await Dados.Contar(b, "norte");
         await nova.CommitAsync();
         Console.WriteLine($"bloqueada={vista} B={resultado} releitura={real}");
-        if (correta && (!await Fechar(a, b, fiscal, true) ||
+        if (correta && (!await CriarFechado(a, b) ||
+                        !await Fechar(a, b, fiscal, true) ||
                         !await Fechar(a, b, fiscal, false))) return 29;
         return (vista, resultado, real) switch
         {

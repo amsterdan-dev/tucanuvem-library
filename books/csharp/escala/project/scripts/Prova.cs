@@ -40,6 +40,22 @@ static async Task Conferir(string[] args)
     if (args.Length > 1 || (args.Length == 1 && !numeros.Contains(args[0])))
         throw new ArgumentException("Informe uma etapa de " + numeros.First() + " a " + numeros.Last());
 
+    if (args.Length == 0)
+    {
+        var previstos = mudancas.SelectMany(grupo => grupo).ToHashSet();
+        foreach (string pastaFonte in new[] { "Escala", "db" })
+        {
+            bool codigo = pastaFonte == "Escala";
+            foreach (string fonte in Directory.EnumerateFiles("/work/" + pastaFonte,
+                codigo ? "*.cs" : "*.sql", codigo ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
+            {
+                string nome = Path.GetRelativePath("/work", fonte);
+                if (codigo && nome.Split('/')[1] is "bin" or "obj") continue;
+                if (!previstos.Contains(nome)) throw new Exception("Fonte sem capítulo: " + nome);
+            }
+        }
+    }
+
     string pasta = Directory.CreateTempSubdirectory("escala-").FullName;
     var gerados = new HashSet<string>();
     for (int i = 0; i < aulas.Length; i++)
@@ -156,6 +172,25 @@ static async Task Conferir(string[] args)
         if (etapa < 2) return;
         await Cli("inscricao repetir", 12, "duplicada=23505 regra=presenca_pkey", "manhã=2 tarde=2");
         await Cli("inscricao nova", 0, "manhã=3 tarde=2");
+        if (etapa == 2)
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Dados.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "VALUES ($1, $2)", "VALUES ($1, $2) ON CONFLICT DO NOTHING");
+                await Compilar();
+                await Cli("inscricao repetir", 13, "manhã=2 tarde=2");
+                File.WriteAllBytes(caminho, intacto);
+                Trocar(caminho, "repetir ? \"Lia\"", "repetir ? \"Ana\"");
+                await Compilar();
+                await Cli("inscricao repetir", 13, "manhã=3 tarde=2");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("inscricao repetir", 12, "duplicada=23505 regra=presenca_pkey");
+            Console.WriteLine("Inscrição ignorada detectada e conflito recuperado");
+        }
         if (etapa < 3) return;
         await Cli("saida solta", 14, "motivo rejeitado=23514", "ativas=1 recibos=0");
         await Cli("saida atomica", 0, "motivo rejeitado=23514", "ativas=2 recibos=0");
@@ -166,23 +201,46 @@ static async Task Conferir(string[] args)
             var intacto = File.ReadAllBytes(caminho);
             try
             {
+                Trocar(caminho, "bool falhou = false;",
+                    "bool falhou = false;\n" +
+                    "        await Dados.Gravar(c, \"ALTER TABLE presenca ADD CONSTRAINT teste CHECK (ativa) NOT VALID\");");
+                await Compilar();
+                await Cli("saida atomica", 15, "Restrição inesperada=presenca.teste");
+                File.WriteAllBytes(caminho, intacto);
                 Trocar(caminho, "SET ativa = false", "SET ativa = ativa");
                 await Compilar();
                 await Cli("saida valida", 15, "Baixa sem a transição esperada", "ativas=2 recibos=0");
             }
             finally { File.WriteAllBytes(caminho, intacto); }
             await Compilar();
+            await Cli("saida atomica", 0, "motivo rejeitado=23514", "ativas=2 recibos=0");
             await Cli("saida valida", 0, "ativas=1 recibos=1");
+            Console.WriteLine("Restrição alheia detectada e falha do recibo recuperada");
         }
         if (etapa < 4) return;
         await Cli("janelas prever", 16, "A=1 B_antes=2 B_depois=1 recibos=1");
         await Cli("janelas confirmar", 0, "A=1 B_antes=2 B_depois=1 recibos=1");
         await Cli("janelas desfazer", 0, "A=1 B_antes=2 B_depois=2 recibos=0");
+        if (etapa == 4)
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Janelas.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "else await tx.CommitAsync();", "else await tx.RollbackAsync();");
+                await Compilar();
+                await Cli("janelas prever", 17, "A=1 B_antes=2 B_depois=2 recibos=0");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("janelas prever", 16, "A=1 B_antes=2 B_depois=1 recibos=1");
+            Console.WriteLine("Reversão indevida detectada e confirmação recuperada");
+        }
         if (etapa < 5) return;
         await Cli("cobertura juntas", 18, "Lia viu=2 Rui viu=2", "cobertura=0 recibos=2");
         await Cli("cobertura fila", 0, "Lia viu=2 Rui viu=1", "cobertura=1 recibos=1");
 
-if (etapa == 5)
+        if (etapa == 5)
         {
             var caminho = Path.Combine(pasta, "Escala", "Saida.cs");
             var intacto = File.ReadAllBytes(caminho);
@@ -203,9 +261,24 @@ if (etapa == 5)
             "tentativa=2 base=1 autorizada=False", "cobertura=1 recibos=1");
 
         if (etapa < 7) return;
-        await Cli("turno ausente", 21, "recusa=23503 regra=fk_turno", "noite=0");
+        await Cli("turno ausente", 21, "recusa=23503 regra=turno_ausente", "noite=0");
         await Cli("turno fechado", 22, "recusa=23514 regra=turno_aberto", "noite=0");
         await Cli("turno aberto", 0, "noite=1");
+        if (etapa == 7)
+        {
+            var caminho = Path.Combine(pasta, "db", "turnos.sql");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "ERRCODE = '23503'", "ERRCODE = '23514'");
+                await Compilar();
+                await Cli("turno ausente", 23, "recusa=23514 regra=turno_ausente", "noite=0");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("turno ausente", 21, "recusa=23503 regra=turno_ausente", "noite=0");
+            Console.WriteLine("SQLSTATE trocado detectado e turno recuperado");
+        }
         if (etapa < 8) return;
         await Cli("relatorio movel", 24, "cabeçalho=2 lista=[Rui] agora=[Rui]");
         await Cli("relatorio fixo", 0, "cabeçalho=2 lista=[Lia, Rui] agora=[Rui]");
@@ -215,6 +288,7 @@ if (etapa == 5)
         if (etapa < 10) return;
         await Cli("fila errada", 28, "bloqueada=False B=viu-2 releitura=1");
         await Cli("fila turno", 0, "bloqueada=True B=55P03 releitura=1",
+            "criação=23503 regra=turno_ausente",
             "esperou=True fechou=True inscritas=0", "esperou=True fechou=False inscritas=1");
         if (etapa < 11) return;
         await Cli("troca inversa", 30, "impasses=1 confirmadas=1", "norte=[Ivo, Rui] sul=[Bia, Lia]");
@@ -230,10 +304,88 @@ if (etapa == 5)
         await Cli("retorno mesma", 0, "última=23514 ativas=[Lia, Rui] recibos=0 pedidos=0",
             "resposta=liberada repetida=True pedidos=1",
             "cobertura=1 recibos=1");
+        if (etapa == 13)
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Pedidos.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "turno, chave, pessoa, resultado);",
+                    "turno, chave == \"\" ? \"preenchida\" : chave, pessoa, chave == \"\" ? \"invalido\" : resultado);");
+                await Compilar();
+                await Cli("retorno mesma", 36, "Restrição inesperada=pedido.pedido_resultado_check");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("retorno mesma", 0, "última=23514 ativas=[Lia, Rui] recibos=0 pedidos=0",
+                "resposta=liberada repetida=True pedidos=1");
+            Console.WriteLine("Restrição de resultado detectada e teste da chave recuperado");
+        }
         if (etapa < 14) return;
         await Cli("memoria marcar", 0, "reiniciou=False fsync=on synchronous_commit=on tipo=p", "cobertura=1 recibos=1");
         await Cli("memoria conferir", 37, "reiniciou=False", "cobertura=1 recibos=1");
+        if (etapa == 14)
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Memoria.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "await tx.RollbackAsync();",
+                    "await tx.RollbackAsync();\n" +
+                    "            await Dados.Gravar(c, \"INSERT INTO pedido VALUES ('memoria','extra','Lia','inativa')\");");
+                await Compilar();
+                await Cli("memoria marcar", 38, "reiniciou=False");
+
+                File.WriteAllBytes(caminho, intacto);
+                Trocar(caminho, "await tx.RollbackAsync();",
+                    "await tx.RollbackAsync();\n" +
+                    "            await Dados.Gravar(c, \"DELETE FROM recibo WHERE turno='memoria'; " +
+                    "UPDATE presenca SET pessoa='Bia' WHERE turno='memoria' AND pessoa='Lia'; " +
+                    "INSERT INTO recibo VALUES ('memoria','Bia','fim');\");");
+                await Compilar();
+                await Cli("memoria marcar", 38, "reiniciou=False");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            await Cli("memoria marcar", 0, "reiniciou=False", "cobertura=1 recibos=1");
+            Console.WriteLine("Pedido extra e titular trocado detectados, recuperação conferida");
+        }
         if (etapa < 15) return;
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Pedidos.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "turno, chave, pessoa, resultado);",
+                    "turno, chave, pessoa, resultado == \"inativa\" ? \"liberada\" : resultado);");
+                await Compilar();
+                await Cli("prova local", 45, "decisões de Eva");
+
+                File.WriteAllBytes(caminho, intacto);
+                Trocar(caminho, "if (anterior is not null)\n        {",
+                    "if (anterior is not null)\n        {\n" +
+                    "            if (anterior.Value.Pessoa != pessoa) await Dados.Gravar(c, " +
+                    "\"UPDATE pedido SET chave='outra' WHERE turno=$1 AND chave=$2\", turno, chave);");
+                await Compilar();
+                await Cli("prova local", 44, "decisão divergente após a troca recusada");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            Console.WriteLine("Recusa gravada como liberação e chave trocada detectadas");
+        }
+        {
+            var caminho = Path.Combine(pasta, "Escala", "Saida.cs");
+            var intacto = File.ReadAllBytes(caminho);
+            try
+            {
+                Trocar(caminho, "turno, pessoa, motivo);",
+                    "turno, pessoa == \"Eva\" ? \"Rui\" : pessoa, motivo);");
+                await Compilar();
+                await Cli("prova local", 45, "decisões de Eva");
+            }
+            finally { File.WriteAllBytes(caminho, intacto); }
+            await Compilar();
+            Console.WriteLine("Recibo de Eva trocado por Rui detectado");
+        }
         await Cli("prova local", 0, "U+0000=400,400 Eva=404,404 nova=200 inativa=409", "balcões=A,B inválida=400 espera=503",
             "fila=2 HTTP=200,409 repetições=2 troca=409", "pedidos=2 ficou=", "cobertura=1 recibos=1");
     }

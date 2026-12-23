@@ -38,6 +38,7 @@ static class Dados
         await Gravar(c, await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "tabelas.sql")));
         await Preparar(c, "manha");
         await Preparar(c, "tarde");
+        bool duplicada = false;
         try
         {
             await Gravar(c, "INSERT INTO presenca (turno, pessoa) VALUES ($1, $2)",
@@ -45,10 +46,17 @@ static class Dados
         }
         catch (PostgresException erro) when (erro.SqlState == "23505")
         {
+            duplicada = erro.TableName == "presenca" && erro.ConstraintName == "presenca_pkey";
+            if (!duplicada) return 13;
             Console.WriteLine($"duplicada={erro.SqlState} regra={erro.ConstraintName}");
         }
         int manha = await Contar(c, "manha"), tarde = await Contar(c, "tarde");
         Console.WriteLine($"manhã={manha} tarde={tarde}");
-        return (manha, tarde) switch { (3, 2) => 0, (2, 2) => 12, _ => 13 };
+        return (repetir, duplicada, manha, tarde) switch
+        {
+            (false, false, 3, 2) => 0,
+            (true, true, 2, 2) => 12,
+            _ => 13
+        };
     }
 }

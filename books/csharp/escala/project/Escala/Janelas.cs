@@ -20,7 +20,7 @@ static class Janelas
         Console.WriteLine($"sessões={a.ProcessID},{b.ProcessID}");
         Console.WriteLine($"A={autora} B_antes={vizinha} B_depois={final} recibos={recibos}");
         if (autora != 1 || vizinha != 2) return 17;
-        if (modo == "prever" && autora != vizinha) return 16;
-        return (final, recibos) == (modo == "desfazer" ? (2, 0) : (1, 1)) ? 0 : 17;
+        if ((final, recibos) != (modo == "desfazer" ? (2, 0) : (1, 1))) return 17;
+        return modo == "prever" ? 16 : 0;
     }
 }

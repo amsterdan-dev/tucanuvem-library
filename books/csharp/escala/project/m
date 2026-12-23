@@ -25,7 +25,10 @@ case "$acao" in
   janelas) escala janelas "$@" ;;
   saida) escala saida "$@" ;;
   inscricao) escala inscricao "$@" ;;
-  init) (set -C; umask 077; docker run --rm --network none postgres:18.7-alpine sh -ec 'printf "ESCALA_CHAVE=%s\n" "$(cat /proc/sys/kernel/random/uuid)"' > .env) ;;
+  init)
+    chave=$(docker run --rm --network none postgres:18.7-alpine cat /proc/sys/kernel/random/uuid)
+    [[ $chave =~ ^[0-9a-f-]{36}$ ]] || { echo "Falha ao gerar a chave" >&2; exit 1; }
+    (set -C; umask 077; printf 'ESCALA_CHAVE=%s\n' "$chave" > .env) ;;
   up) exec docker compose up -d --wait db ;;
   sql) exec docker compose exec -T db sh -ec 'export PGPASSWORD="$ESCALA_CHAVE"; exec psql -X -h 127.0.0.1 -U plantao -d feira -v ON_ERROR_STOP=1 "$@"' sh "$@" ;;
   acesso) escala acesso "$@" ;;

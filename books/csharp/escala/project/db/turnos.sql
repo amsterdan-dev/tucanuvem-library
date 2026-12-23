@@ -26,6 +26,10 @@ LANGUAGE plpgsql AS $$
 DECLARE aceita boolean;
 BEGIN
     SELECT aberto INTO aceita FROM turno WHERE nome = NEW.turno FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Turno não encontrado para a inscrição'
+            USING ERRCODE = '23503', CONSTRAINT = 'turno_ausente';
+    END IF;
     IF aceita IS FALSE THEN
         RAISE EXCEPTION 'Inscrições encerradas'
             USING ERRCODE = '23514', CONSTRAINT = 'turno_aberto';

@@ -26,11 +26,17 @@ core.*
 
 ```bash
 # Máquina A
-(set -C; umask 077; docker run --rm --network none postgres:18.7-alpine sh -ec 'printf "ESCALA_CHAVE=%s\n" "$(cat /proc/sys/kernel/random/uuid)"' > .env)
 export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+(
+  set -eC
+  umask 077
+  chave=$(docker run --rm --network none postgres:18.7-alpine cat /proc/sys/kernel/random/uuid)
+  [[ $chave =~ ^[0-9a-f-]{36}$ ]] || { echo "Falha ao gerar a chave" >&2; exit 1; }
+  printf 'ESCALA_CHAVE=%s\n' "$chave" > .env
+)
 ```
 
-O contêiner só precisa de uma fonte de aleatoriedade do Linux. `--network none` isola essa execução, `--rm` descarta o contêiner e o redirecionamento acontece no Bash da máquina. Os parênteses limitam o efeito de `umask 077` e `set -C`. Só a pessoa dona do arquivo o lê por padrão e uma segunda execução recusa sobrescrevê-lo. Não mostre o conteúdo do `.env`. Se a primeira tentativa falhar durante o download e deixar um arquivo vazio, confirme com `test ! -s .env` e guarde o arquivo com outro nome antes de repetir. Os identificadores exportados evitam que o SDK crie arquivos como administrador na pasta montada.
+O contêiner só precisa de uma fonte de aleatoriedade do Linux. `--network none` isola essa execução, `--rm` descarta o contêiner e o redirecionamento acontece no Bash da máquina. Os parênteses limitam o alcance das opções e da variável. Com `set -eC`, o Bash sai se o Docker falhar e recusa substituir um arquivo existente. Antes de abrir o arquivo, conferimos se recebemos os 36 caracteres esperados. `umask 077` restringe o acesso. Só a pessoa dona do arquivo o lê por padrão e uma segunda execução recusa sobrescrevê-lo. Não mostre o conteúdo do `.env`. Confira o resultado com `echo "$?"` logo depois do bloco. Continue somente com zero. Se o download falhar, resolva o acesso à imagem e repita a criação. Nunca gere outra chave para retomar um volume que já tem dados. Os identificadores exportados evitam que o SDK crie arquivos como administrador na pasta montada.
 
 ## Uma identidade por finalidade
 
@@ -214,7 +220,10 @@ escala() { dev dotnet run --project Escala -c Release -- "$@"; }
 
 case "$acao" in
   help) echo "init | up | sql | acesso | dotnet | shell | down" ;;
-  init) (set -C; umask 077; docker run --rm --network none postgres:18.7-alpine sh -ec 'printf "ESCALA_CHAVE=%s\n" "$(cat /proc/sys/kernel/random/uuid)"' > .env) ;;
+  init)
+    chave=$(docker run --rm --network none postgres:18.7-alpine cat /proc/sys/kernel/random/uuid)
+    [[ $chave =~ ^[0-9a-f-]{36}$ ]] || { echo "Falha ao gerar a chave" >&2; exit 1; }
+    (set -C; umask 077; printf 'ESCALA_CHAVE=%s\n' "$chave" > .env) ;;
   up) exec docker compose up -d --wait db ;;
   sql) exec docker compose exec -T db sh -ec 'export PGPASSWORD="$ESCALA_CHAVE"; exec psql -X -h 127.0.0.1 -U plantao -d feira -v ON_ERROR_STOP=1 "$@"' sh "$@" ;;
   acesso) escala acesso "$@" ;;
