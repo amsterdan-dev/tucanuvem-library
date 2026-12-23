@@ -4,9 +4,9 @@
 
 **Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Preserve os nomes técnicos dos repositórios, das skills `margem-*`, do armazenamento local e do domínio ativo até uma migração autorizada. Referências a Margem em auditorias e entregas antigas são históricas. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
 
-Você está em **`caranguejo-mg/tucanuvem-library`**, repositório privado dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
+Você está em **`caranguejo-mg/tucanuvem-library`**, repositório público dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
-**Regra principal** — depois do push, a [entrega em Docker](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/entrega-local.md) é um passo explícito. A validação do acervo é manual. A [manutenção de versões](.github/workflows/modernidade.yml) também roda semanalmente e em mudanças dos verificadores na `main`. Só altere os gatilhos com autorização e depois de conferir a revisão pública do leitor. Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/tucanuvem](https://github.com/caranguejo-mg/tucanuvem) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/AGENTS.md). A edição local dispensa acesso à Railway.
+**Regra principal** — um push em `books/` na main dispara a [entrega incremental](.github/workflows/entregar.yml). Só envie conteúdo autorizado. O [workflow de validação completa](.github/workflows/acervo.yml) permanece manual. Preserve a [manutenção semanal](.github/workflows/modernidade.yml) e altere gatilhos apenas com autorização. O leitor e o publicador ficam em [tucanuvem](https://github.com/caranguejo-mg/tucanuvem).
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
@@ -33,10 +33,10 @@ Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skil
 
 ## Leitura pública
 
-Somente livros próprios com autorização de distribuição entram em `books/`. Mantenha privados o acervo e os pacotes. O repositório do leitor é público e só pode receber o software, testes e documentação sem dados privados.
+Somente livros próprios com autorização de distribuição entram em `books/`. O acervo no GitHub é público. Mantenha os rascunhos locais e os pacotes operacionais privados. O repositório do leitor é público e só pode receber o software, testes e documentação sem dados privados.
 
 - Registre `"project"` e `"access": "draft"` em `book.json` durante a escrita. Mantenha o rascunho local. Para prévia use uma cópia descartável autorizada somente no ambiente de teste. Troque para `"access": "public"` na entrega autorizada após revisar capítulos, ilustrações, licenças e anexos. Todas as edições e recursos de leitura do livro ficam disponíveis ao público.
-- Confira sem login a estante, o sumário, a leitura e os recursos. Rotas de obras retiradas devem dar 404. O caminho `project/` continua privado. Nunca reative um catálogo anterior à abertura. As instruções de sessão e os ensaios da seção 8 descrevem a implantação privada anterior e não se aplicam ao leitor público.
+- Confira sem login a estante, o sumário, a leitura e os recursos. Rotas de obras retiradas devem dar 404. O caminho `project/` é público no GitHub e fica fora do volume. Nunca reative um catálogo anterior à abertura. As instruções de sessão e os ensaios da seção 8 descrevem a implantação privada anterior e não se aplicam ao leitor público.
 
 ## 1. Antes de escrever
 
@@ -73,7 +73,7 @@ margem-library/
             │   ├── imagens/       capa e figuras opcionais
             │   └── arquivos/      pacotes de download opcionais
             ├── en/                inglês, mesma estrutura
-            └── project/           privado, obrigatório nos novos livros de programação
+            └── project/           fora do volume, obrigatório nos novos livros de programação
 ```
 
 | Categoria | Pasta | Categoria | Pasta |
@@ -218,11 +218,11 @@ Não execute comandos de limpeza global do Docker. Revise artefatos gerados. Na 
 
 ## 6. Publicação, acessos e recuperação
 
-O [guia de entrega](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve o leitor e o volume da Railway. O acervo original permanece neste Git privado.
+O [guia de entrega](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve o leitor e o volume da Railway. O acervo original permanece neste Git público.
 
 | Ação | Resultado |
 | --- | --- |
-| Push ou pull request | Registra o trabalho. A validação do acervo é manual. |
+| Push na main em `books/` | Valida e entrega as alterações. Pull requests ficam fora da publicação. |
 | `../tucanuvem/m publicar-livros --simular` | Prévia local sem credenciais. |
 | `../tucanuvem/m publicar-livros` | Pacote local verificado com as duas branches `main` limpas e sincronizadas. Sem base, testa todos os projetos. Com `--base PASTA`, compara com o pacote ativo anterior. |
 | `../tucanuvem/m ativar-livros PASTA INSTANCIA ANTERIOR` | Envio e ativação autorizados por SSH. Verifique destino, revisões, catálogo e edição anterior. |
@@ -237,8 +237,8 @@ Nunca imprima credenciais, cookies ou arquivos de ambiente. Não coloque chaves 
 
 1. Use `git add --` com os caminhos exatos da tarefa. Confira `git diff --cached --stat`, `git diff --cached --check` e o diff selecionado em ambiente privado. Preserve arquivos alheios e evite `git add .`. Não envie segredos, dependências ou resultados de testes.
 2. Faça commit e envio conforme o escopo do pedido. Uma solicitação de revisão não autoriza publicar um teste temporário. Para publicação autorizada na `main`, confirme branch, remoto, commits pendentes e validação. Use `git push origin main` sem forçar.
-3. Com autorização de produção, prepare o pacote. Confira os dois SHAs, os projetos selecionados, o catálogo e o índice. Só a ativação separada altera o volume.
-4. Confira no operador que `ativa` corresponde a `acervo/VERSAO`. Registre a instância e o ID anterior.
+3. Confira a execução de `entregar.yml` do SHA exato, os testes e a quantidade de objetos transferidos.
+4. Confirme a versão ativa, a prontidão e a página afetada. Reserve o Console para recuperação ou primeira instalação.
 5. Recarregue a página exata sem senha. Confira o capítulo, a busca e os recursos afetados.
 6. Informe arquivos, testes, limitações e, em caso de envio, commit, comando e resultado verificado no destino.
 

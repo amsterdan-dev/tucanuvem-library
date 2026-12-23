@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const csharp = 'acervo central condominio conector esteira galeria legado placar razao viagem'.split(' ')
@@ -77,15 +77,17 @@ function comparar(livro, base, tentativa) {
   }
 }
 
-export function conferirMontagens() {
+export function conferirMontagens(filtro) {
+  const escolhidos = volumes.filter(nome => !filtro || filtro.has('csharp/' + nome))
   let arquivos = 0
-  for (const livro of volumes) {
+  for (const livro of escolhidos) {
     const base = join('books/csharp', livro)
+    if (filtro && (!existsSync(base) || JSON.parse(ler(join(base,'book.json'))).access !== 'public')) continue
     const dir = join(base, 'pt-br')
     const paginas = readdirSync(dir).filter(p => p.endsWith('.md')).map(p => [p, ler(join(dir, p))])
     const tentativa = montar(livro, paginas)
     comparar(livro, base, tentativa)
     arquivos += tentativa.size
   }
-  console.log(volumes.length, 'montagens pelo texto,', arquivos, 'arquivos conferidos')
+  console.log(escolhidos.length, 'montagens pelo texto,', arquivos, 'arquivos conferidos')
 }

@@ -1,6 +1,6 @@
 # Tucanuvem · acervo
 
-Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.up.railway.app). O site fica em [`tucanuvem`](https://github.com/caranguejo-mg/tucanuvem). **Para publicar conteúdo, faça o push autorizado na `main` e siga a [entrega no volume](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md).**
+Este é o repositório público dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.up.railway.app). O site fica em [`tucanuvem`](https://github.com/caranguejo-mg/tucanuvem). **Para publicar conteúdo, faça o push autorizado na `main` e siga a [entrega no volume](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md).**
 
 [Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
@@ -12,13 +12,13 @@ O [manual editorial](EDITORIAL.md) orienta as novas obras. O [guia de escrita e 
 
 ## Biblioteca pública
 
-A leitura é livre, sem senha. O código do site é público. O acervo e os pacotes continuam privados. Só o acervo autoral destinado à leitura pública pertence a este repositório. Use `"access": "draft"` em trabalhos locais. Ao autorizar uma publicação, confira os direitos de todas as edições, imagens e anexos e informe `"access": "public"` em `book.json`. Inclua também `"project"` com o nome do projeto. A pasta de referência `project/` não é entregue pelo leitor.
+A leitura é livre, sem senha. O código do site é público. Os commits, os anexos e os projetos também estão públicos no GitHub. Guarde os rascunhos localmente. A marca draft só controla a presença no leitor. Só o acervo autoral destinado à leitura pública pertence a este repositório. Use `"access": "draft"` em trabalhos locais. Ao autorizar uma publicação, confira os direitos de todas as edições, imagens e anexos e informe `"access": "public"` em `book.json`. Inclua também `"project"` com o nome do projeto. A pasta de referência `project/` não é entregue pelo leitor.
 
 ## Arquitetura e publicação
 
-1. O [comando local do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/entrega-local.md) verifica as duas revisões, valida o catálogo e testa os projetos afetados em Docker. O workflow de validação do acervo só roda por solicitação manual.
-2. O [publicador](https://github.com/caranguejo-mg/tucanuvem/blob/main/scripts/publish.mjs) gera uma pasta local autocontida com catálogo, arquivos e índice de busca. Reabre a cópia e confere os hashes.
-3. O operador recebe o pacote pela conexão SSH da Railway e troca a versão ativa só após conferir o conteúdo e a versão anterior. O processo web lê `/acervo` sem permissão para gravar.
+1. Quando um push na main altera `books/`, [Publicar livros na Railway](.github/workflows/entregar.yml) compara a árvore com a última versão ativa e testa os livros afetados. Uma alteração apenas em documentação externa não dispara esse fluxo.
+2. Um job separado envia as fichas selecionadas e os arquivos novos ou modificados. A busca é recomposta com os trechos alterados. Exclusões saem da estante e da busca. A pasta `project/` fica fora do volume.
+3. O operador verifica o pacote e a versão anterior antes da troca. Confira a [operação e a recuperação](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/operacao.md#quando-publica).
 
 ## Antes de editar
 
@@ -109,7 +109,7 @@ Todo `.md` na pasta do idioma entra no catálogo, mesmo sem link no sumário. Gu
 | `pt-br/imagens/capa.webp` | Capa reconhecida pelo catálogo. Mantenha esse nome exato. |
 | `pt-br/imagens/fila-01.png` | Na página, use `![Fluxo da fila](imagens/fila-01.png)`. São aceitos GIF, PNG, JPG, JPEG e WebP. |
 | `pt-br/arquivos/exemplo-01.tar.gz` | Para oferecer um download, use `[Baixar exemplo](arquivos/exemplo-01.tar.gz)`. Confira o conteúdo do pacote antes de incluí-lo. |
-| `project/` | Código de trabalho privado ao lado das pastas de idioma. Fica fora do volume. |
+| `project/` | Código de trabalho público ao lado das pastas de idioma. Fica fora do volume. |
 
 As mesmas regras valem para `en/`. Em `imagens/` e `arquivos/`, use arquivos diretamente na pasta, sem subpastas ou links simbólicos. Comece por letra ou número. Imagens aceitam letras ASCII, números, hífens, pontos e sublinhados. Para anexos, use apenas letras ASCII minúsculas, números e hífens antes de `.tar.gz`. Confira o conteúdo do pacote com `tar -tvzf` antes de publicá-lo. **Todos os arquivos aceitos em `imagens/` e `arquivos/` são publicados**, mesmo sem link no texto.
 
@@ -198,12 +198,11 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    git push origin main
    ```
 
-3. Com autorização, execute `../tucanuvem/m publicar-livros` e confira a versão do pacote. Para ensaiar, use `../tucanuvem/m publicar-livros --simular`.
-4. Com autorização de entrega, use `../tucanuvem/m ativar-livros PASTA INSTANCIA ANTERIOR` por SSH ou prepare o envio pelo Console com `../tucanuvem/m ativar-livros --console PASTA PROJETO AMBIENTE SERVICO ANTERIOR` conforme o [guia do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md). Confira a edição sem login, os recursos e a busca.
+3. Confira o SHA e o resultado em [Actions](https://github.com/caranguejo-mg/tucanuvem-library/actions/workflows/entregar.yml). Teste a página, a busca e os recursos atualizados.
 
 ### Quando a publicação é pulada
 
-O GitHub não envia livros ao volume. Para selecionar os laboratórios desde a última entrega, use `--base PASTA` com o pacote ativo conferido. Sem base, todos são testados. Arquivos Markdown em `books/` fazem parte do conteúdo.
+Sem mudança desde a última ativação, a entrega é pulada. **Run workflow** com a verificação marcada testa a conexão. Desmarque para publicar alterações pendentes. A validação geral em `acervo.yml` continua manual.
 
 ### Interpretar o resultado
 
@@ -211,7 +210,7 @@ O `id` identifica o catálogo pelo SHA-256. A preparação deixa o serviço inal
 
 ## Manutenção e privacidade
 
-Mantenha este repositório e os pacotes privados. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. Atualize `READER_REVISION` ao adotar uma nova versão do publicador disponível no GitHub.
+Mantenha as credenciais e os pacotes operacionais fora do Git. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. Atualize `READER_REVISION` ao adotar uma nova versão do publicador disponível no GitHub.
 
 ### Planejamento e escrita
 

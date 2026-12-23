@@ -1,0 +1,123 @@
+name: Publicar livros na Railway
+on:
+  push:
+    branches: [main]
+    paths: ['books/**']
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: Só verificar conexão e identidade, sem publicar
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acervo-production
+  cancel-in-progress: false
+
+jobs:
+  validar:
+    if: github.repository == 'caranguejo-mg/tucanuvem-library' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      previous: ${{ steps.plan.outputs.previous }}
+      reader: ${{ steps.plan.outputs.reader }}
+      folders: ${{ steps.plan.outputs.folders }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: acervo
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/
+            /docs/direitos/
+            /docs/capas/colecao.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - name: Comparar com a versão ativa
+        id: plan
+        working-directory: acervo
+        run: node .github/planejar.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.folders != '[]' && !inputs.verify
+        with:
+          repository: caranguejo-mg/tucanuvem
+          ref: ${{ steps.plan.outputs.reader }}
+          path: leitor
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /scripts/projetos.sh
+      - name: Validar edições e executar apenas os laboratórios selecionados
+        if: steps.plan.outputs.folders != '[]' && !inputs.verify
+        env:
+          TUCANUVEM_LIVROS: ${{ steps.plan.outputs.folders }}
+        working-directory: acervo
+        shell: bash
+        run: |
+          jq -r '.[] | "/books/" + . + "/"' <<< "$TUCANUVEM_LIVROS" | git sparse-checkout add --stdin
+          mkdir -p books
+          node .github/selecionados.mjs --laboratorios
+
+  entregar:
+    needs: validar
+    if: inputs.verify || needs.validar.outputs.folders != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BASE: ${{ needs.validar.outputs.base }}
+      PREVIOUS: ${{ needs.validar.outputs.previous }}
+      READER: ${{ needs.validar.outputs.reader }}
+      FOLDERS: ${{ needs.validar.outputs.folders }}
+      DRY_RUN: ${{ inputs.verify || false }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: caranguejo-mg/tucanuvem
+          ref: ${{ env.READER }}
+          path: leitor
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            src
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: ${{ !inputs.verify }}
+        with:
+          path: acervo
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /README.md
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - name: Obter apenas as edições selecionadas
+        if: ${{ !inputs.verify }}
+        shell: bash
+        working-directory: acervo
+        run: |
+          jq -r '.[] | "/books/" + . + "/" + ("book.json","pt-br/","en/")' <<< "$FOLDERS" | git sparse-checkout add --stdin
+          mkdir -p books
+          jq -r '.[]' <<< "$FOLDERS" | while read -r path; do
+            if git cat-file -e "HEAD:books/$path"; then test -f "books/$path/book.json"; fi
+          done
+      - working-directory: leitor
+        run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+      - name: Conferir a ponta da main e enviar o delta assinado
+        working-directory: leitor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          unset GH_TOKEN
+          node scripts/deliver.mjs ../acervo/books

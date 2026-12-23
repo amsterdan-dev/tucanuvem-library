@@ -1,5 +1,6 @@
 """Avisos dos projetos de referência. Preserva os dois avisos de código no mesmo arquivo."""
 import gzip
+import json
 import io
 import os
 from pathlib import Path
@@ -68,8 +69,18 @@ def incluir(pacote, dados):
 if __name__ == '__main__':
     if sys.argv[1:] not in ([], ['--incluir']):
         sys.exit('Use sem argumento para conferir ou --incluir em uma cópia de revisão.')
+    filtro = json.loads(os.environ.get('TUCANUVEM_LIVROS', 'null'))
+
+    def selecionado(base):
+        if filtro is None:
+            return True
+        return (f'csharp/{base.name}' in filtro and base.is_dir() and
+                json.loads((base / 'book.json').read_text())['access'] == 'public')
+
     for livro in REFERENCIAS:
         raiz = Path('books/csharp') / livro
+        if not selecionado(raiz):
+            continue
         dados = aviso(livro, raiz)
         pacotes = sorted((raiz / 'pt-br/arquivos').glob('*.tar.gz'))
         if not pacotes:
@@ -82,7 +93,7 @@ if __name__ == '__main__':
     proprios = 0
     for pacote in sorted(Path('books/csharp').glob('*/pt-br/arquivos/*.tar.gz')):
         raiz = pacote.parents[2]
-        if raiz.name not in REFERENCIAS:
+        if raiz.name not in REFERENCIAS and selecionado(raiz):
             conferir(pacote, (raiz / 'project/LICENSE-CODE.txt').read_bytes(), 'LICENSE-CODE.txt')
             proprios += 1
     print(proprios, 'pacotes próprios com licença conferida')

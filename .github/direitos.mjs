@@ -19,11 +19,14 @@ const site = 'https://tucanuvem.up.railway.app'
 const codigo = texto('docs/direitos/codigo-mit.txt')
 assert(codigo.includes('Copyright (c) 2026 Amsterdan Vasconcelos (Tucanuvem)'))
 assert(codigo.includes(site + '/termos'), 'Conferir o endereço dos termos na licença')
+const filtro = process.env.TUCANUVEM_LIVROS && new Set(JSON.parse(process.env.TUCANUVEM_LIVROS))
+const incluir = dir => !filtro || filtro.has(dir.split('/').slice(1,3).join('/'))
 const inventario = {}
 const total = { edicoes: 0, paginas: 0, recursos: 0 }
 for (const categoria of pastas('books')) {
   for (const pasta of pastas(join('books', categoria))) {
     const base = join('books', categoria, pasta)
+    if (!incluir(base)) continue
     const livro = json(join(base, 'book.json'))
     if (livro.access !== 'public') continue
     const titular = estudos[pasta]
@@ -88,7 +91,7 @@ if (process.argv.includes('--propor')) {
   console.log(JSON.stringify(inventario, null, 2))
 } else {
   const esperado = json('docs/direitos/inventario.json')
-  assert.deepEqual(Object.keys(esperado), Object.keys(inventario), 'Conferir a lista de edições públicas')
+  assert.deepEqual(Object.keys(esperado).filter(incluir), Object.keys(inventario), 'Conferir a lista de edições públicas')
   for (const dir in inventario) {
     assert.deepEqual(inventario[dir], esperado[dir], 'Revisar fontes, imagens e pacotes de ' + dir)
   }

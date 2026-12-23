@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 for sdk in 10.0.405 11.0.101; do
   for k in mymeetings eshop-on-web; do
+    if [[ -n ${TUCANUVEM_LIVROS:-} && $TUCANUVEM_LIVROS != *"\"csharp/$k\""* ]]; then continue; fi
     echo "$sdk · $k"
     docker run --rm --init --network none --user "$(id -u):$(id -g)" \
       --memory 600m --cpus=2 -e DOTNET_PROCESSOR_COUNT=2 \
