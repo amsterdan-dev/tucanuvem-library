@@ -214,6 +214,8 @@ Para os projetos existentes, preserve as licenças e leia o README e `global.jso
 | [eShopOnWeb](books/csharp/eshop-on-web/project/) | `dotnet restore Shop.slnx --locked-mode`, `dotnet test Shop.slnx -c Release --no-restore` e `npm ci && npm run build && npm run check` com Node 26 no Actions. |
 | [MyMeetings](books/csharp/mymeetings/project/) | `./build.sh BuildAndUnitTests --configuration Release`, `./build.sh RunAllIntegrationTests --configuration Release` e `make test-web` com Compose e Chromium. |
 
+Use a [bancada descartável](docs/validacao.md#manutenção-local) nas provas de livros. Preserve os bancos pessoais e os projetos de estudo. A manutenção automática só alcança os recursos da tentativa registrada.
+
 Não execute comandos de limpeza global do Docker. Revise artefatos gerados. Na raiz do acervo, rode `bash .github/validar-livro.sh pasta` para o livro alterado. Mudanças em capítulos, anexos e código selecionam a prova correspondente no Actions. Os dois estudos de caso também preservam os testes de referência. O publicador ignora `project/` no catálogo.
 
 ## 6. Publicação, acessos e recuperação

@@ -81,6 +81,9 @@ write_workflow 6
 echo '  SDK: 10' >>"$workflow"
 commit
 expect HEAD^ true true '["amostra"]'
+touch .github/laboratorio.sh
+commit
+expect HEAD^ true true '["amostra"]'
 touch .github/validar-livro.sh
 commit
 expect HEAD^ true true '["amostra"]'

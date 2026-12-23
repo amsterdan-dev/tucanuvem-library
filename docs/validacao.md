@@ -10,6 +10,14 @@ Para cada criação ou atualização, aplique a [regra permanente](metodologia/m
 
 A versão pública lê apenas fichas com `access` igual a `public`. Confirme acesso anônimo aos livros próprios e a recusa de capítulos, imagens e anexos das obras arquivadas. Os relatos de leitura autenticada abaixo são históricos.
 
+## Manutenção local
+
+No computador de revisão, instale uma vez com `../tucanuvem/m manutencao --instalar`. Consulte os [requisitos, o agendamento e a remoção](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/entrega-local.md#manutenção-local). A integração é opcional e não adiciona tarefas ao GitHub Actions.
+
+Continue validando só o livro alterado com `bash .github/validar-livro.sh pasta`. Os estudos de caso e a prova de identidade do Circula usam a mesma [integração local](../.github/laboratorio.sh). O validador desmonta o ambiente da tentativa na saída. Se a execução for interrompida, o gerenciador tenta recolher as sobras e a rotina semanal revisita as antigas.
+
+Para uma prova avulsa, a coordenação pode usar `../tucanuvem/m laboratorio /caminho/compose.yaml servico [comando...]` em cópia descartável com dados fictícios. Use somente receitas revisadas, sem nomes fixos ou recursos externos. Cada chamada recebe um ambiente novo. Para estudar em várias sessões, mantenha os dados pessoais fora dessa bancada. Simule a revisão semanal com `../tucanuvem/m manutencao`.
+
 ## Rodar na máquina de revisão
 
 Na raiz do acervo, com Bash, Docker Engine e Compose v2, escolha a pasta de um livro. Execute em uma cópia limpa que você tenha revisado, sem apontar para o ambiente pessoal do aluno. A primeira execução baixa imagens e dependências. Não carregue credenciais da Tucanuvem.

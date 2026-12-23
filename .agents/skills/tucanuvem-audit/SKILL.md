@@ -7,6 +7,8 @@ description: Coordenar a reconstrução independente em duas rodadas ao criar ou
 
 Confira o pedido, a [memória](../../../docs/metodologia/memoria.md), o [manual](../../../EDITORIAL.md) e a [receita do projeto](../../../docs/validacao.md). Separe a tentativa de estudante da validação editorial já existente.
 
+A coordenação prepara uma [bancada descartável](../../../docs/validacao.md#manutenção-local) por tentativa com dados fictícios. Preserve a entrega do estudante fora dos volumes de teste e não exponha o projeto de referência. Confira a desmontagem ao final, inclusive em falha.
+
 1. Aplique a [regra permanente](../../../docs/metodologia/montagem.md#regra-permanente-de-reconstrução) antes de fechar a edição. Quando aplicável, delegue a seis agentes independentes em duas rodadas de três. Prepare [entradas separadas e o pedido de estudante](../../../docs/metodologia/montagem.md#como-preparar-uma-entrada). Inicie cada agente sem histórico, com as páginas e Docker, sem acesso à referência, às tentativas anteriores e ao diagnóstico.
 2. Refaça as etapas em ordem. Use Docker para compilar, testar e inspecionar. Leia os comandos antes de executá-los. Não automatize execução indiscriminada de Markdown, não use dados reais e não monte o socket. Se faltar um passo, registre a primeira dificuldade, a suposição necessária e o trecho afetado antes de improvisar. Guarde a tentativa antes de abrir a referência.
 3. Compare arquivos ensinados, contratos, dependências, dados, efeitos e erros observáveis. Explique diferenças legítimas de artefatos gerados. Confira a referência em bancada separada. Procure uma solução incorreta que passaria nas verificações atuais e faça um teste que a recuse pelo motivo previsto.

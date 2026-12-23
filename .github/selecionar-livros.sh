@@ -41,7 +41,7 @@ if [[ $base != manual && $all != true ]]; then
                         [[ $status == 1 ]] || exit "$status"
                     fi
                     all=true ;;
-                .github/validar-livro.sh|.github/selecionar-livros.sh|.github/casos/*|.github/oidc.sh|.github/contratos.sh)
+                .github/laboratorio.sh|.github/validar-livro.sh|.github/selecionar-livros.sh|.github/casos/*|.github/oidc.sh|.github/contratos.sh)
                     all=true ;;
                 books/csharp/*/*|books/architecture/*/*)
                     category=${file#books/}

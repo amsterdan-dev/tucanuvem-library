@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Executa uma reconstrução isolada. Nenhum comando livre do Markdown vira script.
 set -euo pipefail
+source "$(dirname "$0")/laboratorio.sh"
+iniciar_laboratorio "$@"
 cd "$(dirname "$0")/.."
 [[ $# == 1 && $1 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || exit 2
 book=$1
@@ -13,9 +15,9 @@ case "$category/$book" in
     csharp/eshop-on-web|csharp/mymeetings) exec bash .github/casos/verificar.sh "$book" ;;
 esac
 cd "books/$category/$book/project"
-export COMPOSE_PROJECT_NAME="tucanuvem-$book-$$-$RANDOM"
+export COMPOSE_PROJECT_NAME="${TUCANUVEM_LAB_ID:-tucanuvem-$book-$$-$RANDOM}"
 export COMPOSE_DISABLE_ENV_FILE=1
-chave() { docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid; }
+chave() { docker run --rm "${marcadores[@]}" --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid; }
 arquivo=compose.yaml
 servicos=()
 case "$category/$book" in
@@ -46,7 +48,7 @@ if [[ $arquivo == compose.yaml && ! -f scripts/validar.sh ]]; then
     echo "Falta a receita editorial de $book. Consulte docs/validacao.md." >&2
     exit 1
 fi
-lab() { docker compose -f "$arquivo" "$@"; }
+lab() { compor_laboratorio -f "$arquivo" "$@"; }
 trap 'lab down --volumes --rmi local' EXIT
 if [[ $arquivo == compose.editorial.yaml ]]; then
     lab run --build --rm -T livro

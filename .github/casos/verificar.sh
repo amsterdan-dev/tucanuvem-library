@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "$0")/../laboratorio.sh"
+iniciar_laboratorio "$@"
 cd "$(dirname "$0")/../.."
 case "$1" in mymeetings|eshop-on-web) book=$1 ;; *) exit 2 ;; esac
 project="$PWD/books/csharp/$book"
@@ -9,7 +11,7 @@ trap 'rm -rf -- "$steps"' EXIT
 scripts="$steps/scripts"
 mkdir "$scripts"
 cp .github/casos/*.{py,sh} ".github/casos/$book.json" "$scripts/"
-docker run --rm --network none --user "$(id -u):$(id -g)" \
+docker run --rm "${marcadores[@]}" --network none --user "$(id -u):$(id -g)" \
     -v "$scripts:/scripts:ro" -v "$project/pt-br:/livro/pt-br:ro" -v "$project/project/LICENSE:/livro/project/LICENSE:ro" \
     -v "$project/project/LICENSE-CODE.txt:/livro/project/LICENSE-CODE.txt:ro" -v "$steps:/etapas" \
     python:3.13-slim python /scripts/reconstruir.py "$@"
@@ -20,10 +22,10 @@ if [[ $book == eshop-on-web ]]; then
     mkdir "$steps/provas"
     extra=(--user "$(id -u):$(id -g)" -v "$steps/provas:/provas")
 fi
-export COMPOSE_PROJECT_NAME="aulas-$book-$$-$RANDOM" COMPOSE_DISABLE_ENV_FILE=1
-LAB_DB_KEY=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+export COMPOSE_PROJECT_NAME="${TUCANUVEM_LAB_ID:-aulas-$book-$$-$RANDOM}" COMPOSE_DISABLE_ENV_FILE=1
+LAB_DB_KEY=$(docker run --rm "${marcadores[@]}" --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
 export LAB_DB_KEY
-lab() { docker compose -f "$project/project/compose.provas.yaml" "$@"; }
+lab() { compor_laboratorio -f "$project/project/compose.provas.yaml" "$@"; }
 trap 'lab down --volumes; rm -rf -- "$steps"' EXIT
 lab up -d --wait db
 lab run --rm --no-deps -T -v "$steps:/etapas:ro" -v "$scripts:/scripts:ro" \
@@ -32,16 +34,16 @@ lab run --rm --no-deps -T -v "$steps:/etapas:ro" -v "$scripts:/scripts:ro" \
 if [[ $book == eshop-on-web ]]; then
     lab down --volumes
     trap 'rm -rf -- "$steps"' EXIT
-    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    docker run --rm "${marcadores[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "$steps/provas:/provas" -v "$scripts:/scripts:ro" \
         node:24-bookworm-slim bash /scripts/vitrine.sh
-    docker run --rm --network none --user "$(id -u):$(id -g)" \
+    docker run --rm "${marcadores[@]}" --network none --user "$(id -u):$(id -g)" \
         -v "$steps/provas:/provas:ro" -v "$scripts:/scripts:ro" \
         -v "$project/pt-br/arquivos:/arquivos:ro" python:3.13-slim python /scripts/retomadas.py
 else
     lab down --volumes
     trap 'rm -rf -- "$steps"' EXIT
-    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    docker run --rm "${marcadores[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "$steps:/etapas:ro" -v "$scripts:/scripts:ro" \
         node:24-bookworm-slim bash /scripts/encontros.sh
     # Compile a edição cumulativa. As provas do diretório project/ usam outra aplicação.

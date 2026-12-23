@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Confira o documento de descoberta da edição em uma rede descartável.
 set -euo pipefail
+source "$(dirname "$0")/laboratorio.sh"
+iniciar_laboratorio "$@"
 cd "$(dirname "$0")/../books/csharp/circula/project"
-projeto="circula-issuer-$$-$RANDOM"
-lab() { docker compose -p "$projeto" -f compose.yaml -f compose.oidc.yaml "$@"; }
+export COMPOSE_PROJECT_NAME="${TUCANUVEM_LAB_ID:-circula-issuer-$$-$RANDOM}"
+lab() { compor_laboratorio -f compose.yaml -f compose.oidc.yaml "$@"; }
 trap 'lab down --volumes --rmi local' EXIT
 lab build certificado
 lab run --rm -T certificado >/dev/null
