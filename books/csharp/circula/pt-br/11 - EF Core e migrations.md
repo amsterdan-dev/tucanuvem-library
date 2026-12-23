@@ -129,10 +129,23 @@ public sealed class PostgresLoanStore(CirculaDb db) : ILoanStore
         if (!await db.Books.AnyAsync(book => book.Id == loan.BookId, ct))
             return new BorrowResult(BorrowStatus.MissingBook);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.Loans.Add(loan);
         try
         {
             await db.SaveChangesAsync(ct);
+
+            // A inserção pode ter esperado outra transação devolver o exemplar.
+            var outOfOrder = await db.Loans.AnyAsync(existing =>
+                existing.BookId == loan.BookId && existing.ReturnedAt > loan.BorrowedAt, ct);
+            if (outOfOrder)
+            {
+                await transaction.RollbackAsync(ct);
+                db.Entry(loan).State = EntityState.Detached;
+                return new BorrowResult(BorrowStatus.InvalidClock);
+            }
+
+            await transaction.CommitAsync(ct);
             return new BorrowResult(BorrowStatus.Created, LoanReceipt.From(loan));
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
@@ -165,6 +178,8 @@ public sealed class PostgresLoanStore(CirculaDb db) : ILoanStore
 ```
 
 O Catálogo atual não tem operação de exclusão. O `AnyAsync` dá um `404` legível para exemplar inexistente e a FK segue protegendo a referência. O `SaveChangesAsync` envia o INSERT e o índice decide qual requisição ganha. O filtro da exceção usa o SQLSTATE e o nome específico do índice. Um problema de conexão ou uma colisão em outra chave continua subindo para o handler de exceções. Após a violação esperada, o estado `Detached` impede que o mesmo contexto tente salvar novamente a entidade rejeitada.
+
+O que acontece se o relógio recuar? A **transação** mantém a inserção provisória até a decisão. `SaveChangesAsync` envia o comando ao banco. Aqui ainda falta confirmar a transação com `CommitAsync`. Durante a inserção, o índice pode ter esperado outra operação encerrar o empréstimo anterior. Por isso fazemos a consulta de horários **depois** da inserção. Se uma devolução do exemplar ocorreu depois da hora proposta, `RollbackAsync` desfaz a escrita e `Detached` retira a entidade do rastreador. No capítulo 13 vamos acompanhar essa espera em duas sessões.
 
 A devolução usa um único `UPDATE` condicional. Quando retorna zero, buscamos o empréstimo para distinguir ausência, devolução já registrada e relógio incoerente. O `UPDATE` identifica o empréstimo, então a repetição de uma devolução antiga nunca encerra um empréstimo novo do mesmo exemplar. `ExecuteUpdateAsync` executa diretamente no banco e não atualiza entidades já rastreadas. Nesse fluxo as consultas do recibo são projetadas e sem rastreamento.
 
@@ -254,7 +269,14 @@ Em **dev A**, inicie a API.
 dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
 ```
 
-No B, faça **um** cadastro e guarde o ID. Se repetir esse POST depois de reiniciar, criará outro exemplar e perderá a oportunidade de testar a persistência do primeiro.
+O capítulo 10 encerrou as duas sessões. Deixe a API rodando em A. Abra outro terminal da **máquina** na pasta `circula/` e entre no mesmo container.
+
+```bash
+# Máquina, terminal B
+docker compose exec dev bash
+```
+
+Em **dev B**, faça **um** cadastro e guarde o ID. Se repetir esse POST depois de reiniciar, criará outro exemplar e perderá a oportunidade de testar a persistência do primeiro.
 
 ```bash
 # dev B

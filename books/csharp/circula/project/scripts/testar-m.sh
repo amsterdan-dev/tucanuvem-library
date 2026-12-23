@@ -10,6 +10,7 @@ cat > "$work/docker" <<'DOCKER'
 printf '%s\0' "$PWD" "$@" >> "$TRACE"
 case " $* " in
     *' up --build '*) exit "${UP_STATUS:-0}" ;;
+    *' down --rmi local '*) exit "${DOWN_STATUS:-0}" ;;
 esac
 DOCKER
 chmod +x "$work/docker"
@@ -48,6 +49,8 @@ called compose exec -T dev dotnet ef migrations list --project src/Circula.Infra
 check 2 test integration --volumes
 test ! -s "$TRACE"
 
+DOWN_STATUS=11 check 11 test integration
+UP_STATUS=37 DOWN_STATUS=11 check 37 test integration
 UP_STATUS=37 check 37 test integration
 mapfile -d '' -t args < "$TRACE"
 name=${args[3]}

@@ -8,7 +8,7 @@ public sealed record LoanReceipt(Guid Id, Guid BookId, DateTimeOffset BorrowedAt
         new(loan.Id, loan.BookId, loan.BorrowedAt, loan.ReturnedAt);
 }
 
-public enum BorrowStatus { Created, MissingBook, AlreadyBorrowed, InvalidMemberCode }
+public enum BorrowStatus { Created, MissingBook, AlreadyBorrowed, InvalidMemberCode, InvalidClock }
 public sealed record BorrowResult(BorrowStatus Status, LoanReceipt? Receipt = null);
 public enum ReturnStatus { Returned, MissingLoan, InvalidClock }
 

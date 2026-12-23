@@ -122,9 +122,11 @@ Console.CancelKeyPress += onInterrupt;
 try
 {
     var books = await ImportAsync(args[0], stop.Token);
+    stop.Token.ThrowIfCancellationRequested();
     Console.WriteLine($"Importados: {books.Count}");
     foreach (var book in books)
     {
+        stop.Token.ThrowIfCancellationRequested();
         Console.WriteLine(book.Title);
     }
 
@@ -165,6 +167,9 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
     var books = new List<Book>();
     int lineNumber = 0;
     using var input = File.OpenRead(path);
+    if (!input.CanSeek)
+        throw new InvalidDataException("Use um arquivo que permita voltar ao início.");
+
     var encoding = await SelectEncodingAsync(input, ct);
     using var reader = new StreamReader(input, encoding, detectEncodingFromByteOrderMarks: false);
     while (await reader.ReadLineAsync(ct) is string line)
@@ -218,6 +223,18 @@ dotnet run --project src/Circula.Cli -- ausente.txt
 ```
 
 O primeiro comando da aplicação imprime `Importados: 2`. O segundo termina com código `1` e uma mensagem que descreve a falha. Sem argumento, a CLI termina com código `2` antes de tentar abrir um arquivo. Se você pressionar Ctrl+C enquanto uma importação estiver pendente, o evento pede cancelamento, e a CLI retorna `130` quando a operação percebe o sinal. Com um arquivo pequeno, o processo pode já ter terminado quando o sinal chegar.
+
+**E se os dados chegarem por um tubo?** No Bash de `dev`, compare o arquivo com a entrada que chega de outro comando. Execute na raiz da solução, depois do primeiro `dotnet run`.
+
+```bash
+# dev
+printf 'Bola\n' | dotnet src/Circula.Cli/bin/Debug/net10.0/Circula.Cli.dll /dev/stdin
+echo $?
+```
+
+O tubo entrega os bytes uma vez. A CLI precisa voltar ao início depois de inspecionar a assinatura, por isso consulta `CanSeek` antes de consumir os bytes. Espere a mensagem `Use um arquivo que permita voltar ao início.` e o código `2`. Para importar, salve o texto em um arquivo regular e informe o caminho.
+
+**E se o sinal chegar durante a impressão?** A leitura já terminou. Antes da contagem e entre títulos, `ThrowIfCancellationRequested()` observa o mesmo sinal e transfere o controle para o `catch` que devolve `130`. O terminal conserva as linhas já impressas. Uma escrita em andamento pode terminar antes de o programa observar o pedido.
 
 A cada volta, [`ReadLineAsync(ct)`](https://learn.microsoft.com/en-us/dotnet/api/system.io.streamreader.readlineasync?view=net-10.0) aguarda uma linha e recebe o sinal de cancelamento. Quando há uma string, até mesmo uma linha vazia, `is string line` guarda o texto em `line`. No fim chega `null` e o laço termina. `await foreach` seria uma alternativa com `File.ReadLinesAsync` se pudéssemos deixar a escolha final da codificação com a biblioteca. A CLI acumula os livros porque vai imprimir a contagem antes dos títulos. `IReadOnlyList<Book>` expõe leitura por índice e contagem ao chamador. A lista por trás da interface ainda pode ser alterada por quem tiver acesso ao objeto mutável.
 

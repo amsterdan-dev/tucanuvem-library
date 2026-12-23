@@ -129,8 +129,8 @@ if [[ "$actual_page" != "$expected_page" ]]; then
     echo 'O catálogo perdeu ou alterou um exemplar.' >&2
     exit 1
 fi
-pages=$( { catalog "$BASE" 0 1; catalog "$SECOND_BASE" 1 1; } | jq -csS 'add')
-if [[ "$pages" != "$(jq -cS '.[:2]' <<<"$expected_page")" ]]; then
+pages=$( { catalog "$BASE" 0 1; catalog "$SECOND_BASE" 1 1; } | jq -csS '.')
+if [[ "$pages" != "$(jq -cS '[.[:1], .[1:2]]' <<<"$expected_page")" ]]; then
     echo 'Confira a ordem e os limites das duas páginas.' >&2
     exit 1
 fi
@@ -185,9 +185,10 @@ if [[ "$other_before" != "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")"
     exit 1
 fi
 expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+original=$(jq -er '.returnedAt' <<<"$first_return")
 audit() {
     dotnet run --file scripts/Conferir.cs -- "$old_loan" "$winner_code" "$other_loan" \
-        "$new_id" "$book" "$1" "$other_book"
+        "$new_id" "$book" "$1" "$other_book" "$original"
 }
 audit 2
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$new_id/return"

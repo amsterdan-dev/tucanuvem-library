@@ -109,10 +109,22 @@ using Npgsql;
 var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Circula");
 await using var db = new NpgsqlConnection(connection);
 await db.OpenAsync();
+await using var index = new NpgsqlCommand("""
+    select exists (
+        select 1 from pg_index
+        where indrelid = 'loans'::regclass
+          and indexrelid = to_regclass('ix_loans_borrowed_at')
+          and indisvalid and indpred is null and indnkeyatts = 1
+          and pg_get_indexdef(indexrelid, 1, true) = 'borrowed_at'
+    )
+    """, db);
+if (await index.ExecuteScalarAsync() is not true)
+    throw new InvalidOperationException("Confira o índice de loans(borrowed_at) da segunda migration.");
+
 await using var cmd = new NpgsqlCommand("""
     select count(*) = 3
        and count(*) filter (where returned_at is null) = $6
-       and count(*) filter (where id = $1 and book_id = $5 and member_code = $2 and returned_at is not null) = 1
+       and count(*) filter (where id = $1 and book_id = $5 and member_code = $2 and returned_at = $8) = 1
        and count(*) filter (where id = $3 and book_id = $7 and member_code = 'LEITOR-63') = 1
        and count(*) filter (where id = $4 and book_id = $5 and member_code = 'LEITOR-84') = 1
     from loans where book_id in ($5, $7)
@@ -124,18 +136,24 @@ cmd.Parameters.AddWithValue(Guid.Parse(args[3]));
 cmd.Parameters.AddWithValue(Guid.Parse(args[4]));
 cmd.Parameters.AddWithValue(int.Parse(args[5]));
 cmd.Parameters.AddWithValue(Guid.Parse(args[6]));
+cmd.Parameters.AddWithValue(DateTimeOffset.Parse(args[7], System.Globalization.CultureInfo.InvariantCulture)
+    .ToUniversalTime());
 if (await cmd.ExecuteScalarAsync() is not true)
     throw new InvalidOperationException("Confira o leitor e o estado de cada empréstimo.");
 Console.WriteLine($"Banco conferido. Três retiradas, {args[5]} em aberto.");
 ```
 
-Os argumentos do programa começam no índice zero. Os parâmetros posicionais do SQL começam em `$1`. O primeiro par identifica o recibo vencedor e o código de quem venceu. `$3` é o recibo do verde, `$4` é a nova retirada do azul e `$5` e `$7` identificam os dois exemplares. `$6` traz o total esperado de empréstimos ativos. Os identificadores dos exemplares limitam a conferência à rodada atual.
+Os argumentos do programa começam no índice zero. Os parâmetros posicionais do SQL começam em `$1`. O primeiro par identifica o recibo vencedor e o código de quem venceu. `$3` é o recibo do verde, `$4` é a nova retirada do azul e `$5` e `$7` identificam os dois exemplares. `$6` traz o total esperado de empréstimos ativos. `$8` é o instante da primeira devolução, lido do recibo e convertido para UTC. Comparar esse valor depois das outras devoluções detecta uma atualização que tenha trocado a hora original. Os identificadores dos exemplares limitam a conferência à rodada atual.
 
 Conte nos dedos. A primeira saída já foi devolvida. O verde e a segunda saída do azul continuam fora. São três linhas e duas ativas. Depois das últimas devoluções, ainda são três linhas, agora sem nenhuma ativa. Um total de três por si só também aceitaria dois códigos de leitor trocados. Por isso cada `FILTER` conta uma combinação específica.
+
+A primeira consulta olha o catálogo interno do PostgreSQL. `pg_index` descreve os índices e `to_regclass` procura um objeto pelo nome. O teste exige um índice válido de uma chave sobre `loans(borrowed_at)`, sem filtro. Por que conferir isso se a migration está registrada? Imagine que alguém tenha apagado a criação do índice de `Up`, mas preservado a descrição do modelo. O histórico pode registrar a execução sem o efeito esperado.
 
 ## Escreva o teste como um cliente
 
 Antes de ler a solução, escolha qual código HTTP deve aparecer uma única vez na disputa e qual campo precisa permanecer intacto depois de duas devoluções.
+
+Salve os dois scripts Bash deste capítulo com finais de linha **LF**, inclusive se estiver editando no Windows para rodar no WSL. O Bash pode interpretar o caractere extra de um arquivo CRLF como parte do comando.
 
 **Arquivo `scripts/smoke.sh`**
 
@@ -271,8 +289,8 @@ if [[ "$actual_page" != "$expected_page" ]]; then
     echo 'O catálogo perdeu ou alterou um exemplar.' >&2
     exit 1
 fi
-pages=$( { catalog "$BASE" 0 1; catalog "$SECOND_BASE" 1 1; } | jq -csS 'add')
-if [[ "$pages" != "$(jq -cS '.[:2]' <<<"$expected_page")" ]]; then
+pages=$( { catalog "$BASE" 0 1; catalog "$SECOND_BASE" 1 1; } | jq -csS '.')
+if [[ "$pages" != "$(jq -cS '[.[:1], .[1:2]]' <<<"$expected_page")" ]]; then
     echo 'Confira a ordem e os limites das duas páginas.' >&2
     exit 1
 fi
@@ -327,9 +345,10 @@ if [[ "$other_before" != "$(receipt "$SECOND_BASE" "$other_loan" "$other_book")"
     exit 1
 fi
 expect 409 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
+original=$(jq -er '.returnedAt' <<<"$first_return")
 audit() {
     dotnet run --file scripts/Conferir.cs -- "$old_loan" "$winner_code" "$other_loan" \
-        "$new_id" "$book" "$1" "$other_book"
+        "$new_id" "$book" "$1" "$other_book" "$original"
 }
 audit 2
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$new_id/return"
@@ -349,7 +368,7 @@ Compare também dois pedidos de retirada com credencial de escrita e código de 
 
 Antes da disputa, a segunda instância recebe os dois códigos no mesmo corpo. Os dois são válidos e a credencial permite escrever. Com um token de leitura, `403` esconderia a questão. Com o exemplar já fora, `409` também poderia esconder a gravação que o programa tentou fazer.
 
-Na cópia de ensaio, experimente mudar apenas `AllowDuplicateProperties` para `true` no capítulo 14 e execute a rodada descrita abaixo. Procure o primeiro desvio em `/loans`, com `201` no lugar de `400`. Restaure `false` e repita em banco novo. A disputa logo em seguida ainda precisa ter um vencedor. Se a resposta foi `400` mas o banco guardou uma retirada, os dois balcões vão encontrar o exemplar ocupado. A contagem final também denunciaria uma linha extra.
+Depois de recusar o corpo com códigos repetidos, a API deve permitir que um dos dois balcões vença a disputa. Se a resposta foi `400` mas o banco guardou uma retirada, os dois balcões vão encontrar o exemplar ocupado. A contagem final também denunciaria uma linha extra.
 
 ## Uma resposta certa para o livro errado
 
@@ -365,13 +384,112 @@ O balcão A tenta emprestar para `LEITOR-42` e B para `LEITOR-87`. O teste desco
 
 **Por que conferir o recibo logo após o 403?** Suponha que o sistema registrasse a devolução e só então devolvesse uma recusa. Uma segunda devolução autorizada retornaria 204 de qualquer maneira. Se esperássemos até esse momento para consultar o recibo, o defeito passaria despercebido. Por isso o teste exige o recibo original inteiro entre as duas chamadas.
 
-Antes dos cadastros, `prior` guarda a página inicial. O catálogo de teste começa vazio e recebe dois exemplares em cada uma das duas rodadas. A página de cem itens cobre todos eles neste ensaio isolado. Somamos à fotografia os dois cadastros esperados e ordenamos pelos identificadores. Em seguida comparamos os dois primeiros registros dessa previsão com duas páginas de um item, pedidas a servidores diferentes. Se o servidor ignorar `offset`, a primeira cópia aparecerá duas vezes.
+Antes dos cadastros, `prior` guarda a página inicial. O catálogo de teste começa vazio e recebe dois exemplares em cada uma das duas rodadas. A página de cem itens cobre todos eles neste ensaio isolado. Somamos à fotografia os dois cadastros esperados e ordenamos pelos identificadores. Em seguida comparamos os dois primeiros registros dessa previsão com duas páginas de um item, pedidas a servidores diferentes. Se o servidor ignorar `offset`, a primeira cópia aparecerá duas vezes. Preserve os limites das páginas. Se você juntar os resultados, `[[A,B],[]]` e `[[A],[B]]` acabam iguais. Só o segundo par respeita o limite de um item por página.
 
 O seletor `receipt` confere o número do recibo e o exemplar solicitado. `jq -cS` escreve o objeto em uma linha com as chaves em ordem. Assim podemos comparar os campos inteiros antes e depois sem depender da ordem em que foram escritos. `-e` faz a consulta falhar se não encontrar a combinação pedida.
 
-**Tente derrubar a prova.** Na última comparação do verde, passe `"$book"` em vez de `"$other_book"`. Preveja a primeira condição que falhará. Rode o ensaio descrito abaixo. Depois restaure o argumento e repita.
+## O relógio voltou cinco minutos
 
-**Diagnóstico.** O servidor ainda devolve um recibo com sucesso. Procure `Confira o recibo e o exemplar verde.` na saída de `testes`. A consulta encontra o identificador do verde, mas o campo `bookId` não aponta para o azul. Um teste que só lesse `returnedAt == null` aceitaria essa troca. A tentativa adicional de retirar o azul deve continuar recebendo 409. Ela mede o que o próximo leitor consegue fazer.
+Como testar isso sem alterar a hora do computador? Entregue os instantes diretamente aos adaptadores. Faça uma retirada ao meio-dia, devolva às 12h10 e tente retirar às 12h05. Antes de continuar, preveja o resultado de uma tentativa às 12h10 se a anterior tiver deixado uma linha ativa por engano.
+
+Agora pense no caminho de volta. A API usa a hora real e o adaptador pode receber a hora que escolhermos. Grave os recibos de teste com a data de amanhã em UTC. Se a API tentar devolver hoje o que só será retirado amanhã, que resposta deve chegar ao cliente? E se a devolução já tiver sido registrada?
+
+A primeira diretiva desativa a compilação nativa antecipada neste programa de arquivo único. O EF Core monta o modelo em tempo de execução. A segunda diretiva traz o projeto de infraestrutura. Use apenas o banco descartável do ensaio.
+
+**Arquivo `scripts/Relogio.cs`**
+
+```csharp
+#:property PublishAot=false
+#:project ../src/Circula.Infrastructure/Circula.Infrastructure.csproj
+using System.Net;
+using System.Net.Http.Json;
+using Circula.Application.Circulation;
+using Circula.Domain.Catalog;
+using Circula.Domain.Circulation;
+using Circula.Infrastructure;
+using Circula.Infrastructure.Circulation;
+using Microsoft.EntityFrameworkCore;
+
+var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Circula");
+var options = new DbContextOptionsBuilder<CirculaDb>().UseNpgsql(connection).Options;
+await using var db = new CirculaDb(options);
+var book = new Book(Guid.NewGuid(), "O relógio do balcão");
+db.Books.Add(book);
+await db.SaveChangesAsync();
+var memory = new MemoryCatalog();
+await memory.AddAsync(book, default);
+
+var noon = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(1).AddHours(12));
+var returned = noon.AddMinutes(10);
+foreach (var store in new ILoanStore[] { memory, new PostgresLoanStore(db) })
+{
+    var first = new Loan(Guid.NewGuid(), book.Id, "A", noon);
+    if ((await store.TryBorrowAsync(first, default)).Status != BorrowStatus.Created ||
+        await store.ReturnAsync(first.Id, returned, default) != ReturnStatus.Returned)
+        throw new InvalidOperationException("Confira a retirada e a devolução de controle.");
+
+    var early = new Loan(Guid.NewGuid(), book.Id, "B", noon.AddMinutes(5));
+    var rejected = await store.TryBorrowAsync(early, default);
+    if (rejected.Status != BorrowStatus.InvalidClock || rejected.Receipt is not null ||
+        await store.FindAsync(early.Id, default) is not null)
+        throw new InvalidOperationException("A retirada das 12h05 deveria ser recusada sem recibo.");
+
+    var next = new Loan(Guid.NewGuid(), book.Id, "C", returned);
+    var accepted = await store.TryBorrowAsync(next, default);
+    var expected = new LoanReceipt(next.Id, book.Id, returned, null);
+    if (accepted.Status != BorrowStatus.Created || accepted.Receipt != expected ||
+        await store.FindAsync(next.Id, default) != expected)
+        throw new InvalidOperationException("A retirada das 12h10 deveria gerar um recibo em aberto.");
+
+    if (await store.ReturnAsync(next.Id, noon, default) != ReturnStatus.InvalidClock ||
+        await store.FindAsync(next.Id, default) != expected)
+        throw new InvalidOperationException("Uma devolução antecipada alterou o recibo ou não foi recusada.");
+
+    if (store is PostgresLoanStore)
+        await CheckHttpAsync(store, expected);
+
+    Console.WriteLine($"OK — {store.GetType().Name} recusou 12h05 e aceitou 12h10.");
+}
+
+static async Task CheckHttpAsync(ILoanStore store, LoanReceipt open)
+{
+    var address = new Uri(Environment.GetEnvironmentVariable("BASE")!);
+    if (!address.IsLoopback)
+        throw new InvalidOperationException("Use a API local do ensaio.");
+    using var client = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(15) };
+    client.DefaultRequestHeaders.Authorization = new("Bearer", Environment.GetEnvironmentVariable("WRITE_TOKEN"));
+
+    var path = $"/loans/{open.Id}/return";
+    using var earlyReturn = await client.PutAsync(path, null);
+    if (earlyReturn.StatusCode != HttpStatusCode.Conflict ||
+        await store.FindAsync(open.Id, default) != open)
+        throw new InvalidOperationException($"PUT antecipado esperava 409 e recibo aberto. HTTP {(int)earlyReturn.StatusCode}.");
+
+    if (await store.ReturnAsync(open.Id, open.BorrowedAt, default) != ReturnStatus.Returned)
+        throw new InvalidOperationException("Falhou a devolução no instante da retirada.");
+    var closed = open with { ReturnedAt = open.BorrowedAt };
+    using var repeat = await client.PutAsync(path, null);
+    if (repeat.StatusCode != HttpStatusCode.NoContent ||
+        await store.FindAsync(open.Id, default) != closed)
+        throw new InvalidOperationException("Repetir a devolução deveria preservar o recibo e responder 204.");
+
+    using var earlyLoan = await client.PostAsJsonAsync(
+        $"/books/{open.BookId}/loans", new { memberCode = "D" });
+    if (earlyLoan.StatusCode != HttpStatusCode.Conflict)
+        throw new InvalidOperationException($"POST antecipado esperava 409. HTTP {(int)earlyLoan.StatusCode}.");
+    Console.WriteLine("OK — PUT antecipado 409, repetição 204 e POST antecipado 409.");
+}
+```
+
+A tentativa antecipada precisa falhar sem deixar recibo. Na fronteira exata, compare o recibo devolvido pelo método com o que uma nova consulta encontra. O `record` permite comparar os campos por valor. Este ensaio controla os instantes e a ordem das chamadas. A espera entre transações foi testada separadamente no capítulo 13.
+
+Em `CheckHttpAsync`, o cliente conversa com a API local que o próximo script inicia. `BASE` contém o endereço e `WRITE_TOKEN` dá permissão de escrita durante o teste. Só o PostgreSQL é compartilhado com a API. O catálogo em memória pertence ao processo deste programa.
+
+O objeto `HttpClient` faz aqui o papel do curl. Confira a propriedade `IsLoopback` antes de usar o endereço local. O cabeçalho de autorização vale para as três chamadas. Em `PutAsync`, o segundo argumento é `null` porque o endereço já identifica o empréstimo. Em `PostAsJsonAsync`, o cliente transforma o objeto com o código do leitor em JSON.
+
+1. O primeiro PUT deve receber 409. Leia de novo o recibo para conferir que ele continua aberto.
+2. Feche o empréstimo pelo adaptador na hora exata da retirada. A expressão `with` cria a cópia que esperamos encontrar com `ReturnedAt` preenchido. Ao repetir o mesmo PUT, espere 204 e a mesma hora. A devolução já aconteceu.
+3. O POST tenta uma nova retirada antes da devolução registrada. Espere 409. O relógio do computador continuou intacto durante a experiência.
 
 ## Prepare a rodada
 
@@ -381,7 +499,7 @@ Quem chama `smoke.sh`? O próximo script junta as ferramentas que você já usou
 2. Compilar a solução, executar os 17 testes e conferir o modelo e o banco novo.
 3. Iniciar dois processos com porta `0`. O sistema escolhe portas livres. O script lê os endereços dos logs e aguarda as APIs responderem.
 4. Conferir o documento OpenAPI, executar duas rodadas e provocar um erro de configuração. Se os dois endereços forem iguais, o teste deve parar.
-5. Ao sair, encerrar os processos e remover a cópia. A prontidão será conferida automaticamente quando acrescentarmos `DatabaseReadiness.cs` no próximo capítulo.
+5. Testar os horários nos dois adaptadores. Ao sair, encerrar os processos e remover a cópia. No próximo capítulo acrescentaremos a prova de prontidão ao ensaio.
 
 O `touch` cria um arquivo vazio antes de iniciar cada instância. Como os processos avançam em paralelo, a primeira leitura pode ocorrer antes de a API escrever no log. Nesse caso, o laço espera e tenta outra vez.
 
@@ -440,10 +558,10 @@ start BASE
 start SECOND_BASE
 export BASE SECOND_BASE
 for url in "$BASE" "$SECOND_BASE"; do
-    if [[ -f src/Circula.Api/DatabaseReadiness.cs ]]; then
-        # O primeiro acesso ao banco pode ficar pronto depois de /health/live.
-        curl -fsS --retry 8 --retry-delay 1 --retry-max-time 30 --max-time 15 \
-            "$url/health/ready" > /dev/null
+    anonymous=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$url/openapi/v1.json")
+    if [[ $anonymous != 401 ]]; then
+        echo "OpenAPI sem credencial esperava HTTP 401, recebi $anonymous" >&2
+        exit 1
     fi
     curl -fsS --max-time 15 -H "Authorization: Bearer $READ_TOKEN" "$url/openapi/v1.json" |
         jq -e '
@@ -461,9 +579,20 @@ for repetido in "$BASE" "$BASE/"; do
     grep -q 'endereços distintos' "$work/guard"
 done
 echo 'OK — duas rodadas e recusa de endereço duplicado.'
+dotnet run --file scripts/Relogio.cs
 ```
 
-**Máquina.** Execute o comando a partir da raiz. Use um nome de projeto livre, diferente do nome da bancada. Se estiver em outra sessão de estudo, troque `circula-ensaio` nos dois comandos deste capítulo. Basta o Docker da máquina. Nenhum serviço de teste precisa controlar o Docker.
+Antes de iniciar o banco de teste, confira a sintaxe na raiz da solução. O comando usa uma sessão temporária de `dev` e também funciona se a bancada estiver parada.
+
+```bash
+# Máquina
+docker compose run --rm -T --no-deps dev bash -n scripts/smoke.sh
+docker compose run --rm -T --no-deps dev bash -n scripts/integracao.sh
+```
+
+O `-n` pede ao Bash que leia a sintaxe sem executar as instruções. Espere o código zero nos dois comandos. Se aparecer um erro em `status() {` ou `cleanup() {`, confira o final de linha no editor, salve em LF e repita antes de investigar a API.
+
+**Máquina.** Execute o comando a partir da raiz. Use um nome de projeto livre, diferente do nome da bancada. Se estiver em outra sessão de estudo, troque `circula-ensaio` em todos os comandos deste capítulo. Basta o Docker da máquina. Nenhum serviço de teste precisa controlar o Docker.
 
 ```bash
 # Máquina
@@ -471,7 +600,7 @@ docker compose -p circula-ensaio -f compose.test.yaml up --build --abort-on-cont
 echo $?
 ```
 
-O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) vem do serviço `testes`. Aguarde `OK — duas rodadas e recusa de endereço duplicado.` e código `0`. Se a execução terminar com erro, localize a primeira falha nos logs antes de desmontar.
+O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) vem do serviço `testes`. Procure primeiro `OK — duas rodadas e recusa de endereço duplicado.` e depois `OK — PUT antecipado 409, repetição 204 e POST antecipado 409.` na saída. Confira o código `0`. Se a execução terminar com erro, localize a primeira falha nos logs antes de desmontar.
 
 | Verificação | O que ela prova |
 | --- | --- |
@@ -481,7 +610,7 @@ O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) 
 | Consultar o recibo existente sem token e o ausente com token | O primeiro pedido recebe 401. O segundo e a devolução do empréstimo inexistente recebem 404 |
 | Enviar um título nulo, um com `\u0000` e outro com cem 📚 mais A | Os três recebem 400. O último título tem 201 unidades UTF-16 |
 | Cadastrar cem 📚 e ler pelo outro processo | O POST recebe 201 e o GET devolve o título completo com 200 unidades UTF-16 |
-| Pedir a retirada de um exemplar ausente com permissão | A API responde 404. O conflito 409 exige um exemplar que já saiu |
+| Pedir a retirada de um exemplar ausente com permissão | A API responde 404. Para um exemplar existente, tanto a retirada em aberto quanto o relógio atrasado podem produzir 409 |
 | Tentar retirar e devolver como leitor, depois consultar o recibo | Após o PUT recusado o recibo continua aberto. O GET omite `memberCode` |
 | Consultar o banco após a repetição e no fim | Os três códigos pertencem aos recibos certos e o total ativo muda de dois para zero |
 | Criar no servidor A e ler no B | Os processos compartilham a base no teste |
@@ -489,7 +618,7 @@ O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) 
 | Comparar o recibo antes e depois da primeira devolução | Ao retirar apenas `returnedAt` dos dois documentos, os dados restantes devem coincidir, inclusive a hora da retirada |
 | Repetir a devolução antiga sem alterar a nova retirada | A operação usa a identidade do empréstimo e mantém o primeiro instante |
 
-Em cada uma das duas chamadas em segundo plano, o shell guarda os cabeçalhos, o corpo e o código HTTP em arquivos separados. A opção `-D` do curl permite conferir o `Location` do vencedor. Troque, na cópia de ensaio, `/loans/{loan.Id}` por `/loans/{loan.BookId}` em `Endpoints.cs`. A disputa ainda produz 201 e 409, mas quem seguir o endereço receberá o número do exemplar no lugar do recibo. Procure a falha em `Location`, restaure o endereço e repita.
+Em cada uma das duas chamadas em segundo plano, o shell guarda os cabeçalhos, o corpo e o código HTTP em arquivos separados. A opção `-D` do curl permite conferir o `Location` do vencedor.
 
 O sufixo `%/` remove a barra final em cada endereço antes da comparação. Testamos tanto a repetição literal quanto a variante com uma barra. Essa comparação simples não identifica dois nomes diferentes para a mesma máquina. Aqui sabemos que há dois processos porque o roteiro iniciou ambos em portas distintas.
 
@@ -502,6 +631,19 @@ O teste passa mesmo se, em certa máquina, o escalonador despachar uma requisiç
 Separe a saída de `banco-teste` da saída de `testes`. Num banco vazio, uma consulta a `__EFMigrationsHistory` pode chegar antes da criação da tabela. Confira se depois as duas migrations foram aplicadas. Durante a disputa, uma mensagem `duplicate key` no índice de empréstimos ativos pode ser justamente a segunda tentativa. Confira se a API converteu aquele conflito em `409` e se o roteiro chegou ao fim. Se faltar a confirmação seguinte, investigue o erro.
 
 Se o Docker informar que esgotou as faixas de endereços (`address pools`) antes de criar a rede, nenhum teste começou. Cada projeto precisa de uma rede. Se você pode interromper a bancada de estudo desta pasta, encerre a API e saia das sessões de `dev`. Rode `./m down` na máquina, sem `--volumes`. Assim você libera a rede e mantém o banco. Repita o comando do ensaio. Se ainda faltar espaço, verifique com quem administra o Docker quais redes podem ser usadas. Preserve os projetos dos colegas.
+
+Se aparecer `O servidor BASE não iniciou` ou a mesma mensagem para `SECOND_BASE`, a rodada parou antes da disputa. A função `start` guarda a saída em uma pasta temporária e a limpeza remove essa pasta. Para ver a causa, execute uma instância em primeiro plano na mesma configuração de teste, com o banco descartável. Use o mesmo nome de projeto que escolheu para o ensaio.
+
+```bash
+# Máquina
+docker compose -p circula-ensaio -f compose.test.yaml run --rm -T testes bash -ec '
+  pasta=$(mktemp -d)
+  cp -R /fonte/src /fonte/global.json "$pasta/"
+  cd "$pasta"
+  dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://127.0.0.1:0'
+```
+
+Procure a primeira exceção antes de `Now listening on`. Se o servidor iniciar, pare com Ctrl+C. Isso confere a partida do host. A emissão de tokens, as migrations e a disputa continuam a cargo do ensaio completo. Preserve os logs localmente e não compartilhe credenciais.
 
 Se a chamada `offset=x` ou o JSON incompleto resultar em `500`, confira `ThrowOnBadRequest` no host do capítulo 14. Se obtiver `401` nas duas instâncias, confira a geração de tokens antes do build e o ambiente `Development`. Se só a escrita falhar com `403`, procure a role do segundo token. Se o servidor B devolver `404` para o exemplar criado em A, confirme a conexão com `banco-teste` em ambos.
 
@@ -539,7 +681,14 @@ Em `m`, encontre a linha `test)` do capítulo 7 e **troque essa linha inteira** 
             ensaio() {
                 docker compose -p "circula-ensaio-$$" -f compose.test.yaml "$@"
             }
-            trap 'ensaio down --rmi local' 0
+            encerrar() {
+                resultado=$?
+                limpeza=0
+                ensaio down --rmi local || limpeza=$?
+                if [ "$resultado" -ne 0 ]; then exit "$resultado"; fi
+                exit "$limpeza"
+            }
+            trap encerrar 0
             ensaio up --build --abort-on-container-exit --exit-code-from testes
         else
             dev dotnet test Circula.slnx "$@"
@@ -553,7 +702,7 @@ Em `m`, encontre a linha `test)` do capítulo 7 e **troque essa linha inteira** 
   test integration        Testar a API com PostgreSQL descartável
 ```
 
-O primeiro `shift` do arquivo consumiu `test`. Se a palavra seguinte for `integration`, o segundo `shift` a consome. A função `ensaio` fixa o arquivo e o nome para as duas operações. `trap` registra a limpeza na saída do script, inclusive quando `set -e` interrompe a execução por falha no teste. O ramo `else` preserva os filtros do capítulo 7.
+O primeiro `shift` do arquivo consumiu `test`. Se a palavra seguinte for `integration`, o segundo `shift` a consome. A função `ensaio` fixa o arquivo e o nome para as duas operações. `trap` registra a limpeza na saída do script, inclusive quando `set -e` interrompe a execução por falha no teste. A primeira linha de `encerrar` guarda o código do ensaio antes de `down`. Imagine que o teste falhe com 37 e a limpeza com 11. A máquina recebe 37. Se o teste passar e só a limpeza falhar, recebe 11. O ramo `else` preserva os filtros do capítulo 7.
 
 ```bash
 # Máquina
@@ -562,3 +711,25 @@ echo $?
 ```
 
 Espere as duas disputas, a remoção dos containers e o código `0`. O ensaio pode rodar com a bancada desligada. Já `./m test` continua usando o SDK de `dev` e precisa da bancada ativa. Para investigar os containers depois de uma falha, escolha os comandos separados do início do capítulo e faça a limpeza após a inspeção.
+
+## Uma falha por vez
+
+Só comece depois que `./m test integration` terminar com código `0`. Escolha uma experiência. Antes de editar, preveja qual verificação vai falhar. Faça apenas a alteração indicada, rode `./m test integration` e confira a primeira falha e o código de saída com `echo $?`. Desfaça a alteração e rode de novo. Só passe à próxima experiência quando o código voltar a `0`. Assim uma falha no começo do script não esconde outra mais adiante.
+
+### Dois códigos no mesmo pedido
+
+Em `src/Circula.Api/Program.cs`, mude apenas `AllowDuplicateProperties` para `true`. Procure o primeiro desvio em `/loans`, com `201` no lugar de `400`. Restaure `false` e confira a recuperação.
+
+### O endereço do recibo
+
+Em `src/Circula.Api/Endpoints.cs`, troque `/loans/{loan.Id}` por `/loans/{loan.BookId}`. A disputa ainda produz 201 e 409, mas o endereço do vencedor contém o número do exemplar no lugar do recibo. Procure a falha em `Location`, restaure o endereço e repita.
+
+### O exemplar verde
+
+Em `scripts/smoke.sh`, na última comparação de `other_before`, passe `"$book"` em vez de `"$other_book"` para `receipt`. Preveja a primeira condição que falhará. Rode o ensaio. Depois restaure o argumento e repita.
+
+**Diagnóstico.** O servidor ainda devolve um recibo com sucesso. Procure `Confira o recibo e o exemplar verde.` na saída de `testes`. A consulta encontra o identificador do verde, mas o campo `bookId` não aponta para o azul. Um teste que só lesse `returnedAt == null` aceitaria essa troca. Após restaurar o argumento, a tentativa adicional de retirar o azul deve continuar recebendo 409. Ela mede o que o próximo leitor consegue fazer.
+
+### O relógio da API
+
+Em `src/Circula.Api/Endpoints.cs`, no método `GiveBack`, troque só o status de `ReturnStatus.InvalidClock` de 409 para 400. Rode o ensaio. Os 17 testes de domínio e aplicação ainda passam, mas procure `PUT antecipado esperava 409` no fim da saída. Restaure 409 e repita. Esta diferença mostra por que testamos também a resposta HTTP.

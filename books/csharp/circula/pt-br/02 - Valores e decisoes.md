@@ -39,6 +39,8 @@ mkdir -p laboratorio
 
 Há duas prateleiras no exemplo. Para o exercício, altere `shelfNumber`. Anote o que espera ver com `255`, `256` e `260` antes de executar cada versão.
 
+Leia uma linha do programa antes de transcrevê-lo. Se `shelfAsInt` vale 200, `$"Prateleira {shelfAsInt}"` produz o texto `Prateleira 200`. O `$` habilita a **interpolação**. O programa calcula a expressão entre chaves e insere o resultado no texto. Se você retirar apenas o `$`, o que aparecerá no console? As chaves e o nome da variável passam a fazer parte do texto literal.
+
 **Arquivo `laboratorio/02a-inteiros.cs`**
 
 ```csharp
@@ -97,6 +99,8 @@ No próximo capítulo, vamos experimentar a conversão de texto com `int.TryPars
 ## Divisão, aproximação e dinheiro
 
 Imagine que a biblioteca recebeu sete exemplares para distribuir em dois balcões. Uma resposta possível é três exemplares em cada balcão e um no depósito. Divisão inteira devolve o quociente truncado em direção a zero. O operador `%` devolve o resto. Se quisermos a média matemática, convertemos um operando **antes** da divisão.
+
+Dentro de uma interpolação, os dois-pontos separam a expressão de uma opção de exibição. Em `{measurement:G17}`, o formato geral usa até 17 algarismos significativos. `G9` pede até nove. Já `0.00` mostra duas casas decimais. Mudar a exibição deixa intacto o valor guardado. O exemplo escolhe a cultura invariável para usar ponto decimal em todas as máquinas.
 
 **Arquivo `laboratorio/02a-medidas.cs`**
 

@@ -51,6 +51,9 @@ def sources(last):
             result[db] = insert_once(result[db], "    }\n}\n", indent(index, "        "))
         if chapter == "16":
             _, services, routes = re.findall(r"^```csharp\n(.*?)^```", text, re.M | re.S)
+            check, = re.findall(r"^\*\*Prontidão no ensaio\*\*\s+^```bash\n(.*?)^```", text, re.M | re.S)
+            test = "scripts/integracao.sh"
+            result[test] = insert_once(result[test], "    anonymous=$(curl", check)
             host = "src/Circula.Api/Program.cs"
             result[host] = insert_once(result[host], "var app = builder.Build();", services + "\n")
             result[host] = insert_once(result[host], "app.Run();", routes)

@@ -47,6 +47,25 @@ for chapter in 01 02 02b 03 04 05 06 07 08 09 09b 10 11 12 13 14 15 16 17 18; do
                 python3 - <<'PYTHON'
 from pathlib import Path
 import subprocess
+import signal
+
+cli = ['dotnet', 'src/Circula.Cli/bin/Debug/net10.0/Circula.Cli.dll']
+pipe = subprocess.run(cli + ['/dev/stdin'], input='A', capture_output=True, text=True, timeout=20)
+assert (pipe.returncode, pipe.stdout, pipe.stderr) == (
+    2, '', 'Use um arquivo que permita voltar ao início.\n'), pipe
+
+# O lote supera a capacidade do pipe. Só drenamos a saída depois de sinalizar.
+Path('longo.txt').write_text('Biblioteca comunitária\n' * 100000)
+with subprocess.Popen(cli + ['longo.txt'], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+    try:
+        assert proc.stdout.readline() == b'Importados: 100000\n'
+        proc.send_signal(signal.SIGINT)
+        out, err = proc.communicate(timeout=20)
+        assert proc.returncode == 130 and out.count(b'\n') < 100000
+        assert b'Importa' in err and b'cancelada.' in err
+    finally:
+        if proc.poll() is None:
+            proc.kill()
 
 def importar(dados, codigo, saida):
     Path('marcado.txt').write_bytes(dados)

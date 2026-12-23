@@ -61,6 +61,10 @@ public sealed class MemoryCatalog : IBookStore, ILoanStore
             if (loans.Values.Any(existing => existing.BookId == loan.BookId && existing.IsActive))
                 return Task.FromResult(new BorrowResult(BorrowStatus.AlreadyBorrowed));
 
+            if (loans.Values.Any(existing => existing.BookId == loan.BookId &&
+                existing.ReturnedAt > loan.BorrowedAt))
+                return Task.FromResult(new BorrowResult(BorrowStatus.InvalidClock));
+
             loans.Add(loan.Id, loan);
             return Task.FromResult(new BorrowResult(BorrowStatus.Created, LoanReceipt.From(loan)));
         }

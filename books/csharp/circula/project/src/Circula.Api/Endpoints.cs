@@ -91,6 +91,8 @@ public static class Endpoints
                 ["memberCode"] = ["Use de 1 a 30 letras ASCII, números ou hífens."]
             }),
             BorrowStatus.MissingBook => TypedResults.NotFound(),
+            BorrowStatus.InvalidClock =>
+                TypedResults.Problem("O relógio do servidor antecede a última devolução.", statusCode: 409),
             BorrowStatus.AlreadyBorrowed =>
                 TypedResults.Problem("O exemplar já saiu.", statusCode: StatusCodes.Status409Conflict),
             _ => throw new InvalidOperationException("Resultado de empréstimo inconsistente.")

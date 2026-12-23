@@ -33,7 +33,7 @@ cd circula
 mkdir dev
 ```
 
-Confira se `docker version` mostra o cliente e o servidor. Se só aparecer o cliente, inicie o Docker antes de continuar. Use Compose v2 ou posterior com `docker compose`.
+Confira se `docker version` mostra o cliente e o servidor. Se aparecer apenas o cliente, leia a mensagem seguinte. Se o serviço estiver parado, inicie o Docker. Se a mensagem indicar `permission denied` ao acessar o socket, confira com quem administra a máquina se seu usuário tem acesso ao Docker. Repita `docker version` e só prossiga quando também aparecer a seção do servidor. Use Compose v2 ou posterior com `docker compose`.
 
 ## Monte a bancada
 

@@ -34,7 +34,7 @@ public sealed record LoanReceipt(Guid Id, Guid BookId, DateTimeOffset BorrowedAt
         new(loan.Id, loan.BookId, loan.BorrowedAt, loan.ReturnedAt);
 }
 
-public enum BorrowStatus { Created, MissingBook, AlreadyBorrowed, InvalidMemberCode }
+public enum BorrowStatus { Created, MissingBook, AlreadyBorrowed, InvalidMemberCode, InvalidClock }
 public sealed record BorrowResult(BorrowStatus Status, LoanReceipt? Receipt = null);
 public enum ReturnStatus { Returned, MissingLoan, InvalidClock }
 
@@ -76,6 +76,8 @@ public sealed class CirculationUseCases(ILoanStore store, TimeProvider clock)
 ## O que acontece numa retirada
 
 `BorrowAsync` recebe o ID do exemplar e o código enviado pelo cliente. Primeiro valida o código. Depois de aparar as pontas, aceita de 1 a 30 letras ASCII, algarismos ou hífens. Até um hífen sozinho passa nessa regra de formato. Confirmar se o leitor tem cadastro exigiria outra consulta. Depois cria um `Loan` com o relógio injetado e entrega a tentativa ao port. O resultado leva uma decisão legível, como `AlreadyBorrowed`. O handler conhece os status HTTP e converte esse resultado em `409`. A regra de estado pertence ao domínio e a exclusividade da operação precisa ser garantida onde o estado compartilhado é gravado.
+
+Uma devolução do azul foi registrada às 12h10. O relógio do servidor que atende a retirada seguinte está atrasado e marca 12h05. Há um exemplar livre, mas aceitar esse instante faria dois recibos se sobreporem. Dentro da mesma trava, o catálogo procura uma devolução posterior à nova retirada **do mesmo exemplar**. Se encontrar, devolve `InvalidClock` e o cliente recebe `409` sem novo recibo. Às 12h10 a igualdade é permitida. Uma outra cópia não participa dessa comparação.
 
 O caso de uso obtém a hora pelo `TimeProvider`, que podemos substituir quando precisarmos controlar esse valor em testes. Nas datas de empréstimo, guardamos precisão de microssegundo para obter o mesmo valor na resposta imediata e na leitura pelo PostgreSQL. Um microssegundo tem dez ticks de 100 ns no .NET.
 
@@ -148,6 +150,10 @@ public sealed class MemoryCatalog : IBookStore, ILoanStore
 
             if (loans.Values.Any(existing => existing.BookId == loan.BookId && existing.IsActive))
                 return Task.FromResult(new BorrowResult(BorrowStatus.AlreadyBorrowed));
+
+            if (loans.Values.Any(existing => existing.BookId == loan.BookId &&
+                existing.ReturnedAt > loan.BorrowedAt))
+                return Task.FromResult(new BorrowResult(BorrowStatus.InvalidClock));
 
             loans.Add(loan.Id, loan);
             return Task.FromResult(new BorrowResult(BorrowStatus.Created, LoanReceipt.From(loan)));
@@ -288,6 +294,8 @@ public static class Endpoints
                 ["memberCode"] = ["Use de 1 a 30 letras ASCII, números ou hífens."]
             }),
             BorrowStatus.MissingBook => TypedResults.NotFound(),
+            BorrowStatus.InvalidClock =>
+                TypedResults.Problem("O relógio do servidor antecede a última devolução.", statusCode: 409),
             BorrowStatus.AlreadyBorrowed =>
                 TypedResults.Problem("O exemplar já saiu.", statusCode: StatusCodes.Status409Conflict),
             _ => throw new InvalidOperationException("Resultado de empréstimo inconsistente.")

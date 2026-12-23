@@ -50,10 +50,14 @@ start BASE
 start SECOND_BASE
 export BASE SECOND_BASE
 for url in "$BASE" "$SECOND_BASE"; do
-    if [[ -f src/Circula.Api/DatabaseReadiness.cs ]]; then
-        # O primeiro acesso ao banco pode ficar pronto depois de /health/live.
-        curl -fsS --retry 8 --retry-delay 1 --retry-max-time 30 --max-time 15 \
-            "$url/health/ready" > /dev/null
+    # O primeiro acesso ao banco pode ficar pronto depois de /health/live.
+    ready=$(curl -fsS --retry 8 --retry-delay 1 --retry-max-time 30 --max-time 15 \
+        -o /dev/null -w '%{http_code}' "$url/health/ready")
+    test "$ready" = 200
+    anonymous=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$url/openapi/v1.json")
+    if [[ $anonymous != 401 ]]; then
+        echo "OpenAPI sem credencial esperava HTTP 401, recebi $anonymous" >&2
+        exit 1
     fi
     curl -fsS --max-time 15 -H "Authorization: Bearer $READ_TOKEN" "$url/openapi/v1.json" |
         jq -e '
@@ -71,3 +75,4 @@ for repetido in "$BASE" "$BASE/"; do
     grep -q 'endereços distintos' "$work/guard"
 done
 echo 'OK — duas rodadas e recusa de endereço duplicado.'
+dotnet run --file scripts/Relogio.cs

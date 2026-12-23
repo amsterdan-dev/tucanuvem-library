@@ -16,7 +16,7 @@ docker compose exec dev dotnet test Circula.slnx --no-build
 docker compose exec dev dotnet run --project src/Circula.Cli --no-build -- entrada.txt
 ```
 
-Espere sete testes de domínio, dez de aplicação e dois títulos. A CLI monta o lote em memória e recusa sequências inválidas antes de imprimir os títulos. O capítulo 6 cobre UTF-8 com ou sem marca e arquivos marcados em UTF-16 e UTF-32 nas duas ordens de bytes. O catálogo persistente recebe dados pela API. O teste `LoanStoresBothInstantsInUtc` compara instantes e deslocamentos de dois balcões.
+Espere sete testes de domínio, dez de aplicação e dois títulos. A CLI lê um arquivo regular que permita voltar ao início. Se você cancelar durante a impressão com Ctrl+C, a saída já exibida permanece e o processo termina com código 130. A CLI monta o lote em memória e recusa sequências inválidas antes de imprimir os títulos. O capítulo 6 cobre UTF-8 com ou sem marca e arquivos marcados em UTF-16 e UTF-32 nas duas ordens de bytes. O catálogo persistente recebe dados pela API. O teste `LoanStoresBothInstantsInUtc` compara instantes e deslocamentos de dois balcões.
 
 ## Primeiro o comando, depois o atalho
 
@@ -98,7 +98,7 @@ docker compose -p circula-ensaio -f compose.test.yaml up --build --abort-on-cont
 docker compose -p circula-ensaio -f compose.test.yaml down
 ```
 
-Para repetir as duas operações com `./m test integration`, o script usa um projeto separado com o identificador do processo e executa `down --rmi local` ao sair. Isso também remove a imagem local do ensaio. O código de saída do teste chega à máquina, inclusive quando ele falha. Prefira os dois comandos separados para inspecionar os containers antes da limpeza.
+Para repetir as duas operações com `./m test integration`, o script usa um projeto separado com o identificador do processo e executa `down --rmi local` ao sair. Isso também remove a imagem local do ensaio. O código de saída do teste chega à máquina, inclusive quando o teste e a limpeza falham juntos. Se apenas a limpeza falhar, o atalho devolve o erro dela. Prefira os dois comandos separados para inspecionar os containers antes da limpeza.
 
 O serviço copia os fontes de uma montagem somente para leitura, gera credenciais, compila, roda xUnit e verifica as migrations. Dois processos ASP.NET Core usam portas livres e o mesmo PostgreSQL temporário. O teste confere prontidão, OpenAPI, autenticação e permissões. Executa a disputa duas vezes e recusa endereços duplicados. Espere `201` e `409` em cada disputa e o primeiro horário preservado ao repetir a devolução. O teste confere a lista e as páginas de um item em duas instâncias, lê o recibo logo após o 403 e chama `scripts/Conferir.cs`. Esse programa de arquivo único usa a referência de infraestrutura e confirma os códigos fictícios no banco antes e depois das últimas devoluções. O teste usa tokens do SDK. O emissor real e a contenção controlada entre sessões SQL são ensaios independentes dos capítulos 14 e 13.
 
@@ -118,6 +118,8 @@ Para recuperar só a etapa 9B, monte o texto em modo de leitura e grave em uma p
 # Máquina
 docker compose run --build --rm --no-deps -v ../pt-br:/pt-br:ro dev python3 scripts/etapas.py 09b /work/circula-09b
 cd circula-09b
+# A pasta nova não herda o .env da raiz. No Linux, preserve o dono dos arquivos.
+export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
 CIRCULA_HTTP_PORT=5089 docker compose -p circula-09b up -d --build dev
 docker compose -p circula-09b exec dev dotnet build Circula.slnx
 docker compose -p circula-09b down
@@ -137,6 +139,12 @@ Encerre processos com Ctrl+C, saia dos terminais com `exit` e volte à raiz do p
 # Máquina
 docker compose -f compose.yaml -f compose.oidc.yaml -f compose.api.yaml down
 ```
+
+## Quando o relógio recua
+
+Cada instância da API lê a hora da retirada no seu próprio relógio. O cliente envia apenas o código do leitor. Se o último recibo do exemplar terminou às 12h10 e o outro balcão registra 12h05, o servidor responde 409 e descarta a tentativa. Uma retirada às 12h10 já pode começar. O índice único impede dois empréstimos em aberto. Para detectar a sobreposição com um recibo encerrado, o PostgreSQL faz uma segunda consulta dentro da transação, após a inserção e antes do commit. O ensaio de integração roda `scripts/Relogio.cs` com horários fornecidos diretamente aos dois adaptadores, em memória e no banco descartável. Ele confere também que a tentativa rejeitada não gravou um recibo.
+
+O teste usa o meio-dia de amanhã em UTC para deixar o relógio real da API atrás dos recibos de teste. Um PUT antecipado deve responder 409 e manter a retirada em aberto. O adaptador fecha o recibo no instante da retirada. Repetir o PUT deve responder 204 e preservar a hora gravada. Um novo POST antes dessa hora deve responder 409. O script usa a API e o token temporários de `scripts/integracao.sh`.
 
 ## Dois exemplares e três empréstimos
 

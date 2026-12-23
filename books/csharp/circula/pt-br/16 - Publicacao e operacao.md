@@ -48,6 +48,19 @@ Insira o segundo imediatamente antes de `app.Run();`, sem linha em branco entre 
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 ```
 
+Agora torne a prontidão obrigatória no teste. Abra `scripts/integracao.sh` e, dentro do laço `for url in "$BASE" "$SECOND_BASE"; do`, insira o trecho abaixo imediatamente antes da linha que começa com `anonymous=`. Mantenha os quatro espaços iniciais.
+
+**Prontidão no ensaio**
+
+```bash
+    # O primeiro acesso ao banco pode ficar pronto depois de /health/live.
+    ready=$(curl -fsS --retry 8 --retry-delay 1 --retry-max-time 30 --max-time 15 \
+        -o /dev/null -w '%{http_code}' "$url/health/ready")
+    test "$ready" = 200
+```
+
+Ao iniciar, cada instância pode responder em `/health/live` enquanto ainda tenta acessar o banco. O ensaio dá um prazo para essa transição e exige `200` nas duas. Na máquina, repita `./m test integration`. Se a rota desaparecer, o teste deve falhar mesmo que o nome do arquivo da classe também mude.
+
 Retome a bancada do capítulo 10. O projeto de integração tinha seu próprio banco. Na máquina, confirme que os dois serviços de estudo estão de pé.
 
 ```bash
@@ -63,6 +76,13 @@ Dentro de A, mantenha a conexão que o Compose forneceu. Se o banco já estiver 
 dotnet tool restore
 dotnet ef database update --project src/Circula.Infrastructure --startup-project src/Circula.Api
 dotnet run --project src/Circula.Api --no-launch-profile -- --urls http://0.0.0.0:5086
+```
+
+Mantenha o processo da API em A. Se você saiu de B ao encerrar o ensaio anterior, abra um segundo terminal na pasta `circula/` da máquina.
+
+```bash
+# Máquina, terminal B
+docker compose exec dev bash
 ```
 
 **Preveja a falha.** Se o processo perder a conexão, qual dessas duas chamadas ainda consegue responder sem abrir uma sessão SQL? No terminal B, repita o par antes de parar o banco, enquanto ele estiver parado e depois da recuperação.

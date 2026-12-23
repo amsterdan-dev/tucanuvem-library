@@ -17,10 +17,23 @@ public sealed class PostgresLoanStore(CirculaDb db) : ILoanStore
         if (!await db.Books.AnyAsync(book => book.Id == loan.BookId, ct))
             return new BorrowResult(BorrowStatus.MissingBook);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.Loans.Add(loan);
         try
         {
             await db.SaveChangesAsync(ct);
+
+            // A inserção pode ter esperado outra transação devolver o exemplar.
+            var outOfOrder = await db.Loans.AnyAsync(existing =>
+                existing.BookId == loan.BookId && existing.ReturnedAt > loan.BorrowedAt, ct);
+            if (outOfOrder)
+            {
+                await transaction.RollbackAsync(ct);
+                db.Entry(loan).State = EntityState.Detached;
+                return new BorrowResult(BorrowStatus.InvalidClock);
+            }
+
+            await transaction.CommitAsync(ct);
             return new BorrowResult(BorrowStatus.Created, LoanReceipt.From(loan));
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException

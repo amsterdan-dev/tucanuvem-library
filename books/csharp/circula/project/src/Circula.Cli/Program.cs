@@ -18,9 +18,11 @@ Console.CancelKeyPress += onInterrupt;
 try
 {
     var books = await ImportAsync(args[0], stop.Token);
+    stop.Token.ThrowIfCancellationRequested();
     Console.WriteLine($"Importados: {books.Count}");
     foreach (var book in books)
     {
+        stop.Token.ThrowIfCancellationRequested();
         Console.WriteLine(book.Title);
     }
 
@@ -61,6 +63,9 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
     var books = new List<Book>();
     int lineNumber = 0;
     using var input = File.OpenRead(path);
+    if (!input.CanSeek)
+        throw new InvalidDataException("Use um arquivo que permita voltar ao início.");
+
     var encoding = await SelectEncodingAsync(input, ct);
     using var reader = new StreamReader(input, encoding, detectEncodingFromByteOrderMarks: false);
     while (await reader.ReadLineAsync(ct) is string line)

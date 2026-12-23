@@ -34,7 +34,14 @@ case "$acao" in
             ensaio() {
                 docker compose -p "circula-ensaio-$$" -f compose.test.yaml "$@"
             }
-            trap 'ensaio down --rmi local' 0
+            encerrar() {
+                resultado=$?
+                limpeza=0
+                ensaio down --rmi local || limpeza=$?
+                if [ "$resultado" -ne 0 ]; then exit "$resultado"; fi
+                exit "$limpeza"
+            }
+            trap encerrar 0
             ensaio up --build --abort-on-container-exit --exit-code-from testes
         else
             dev dotnet test Circula.slnx "$@"
