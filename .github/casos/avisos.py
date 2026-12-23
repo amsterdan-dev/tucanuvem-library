@@ -30,13 +30,15 @@ def aviso(livro, origem):
             '\n\n' + (origem / 'project/LICENSE-CODE.txt').read_text()).encode()
 
 
-def conferir(pacote, esperado):
+def conferir(pacote, esperado, nome=NOME):
     with tarfile.open(pacote, 'r:gz') as tar:
-        itens = [m for m in tar if Path(m.name) == Path(NOME)]
+        itens = [m for m in tar if Path(m.name).name == nome]
+        if nome == NOME and any(Path(m.name) != Path(nome) for m in itens):
+            raise ValueError(f'{pacote.name} deve ter {nome} na raiz')
         if (len(itens) != 1 or not itens[0].isfile() or itens[0].linkname
-                or itens[0].mode != 0o644 or itens[0].size != len(esperado)
+                or (nome == NOME and itens[0].mode != 0o644) or itens[0].size != len(esperado)
                 or tar.extractfile(itens[0]).read() != esperado):
-            raise ValueError(f'{pacote.name} deve conter um único {NOME} atualizado')
+            raise ValueError(f'{pacote.name} deve conter um único {nome} atualizado')
 
 
 def incluir(pacote, dados):
@@ -77,3 +79,10 @@ if __name__ == '__main__':
                 incluir(pacote, dados)
             conferir(pacote, dados)
         print(livro, len(pacotes), 'pacotes com aviso conferido')
+    proprios = 0
+    for pacote in sorted(Path('books/csharp').glob('*/pt-br/arquivos/*.tar.gz')):
+        raiz = pacote.parents[2]
+        if raiz.name not in REFERENCIAS:
+            conferir(pacote, (raiz / 'project/LICENSE-CODE.txt').read_bytes(), 'LICENSE-CODE.txt')
+            proprios += 1
+    print(proprios, 'pacotes próprios com licença conferida')

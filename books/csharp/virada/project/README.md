@@ -2,7 +2,7 @@
 
 [Sumário](../pt-br/Sum%C3%A1rio.md) · [Padrão editorial](../../../../docs/didatica.md) · [Validação](../../../../docs/validacao.md)
 
-**1ª edição de 18 de dezembro de 2026.** A pasta de referência corresponde ao fim do capítulo 15. Para construir a partir do zero siga os arquivos e substituições do [livro](https://tucanuvem.vercel.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario). Para recuperar versões anteriores use as instruções abaixo.
+**1ª edição de 18 de dezembro de 2026.** A pasta de referência corresponde ao fim do capítulo 15. Para construir a partir do zero siga os arquivos e substituições do [livro](https://tucanuvem.up.railway.app/livros/publicacao-ci-cd-e-infraestrutura-de-apis-net-1-edicao-2026-12-18/pt-br/sumario). Para recuperar versões anteriores use as instruções abaixo.
 
 Bia e Caio disputam um único início de revisão na oficina. Uma tentativa de promoção precisa manter a identidade da compilação, o contrato do recibo e a exclusividade da reserva. O plantão final reverte uma regressão sob carga contínua e reconcilia os recibos com o PostgreSQL. Todo o ensaio acontece em Docker local, sem domínio público nem serviços comerciais.
 

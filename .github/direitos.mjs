@@ -15,8 +15,10 @@ const estudos = {
   mymeetings: '2019 Kamil Grzybek',
 }
 const imagens = json('docs/direitos/encontros.json')
+const site = 'https://tucanuvem.up.railway.app'
 const codigo = texto('docs/direitos/codigo-mit.txt')
 assert(codigo.includes('Copyright (c) 2026 Amsterdan Vasconcelos (Tucanuvem)'))
+assert(codigo.includes(site + '/termos'), 'Conferir o endereço dos termos na licença')
 const inventario = {}
 const total = { edicoes: 0, paginas: 0, recursos: 0 }
 for (const categoria of pastas('books')) {
@@ -32,7 +34,8 @@ for (const categoria of pastas('books')) {
       assert(sumario.split('\n').includes('- **Autora:** Tucanuvem') && sumario.includes('**Como esta edição foi feita.**')
         && sumario.includes('publicação independente'), 'Revisar o expediente de ' + dir)
       assert(sumario.includes('https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br')
-        && sumario.includes('https://tucanuvem.vercel.app/codigo-mit.txt')
+        && sumario.includes('](' + site + '/codigo-mit.txt)')
+        && sumario.includes('](' + site + '/termos)')
         && sumario.includes('ilustrações próprias têm direitos reservados'), 'Licenças de ' + dir)
       assert.equal(texto(join(base, 'project/LICENSE-CODE.txt')), codigo, 'Licença do código em ' + base)
       if (titular) {

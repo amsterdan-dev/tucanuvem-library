@@ -5,7 +5,7 @@
     "referencias": [
       "creativecommons.org",
       "docs.opensearch.org",
-      "tucanuvem.vercel.app"
+      "tucanuvem.up.railway.app"
     ],
     "recursos": {
       "imagens/capa.webp": {
@@ -30,7 +30,7 @@
       },
       "arquivos/acervo.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "f6776775e74dda6167a97c83e19118acc709e882cea8e30f345d0707a2c2e619"
+        "sha256": "99a64e91fe68666a23953bbca2b3bc374b5319400613d11344e44cae9203880c"
       }
     }
   },
@@ -42,7 +42,7 @@
       "dotnet.microsoft.com",
       "github.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],
@@ -67,7 +67,7 @@
       "learn.microsoft.com",
       "openid.net",
       "owasp.org",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.keycloak.org",
       "www.rfc-editor.org"
     ],
@@ -90,7 +90,7 @@
       "creativecommons.org",
       "learn.microsoft.com",
       "microservices.io",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.rabbitmq.com",
       "www.sqlite.org"
     ],
@@ -112,7 +112,7 @@
       "creativecommons.org",
       "html.spec.whatwg.org",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -140,7 +140,7 @@
       },
       "arquivos/central.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "667d1a84f1dd7e8457685e398fcef1343fa57cb8f74f18b2ff41eda9c987f3ce"
+        "sha256": "9584d745a7f648cb33079254c42f5ff1551fe35f033dde8d387306767b3d7baa"
       }
     }
   },
@@ -158,7 +158,7 @@
       "github.com",
       "hub.docker.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.csharptutorial.net",
       "www.gnu.org",
       "www.keycloak.org",
@@ -189,7 +189,7 @@
       "creativecommons.org",
       "docs.getmoto.org",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -205,7 +205,7 @@
       },
       "arquivos/cofre.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "eb1490cce515664b036cf754c24fbaee0748ad7dd8c8ffefde3881780144a466"
+        "sha256": "8c046410395e98d543ebe060cef4e640a26cc12683ad1832287bc775b3b9cd26"
       }
     }
   },
@@ -215,7 +215,7 @@
     "referencias": [
       "creativecommons.org",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],
@@ -242,7 +242,7 @@
       },
       "arquivos/condominio.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "cb85cccd9f3f99aab22a2f6a7b1454f2523683475eea54ac11907ab5d0b7b214"
+        "sha256": "704648bcdb0f01377c1e7526282c62989d85019a1d714a761f7c15994bc0bdde"
       }
     }
   },
@@ -258,7 +258,7 @@
       "learn.microsoft.com",
       "openapi-generator.tech",
       "spec.openapis.org",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -286,7 +286,7 @@
       },
       "arquivos/conector.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "109487aade9323f8f91c3c4f83a7e304ed212d8c99b3a19b86d0b5da5243a858"
+        "sha256": "5f8d88ad4614d2f7e2fad65e3fe469aafcdc02768c8b3d8ae5d85d1763a95b7f"
       }
     }
   },
@@ -298,7 +298,7 @@
       "learn.microsoft.com",
       "martinfowler.com",
       "nvlpubs.nist.gov",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.informit.com"
     ],
     "recursos": {
@@ -319,7 +319,7 @@
       "creativecommons.org",
       "docs.docker.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],
@@ -362,7 +362,7 @@
       },
       "arquivos/doca.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "0ba9e6dc8d55557459175395ade0c7a194bb4cd3b648c4a9159a2d0bef8c47e4"
+        "sha256": "ac647d3b91ca9df069f1997344bf7f7b999b1ae5604914cf614a35b38e1dc8bd"
       }
     }
   },
@@ -374,7 +374,7 @@
       "docs.docker.com",
       "hub.docker.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -410,7 +410,7 @@
       "playwright.dev",
       "prometheus.io",
       "tanstack.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.oasdiff.com",
       "www.postgresql.org",
@@ -437,87 +437,87 @@
       },
       "arquivos/balcao-catalogo.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "42c93c419b627dda9c1a12cacdee8140dc186ede5f8256c7e3c826bbb00213ea"
+        "sha256": "f957857ca6de36bb4a945b992d3b862ec9a9497cae298243e43ec35559394e2c"
       },
       "arquivos/balcao-retomada-08.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "da01364c516ae8a4a1656e22741558f358373ac3c9e5a1086fb039679c3ba627"
+        "sha256": "bd99edfdd3fe701c5efcba26324c47768ef6163460adc1190dd385c110ab369e"
       },
       "arquivos/balcao-retomada-14.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "559f88e5b6c3530f47d0ff91b08afcbe42520b6516749ad0d4fb38181e1887e3"
+        "sha256": "91cd394b254d0f0bd63000651945ef4ebc1d7e972c812102996c320909fa1ec8"
       },
       "arquivos/balcao-retomada-20.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "5ce255f206f3f9b48debf51fa6d4fedb5853f5d2164ad5ea1ae552237879dc75"
+        "sha256": "0636d44c32486576fd208402352896b7db085b9f2b1c35b33f645cbc690b3dbb"
       },
       "arquivos/eshop-capitulo-09.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "69facd2174ac41534c24c037f7a3148140b6708e83b598e20b6059e385c5fab9"
+        "sha256": "45327191f3331f86404a3b96be906121f3433a14fa35c1002ce594bb2e880233"
       },
       "arquivos/eshop-capitulo-10.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "e505d0c65713daf91b8214237c48a595778deef615121833c2efbf1cf103f066"
+        "sha256": "5bde6d91b636f1a72c7f38de62fd36ca57a12a4f4e92014470ae165c05da5dbf"
       },
       "arquivos/eshop-capitulo-11.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "6a7adacbf3216e2e99346c2336923eb517f979bdcf3bdf08f9207835c80a57c0"
+        "sha256": "6cd2d4a1fcadbf751888385e4eebda14b70c925e3e0495ba4cbcdf8b792df349"
       },
       "arquivos/eshop-capitulo-12.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "b5d0419917288d026a0e18c3c8b68396e6b651ac7f8b9a5d5b42f101c99c8a0e"
+        "sha256": "59c79e9b0910096c41b769d79913cbc882ab73b0e70d347eb1ea510a6b9622c0"
       },
       "arquivos/eshop-capitulo-13.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "4df0a5fad5555bc0e3148927dc795154127c7d3050dfa0d87e6ed1cb2bd5f061"
+        "sha256": "7be391625de43388395534289cadd94a03f5ad114bd0501d699d544c46120ec6"
       },
       "arquivos/eshop-capitulo-14.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "87b80baa6d216b1f83202ab0ce285495cd074d7e00e5a4bcb56cdf65ed8ff8d8"
+        "sha256": "ae22ff858d8de26f8f47d4555152612730ca32dcd649a9a14570e2a73c6ac23d"
       },
       "arquivos/eshop-capitulo-15.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "8793f87486c6913cae78c128bb06256573330d38ca00d9ab351f2aae0c5ba4a5"
+        "sha256": "7aeaeb7d8ebef663cb9e4c4458464ef7191724eb3136e7eac4eee7bec9ebb350"
       },
       "arquivos/eshop-capitulo-16.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "91e43f6eb7a5545f16801d9f2c84ac65da05208af642a1876f8424e5bf0712a6"
+        "sha256": "2530bb790e6e4bfe11b0946750cc99a13f078ae2b4c1f310042b9efb5e2ec8a1"
       },
       "arquivos/eshop-capitulo-17.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "fc3398f62e70aa39f9ac28fe51e892ad0cc8bf3e7d0d3f205399dddc29e14897"
+        "sha256": "3286c30d67cc29eb7996607147afe53553242a0b1ca6d61aee4699b5aae19edf"
       },
       "arquivos/eshop-capitulo-18.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "9aa80b99aaded661c1c6973819b5541d99f057878fb11f67b93dddeb58f9cb7f"
+        "sha256": "2063037bdf20d9ee0f4299e247654e664b7a36df32e76cac077daaec6ea7ec23"
       },
       "arquivos/eshop-capitulo-19.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "f35afeb84a88d797ad457fd7e3dd9692e6cba486b52e5ee7b134a2a8a36199dc"
+        "sha256": "53f028a313579231e92ea17c189746e8c8e4eb99bdcf6a36b93057c5acbf6284"
       },
       "arquivos/eshop-capitulo-20.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "fdc6678fe1dfc0d9c4ad6541c6b1566a9abe82f18f767b9bfc67c6ed00d68b56"
+        "sha256": "eb95532ba15fd62a4d78c403e4d3b704e811afaff1eb23a1296b2a9188627169"
       },
       "arquivos/eshop-capitulo-21.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "c8289f403fadbef00506037e64fe699861dd1aa16028a749b8aa3e351d089465"
+        "sha256": "a11a76952aeb420221ef44baca767ff1e8546283812f3bcc1754332e61bfc774"
       },
       "arquivos/eshop-capitulo-22.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "c83a13235dbe1a02d563dcf57d43863aa99b08fefaa816fcdb5de84e18f0dc55"
+        "sha256": "a77bc78c63ff095825a412fdf4a785c42eb6dd4df30d3a3b72ac5d88dc6e5418"
       },
       "arquivos/eshop-capitulo-23.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "a81109fbe5f4a6d5982d231dd7f3f4e15a5769c642e76cd69edecb5d6beb07cb"
+        "sha256": "a3d1ecbfb21a57bd9b62eb789836c2bb4ac55ca4796fe88b22ac7ecb0f1aee53"
       },
       "arquivos/eshop-capitulo-24.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "2f3992d3297a5a0d75f2b2b5e552fa1886e3e0c6120c3098d6ebd1e4184e063d"
+        "sha256": "2c686c3d0a6117cdeb8b03ebff304b4fa0fc5b75093213f313467d3f56d2918b"
       },
       "arquivos/eshop-capitulo-25.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "b438a22ee3b81a0698b826ac00920848797cf12706112ee19a98c356a960809b"
+        "sha256": "4ffea46e6d93ecd15d696507cce00bc5b6a665439e08e2deded955360f40755e"
       }
     }
   },
@@ -528,7 +528,7 @@
       "creativecommons.org",
       "devblogs.microsoft.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],
@@ -555,7 +555,7 @@
       },
       "arquivos/esteira.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "9697fbb8bdfd0b82cd64d4cfd779d70a52254d4d51b3861c3d21da202d701d79"
+        "sha256": "4a9ea8c8a53d4e59785dd44fa929ba428aa957b440265b49e58b2401b1cf6558"
       }
     }
   },
@@ -576,7 +576,7 @@
       "playwright.dev",
       "redis.io",
       "stryker-mutator.io",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.nuget.org",
       "www.postgresql.org",
@@ -602,7 +602,7 @@
       "docs.k3s.io",
       "kubernetes.io",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app"
+      "tucanuvem.up.railway.app"
     ],
     "recursos": {
       "imagens/caixas.png": {
@@ -627,7 +627,7 @@
       },
       "arquivos/frota.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "3eb8d6641de47c479bdae90dbc5fcbd85fa5c9eefc2d3b172d3cd6a6e9c00116"
+        "sha256": "591fef7874bbb4f936f9ab17dfe1324517bbaec9731c862b8ef81d2fc9c21a69"
       }
     }
   },
@@ -640,7 +640,7 @@
       "graphql.github.io",
       "graphql.org",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.nuget.org",
       "www.postgresql.org"
@@ -668,7 +668,7 @@
       },
       "arquivos/galeria.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "e84ddfd49f1138cc289cbf4d3c6a1723de8a1d32a44a82b04d25bc985cee60df"
+        "sha256": "2009136aea8ada3f040804bc2c0e34d283b5006f3660c72899e8f10f26e698b6"
       }
     }
   },
@@ -679,7 +679,7 @@
       "creativecommons.org",
       "learn.microsoft.com",
       "martinfowler.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -703,7 +703,7 @@
       "docs.docker.com",
       "learn.microsoft.com",
       "martinfowler.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.informit.com",
       "www.npgsql.org",
       "www.postgresql.org",
@@ -732,7 +732,7 @@
       },
       "arquivos/legado.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "7ea546e5b7a743d2fa56bea06f33409085804025edcc1e9dd174fa34640bae57"
+        "sha256": "0f23c3942b4661c60f9b73194bbe0c3fd0412e26a797da4083996782eb0c6b8d"
       }
     }
   },
@@ -763,7 +763,7 @@
       "playwright.dev",
       "spec.openapis.org",
       "tanstack.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "vite.dev",
       "www.eventstorming.com",
       "www.npgsql.org",
@@ -870,91 +870,91 @@
       },
       "arquivos/encontros-retomada-07.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "97615b1b69935be45e655979379d7f9f3e3d41445e996bf4f4df58ca72133c27"
+        "sha256": "821b02b26cb40db239b16d55197d0912415eee5e2ad841b6348a8981b9db8e61"
       },
       "arquivos/encontros-retomada-14.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "80edca7a6556c8a2a4972dc6e8ba43a99b6a2fc7ba5288ed7e221c21a0599494"
+        "sha256": "1b5f8b6c742bed2b44937d5ad635f87d8834102d56340a175e17374ae9f4b265"
       },
       "arquivos/encontros-retomada-20.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "53db0027ff07b9e080165c0a50641ef11e8874a640a8b59388ef7aebdf0de7d7"
+        "sha256": "552e1cf818fa853b627f4da31f4471a4f68582a045fd8cf10036f063c46f39d5"
       },
       "arquivos/mymeetings-capitulo-08-postgresql.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "27166858b8f17db6d0431cf022a3e14126644b0f0be00561f47bee004f57c2d2"
+        "sha256": "8f0eabfe9d4dddf5d8879a781b7c05a6e605f1c84cd803cb346cee623394f678"
       },
       "arquivos/mymeetings-capitulo-09-postgresql.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "c34b2bd0bb732bee6f99d349fd5ec684f21908759a36d8d7808bf0f0e97ff8cc"
+        "sha256": "6423ceb1c17b01412a55b997b3889c52aac8c5009f0c8c2c2fd262cdbf0af339"
       },
       "arquivos/mymeetings-capitulo-10-identidade.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "0d1375630208daba6e9d5c978468ddfead83e7e2caf91e567d5f6284af2ca947"
+        "sha256": "cc87c8e9511df83beda46a14aad60b4838a45ee5c1a96facc6a7f9ef764b11cc"
       },
       "arquivos/mymeetings-capitulo-11-catalogo.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "c82d3b3f43e824b1098c3d9bd8f591cac37487082c6a7492c92fbad29fcfb178"
+        "sha256": "e3c879f7d364e3b8d57d4ff59b2127589da1208a0836fff1897c991f254eb0c4"
       },
       "arquivos/mymeetings-capitulo-12-encontros.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "7329634b14dfe807d23a7039940c5bd2e232d4f7504d809e680a0c71b5994528"
+        "sha256": "413562841ba606ae71c8549da7052eda0b622b84815b65a50ef595ce52923b5c"
       },
       "arquivos/mymeetings-capitulo-13-inscricoes.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "36313f64613789c1da148b8cac516dcefb094f37e80224497a9ae44cc6207307"
+        "sha256": "17cb4444fa302cbfd1a1d0094be904e479faa31d43d581643dde68abf5619e23"
       },
       "arquivos/mymeetings-capitulo-14-lista-de-espera.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "78e04968f364940c124d52090cd65ccd5089123edb39ce0458942ebbec079204"
+        "sha256": "a02b216a77188dd9fcca007002edc29e6eecd5a36ec812397195fa11f052b9fa"
       },
       "arquivos/mymeetings-capitulo-15-assinaturas.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "d3d60a4461fb05b0731838d7c0830c38e7b86b239c3d698d02dd3cc77bbde53c"
+        "sha256": "f9244609a857b7fbcd670610dcb9929a478860c8c79deed8ded5cdd5f3833233"
       },
       "arquivos/mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "500da8630de356668327b2d16c0557a358ce44a92aca3c0cab9172dd2c6f9603"
+        "sha256": "d541d199046b9a6bb067df32812b1b29098db95aea4d1909b136961ba5d67459"
       },
       "arquivos/mymeetings-capitulo-17-renovacoes.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "90950783d00e8a769f784eec04d3de42c845cbf6a8f89b6155a2086ba9a75572"
+        "sha256": "24e8402253bc14ba2677e5889f71e08c07a5013c9006e3c047b62be24f0e245f"
       },
       "arquivos/mymeetings-capitulo-18-contrato-openapi.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "d8d7df989717d6cefc423f94e35925c9fb5fcff520584a62d6a647ab74596cc4"
+        "sha256": "d8899ecb00e2aa3d130685f115a015f33db4d0a388483efd2a3ae2268cbadfa9"
       },
       "arquivos/mymeetings-capitulo-19-cliente-ssr.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "91db6b5be065496860994e3dc22552d58fbc20dadec8b81f6ef1f81fde435b19"
+        "sha256": "01f5447efcb1a12b1e5581a6c7bd2fc55bb4e6aa6bc44559e53eeaeb6df4e206"
       },
       "arquivos/mymeetings-capitulo-20-cadastro-e-moderacao.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "893bdc240d32ab64d4b03432de152ae367120e064443ecdb5552e54d0521a977"
+        "sha256": "6fbd830b0730eee4be2910d8205f11e898b9b00d39cbaa1fa39f01f4b1c28f03"
       },
       "arquivos/mymeetings-capitulo-21-hot-reload.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "68a02826b9f774326d65c4dcb7ec3f8df8d22c7ea013ac623a61bd047bd2a8aa"
+        "sha256": "50c0b54aaf053e46b75a9ed38faa2524b2ee4cbe0063a857e4477180b9417391"
       },
       "arquivos/mymeetings-capitulo-22-testes-release.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "36d38b4e35b8b9fdbe6e7340d42146c311abf32aa48e33b27827420b5f2dc786"
+        "sha256": "8b6ef3ed9169e6b18ac5307e8729a2d42f49d986303b72aa26a870c45d9ab16e"
       },
       "arquivos/mymeetings-capitulo-23-openapi-chromium.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "1809af6a7730b5cc9e8f8ecce81acc1ea24d644337d739f37223cd1cc9218b6a"
+        "sha256": "764aff930a7cefe0259a82520d038e8ce37d706cc1693360991e712600963df0"
       },
       "arquivos/mymeetings-capitulo-24-pipeline-ci.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "90072f4cd607c13b791ba1eacda2b5b94ba22104aebfdce0fec5853b6fb1baf8"
+        "sha256": "1713d73fe1dd558f89e48e51ac7ef430e4756e1ebd5f5b11763974ada7994665"
       },
       "arquivos/mymeetings-capitulo-25-opentelemetry-grafana.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "af3ccd3f5bd1dec235dc186a10e7a275e4374df537d4ff14847096353c5c7b7e"
+        "sha256": "f38caa71b29c2d07935018ab5448265c33a2814af5f9a763a4fb4b82251d8502"
       },
       "arquivos/mymeetings-capitulo-26-staging-https.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "f5ce603bf81d933df9114d8b3f9563e0ce7779e9cedffb535a9eca68e1be0e14"
+        "sha256": "2d4b442c1e9ba36e183f436f4eafa982324a0ecc657e56d9b616e06dd1f056ca"
       }
     }
   },
@@ -965,7 +965,7 @@
       "creativecommons.org",
       "learn.microsoft.com",
       "martinfowler.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.dddcommunity.org",
       "www.eventstorming.com",
       "www.sqlite.org"
@@ -1004,7 +1004,7 @@
       "restic.readthedocs.io",
       "sre.google",
       "tanstack.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "ubuntu.com",
       "www.cyber.gov.au",
       "www.freedesktop.org",
@@ -1064,7 +1064,7 @@
       },
       "arquivos/patio.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "d4474cef4aa3b154a6addd7b05d276cd7c47fa85fbe63c691aa37b1fe5858813"
+        "sha256": "bde85115ac9969c97a4847762cc9a6d9e39be0c9c8d585201d853449390779f1"
       }
     }
   },
@@ -1077,7 +1077,7 @@
       "dotnet.microsoft.com",
       "github.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -1101,7 +1101,7 @@
       "learn.microsoft.com",
       "redis.io",
       "stackexchange.github.io",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.lua.org",
       "www.postgresql.org"
     ],
@@ -1128,7 +1128,7 @@
       },
       "arquivos/placar.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "9d197a64b51ec77e9c5b808291394ad74594f1f672e928d1247ac613f71120ef"
+        "sha256": "43f27a2d9e014a2695837e9da2574f0fce42a5229f4760b6c06a252bff5d3ad9"
       }
     }
   },
@@ -1141,7 +1141,7 @@
       "docs.docker.com",
       "dotnet.microsoft.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.kernel.org",
       "www.rfc-editor.org"
     ],
@@ -1165,7 +1165,7 @@
       "github.com",
       "learn.microsoft.com",
       "raft.github.io",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org",
       "www.rfc-editor.org"
@@ -1217,7 +1217,7 @@
       },
       "arquivos/rastro.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "c9a45e68f8e3f8495945fbf56ebe3aab39dfe617f30533015c3b530ea3a5453d"
+        "sha256": "208d30aedd71d5eb6c5145abf56780f5e8ad77734ac805c14c414477ecd28bc8"
       }
     }
   },
@@ -1229,7 +1229,7 @@
       "docs.stripe.com",
       "docs.tigerbeetle.com",
       "learn.microsoft.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],
@@ -1256,7 +1256,7 @@
       },
       "arquivos/razao.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "9d6b7dc6c7581b70cf825fa385aadbd6b9a4fabafa71d297290670bfe84d96d7"
+        "sha256": "47ac90b2637d76a4fcce269e1cf97f8e89f68e38b544bcdbb08c748edb9d638d"
       }
     }
   },
@@ -1269,7 +1269,7 @@
       "creativecommons.org",
       "learn.microsoft.com",
       "martinfowler.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.jimmybogard.com",
       "www.rfc-editor.org",
       "www.sqlite.org"
@@ -1297,11 +1297,11 @@
       },
       "arquivos/reembolsos-06.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "638cd5135d889b55920d59c29731bf66ee26adee11b2b51b6c233d78e723b103"
+        "sha256": "705b65d46ac35d48fdc1afb6dbdb38fed536108fe414c087a5fa25bb0e4c89d2"
       },
       "arquivos/reembolsos-10.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "9591ab7c7f7f6fc0b9b8a3c3217e9c17264dd71a567610ed95de31e066e9c1ff"
+        "sha256": "be5a35f73a2f2f1debdf603698b0de650820966b8d8364cc05cfb919325d3d74"
       }
     }
   },
@@ -1318,7 +1318,7 @@
       "learn.microsoft.com",
       "nodejs.org",
       "playwright.dev",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.rfc-editor.org"
     ],
     "recursos": {
@@ -1340,7 +1340,7 @@
       "learn.microsoft.com",
       "martinfowler.com",
       "refactoring.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.informit.com",
       "www.rfc-editor.org",
       "xunit.net"
@@ -1379,7 +1379,7 @@
       "redis.io",
       "sre.google",
       "tanstack.com",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "ubuntu.com",
       "www.haproxy.com",
       "www.hostinger.com",
@@ -1445,7 +1445,7 @@
       },
       "arquivos/travessa.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "dbfb2b4b8e018d57fccb325b3f87840eac89ffbb1b8a3249dd7d30b578be739f"
+        "sha256": "003533cc05b202f7e3a41b7d14b83d1531713ee9779db4e82b46a1f2473d0148"
       }
     }
   },
@@ -1460,7 +1460,7 @@
       "learn.microsoft.com",
       "microservices.io",
       "opentelemetry.io",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.postgresql.org",
       "www.rabbitmq.com",
       "www.rfc-editor.org"
@@ -1488,7 +1488,7 @@
       },
       "arquivos/viagem.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "619ed969197f2b76376c1bab1f90edc8be88d4f0a3ad3c6bee17f2256b79f2e0"
+        "sha256": "1060908cc7838ae6d0daff6a58b8de4f388423c0138f8ed1212503bbaf419f86"
       }
     }
   },
@@ -1505,7 +1505,7 @@
       "man7.org",
       "nginx.org",
       "sre.google",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],
@@ -1529,7 +1529,7 @@
       "learn.microsoft.com",
       "opentelemetry.io",
       "sre.google",
-      "tucanuvem.vercel.app",
+      "tucanuvem.up.railway.app",
       "www.npgsql.org",
       "www.postgresql.org"
     ],

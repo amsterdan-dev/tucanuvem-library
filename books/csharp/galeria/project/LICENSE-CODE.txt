@@ -2,7 +2,7 @@ Tucanuvem · Código próprio dos projetos e exemplos dos livros
 
 Este aviso abrange o código original da coleção, inclusive os exemplos nos capítulos.
 Os textos, capas, ilustrações e materiais de terceiros têm condições próprias.
-Consulte https://tucanuvem.vercel.app/termos e os avisos específicos de cada projeto.
+Consulte https://tucanuvem.up.railway.app/termos e os avisos específicos de cada projeto.
 
 MIT License
 
