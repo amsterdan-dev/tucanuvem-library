@@ -109,3 +109,25 @@ commit
 git mv docs/ajuda.md books/csharp/novo/aula.md
 commit
 [[ $(bash "$publish" HEAD^ HEAD) == true ]]
+
+mkdir -p books/architecture/grade-onze/{pt-br,project}
+touch books/architecture/grade-onze/{book.json,project/m}
+commit
+expect HEAD^ false false '["grade-onze"]'
+echo texto >'books/architecture/grade-onze/pt-br/01 - A grade.md'
+commit
+expect HEAD^ false false '["grade-onze"]'
+echo codigo >books/architecture/grade-onze/project/m
+commit
+expect HEAD^ false false '["grade-onze"]'
+echo nova >books/csharp/novo/pt-br.md
+commit
+expect HEAD^ false false '["novo"]'
+mkdir -p books/architecture/novo/project
+touch books/architecture/novo/project/m
+commit
+if bash "$script" HEAD^ HEAD >/dev/null 2>&1; then exit 1; fi
+git rm -q books/architecture/novo/project/m books/architecture/grade-onze/project/m
+commit
+if bash "$script" HEAD^ HEAD >/dev/null 2>&1; then exit 1; fi
+echo 'Seleção de Arquitetura e colisão entre categorias conferidas.'

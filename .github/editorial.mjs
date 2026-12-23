@@ -33,8 +33,15 @@ for (const nome of skills) {
     /\ndescription: .{35,}\n---\n/.test(ler(file)), 'skill ' + id)
   links(file)
 }
-for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d => d.isDirectory())) {
-  const base = 'books/csharp/' + pasta.name
+const pastas = ['csharp', 'architecture'].flatMap(categoria => {
+  const raiz = 'books/' + categoria
+  if (!existsSync(raiz)) return []
+  return readdirSync(raiz, {withFileTypes:true}).filter(p => p.isDirectory())
+    .map(p => ({name:p.name, base:raiz + '/' + p.name}))
+})
+assert.equal(new Set(pastas.map(p => p.name)).size, pastas.length, 'Pasta repetida entre categorias')
+for (const pasta of pastas) {
+  const base = pasta.base
   const livro = JSON.parse(ler(base + '/book.json'))
   assert(['draft','public'].includes(livro.access) && livro.project?.trim(), 'ficha ' + base)
   const id = normal([livro.name, livro.edition, livro.publication].join(' '))
@@ -55,6 +62,11 @@ for (const pasta of readdirSync('books/csharp', {withFileTypes:true}).filter(d =
   const montagem = readdirSync(idioma).filter(n => /^Montagem [A-Z] - .+\.md$/.test(n)).sort()
   if (montagem.length) {
     assert.deepEqual([...new Set(ordem)], [...arquivos, ...montagem], 'ordem da montagem ' + base)
+    for (const pagina of ['Sumário.md', ...ordem]) links(idioma + pagina)
+  }
+  if (base.startsWith('books/architecture/')) {
+    assert(indice.startsWith('# ' + livro.name + '\n\n- **Autora:** Tucanuvem\n'), 'assinatura ' + base)
+    assert.deepEqual([...new Set(ordem)], [...arquivos, ...montagem], 'ordem ' + base)
     for (const pagina of ['Sumário.md', ...ordem]) links(idioma + pagina)
   }
   if (pasta.name === 'cofre') {

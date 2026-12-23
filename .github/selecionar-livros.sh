@@ -9,12 +9,17 @@ git rev-parse --verify "$head^{commit}" >/dev/null
 declare -A projects=() touched=()
 out=$(mktemp)
 trap 'rm -f -- "$out"' EXIT
-git ls-tree -rd -z --name-only "$head" -- books/csharp/ >"$out"
+git ls-tree -rd -z --name-only "$head" -- books/csharp/ books/architecture/ >"$out"
 while IFS= read -r -d '' file; do
-    if [[ $file =~ ^books/csharp/([^/]+)/project$ ]]; then
-        book=${BASH_REMATCH[1]}
+    if [[ $file =~ ^books/(csharp|architecture)/([^/]+)/project$ ]]; then
+        category=${BASH_REMATCH[1]}
+        book=${BASH_REMATCH[2]}
         [[ $book =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo 'Identificador de projeto inválido' >&2; exit 1; }
-        projects[$book]=1
+        if [[ -n ${projects[$book]:-} ]]; then
+            echo "Identificador de projeto repetido entre categorias: $book" >&2
+            exit 1
+        fi
+        projects[$book]=$category
     fi
 done <"$out"
 
@@ -38,13 +43,15 @@ if [[ $base != manual && $all != true ]]; then
                     all=true ;;
                 .github/validar-livro.sh|.github/selecionar-livros.sh|.github/casos/*|.github/oidc.sh|.github/contratos.sh)
                     all=true ;;
-                books/csharp/*/*)
-                    book=${file#books/csharp/}
+                books/csharp/*/*|books/architecture/*/*)
+                    category=${file#books/}
+                    category=${category%%/*}
+                    book=${file#books/*/}
                     book=${book%%/*}
                     [[ $book =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || continue
                     touched[$book]=1
-                    if [[ -z ${projects[$book]:-} ]] && git cat-file -e "$base:books/csharp/$book/project" 2>/dev/null &&
-                        git cat-file -e "$head:books/csharp/$book/book.json" 2>/dev/null; then
+                    if [[ -z ${projects[$book]:-} ]] && git cat-file -e "$base:books/$category/$book/project" 2>/dev/null &&
+                        git cat-file -e "$head:books/$category/$book/book.json" 2>/dev/null; then
                         echo "O livro $book perdeu o projeto de referência." >&2
                         exit 1
                     fi ;;
@@ -58,9 +65,9 @@ meetings=false
 matrix=
 for book in "${!projects[@]}"; do
     [[ $all == true || -n ${touched[$book]:-} ]] || continue
-    case "$book" in
-        eshop-on-web) shop=true ;;
-        mymeetings) meetings=true ;;
+    case "${projects[$book]}/$book" in
+        csharp/eshop-on-web) shop=true ;;
+        csharp/mymeetings) meetings=true ;;
         *) matrix+="${matrix:+,}\"$book\"" ;;
     esac
 done
