@@ -54,7 +54,7 @@ Leia os [limites dos estudos de caso](docs/auditoria-estudos.md) antes de promet
 
 Siga o [cadastro](README.md#adicionar-um-livro). Em toda nova obra própria, use o mesmo título no primeiro `#` do sumário e no `name` da ficha. Na linha de autoria escreva literalmente `- **Autora:** Tucanuvem`. Tucanuvem é a assinatura editorial escolhida para os cartões. Preserve créditos pessoais, autoria preexistente, colaboradores e atribuições em seção própria. Ao trocar a marca, mantenha as fichas e os endereços estáveis. A assinatura dos 21 sumários foi atualizada em 19/12/2026.
 
-O [guia de títulos](docs/titulos-e-capas.md) liga a promessa do título à cena do projeto. Consulte o [registro de espécies e fundos](docs/capas/colecao.json) e o [processo de ilustração](docs/capas/README.md). Veja a miniatura entre as vizinhas. O leitor deve distinguir o animal pela silhueta e entender o acontecimento sem texto na arte. No site, confira [produto](https://github.com/caranguejo-mg/books/blob/main/PRODUCT.md) e [gestos](https://github.com/caranguejo-mg/books/blob/main/DESIGN.md#gestos-das-capas). A capa parada precisa dizer tanto quanto a animada.
+O [guia de títulos](docs/titulos-e-capas.md) liga a promessa do título à cena do projeto. Consulte o [registro de espécies e fundos](docs/capas/colecao.json) e o [processo de ilustração](docs/capas/README.md). Veja a miniatura entre as vizinhas. O leitor deve distinguir o animal pela silhueta e entender o acontecimento sem texto na arte. No site, confira [produto](https://github.com/caranguejo-mg/tucanuvem/blob/main/PRODUCT.md) e [gestos](https://github.com/caranguejo-mg/tucanuvem/blob/main/DESIGN.md#gestos-das-capas). A capa parada precisa dizer tanto quanto a animada.
 
 ## Decisão de entrega
 

@@ -32,4 +32,4 @@ A reconstrução editorial em Docker conferiu os 16 capítulos. Em banco novo, a
 
 O leitor passou nos 32 testes locais. Em Chromium, a 360 px no tema claro e 1280 px no escuro, conferimos 17 páginas e dois recursos, 211 blocos, 63 links e 16 cópias por teclado em cada passagem. O inventário permaneceu igual.
 
-**Entrega confirmada.** [Acervo 3ed1c49](https://github.com/caranguejo-mg/margem-library/actions/runs/50563803713) · [Leitura pública](https://tucanuvem.vercel.app/livros/ef-core-e-postgresql-1-edicao-2026-12-17/pt-br/sumario). 17 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `e03b14672850b472b41355570efdb170408d3a4ad0554d32c76eb54701fd8bd7`. 7 objetos enviados, 6 páginas indexadas, 31 edições reutilizadas.
+**Entrega confirmada.** [Acervo 3ed1c49](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50563803713) · [Leitura pública](https://tucanuvem.up.railway.app/livros/ef-core-e-postgresql-1-edicao-2026-12-17/pt-br/sumario). 17 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `e03b14672850b472b41355570efdb170408d3a4ad0554d32c76eb54701fd8bd7`. 7 objetos enviados, 6 páginas indexadas, 31 edições reutilizadas.

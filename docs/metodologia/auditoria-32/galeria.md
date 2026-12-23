@@ -14,4 +14,4 @@ Os dois estudantes transcreveram as 14 aulas a partir da base e do texto. Os 26 
 
 A conferência do inventário incluiu o pacote revisado. Os 32 testes do leitor passaram. O Chromium percorreu 15 páginas e 6 recursos. Em cada tema, claro a 360 px e escuro a 1280 px, foram 38 blocos, 83 links e 14 cópias pelo teclado.
 
-**Entrega confirmada.** [Acervo bdb8778](https://github.com/caranguejo-mg/margem-library/actions/runs/50584298712) · [Leitura pública](https://tucanuvem.vercel.app/livros/graphql-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario). 15 páginas 6 recursos e 2 rotas 404 confirmados. Catálogo `f04c5bc63e51c5898cbf2afbaf59161c6cbcd0f7f7b5061b9144025c5224f8e9`. 7 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.
+**Entrega confirmada.** [Acervo bdb8778](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50584298712) · [Leitura pública](https://tucanuvem.up.railway.app/livros/graphql-com-asp-net-core-1-edicao-2026-12-19/pt-br/sumario). 15 páginas 6 recursos e 2 rotas 404 confirmados. Catálogo `f04c5bc63e51c5898cbf2afbaf59161c6cbcd0f7f7b5061b9144025c5224f8e9`. 7 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.

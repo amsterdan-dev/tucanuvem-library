@@ -1,12 +1,12 @@
 # Tucanuvem · instruções para agentes do acervo
 
-**Clones locais.** O repositório `tucanuvem` fica em `books/` e `tucanuvem-library` em `margem-library/`. A pasta de conteúdo é `margem-library/books/`.
+**Clones locais.** O repositório `tucanuvem` fica em `tucanuvem/` e `tucanuvem-library` em `margem-library/`. A pasta de conteúdo é `margem-library/books/`.
 
 **Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Preserve os nomes técnicos dos repositórios, das skills `margem-*`, do armazenamento local e do domínio ativo até uma migração autorizada. Referências a Margem em auditorias e entregas antigas são históricas. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
 
 Você está em **`caranguejo-mg/tucanuvem-library`**, repositório privado dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
-**Regra principal** — depois do push, a [entrega em Docker](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/entrega-local.md) é um passo explícito. A validação do acervo é manual. Só altere os gatilhos com autorização e depois de conferir a revisão pública do leitor. Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/tucanuvem](https://github.com/caranguejo-mg/tucanuvem) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/AGENTS.md). A edição local dispensa acesso à Railway.
+**Regra principal** — depois do push, a [entrega em Docker](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/entrega-local.md) é um passo explícito. A validação do acervo é manual. A [manutenção de versões](.github/workflows/modernidade.yml) também roda semanalmente e em mudanças dos verificadores na `main`. Só altere os gatilhos com autorização e depois de conferir a revisão pública do leitor. Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/tucanuvem](https://github.com/caranguejo-mg/tucanuvem) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/AGENTS.md). A edição local dispensa acesso à Railway.
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
@@ -173,7 +173,7 @@ git diff --cached --check
 O [workflow](.github/workflows/acervo.yml) define `READER_REVISION`, o commit exato do leitor. A raiz deste repositório não tem `package.json`. Escolha a opção disponível.
 
 1. **Só o acervo, sem acesso ao leitor.** Faça as verificações locais. Para uma conferência completa, use a revisão pública do leitor indicada no item 3.
-2. **Leitor já clonado ao lado.** Compare `git -C ../books rev-parse HEAD` com `READER_REVISION`. Use `../books/m validar` e `../books/m validar --livro pasta`. Para ensaiar o envio do catálogo, execute `../books/m publicar-livros --simular`.
+2. **Leitor já clonado ao lado.** Compare `git -C ../tucanuvem rev-parse HEAD` com `READER_REVISION`. Use `../tucanuvem/m validar` e `../tucanuvem/m validar --livro pasta`. Para ensaiar o envio do catálogo, execute `../tucanuvem/m publicar-livros --simular`.
 3. **Validação com a revisão fixa, mesmo sem clone vizinho.** Use esta opção também quando o leitor local estiver em outra revisão. Para obter o leitor público, use GitHub CLI autenticado, Node 26 e o bloco abaixo. Confirme primeiro que o SHA fixado e o código a executar são confiáveis. O leitor é extraído em uma pasta temporária privada, sem modificar este repositório.
 
 ```sh
@@ -223,10 +223,11 @@ O [guia de entrega](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/pu
 | Ação | Resultado |
 | --- | --- |
 | Push ou pull request | Registra o trabalho. A validação do acervo é manual. |
-| `../books/m publicar-livros --simular` | Prévia local sem credenciais. |
-| `../books/m publicar-livros` | Pacote local verificado com as duas branches `main` limpas e sincronizadas. Sem base, testa todos os projetos. Com `--base PASTA`, compara com o pacote ativo anterior. |
-| `../books/m ativar-livros PASTA INSTANCIA ANTERIOR` | Envio e ativação autorizados por SSH. Verifique destino, revisões, catálogo e edição anterior. |
-| **Run workflow** (se habilitado) | Só valida. A opção `projects` seleciona todos os projetos. |
+| `../tucanuvem/m publicar-livros --simular` | Prévia local sem credenciais. |
+| `../tucanuvem/m publicar-livros` | Pacote local verificado com as duas branches `main` limpas e sincronizadas. Sem base, testa todos os projetos. Com `--base PASTA`, compara com o pacote ativo anterior. |
+| `../tucanuvem/m ativar-livros PASTA INSTANCIA ANTERIOR` | Envio e ativação autorizados por SSH. Verifique destino, revisões, catálogo e edição anterior. |
+| `../tucanuvem/m ativar-livros --console PASTA PROJETO AMBIENTE SERVICO ANTERIOR` | Gera o arquivo e a instrução local. Com autorização, envie pelo Console a `/tmp`, execute a instrução no destino e confira o ID. |
+| **Run workflow** em `acervo.yml` | Só valida. A opção `projects` seleciona todos os projetos. |
 
 Nunca imprima credenciais, cookies ou arquivos de ambiente. Não coloque chaves no Actions ou no leitor. Não grave `active` à mão. Restaure pelo Git, valide as autorizações atuais e gere uma nova entrega.
 - Se mudar o formato, publique primeiro um leitor capaz de ler o catálogo ativo e o novo. Depois atualize `READER_REVISION` no YAML para o SHA completo testado e disponível no GitHub. Valide e acompanhe essa mudança antes de introduzir conteúdo dependente. Correções comuns de livros dispensam mexer no YAML.
@@ -243,203 +244,6 @@ Nunca imprima credenciais, cookies ou arquivos de ambiente. Não coloque chaves 
 
 ## 8. Teste reversível do MyMeetings
 
-> **Registro histórico da instalação privada.** Este roteiro não se aplica à biblioteca pública. Para uma verificação normal, siga a seção 7.
+O [registro histórico de 17/12/2026](https://github.com/caranguejo-mg/tucanuvem-library/blob/b291da8b352b6a2c546c8de0b9be4b76d6423682/AGENTS.md#8-teste-reversível-do-mymeetings) pertence à antiga instalação privada. Os comandos de gravação e restauração daquela instalação foram aposentados.
 
-**Somente com autorização para publicar e restaurar em produção.** Altere só o sumário em português. Os dois commits e as execuções ficam no histórico. Não altere o leitor nem acione deploy manual.
-
-| Evidência | Antes | Alteração publicada | Depois da restauração |
-| --- | --- | --- | --- |
-| Git | Commit e SHA-256 do arquivo original | Só o sumário mudou | Árvore e SHA-256 iguais aos iniciais |
-| R2 | Catálogo A e objeto original | Catálogo B, só um caminho diferente | Catálogo A e objeto original |
-| Leitor autenticado | Texto e links originais | Uma ocorrência da frase nova | Texto e links originais, zero ocorrências |
-| Vercel | ID do deploy ativo e início da janela | Mesmo deploy | Mesmo deploy e histórico vazio na janela |
-
-### 8.1. Preparar a recuperação antes de escrever
-
-Na raiz do acervo, use uma sessão Bash dedicada. Execute um bloco por vez. Preserve as variáveis e funções entre comandos. **Se algo falhar, interrompa a etapa. Depois do primeiro push, priorize a restauração da seção 8.5 mesmo se uma verificação falhar.**
-
-1. Confirme acesso de escrita à `main` do acervo e leitura do Actions, do bucket privado e dos [deployments do projeto margem](https://vercel.com/amsterdan-vasconcelos-projects-abee6310/margem/deployments). Use `gh`, `wrangler` e `vercel` já autenticados, `jq`, `sha256sum` e Node 26. Combine uma janela sem outros envios.
-2. Abra o [sumário em produção](https://tucanuvem.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) com sessão válida. Se o endereço mudou, localize MyMeetings na biblioteca. Confirme título e idioma. Guarde em memória o texto visível do artigo e a lista ordenada dos destinos dos links. Use sempre a mesma região da página. Não cole o livro em logs.
-3. Confira a seção 1. Verifique que `origin` aponta para `caranguejo-mg/tucanuvem-library` na leitura e na escrita. Não prossiga com publicação pendente, branch divergente ou outras alterações.
-
-```sh
-set -eo pipefail
-umask 077
-repo=caranguejo-mg/tucanuvem-library
-arquivo='books/csharp/mymeetings/pt-br/Sumário.md'
-git fetch origin main
-git status -sb
-test "$(git branch --show-current)" = main
-test -z "$(git status --porcelain)"
-base=$(git rev-parse HEAD)
-test "$base" = "$(git rev-parse origin/main)"
-gh run list -R "$repo" -w acervo.yml -b main -L 10 --json status,headSha,url
-prova=$(mktemp -d)
-inicio=$(node -p 'Date.now()')
-marca="Teste temporário da Tucanuvem MM-$inicio."
-printf '%s\n' "$prova" "$base" "$inicio" "$marca" | tee "$prova/referencia"
-sha256sum "$arquivo" | tee "$prova/original.sha256"
-```
-
-Anote o caminho de `prova` fora do Git. Se a sessão encerrar, recupere `base`, `inicio` e `marca` de `referencia`, os SHAs de `ida` e `volta` e `projeto` de `deploy-antes`. Recrie as funções e os caminhos sem sobrescrever medições. Confira relógio e marca inédita.
-
-### 8.2. Medir a produção sem escrever
-
-Consulte a Vercel pelo domínio. Execute o Wrangler fora do clone para isolar o cache. O bloco verifica o SHA-256 do catálogo e do objeto, compara o sumário com o arquivo local e calcula um hash dos demais caminhos.
-
-```sh
-deploy_ativo_margem() {
-  vercel api /v13/deployments/tucanuvem.vercel.app --raw |
-    jq -e 'select(.name=="margem" and .target=="production" and .readyState=="READY"
-      and .projectId and .id) | {projectId,id,sha:(.meta.margemCommit // .gitSource.sha // .meta.githubCommitSha)}'
-}
-
-conferir_sumario_r2() {
-  node --input-type=module - "$prova" "$arquivo" "$marca" "$1" <<'JS'
-import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-const [cwd, arquivo, marca, etapa] = process.argv.slice(2)
-const sha = b => createHash('sha256').update(b).digest('hex')
-const ler = chave => execFileSync('wrangler',
-  ['r2','object','get','margem-library/'+chave,'--remote','--pipe'],
-  { cwd, maxBuffer: 32*1024*1024, timeout: 60000 })
-function verificar(prefixo, id) {
-  if (!/^[a-f0-9]{64}$/.test(id)) throw Error('Identificador inválido')
-  const b = ler(prefixo+'/'+id)
-  if (sha(b) !== id) throw Error('Hash divergente em '+prefixo)
-  return b
-}
-const { id } = JSON.parse(ler('current.json'))
-const { files } = JSON.parse(verificar('catalogs',id))
-const caminho = arquivo.replace(/^books\//,'')
-const objeto = files[caminho]
-const bytes = verificar('objects',objeto)
-if (!bytes.equals(readFileSync(arquivo))) throw Error('Sumário local e publicado diferentes')
-const ocorrencias = bytes.toString().split(marca).length - 1
-if (ocorrencias !== (etapa === 'ida' ? 1 : 0)) throw Error('Marca inesperada')
-delete files[caminho]
-const demais = sha(JSON.stringify(Object.keys(files).sort().map(k=>[k,files[k]])))
-console.log(JSON.stringify({id,objeto,demais,ocorrencias}))
-JS
-}
-deploy_ativo_margem | tee "$prova/deploy-antes"
-projeto=$(jq -er .projectId "$prova/deploy-antes")
-conferir_sumario_r2 antes | tee "$prova/r2-antes"
-```
-
-Exija as duas respostas válidas antes de alterar o arquivo. O `id` em `r2-antes` é o catálogo A. Compare o `id`, pois `previous` em `current.json` muda na volta.
-
-### 8.3. Publicar uma única frase
-
-Acrescente apenas uma linha em branco e a marca ao final do sumário. Confira em privado o diff selecionado. Deve haver um único arquivo, sem alterações no texto anterior.
-
-```sh
-printf '\n%s\n' "$marca" >> "$arquivo"
-git add -- "$arquivo"
-git diff --cached --stat
-git diff --cached --check
-git diff --cached -- "$arquivo"
-```
-
-Valide pela seção 4 com `READER_REVISION`. Após aprovação, registre o SHA **antes de enviar**.
-
-```sh
-git commit --only -m "Testa a publicação do sumário do MyMeetings" -- "$arquivo"
-ida=$(git rev-parse HEAD)
-printf '%s\n' "$ida" | tee "$prova/ida"
-git fetch origin main
-test "$(git rev-parse origin/main)" = "$base"
-git diff --stat "$base" "$ida"
-bash .github/precisa-publicar.sh origin/main HEAD
-```
-
-Só se a base remota continuar igual, o diff contiver exclusivamente o sumário e o filtro responder `true`, execute `git push origin main`. Em caso de dúvida, consulte a `main` remota antes de repetir o push.
-
-### 8.4. Comprovar cada publicação
-
-Defina `sha=$ida` na ida e `sha=$volta` na volta. Se a lista vier vazia, aguarde e repita a consulta. Não dispare o workflow manualmente.
-
-```sh
-gh run list -R "$repo" -w acervo.yml -b main -e push --commit "$sha" -L 3 \
-  --json databaseId,headSha,status,conclusion,url
-```
-
-Substitua `ID` pelo `databaseId` em `gh run watch ID -R "$repo" --exit-status`. Abra a URL da execução. Confira SHA, validação e **Publicar no R2 privado → Sincronizar objetos e ativar o catálogo**. Registre link e `id`. Exija `changed: true` e `uploaded: 1` nas duas execuções.
-
-Na ida, aguarde pelo menos 15 segundos depois da sincronização, recarregue o sumário autenticado e confirme que a frase aparece exatamente uma vez. Removida apenas a frase e sua quebra de linha, o texto e os links devem coincidir com os originais. Confira também o R2.
-
-```sh
-conferir_sumario_r2 ida | tee "$prova/r2-ida"
-jq -e -s 'length==2 and .[0].id!=.[1].id and .[0].objeto!=.[1].objeto
-  and .[0].demais==.[1].demais' "$prova/r2-antes" "$prova/r2-ida"
-deploy_ativo_margem | cmp - "$prova/deploy-antes"
-```
-
-Compare o `id` de `r2-ida` com o log da ida. Exija igualdade. Se a página ainda estiver antiga, aguarde mais um intervalo e atualize. Registre falhas e siga para a restauração sem prolongar o teste.
-
-### 8.5. Restaurar pelo Git
-
-Confira o SHA salvo em `"$prova/ida"` e o diff do commit. **Nunca reverta a ponta da branch por suposição.** Verifique que a árvore está limpa e que `HEAD` e `origin/main` ainda são `$ida`.
-
-```sh
-git fetch origin main
-git status -sb
-git show --stat "$ida"
-test -z "$(git status --porcelain)"
-test "$(git rev-parse HEAD)" = "$ida"
-test "$(git rev-parse origin/main)" = "$ida"
-```
-
-Se a ponta avançou, atualize a cópia limpa com `git pull --ff-only origin main`. Reverta apenas `$ida` sobre a revisão atual. Em conflito, retire só a marca e sua linha extra. Preserve os demais commits e adapte as comparações à nova base. Relate a concorrência.
-
-No caminho sem concorrência, prepare a reversão. Os dois últimos comandos devem confirmar a igualdade com a versão anterior ao teste.
-
-```sh
-git revert --no-commit "$ida"
-git diff --cached --stat
-git diff --cached --check
-git diff --cached --quiet "$base" --
-sha256sum -c "$prova/original.sha256"
-```
-
-Repita a validação da seção 4. Com a remoção da frase conferida, registre a volta.
-
-```sh
-git commit -m "Restaura o sumário original do MyMeetings" -m "Reverte somente $ida."
-volta=$(git rev-parse HEAD)
-printf '%s\n' "$volta" | tee "$prova/volta"
-git fetch origin main
-test "$(git rev-parse origin/main)" = "$ida"
-bash .github/precisa-publicar.sh origin/main HEAD
-```
-
-Com a ponta conferida e o filtro `true`, execute `git push origin main`. Defina `sha=$volta` e repita **apenas a consulta e a conferência do Actions** da seção 8.4. Se a volta falhar, investigue a etapa e recupere a publicação da versão restaurada conforme a seção 6. **Uma reversão apenas local ou um push sem publicação confirmada deixa uma pendência.**
-
-### 8.6. Provar a restauração e a ausência de deploy
-
-Após a segunda sincronização, espere pelo menos 15 segundos. Recarregue o mesmo sumário com sessão válida. Exija zero ocorrências da marca e igualdade do texto e da lista de links com o início. No caso sem concorrência, execute as comparações finais.
-
-```sh
-git fetch origin main
-test "$(git rev-parse origin/main)" = "$volta"
-git diff --quiet "$base" origin/main --
-git status -sb
-test -z "$(git status --porcelain)"
-sha256sum -c "$prova/original.sha256"
-conferir_sumario_r2 volta | tee "$prova/r2-volta"
-cmp "$prova/r2-antes" "$prova/r2-volta"
-deploy_ativo_margem | cmp - "$prova/deploy-antes"
-vercel api /v6/deployments -q projectId="$projeto" -q since="$inicio" -q limit=100 --raw |
-  jq -e 'select((.deployments|type)=="array") |
-    {tentativas:[.deployments[]|{uid,state,target,createdAt}],proxima:.pagination.next} |
-    if .tentativas==[] and .proxima==null then . else error("Conferir histórico da Vercel") end'
-```
-
-Exija catálogo A no log da volta e no R2, `cmp` e `git diff` sem diferenças e o mesmo deploy pronto no domínio.
-
-**O mesmo ID ativo pode ocultar tentativas canceladas.** Exija consulta bem-sucedida, lista vazia e nenhuma página adicional. Em caso de falha, registros ou paginação, confira [todo o intervalo](https://vercel.com/amsterdan-vasconcelos-projects-abee6310/margem/deployments) sem filtrar estado ou ambiente. Sem evidência completa, informe que não foi possível confirmar zero deploys.
-
-Informe os dois SHAs e links do Actions, a restauração no Git, R2 e navegador, o ID ativo e o total de tentativas na Vercel. Descarte só as cópias temporárias do teste. Em 17/12/2026, a [ida de referência](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50005321315) e a [volta de referência](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50006046776) seguiram esta seção. Cada execução enviou um objeto. O texto e os 31 destinos dos links voltaram ao estado inicial, sem novo deploy.
-
-**Consultas adicionais** — [manual dos livros](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/livros.md) · [código do indexador](https://github.com/caranguejo-mg/tucanuvem/blob/main/src/library/catalog.server.ts) · [painéis e acessos](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/operacao.md) · [diagnóstico](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/diagnostico.md) · [roteiros do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/agentes.md).
+Hoje, use uma cópia descartável para o ensaio. Em produção, compare a edição ativa com o pacote conferido e verifique o conteúdo publicado sem login. Qualquer teste que altere o volume exige autorização específica para a ida e a restauração e um plano de recuperação pelo [fluxo da Railway](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md#atualizar-e-reverter).

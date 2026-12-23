@@ -72,7 +72,7 @@ O `diff` retorna 1 quando há diferenças. Confira a proposta linha a linha ante
 
 ## Licenças aprovadas em 19/12/2026
 
-Amsterdan Vasconcelos autorizou o lançamento e informou que não conhece outros materiais de terceiros incorporados além dos identificados. A assinatura editorial pública permanece Tucanuvem. A identificação e o contato ficam no [expediente](https://tucanuvem.vercel.app/creditos#contato).
+Amsterdan Vasconcelos autorizou o lançamento e informou que não conhece outros materiais de terceiros incorporados além dos identificados. A assinatura editorial pública permanece Tucanuvem. A identificação e o contato ficam no [expediente](https://tucanuvem.up.railway.app/creditos#contato).
 
 - O texto original pode ser redistribuído com atribuição para fins não comerciais e sem compartilhamento de adaptações conforme a [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Não inclua ilustrações, capas ou contribuições de terceiros nessa autorização.
 - O [aviso MIT do código](codigo-mit.txt) acompanha os 32 projetos e seus 59 downloads. Dentro de cada projeto, use `LICENSE-CODE.txt`. Os dois estudos conservam os dois avisos em `AVISO-MIT.txt` nos pacotes. Os outros cinco downloads contêm `LICENSE-CODE.txt`. Ao reproduzir exemplos, inclua o aviso.
@@ -81,7 +81,7 @@ Amsterdan Vasconcelos autorizou o lançamento e informou que não conhece outros
 ## Manutenção e novas contribuições
 
 1. Confirmar contribuições de terceiros, contratos e autorizações que só a equipe conhece. Manter comprovantes e dados pessoais em arquivo restrito. Decidir se deseja liberar usos adicionais de texto, código próprio ou imagens em licenças específicas.
-2. Aprovar a identificação pública, o canal de contato e o tratamento de dados descrito no [guia do leitor](https://github.com/caranguejo-mg/books/blob/main/docs/direitos.md). Não divulgar dados da conta para preencher esses campos.
+2. Aprovar a identificação pública, o canal de contato e o tratamento de dados descrito no [guia do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/direitos.md). Não divulgar dados da conta para preencher esses campos.
 3. Examinar eventuais semelhanças específicas apontadas por autores ou leitores. Registrar o item, a origem e a medida tomada. Havendo dúvida material, interromper a distribuição daquele recurso enquanto se esclarece a situação.
 
 A [Lei de Direitos Autorais, arts. 7º, 8º, 11, 29 e 46](https://www.planalto.gov.br/ccivil_03/leis/l9610.htm) distingue ideias e métodos de sua expressão e trata de autoria, reprodução, adaptação e citação. Para código, veja também a [Lei do Software](https://www.planalto.gov.br/ccivil_03/leis/l9609.htm). Consulte os [termos aplicáveis da OpenAI](https://openai.com/pt-BR/policies/terms-of-use/) e a [política de publicação](https://openai.com/policies/sharing-publication-policy/) conforme o produto usado. A atribuição contratual de um resultado não resolve sozinha exclusividade, proteção autoral brasileira ou direitos de terceiros. Use as [diretrizes de publicações da Microsoft](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks/publications) ao mencionar seus produtos.
@@ -95,3 +95,11 @@ A edição [do projeto Doca](../../books/csharp/doca/pt-br/Sum%C3%A1rio.md) tem 
 A edição [do projeto Rastro](../../books/csharp/rastro/pt-br/Sum%C3%A1rio.md) tem situação, sequência de problemas, redação, código, provas, conjunto de dados e diagramas originais. As referências técnicas estão vinculadas às decisões nas páginas. Consultamos documentação pública da Microsoft, do Docker, do Npgsql e do PostgreSQL. O arquivo de trava registra metadados de dependência. O pacote não incorpora os binários de terceiros. Não usamos o texto, a estrutura de capítulos, as figuras nem os exemplos dos manuais comerciais sugeridos como tema. A cena da capa foi gerada com IA a partir de descrição própria, sem referência visual externa. Veja [a direção de arte](../capas/ilustracoes.md).
 
 As aulas de mecanismos consultam ainda a documentação do LevelDB, o artigo de Ongaro e Ousterhout sobre Raft e a especificação HTTP. Os exemplos em C# são modelos didáticos originais. Os testes não importam código nem imagens dessas publicações.
+
+## Endereços das licenças
+
+Em 23/12/2026, atualizamos os links para os [termos](https://tucanuvem.up.railway.app/termos) e a [licença do código](https://tucanuvem.up.railway.app/codigo-mit.txt). O escopo corresponde às 34 edições do [inventário](inventario.json), incluindo os avisos nos sumários, nas referências e nas páginas que reproduzem a licença.
+
+A comparação dos 61 pacotes com o acervo `b291da8` cobriu os 1.902 arquivos internos, a ordem e as permissões. Somente o endereço no aviso mudou em cada pacote. Os créditos, os termos e o código executável permaneceram iguais. Os 16 percursos de montagem reproduziram os 636 arquivos esperados. Aplica-se a [dispensa por metadado administrativo](../metodologia/montagem.md#quando-aplicar) às 34 obras, pois nenhum passo de aprendizagem, comando ou resultado esperado mudou.
+
+Ao revisar os originais, confira os expedientes com `node .github/direitos.mjs` e os avisos dos downloads com `python3 -B .github/casos/avisos.py`. Mudanças de hash exigem revisão do conteúdo antes da atualização do inventário.

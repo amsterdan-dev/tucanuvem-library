@@ -25,7 +25,7 @@ Para conferir patches e datas, permita acesso apenas à informação pública ne
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo node:26.14.0-alpine node .github/modernidade.mjs --consultar
 ```
 
-O [workflow de manutenção](../../../.github/workflows/modernidade.yml) tem leitura do repositório, execução manual, agendamento semanal e gatilho nas mudanças do próprio verificador. O [workflow do acervo](../../../.github/workflows/acervo.yml) aplica a matriz local antes da publicação. A indisponibilidade do índice externo não impede uma correção de conteúdo.
+O [workflow de manutenção](../../../.github/workflows/modernidade.yml) executa os contratos HTTP e a consulta às quartas-feiras, às 10h17 UTC. Também aceita disparo manual e roda em pushes na `main` que alterem o próprio YAML, `.github/modernidade.mjs` ou `.github/contratos.sh`. Só tem permissão de leitura. Para repetir localmente, rode `../tucanuvem/m validar --consultar` na raiz do acervo. A validação geral no [workflow do acervo](../../../.github/workflows/acervo.yml) é manual. Nenhum dos dois ativa livros na Railway.
 
 ### Como reagir a um alerta
 

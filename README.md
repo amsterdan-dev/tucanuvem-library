@@ -1,6 +1,6 @@
 # Tucanuvem · acervo
 
-Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.vercel.app). O site fica em [`tucanuvem`](https://github.com/caranguejo-mg/tucanuvem). **Para publicar conteúdo, faça o push autorizado na `main` e siga a [entrega no volume](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md).**
+Este é o repositório privado dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.up.railway.app). O site fica em [`tucanuvem`](https://github.com/caranguejo-mg/tucanuvem). **Para publicar conteúdo, faça o push autorizado na `main` e siga a [entrega no volume](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md).**
 
 [Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
@@ -26,7 +26,7 @@ Ao criar ou atualizar um livro ou seu projeto, siga a [regra de reconstrução i
 
 **Só tem este repositório?** Faça a [conferência local da edição](AGENTS.md#conferência-local-sem-rede). A [validação completa](AGENTS.md#validação-completa) usa a revisão pública do leitor.
 
-**Quer abrir o leitor no computador?** Use as pastas locais `books/` para `tucanuvem` e `margem-library/` para `tucanuvem-library`. Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../books ci`. A edição e a validação local dispensam acesso à Railway.
+**Quer abrir o leitor no computador?** Use as pastas locais `tucanuvem/` para `tucanuvem` e `margem-library/` para `tucanuvem-library`. Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../tucanuvem ci`. A edição e a validação local dispensam acesso à Railway.
 
 ```text
 pasta-de-trabalho/
@@ -85,7 +85,7 @@ Em `pt-br/Sumário.md`, use o título do livro como primeiro título de nível 1
 
 > **Como esta edição foi feita.** Tucanuvem é a assinatura editorial. Esta é uma publicação independente. Descreva aqui quem preparou a edição, o uso real de IA, os testes e os créditos pertinentes.
 
-> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.vercel.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.vercel.app/termos).
+> **Licenças.** Texto original de Amsterdan Vasconcelos, publicado pela Tucanuvem sob [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.pt-br). Código próprio dos exemplos e do projeto sob [licença MIT](https://tucanuvem.up.railway.app/codigo-mit.txt). Capas e ilustrações próprias têm direitos reservados. Materiais de terceiros seguem seus próprios termos. Veja [como compartilhar](https://tucanuvem.up.railway.app/termos).
 
 1. [Primeiro consumidor](01%20-%20Primeiro%20consumidor.md)
 ```
@@ -186,10 +186,10 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    git diff --cached --stat
    git diff --cached --check
    git diff --cached
-   npm --prefix ../books run check
+   npm --prefix ../tucanuvem run check
    ```
 
-   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../books run dev` e abra [a Tucanuvem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, os metadados ou o sumário.
+   A validação lê os arquivos do disco, inclusive alterações ainda não selecionadas para o commit. Confira se todos os capítulos e recursos necessários entraram no Git. Para pré-visualizar, execute `npm --prefix ../tucanuvem run dev` e abra [a Tucanuvem local](http://127.0.0.1:3000). Reinicie o servidor ao mudar a estrutura, os metadados ou o sumário.
 
 2. Com os testes aprovados, adapte a mensagem à operação e envie a mudança. Prefira um commit por alteração que possa precisar de reversão independente.
 
@@ -198,8 +198,8 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    git push origin main
    ```
 
-3. Com autorização, execute `../books/m publicar-livros` e confira a versão do pacote. Para ensaiar, use `../books/m publicar-livros --simular`.
-4. Com autorização de entrega, use `../books/m ativar-livros PASTA INSTANCIA ANTERIOR` conforme o [guia do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md). Confira a edição sem login, os recursos e a busca.
+3. Com autorização, execute `../tucanuvem/m publicar-livros` e confira a versão do pacote. Para ensaiar, use `../tucanuvem/m publicar-livros --simular`.
+4. Com autorização de entrega, use `../tucanuvem/m ativar-livros PASTA INSTANCIA ANTERIOR` por SSH ou prepare o envio pelo Console com `../tucanuvem/m ativar-livros --console PASTA PROJETO AMBIENTE SERVICO ANTERIOR` conforme o [guia do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md). Confira a edição sem login, os recursos e a busca.
 
 ### Quando a publicação é pulada
 
@@ -211,7 +211,7 @@ O `id` identifica o catálogo pelo SHA-256. A preparação deixa o serviço inal
 
 ## Manutenção e privacidade
 
-Mantenha este repositório e os pacotes privados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow](.github/workflows/acervo.yml) só valida. Atualize `READER_REVISION` ao adotar uma nova versão do publicador disponível no GitHub.
+Mantenha este repositório e os pacotes privados. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. Atualize `READER_REVISION` ao adotar uma nova versão do publicador disponível no GitHub.
 
 ### Planejamento e escrita
 

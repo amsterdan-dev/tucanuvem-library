@@ -18,4 +18,4 @@ Os dois leitores montaram os 24 arquivos de suas edições a partir dos capítul
 
 O leitor passou pelos 32 testes locais. No Chromium, 16 páginas, dois recursos, 138 blocos, 60 links e 15 cópias pelo teclado foram verificados no tema claro a 360 px e no escuro a 1280 px.
 
-**Entrega confirmada.** [Acervo e1c460c](https://github.com/caranguejo-mg/margem-library/actions/runs/50576828120) · [Leitura pública](https://tucanuvem.vercel.app/livros/processadores-concorrencia-e-paralelismo-com-c-1-edicao-2026-12-18/pt-br/sumario). 16 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `6573e9edf0c36f26c402565d601ddb9324bd4f20d88dc15e4f1960bb0942120e`. 4 objetos enviados, 3 páginas indexadas, 31 edições reutilizadas.
+**Entrega confirmada.** [Acervo e1c460c](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50576828120) · [Leitura pública](https://tucanuvem.up.railway.app/livros/processadores-concorrencia-e-paralelismo-com-c-1-edicao-2026-12-18/pt-br/sumario). 16 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `6573e9edf0c36f26c402565d601ddb9324bd4f20d88dc15e4f1960bb0942120e`. 4 objetos enviados, 3 páginas indexadas, 31 edições reutilizadas.

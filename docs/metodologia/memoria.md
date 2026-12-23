@@ -4,7 +4,9 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Nova auditoria de Doca e Rastro · 1 de 2 em produção.** Em 20/12/2026, conferimos o Doca revisado no ar. O Rastro passou pela etapa C e está na `main` em `8f36deb`. O GitHub bloqueou o início da publicação. A edição anterior continua em produção. Veja as [provas e a retomada](porto.md#retomar-a-publicação-do-rastro). A entrega original abaixo é anterior à auditoria.
+**Auditoria de Doca e Rastro · 2 de 2 em produção · END.** Em 23/12/2026, conferimos as duas revisões na [Tucanuvem](https://tucanuvem.up.railway.app/). A carga inicial da Railway incluiu as correções do Rastro que ficaram bloqueadas no fluxo antigo. Veja as [provas e a correspondência entre commits](porto.md#conferência-na-railway). Não repita a publicação antiga.
+
+**Manutenção das licenças.** A [revisão dos avisos](../direitos/README.md#endereços-das-licenças) conserva as mesmas 34 obras. Os links de leitura dos registros anteriores apontam para o endereço atual. Datas, serviços e hashes históricos identificam a entrega de cada época.
 
 **Doca e Rastro · END.** Em 20/12/2026, conferimos os [dois estudos do porto](porto.md) no domínio público. O catálogo chegou a 34 edições, 623 páginas e 226 recursos. A busca por animal e por trecho abriu as duas obras. O ciclo autorizado está concluído.
 
@@ -18,7 +20,7 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 **Volumes 14 a 24 · 11 de 11 · END.** A autorização de 19/12/2026 foi cumprida. Os onze livros, de Esteira a Legado, estão em produção. As [edições e provas do lote](volumes-14-24.md) registram os commits do leitor e do acervo, as execuções e a conferência no domínio público. Os volumes 12 e 13 já estavam publicados. Aguarde nova definição de escopo do autor para continuar a coleção.
 
-**Tucanuvem · entrega autorizada em 19/12/2026.** O responsável aprovou o endereço [tucanuvem.vercel.app](https://tucanuvem.vercel.app), a identificação pública, o contato e as licenças do [inventário](../direitos/README.md). A assinatura editorial é Tucanuvem. Preserve avisos e créditos de terceiros. O registro de marca e a compra de domínio próprio ficam fora da entrega. A entrega da marca foi confirmada na [Vercel](https://github.com/caranguejo-mg/books/actions/runs/50525895063) e no [R2](https://github.com/caranguejo-mg/margem-library/actions/runs/50526011640).
+**Tucanuvem · entrega autorizada em 19/12/2026.** O responsável aprovou o endereço usado na Vercel à época, a identificação pública, o contato e as licenças do [inventário](../direitos/README.md). A assinatura editorial é Tucanuvem. Preserve avisos e créditos de terceiros. O registro de marca e a compra de domínio próprio ficam fora da entrega. A entrega da marca foi confirmada na [Vercel](https://github.com/caranguejo-mg/tucanuvem/actions/runs/50525895063) e no [R2](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50526011640).
 
 ## Ciclos anteriores
 
@@ -77,11 +79,11 @@ Em livros novos, alterne construção e testes por capítulo. Reserve as duas ro
 
 ## Entrega de Cofre
 
-18/12/2026 · **Publicação concluída e conferida** para a metodologia e para o volume 13, [Segurança de APIs com ASP.NET Core](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md). O [projeto](../../books/csharp/cofre/project/README.md) inclui dez etapas e nove oficinas adicionais. Consulte as [provas locais](ensaios.md#prévia-do-cofre). Consulte o [registro de entrega](../colecao-dotnet.md) e a [edição no site](https://margem-livros.vercel.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). O catálogo ativo `6d4ab80072c05b415012111856c68f82375f86f8b91e48d6c4d0277bb9a0b37d` coincidiu com o cálculo local no momento da publicação.
+18/12/2026 · **Publicação concluída e conferida** para a metodologia e para o volume 13, [Segurança de APIs com ASP.NET Core](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md). O [projeto](../../books/csharp/cofre/project/README.md) inclui dez etapas e nove oficinas adicionais. Consulte as [provas locais](ensaios.md#prévia-do-cofre). Consulte o [registro de entrega](../colecao-dotnet.md) e a [edição no site](https://tucanuvem.up.railway.app/livros/seguranca-de-apis-com-asp-net-core-1-edicao-2026-12-18/pt-br/sumario). O catálogo ativo `6d4ab80072c05b415012111856c68f82375f86f8b91e48d6c4d0277bb9a0b37d` coincidiu com o cálculo local no momento da publicação.
 
 ### Ficha técnica da retomada
 
-- Foram usadas as bases `92e4535` do leitor e `9d3a5af` do acervo nos ensaios. A versão anterior do leitor fixada no acervo era `82fb87d`. O [leitor da entrega](https://github.com/caranguejo-mg/books/commit/947c33e0aac03c1632dbc1d6a5761e08ee14ba4e) integra a cena e as verificações editoriais.
+- Foram usadas as bases `92e4535` do leitor e `9d3a5af` do acervo nos ensaios. A versão anterior do leitor fixada no acervo era `82fb87d`. O [leitor da entrega](https://github.com/caranguejo-mg/tucanuvem/commit/947c33e0aac03c1632dbc1d6a5761e08ee14ba4e) integra a cena e as verificações editoriais.
 - Consulte a situação e o SHA de cada clone antes de alterar. Não reutilize esta autorização para outros volumes.
 
 ## Como escolher o procedimento

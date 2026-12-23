@@ -10,9 +10,9 @@ O próximo trabalho da metodologia é o manual editorial. O próximo título da 
 
 | Repositório e revisão local | Escopo |
 | --- | --- |
-| [margem-library · 9d3a5af](https://github.com/caranguejo-mg/margem-library/tree/9d3a5af66e856546ab5997d0cbce2adc510b0286) | Guias, 20 livros, 20 projetos, capas, anexos, scripts de validação e workflow. |
-| [books · 92e4535](https://github.com/caranguejo-mg/books/tree/92e4535f02f8b7601c320f85e612787b0a7966cc) | Manuais, registros de design, catálogo, filtros, acesso, leitor, interação com as capas, testes e publicação. |
-| [books · 82fb87d](https://github.com/caranguejo-mg/books/tree/82fb87d82c4b4450b60b6da6f6c02d2edb3a184f) | Revisão do leitor fixada em [acervo.yml](../../.github/workflows/acervo.yml). Validada separadamente com o mesmo conteúdo. |
+| [margem-library · 9d3a5af](https://github.com/caranguejo-mg/tucanuvem-library/tree/9d3a5af66e856546ab5997d0cbce2adc510b0286) | Guias, 20 livros, 20 projetos, capas, anexos, scripts de validação e workflow. |
+| [books · 92e4535](https://github.com/caranguejo-mg/tucanuvem/tree/92e4535f02f8b7601c320f85e612787b0a7966cc) | Manuais, registros de design, catálogo, filtros, acesso, leitor, interação com as capas, testes e publicação. |
+| [books · 82fb87d](https://github.com/caranguejo-mg/tucanuvem/tree/82fb87d82c4b4450b60b6da6f6c02d2edb3a184f) | Revisão do leitor fixada em [acervo.yml](../../.github/workflows/acervo.yml). Validada separadamente com o mesmo conteúdo. |
 | `margem-arquivo` · `36e6780` | [Regras de guarda](https://github.com/caranguejo-mg/margem-arquivo/blob/main/README.md), metadados, inventário e comparação de objetos Git. As obras ficaram isoladas do leitor. |
 
 A verificação estrutural abrange todas as páginas e todos os projetos. A análise pedagógica usa as aberturas, a progressão dos sumários, exemplos intermediários, encerramentos e guias técnicos. A [tabela por obra](livros-2026-12-18.md) permite conferir a escolha de uma aula por livro. Esta etapa não inclui revisão frase por frase, checagem externa de cada fonte, leitura-piloto humana, certificação jurídica ou execução integral das vinte suítes funcionais.
@@ -21,7 +21,7 @@ A verificação estrutural abrange todas as páginas e todos os projetos. A aná
 
 ### 1. Corrigir o exemplo de cadastro antes de transformá-lo em modelo
 
-O [README do acervo](../../README.md#adicionar-um-livro) começa com `draft`, nome de projeto e criação da pasta intermediária. O [manual de livros do leitor](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/docs/livros.md#criar-os-três-arquivos-mínimos) recomenda rascunho no início, mas seu exemplo já marca `public`, omite `project` e usa `mkdir` sob `books/go`. A árvore atual só tem `books/csharp`.
+O [README do acervo](../../README.md#adicionar-um-livro) começa com `draft`, nome de projeto e criação da pasta intermediária. O [manual de livros do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/docs/livros.md#criar-os-três-arquivos-mínimos) recomenda rascunho no início, mas seu exemplo já marca `public`, omite `project` e usa `mkdir` sob `books/go`. A árvore atual só tem `books/csharp`.
 
 **Ensaio.** Numa pasta temporária sem a categoria Go, o primeiro `mkdir` falhou. Com a pasta corrigida e Pauta como controle, o indexador atual listou duas obras com o JSON do leitor, uma delas sem projeto. Com o JSON do acervo, listou somente Pauta. Um catálogo contendo apenas o rascunho foi recusado por estar vazio. A escolha de manter um livro autorizado na prévia permite testar a exclusão sem confundir os dois efeitos.
 
@@ -31,7 +31,7 @@ O [README do acervo](../../README.md#adicionar-um-livro) começa com `draft`, no
 
 Os três repositórios não tinham `SKILL.md` versionado nas revisões examinadas. Há instruções em Markdown, ferramentas executáveis e registros do Impeccable. A disponibilidade de uma skill instalada no computador não acompanha um clone.
 
-**Ensaio.** Em um Git descartável, cada mudança abaixo foi comparada com o commit imediatamente anterior pelo [filtro do acervo](../../.github/precisa-publicar.sh) e por [needsDeployment do leitor](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/scripts/production.mjs). A tabela indica elegibilidade quando essa é a única diferença. Nenhum workflow foi disparado.
+**Ensaio.** Em um Git descartável, cada mudança abaixo foi comparada com o commit imediatamente anterior pelo [filtro do acervo](../../.github/precisa-publicar.sh) e por [needsDeployment do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/scripts/production.mjs). A tabela indica elegibilidade quando essa é a única diferença. Nenhum workflow foi disparado.
 
 | Caminho de teste | Acervo elegível para R2 | Leitor elegível para deploy |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Os 20 projetos incluem `m` executável. Em 16 livros, o primeiro capítulo já m
 
 ### 4. Definir a autoria que deve aparecer nos cartões
 
-O [guia didático](../didatica.md) pede registro de autoria. O [indexador](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/library/catalog.server.ts#L96-L105) lê a linha de autoria do sumário. O catálogo local devolveu `authors` vazio nos 20 livros. A ficha fictícia de controle preencheu o campo. A busca por autor está implementada, mas não tem dados de autoria nessas vinte fichas.
+O [guia didático](../didatica.md) pede registro de autoria. O [indexador](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/library/catalog.server.ts#L96-L105) lê a linha de autoria do sumário. O catálogo local devolveu `authors` vazio nos 20 livros. A ficha fictícia de controle preencheu o campo. A busca por autor está implementada, mas não tem dados de autoria nessas vinte fichas.
 
 **Etapa 2.** Definir com o autor a assinatura pública desejada e onde manter créditos da obra, software de origem, figuras e anexos. Não inferir autoria do livro pelo titular do repositório ou pelo criador do software estudado. Balcão e Encontros já têm seções de créditos nos sumários. O campo vazio no cartão não demonstra ausência de créditos no texto.
 
@@ -63,11 +63,11 @@ O [registro de capas](../capas/colecao.json) associa pasta, título, projeto, si
 | Dado | Referência e teste |
 | --- | --- |
 | Arte do livro | [Guia de capas](../capas/README.md), [cenas e instruções](../capas/ilustracoes.md) e `pt-br/imagens/capa.webp`. O WebP da edição fornece a amostra de fundo. Os recortes históricos não substituem a capa. |
-| Espécie e cor da interface | [fauna.ts](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/components/fauna.ts). Em Circula, a amostra é `#5EF9CE` e a tinta da interface é `#21c8a0`. A comparação deve preservar a relação visual, sem exigir igualdade de hexadecimais. |
-| Assuntos | [categories.ts](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/library/categories.ts). Pátio e Travessa estão fisicamente em `csharp` e aparecem no filtro Infraestrutura. |
-| Movimento | [Cena por projeto](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/components/paper-scene.tsx), [animações](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/styles/paper-animals.css) e [gestos documentados](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/DESIGN.md#gestos-das-capas). |
+| Espécie e cor da interface | [fauna.ts](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/components/fauna.ts). Em Circula, a amostra é `#5EF9CE` e a tinta da interface é `#21c8a0`. A comparação deve preservar a relação visual, sem exigir igualdade de hexadecimais. |
+| Assuntos | [categories.ts](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/library/categories.ts). Pátio e Travessa estão fisicamente em `csharp` e aparecem no filtro Infraestrutura. |
+| Movimento | [Cena por projeto](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/components/paper-scene.tsx), [animações](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/src/styles/paper-animals.css) e [gestos documentados](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/DESIGN.md#gestos-das-capas). |
 
-**Risco observado.** Uma chave de projeto fictícia recebe espécie vazia, cor genérica e a coleção de origem. O [teste de cenas](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/tests/library.test.mjs#L169-L207) admite um projeto sem cena. O [conferidor de capas](../capas/compor.cjs) verifica a coincidência do título com o sumário, mas não reserva títulos repetidos como faz para projetos e animais. O workflow do acervo não chama esse conferidor. Tanto a seleção de projetos quanto o inventário de capas partem de `books/csharp`.
+**Risco observado.** Uma chave de projeto fictícia recebe espécie vazia, cor genérica e a coleção de origem. O [teste de cenas](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/tests/library.test.mjs#L169-L207) admite um projeto sem cena. O [conferidor de capas](../capas/compor.cjs) verifica a coincidência do título com o sumário, mas não reserva títulos repetidos como faz para projetos e animais. O workflow do acervo não chama esse conferidor. Tanto a seleção de projetos quanto o inventário de capas partem de `books/csharp`.
 
 **Etapas 4, 5 e 7.** A entrega de um novo animal precisa incluir registro, tema, gesto e busca. Distinguir compatibilidade com fichas antigas de cobertura obrigatória dos projetos ilustrados. Ensaiar o caso de um nome ausente e de dois títulos iguais. Ao abrir outra coleção, rever a descoberta por pasta. A revisão visual continua necessária para espécies parecidas, anatomia, legibilidade em miniatura e semelhança perceptiva de fundos.
 
@@ -82,7 +82,7 @@ A tabela separa o que já está registrado das decisões e procedimentos que ain
 | Profundidade | [Didática](../didatica.md). Partir do problema, prever, construir, medir, quebrar, corrigir e transferir. Há um percurso específico para capítulos conceituais. | Faltam critérios aplicados a pares de exemplos para calibrar a voz em português, a quantidade de ajuda e uma resposta suficientemente fundamentada. Usar Tarifa, Expedição e Sonda como primeiros casos. Etapas 2 e 3. |
 | Pesquisa | A didática pede fontes oficiais e trabalhos reconhecidos, versões, datas e limites. [Circula 18](../../books/csharp/circula/pt-br/18%20-%20Guia%20de%20estudo%20e%20referencias.md) mostra como explicar o uso das referências. | A data bibliográfica não informa quando uma afirmação foi verificada. Definir como localizar a fonte da decisão, a versão testada e o motivo para revisar a aula após uma mudança. Etapas 2 e 4. |
 | Nomes e endereços | [Guia de títulos](../titulos-e-capas.md). O assunto pesquisável fica no título e a cena no nome do projeto. Em Balcão e Encontros o título visível já difere de `book.json.name` para preservar endereços. | Transformar os dois casos em teste de preservação de URL. Uma rotina que igualasse todos os nomes alteraria os links distribuídos. Etapas 3 e 7. |
-| Estante e leitura | [Produto](https://github.com/caranguejo-mg/books/blob/main/PRODUCT.md), [design](https://github.com/caranguejo-mg/books/blob/main/DESIGN.md) e [registro do Impeccable](https://github.com/caranguejo-mg/books/tree/main/.impeccable). Salvos é exclusivo, cada capítulo é contínuo, o índice fica à esquerda, o mapa troca de capítulo e Voltar recupera a estante. A capa abre na estante e fica estática na leitura. | O procedimento de capa no acervo termina antes de designar o novo gesto e os assuntos no leitor. Registrar o trabalho coordenado nos dois clones, inclusive estado inicial antes da hidratação, recarga, retorno e interrupção da animação. Etapas 4 e 5. |
+| Estante e leitura | [Produto](https://github.com/caranguejo-mg/tucanuvem/blob/main/PRODUCT.md), [design](https://github.com/caranguejo-mg/tucanuvem/blob/main/DESIGN.md) e [registro do Impeccable](https://github.com/caranguejo-mg/tucanuvem/tree/main/.impeccable). Salvos é exclusivo, cada capítulo é contínuo, o índice fica à esquerda, o mapa troca de capítulo e Voltar recupera a estante. A capa abre na estante e fica estática na leitura. | O procedimento de capa no acervo termina antes de designar o novo gesto e os assuntos no leitor. Registrar o trabalho coordenado nos dois clones, inclusive estado inicial antes da hidratação, recarga, retorno e interrupção da animação. Etapas 4 e 5. |
 | Privacidade | [Biblioteca pública](../../README.md#biblioteca-pública). Originais, projetos de referência e armazenamento continuam privados. A pasta de idioma inclui até recursos aceitos sem links. | O [teste antigo de MyMeetings](../../AGENTS.md#8-teste-reversível-do-mymeetings) é histórico e ainda aparece nos atalhos do README. Identificá-lo como tal na entrada. Usar a [entrega pública](../../AGENTS.md#7-entrega-e-evidências) nas instruções correntes. Etapa 6. |
 
 ### O que ainda exigiria a conversa anterior
@@ -102,7 +102,7 @@ Usamos cópias dos arquivos versionados, Node 26.13.1, npm 11.20.0 e o mesmo dir
 | Fixa do acervo, `82fb87d` | Passou | 11 de 11 | 20 | 326 | 804 | 75 |
 | Atual do leitor, `92e4535` | Passou | 14 de 14 | 20 | 326 | 1.110 | 75 |
 
-As contagens pertencem a versões diferentes do [teste de navegação](https://github.com/caranguejo-mg/books/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/tests/library.test.mjs#L243-L284). O teste atual também percorre referências no cabeçalho da leitura. O conteúdo permaneceu igual. A diferença entre as revisões não implica, por si só, atualizar `READER_REVISION`.
+As contagens pertencem a versões diferentes do [teste de navegação](https://github.com/caranguejo-mg/tucanuvem/blob/92e4535f02f8b7601c320f85e612787b0a7966cc/tests/library.test.mjs#L243-L284). O teste atual também percorre referências no cabeçalho da leitura. O conteúdo permaneceu igual. A diferença entre as revisões não implica, por si só, atualizar `READER_REVISION`.
 
 - **Catálogo.** Os 20 sumários dão acesso aos 306 textos das respectivas edições. Os 401 caminhos do catálogo ficam em `csharp/<pasta>/pt-br/`. São 326 páginas, 37 imagens e 38 pacotes. As 20 fichas têm `access: public`. Os testes de acesso também usam casos fictícios de rascunho e falta de autorização.
 - **Anexos.** A inspeção dos índices dos 38 pacotes encontrou 617 entradas de arquivo regular. Não apareceram caminhos absolutos, componentes `..`, links, entradas especiais ou componentes chamados `.env` ou `.git`. Esse exame de nomes não certifica o conteúdo dos arquivos.
@@ -123,12 +123,12 @@ Na raiz de uma cópia descartável de `margem-library`, com o leitor ao lado, co
 
 ```bash
 git rev-parse HEAD
-git -C ../books rev-parse HEAD
+git -C ../tucanuvem rev-parse HEAD
 grep 'READER_REVISION:' .github/workflows/acervo.yml
 bash .github/testar-selecao.sh
 bash .github/selecionar-livros.sh manual HEAD true
 unset TEST_R2 VERCEL R2_ENDPOINT
-BIBLIOTECA_DIR="$PWD/books" npm --prefix ../books run check
+BIBLIOTECA_DIR="$PWD/books" npm --prefix ../tucanuvem run check
 docker run --rm --init --network none --pull=never --user 1000:1000 \
   --read-only --tmpfs /tmp:rw,exec,size=512m --cap-drop ALL \
   --security-opt no-new-privileges -e HOME=/tmp -e DOTNET_PROCESSOR_COUNT=2 \

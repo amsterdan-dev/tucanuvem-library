@@ -24,4 +24,4 @@ O validador da referência reconstruiu e executou as 18 etapas em Docker, inclui
 
 Passaram os 32 testes locais do leitor. Em cada tema o Chromium percorreu 19 páginas, dois recursos, 204 blocos de código, 71 links e 18 cópias por teclado, a 360 px no claro e 1280 px no escuro. Inventário sem alteração.
 
-**Entrega confirmada.** [Acervo a95c0cb](https://github.com/caranguejo-mg/margem-library/actions/runs/50565552102) · [Leitura pública](https://tucanuvem.vercel.app/livros/testes-de-apis-em-net-1-edicao-2026-12-17/pt-br/sumario). 19 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `f90c02d8c39dd060b118d816f0e2eb997537dc3116590abfebe8215654edf1cc`. 6 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.
+**Entrega confirmada.** [Acervo a95c0cb](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50565552102) · [Leitura pública](https://tucanuvem.up.railway.app/livros/testes-de-apis-em-net-1-edicao-2026-12-17/pt-br/sumario). 19 páginas 2 recursos e 2 rotas 404 confirmados. Catálogo `f90c02d8c39dd060b118d816f0e2eb997537dc3116590abfebe8215654edf1cc`. 6 objetos enviados, 5 páginas indexadas, 31 edições reutilizadas.
