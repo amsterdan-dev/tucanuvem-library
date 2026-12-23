@@ -120,6 +120,6 @@ A primeira chamada passa o próprio método `Rules.Public`. A segunda fornece um
 
 Um vendedor propõe cadastrar uma região chamada “sem adicional”. Que pedido ficaria impossível de representar com clareza?
 
-**Resposta comentada.** A mesma caixa pode ir à serra com o convênio e continuar precisando de uma transportadora que atenda à serra. Se a isenção substituir a região, perdemos o destino. Mantenha a região no pacote e passe a política de preço separadamente. Experimente trocar as funções nos dois testes e observe que só uma das regiões denuncia a troca.
+**Resposta comentada.** A mesma caixa pode ir à serra com o convênio e continuar precisando de uma transportadora que atenda à serra. Se a isenção substituir a região, perdemos o destino. Mantenha a região no pacote e passe a política de preço separadamente. Em uma cópia, inverta apenas as funções passadas às duas chamadas de `Rules.Calculate` em `CobraPorRegiao`. Preserve as expectativas. Rode `./m only RuleTests`. Na cidade as duas políticas cobram 1.400. Na serra a primeira comparação espera 1.800 e recebe 1.400. Desfaça a troca e confirme os três casos.
 
 **A seguir** · [O contrato que pode dizer não](03%20-%20O%20contrato%20que%20pode%20dizer%20n%C3%A3o.md)

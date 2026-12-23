@@ -70,6 +70,9 @@ for key in {01..13}; do
             negative StorageTests.OutraSessaoEncontraOMesmoPreco 'Sequence contains no elements' ;;
         09)
             cp src/Freight/Queries.cs "$work/queries.cs"
+            sed -i 's/q.Status == Status.Pending/q.Status != Status.Declined/' src/Freight/Queries.cs
+            negative QueryTests.MesmoPedidoTresImplementacoes 'Assert.Equal() Failure'
+            cp "$work/queries.cs" src/Freight/Queries.cs
             sed -i 's/ThenBy(q => q.Id)/ThenByDescending(q => q.Id)/' src/Freight/Queries.cs
             negative QueryTests.MesmoPrecoSegueAChave 'Assert.Equal() Failure'
             cp "$work/queries.cs" src/Freight/Queries.cs
@@ -84,9 +87,17 @@ for key in {01..13}; do
             sed -i '/IsConcurrencyToken/d' src/Freight/Ledger.cs
             negative TransactionTests.DuasLeiturasNaoPermitemSobrescreverADecisao 'Assert.Throws() Failure' ;;
         11)
+            cp src/Freight/Rates.cs "$work/north.cs"
+            sed -i 's/area == "S" ? 4m/area == "S" ? 0m/' src/Freight/Rates.cs
+            negative ExtensionTests.PreservaRotasExistentes '1681'
+            cp "$work/north.cs" src/Freight/Rates.cs
             sed -i 's/28.349523125m/28.35m/' src/Freight/Ridge.cs
             dotnet test --project tests/Checks --filter-class ExtensionTests --minimum-expected-tests 11 ;;
         12)
+            cp src/Desk/Program.cs "$work/program.cs"
+            sed -i '/if (action is not/d' src/Desk/Program.cs
+            negative ApiTests.DoPrecoAEntrega 'Expected: NotFound'
+            cp "$work/program.cs" src/Desk/Program.cs
             cp src/Freight/Booking.cs "$work/dispatch.cs"
             sed -i '/db.Dispatches.Add(new Dispatch/d' src/Freight/Booking.cs
             negative ApiTests.DoPrecoAEntrega 'Assert.Single() Failure'

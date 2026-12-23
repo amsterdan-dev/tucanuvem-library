@@ -17,14 +17,16 @@ public class ExtensionTests
     }
 
     [Theory]
-    [InlineData(1001, Zone.City)]
-    [InlineData(1001, Zone.Hills)]
-    [InlineData(10001, Zone.City)]
-    [InlineData(30000, Zone.Hills)]
-    public void PreservaRotasExistentes(int grams, Zone zone)
+    [InlineData(1001, Zone.City, "norte", 1321)]
+    [InlineData(1001, Zone.Hills, "norte", 1681)]
+    [InlineData(10001, Zone.City, "sul", 5850)]
+    [InlineData(30000, Zone.Hills, null, 0)]
+    public void PreservaRotasExistentes(int grams, Zone zone, string? carrier, int cents)
     {
         var box = new Parcel(grams, zone);
-        Assert.Equal(Route.Standard().Find(box), Route.Extended().Find(box));
+        var expected = carrier is null ? null : new Offer(carrier, cents);
+        Assert.Equal(expected, Route.Standard().Find(box));
+        Assert.Equal(expected, Route.Extended().Find(box));
     }
 
     [Fact]

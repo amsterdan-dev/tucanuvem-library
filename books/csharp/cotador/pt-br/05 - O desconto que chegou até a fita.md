@@ -83,9 +83,9 @@ Compare `North` e `Wrapped`. Os dois contêm outra operação. O primeiro traduz
 
 ## Exercício · O que vale zero
 
-Faça o Sul devolver zero na função do teste e envolva-o em `Wrapped`. Repita com −1. Explique a diferença para o atendimento.
+No fim de `MantemRecusaMesmoComEmbalagem`, antes da chave de fechamento do método, experimente duas verificações temporárias com `Box`. Construa um `South` que devolva zero e envolva-o apenas em `Wrapped`. Repita com −1. Deixe o teste de meio centavo intacto. Qual dos dois clientes pode comprar a embalagem?
 
-**Resposta comentada.** Um frete gratuito continua oferecendo o serviço e a embalagem custa 150. Sem cobertura, o total continua ausente. Converter `null` em zero antes de decorar permitiria vender embalagem para um destino que ninguém atende. Restaure a função original.
+**Resposta comentada.** Um frete gratuito continua oferecendo o serviço e a embalagem custa 150. Sem cobertura, o total continua ausente. Converter `null` em zero antes de decorar permitiria vender embalagem para um destino que ninguém atende. Confira com `Assert.Equal(150, new Wrapped(new South((_, _) => 0)).Quote(Box));` e `Assert.Null(new Wrapped(new South((_, _) => -1)).Quote(Box));`. Execute `./m only DecoratorTests`. Continuam sendo três testes, agora com duas verificações extras. Retire só essas duas linhas e confirme os 30 casos com `./m test`.
 
 ## O recibo como explicação
 

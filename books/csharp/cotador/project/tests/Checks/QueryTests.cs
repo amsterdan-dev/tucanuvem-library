@@ -20,10 +20,11 @@ public class QueryTests
         using var lab = new Lab();
         using (var write = lab.Open())
         {
-            foreach (var price in new[] { 2500, 1321, 100, 1400, 1350 })
+            foreach (var price in new[] { 2500, 1321, 100, 200, 1400, 1350 })
             {
                 var item = new Quote(new Offer("loja", price));
                 if (price == 100) item.Decline();
+                if (price == 200) item.Accept();
                 switch (style)
                 {
                     case "direto": write.Quotes.Add(item); break;
@@ -31,7 +32,7 @@ public class QueryTests
                     default: new Quotes(write).Add(item); break;
                 }
             }
-            Assert.Equal(5, write.SaveChanges());
+            Assert.Equal(6, write.SaveChanges());
         }
 
         using var read = lab.Open();

@@ -80,6 +80,16 @@ public class ApiTests
         Assert.Equal("Pending", first.GetProperty("status").GetString());
 
         var id = first.GetProperty("id").GetGuid();
+        using var typo = await client.PostAsync(path + "/acietar", null, ct);
+        Assert.Equal(HttpStatusCode.NotFound, typo.StatusCode);
+        var pending = await client.GetFromJsonAsync<JsonElement>(path, ct);
+        Assert.Equal("Pending", pending.GetProperty("status").GetString());
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Ledger>();
+            Assert.Empty(db.Dispatches.ToList());
+        }
+
         int DispatchId()
         {
             using var scope = host.Services.CreateScope();

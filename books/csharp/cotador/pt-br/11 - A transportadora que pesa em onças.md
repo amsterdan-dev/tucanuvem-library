@@ -6,7 +6,7 @@ Antes de ler o restante, escreva os nomes dos arquivos que espera alterar. Circu
 
 ## Comece pelas fronteiras que o parceiro enxerga
 
-A unidade de massa combinada é a onça avoirdupois, de 28,349523125 g, conforme o [quadro de equivalências do NIST](https://nvlpubs.nist.gov/nistpubs/hb/2026/NIST.HB.44-2026.pdf#page=536). O parceiro cobra pela fração iniciada. Faça duas previsões. Uma caixa de 28 g exige uma onça. Uma de 29 g exige duas. Em dezesseis onças cabem 453,59237 g. Considere 453 e 454 g. A primeira caixa cabe nessas dezesseis onças. A segunda exige dezessete. Esses dois acertos ainda são possíveis usando 28,35 g por onça, pois o corte passaria a 453,6 g. No exercício final, procure uma fronteira em que a diferença alcance um grama inteiro na balança.
+A unidade de massa combinada é a onça avoirdupois, de 28,349523125 g, conforme o [quadro de equivalências do NIST](https://nvlpubs.nist.gov/nistpubs/hb/2026/NIST.HB.44-2026.pdf#page=536). O parceiro cobra pela fração iniciada. Faça duas previsões. Uma caixa de 28 g exige uma onça. Uma de 29 g exige duas. Em dezesseis onças cabem 453,59237 g. Considere 453 e 454 g. A primeira caixa cabe nessas dezesseis onças. A segunda exige dezessete. Esses dois acertos ainda são possíveis usando 28,35 g por onça, pois o corte passaria a 453,6 g. No exercício final, procure um peso em gramas inteiras que leve a cobranças diferentes. Basta que esse peso caiba em uma das tabelas de conversão e ultrapasse o limite da outra, mesmo que os dois limites estejam a menos de um grama de distância.
 
 **Arquivo `src/Freight/Ridge.cs`**
 
@@ -102,14 +102,16 @@ public class ExtensionTests
     }
 
     [Theory]
-    [InlineData(1001, Zone.City)]
-    [InlineData(1001, Zone.Hills)]
-    [InlineData(10001, Zone.City)]
-    [InlineData(30000, Zone.Hills)]
-    public void PreservaRotasExistentes(int grams, Zone zone)
+    [InlineData(1001, Zone.City, "norte", 1321)]
+    [InlineData(1001, Zone.Hills, "norte", 1681)]
+    [InlineData(10001, Zone.City, "sul", 5850)]
+    [InlineData(30000, Zone.Hills, null, 0)]
+    public void PreservaRotasExistentes(int grams, Zone zone, string? carrier, int cents)
     {
         var box = new Parcel(grams, zone);
-        Assert.Equal(Route.Standard().Find(box), Route.Extended().Find(box));
+        var expected = carrier is null ? null : new Offer(carrier, cents);
+        Assert.Equal(expected, Route.Standard().Find(box));
+        Assert.Equal(expected, Route.Extended().Find(box));
     }
 
     [Fact]
@@ -139,6 +141,8 @@ public class ExtensionTests
 ```
 
 Confirme os 63 exemplos. Para a caixa que aguardava no depósito, 352 onças ainda não bastam. São 353, que custam 1.800 + 1.059, totalizando 2.859 centavos. O pacote de 30 kg para a serra continua sem oferta. As duas rotas podem recusar, e essa igualdade também faz parte da comparação.
+
+Comparar só as duas rotas deixaria passar um erro compartilhado. Para 1.001 g na serra, o Norte soma R$ 3,00, R$ 10,01 e o adicional de R$ 4,00. O desconto leva 1.701 centavos a 1.530,9. Arredondamos para 1.531 e somamos 150, chegando a 1.681. Sem o adicional, as duas rotas concordariam nos 1.321 da cidade. Agora cada uma deve coincidir com o preço calculado à mão. Na última linha, a transportadora ausente indica recusa. O zero é ignorado e uma oferta gratuita continuaria sendo um objeto.
 
 ## Confira a lista que você escreveu
 

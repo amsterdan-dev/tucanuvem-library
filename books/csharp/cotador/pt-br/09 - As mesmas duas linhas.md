@@ -2,7 +2,7 @@
 
 O depósito revisa a fila da loja inteira e quer ver os dois menores fretes ainda pendentes, até um limite informado. Esta consulta compara registros do balcão. A escolha da transportadora de cada pacote já aconteceu no capítulo 6.
 
-Joana deixa cinco fichas em cima da mesa. Os preços são 2.500, 1.321, 100, 1.400 e 1.350 centavos. A ficha de 100 foi recusada. Com o limite de 1.400, há três candidatas e espaço para duas. Antes de pensar em banco, separe as duas que gostaria de receber.
+Joana deixa seis fichas em cima da mesa. Os preços são 2.500, 1.321, 100, 200, 1.400 e 1.350 centavos. A ficha de 100 foi recusada e a de 200 já foi aceita. Ambas saíram da lista de pendências. Com o limite de 1.400, há três candidatas e espaço para duas. Antes de pensar em banco, separe as duas que gostaria de receber.
 
 ## Specification · O que torna uma ficha elegível
 
@@ -75,10 +75,11 @@ public class QueryTests
         using var lab = new Lab();
         using (var write = lab.Open())
         {
-            foreach (var price in new[] { 2500, 1321, 100, 1400, 1350 })
+            foreach (var price in new[] { 2500, 1321, 100, 200, 1400, 1350 })
             {
                 var item = new Quote(new Offer("loja", price));
                 if (price == 100) item.Decline();
+                if (price == 200) item.Accept();
                 switch (style)
                 {
                     case "direto": write.Quotes.Add(item); break;
@@ -86,7 +87,7 @@ public class QueryTests
                     default: new Quotes(write).Add(item); break;
                 }
             }
-            Assert.Equal(5, write.SaveChanges());
+            Assert.Equal(6, write.SaveChanges());
         }
 
         using var read = lab.Open();
@@ -213,7 +214,9 @@ FROM "Quotes" AS "q"
 
 Há um detalhe que preços diferentes nunca revelam. Imagine três ofertas a 1.321 e só duas vagas. Em `MesmoPrecoSegueAChave` ordenamos as três chaves antes de gravar. Guardamos primeiro a maior e, por último, a menor. Assim, obedecer à ordem de chegada favoreceria o fornecedor errado. Troque `ThenBy` por `ThenByDescending` em `Quotes.Shortlist` para descobrir quem perde a vaga. Restaure a ordem crescente antes de continuar.
 
-Na comparação original, todos os caminhos devolvem 1.321 e 1.350. Todos fazem uma consulta de leitura. A primeira forma transfere duas linhas com duas colunas. A segunda traz cinco linhas com quatro colunas e continua no processo da aplicação. Não medimos tempo nem memória. Podemos sustentar a diferença no volume de dados deste cenário. Os 45 casos passam, inclusive o que registra a limitação da alternativa genérica.
+O que aconteceria com o filtro `q.Status != Status.Declined`? A oferta aceita de 200 passaria na frente de uma pendente. As três consultas usam a mesma condição e poderiam errar juntas. Por isso conferimos os valores calculados antes de escrever o filtro.
+
+Na comparação original, todos os caminhos devolvem 1.321 e 1.350. Todos fazem uma consulta de leitura. A primeira forma transfere duas linhas com duas colunas. A segunda traz seis linhas com quatro colunas e continua no processo da aplicação. Não medimos tempo nem memória. Podemos sustentar a diferença no volume de dados deste cenário. Os 45 casos passam, inclusive o que registra a limitação da alternativa genérica.
 
 | Pergunta | Contexto direto | Genérico com All | Específico |
 | --- | --- | --- | --- |
@@ -226,6 +229,8 @@ Na comparação original, todos os caminhos devolvem 1.321 e 1.350. Todos fazem 
 
 Alguém propõe aceitar qualquer implementação que faça só uma consulta. Qual versão passaria? Como verificar se um genérico diferente melhorou a situação?
 
-**Resposta comentada.** As três passariam. Experimente colocar a condição antes de `ToList`. Examine se ordenação, projeção e limite também chegaram ao banco. Um método que receba expressões poderia preservar a tradução. A escolha exige decidir se a nova interface ainda simplifica o trabalho de quem a usa. Na próxima etapa vamos retirar o genérico desta aplicação e conservar o experimento.
+**Resposta comentada.** As três passariam. Registre o SQL de `./m sql`. Em uma cópia de trabalho do capítulo, abra `Queries.cs` e substitua o método `All` de `Repository<T>` por `public List<T> Find(Expression<Func<T, bool>> rule) => db.Set<T>().AsNoTracking().Where(rule).ToList();`. Na cópia de `QueryTests.cs`, troque só `.All().Where(spec.Criteria.Compile())` por `.Find(spec.Criteria)`. Mantenha as expectativas e rode `./m sql` novamente.
+
+A expressão agora chega ao banco. A comparação de preços passa, mas a de SQL falha para `generico` porque o teste descreve a versão antiga, sem `WHERE`. Examine o comando SQL no relatório da falha. A consulta ainda traz as quatro colunas e não inclui `ORDER BY` nem `LIMIT`. A ordenação, o corte e a escolha das colunas continuam em memória. Devolva os dois arquivos à versão inicial e confira os cinco casos com `./m sql`. A escolha exige decidir se a nova interface ainda simplifica o trabalho de quem a usa. Na próxima etapa vamos retirar o genérico desta aplicação e conservar o experimento.
 
 **A seguir** · [A decisão que ficou pela metade](10%20-%20A%20decis%C3%A3o%20que%20ficou%20pela%20metade.md)

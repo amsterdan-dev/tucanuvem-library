@@ -62,9 +62,13 @@ if __name__ == '__main__':
         if (root / name).read_text(encoding='utf-8') != data:
             raise ValueError('Referência diferente do livro em ' + name)
     for folder in ['src/Freight', 'src/Desk', 'tests/Checks']:
-        for source in (root / folder).glob('*.cs'):
-            if folder + '/' + source.name not in stages['13']:
-                raise ValueError('Fonte sem capítulo em ' + source.name)
+        project = root / folder
+        for source in project.rglob('*.cs'):
+            if source.relative_to(project).parts[0] in ('bin', 'obj'):
+                continue
+            name = source.relative_to(root).as_posix()
+            if name not in stages['13']:
+                raise ValueError('Fonte sem capítulo em ' + name)
     print(len(stages['13']), 'arquivos conferidos com a referência.')
     if len(sys.argv) == 2:
         for key, data in stages.items():

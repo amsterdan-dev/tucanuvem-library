@@ -38,7 +38,7 @@ scripts/*.sh text eol=lf
 }
 ```
 
-O SDK fica preso à mesma versão da imagem. A chave `test` seleciona a Microsoft.Testing.Platform. Mais adiante passaremos `--project` ao executor. O serviço inclui Bash, curl e jq para os ensaios da API e Python para conferir os capítulos. A pasta `/state` permite que um usuário comum crie o próprio perfil.
+O SDK fica preso à mesma versão da imagem. A chave `test` seleciona a Microsoft.Testing.Platform. Mais adiante passaremos `--project` ao executor. O serviço inclui Bash, curl e jq para os ensaios da API e Python para a conferência editorial dos capítulos. O verificador acompanha o projeto de referência. Na sua montagem a conferência será feita pelos comandos e resultados indicados em cada capítulo. A pasta `/state` permite que um usuário comum crie o próprio perfil.
 
 **Arquivo `dev/Dockerfile`**
 
@@ -81,11 +81,11 @@ volumes:
   perfil:
 ```
 
-O editor trabalha na máquina. O serviço `dev` vê os mesmos arquivos em `/work`. O volume `perfil` guarda o cache entre partidas. Reservamos a porta 5550 no endereço local para o capítulo 12. Se já estiver ocupada, use `export COTADOR_PORT=5551` antes de iniciar. Em duas cópias simultâneas, escolha também nomes distintos com `export COMPOSE_PROJECT_NAME=cotador-joana`. Mantenha essas escolhas nos outros terminais da mesma cópia.
+O editor trabalha na máquina. O serviço `dev` vê os mesmos arquivos em `/work`. O volume `perfil` guarda o cache entre partidas. Reservamos a porta 5550 no endereço local para o capítulo 12. Se já estiver ocupada, use `export COTADOR_PORT=5551` antes de iniciar. Em duas cópias simultâneas, escolha também nomes distintos com `export COMPOSE_PROJECT_NAME=cotador-joana`. Mantenha essas escolhas em todos os terminais da mesma cópia. Crie o `.env` abaixo na primeira montagem, em uma pasta sem arquivo desse nome. Para retomar, preserve o arquivo e comece pelo comando `docker compose up`.
 
 ```bash
 # Máquina
-printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+(set -C; printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env)
 docker compose up -d --build --wait
 docker compose exec dev dotnet --version
 docker compose exec dev bash

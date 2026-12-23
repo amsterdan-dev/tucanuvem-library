@@ -145,7 +145,7 @@ Em `DoisAceitesComALeituraAntiga`, guarde uma cópia no primeiro contexto. Outro
 
 O teste de repetição mostra quantos envios restam quando tudo dá certo. Agora imagine que a coleta seja recusada porque o banco não conseguiu registrar o envio. Joana deve encontrar uma cotação aceita sem coleta ou uma cotação que ainda pode aceitar? Desenhe o estado da cotação e a lista de envios antes da falha, logo depois e após tentar de novo.
 
-Vamos instalar uma regra temporária no SQLite da prova. Toda tentativa de inserir um envio produzirá o erro “sem coleta”. O teste chama o mesmo `Booking.Decide` usado pelo balcão. Em seguida abre outro contexto para consultar o banco. O objeto que tentou aceitar ainda pode conter a mudança em memória. Consultá-lo esconderia justamente o que queremos medir.
+Vamos instalar uma regra temporária no SQLite da prova. Toda tentativa de inserir um envio produzirá o erro “sem coleta”. O teste chama o mesmo `Booking.Decide` usado pelo balcão. Em seguida abre outro contexto para consultar o banco. O objeto que tentou aceitar ainda pode conter a mudança em memória. Consultá-lo esconderia justamente o que queremos medir. Depois de uma falha de gravação, descarte esse contexto. Abra outro também para repetir a operação. A reversão no banco não desfaz a mudança no objeto que ficou em memória.
 
 **Arquivo `tests/Checks/TransactionTests.cs`**
 
@@ -313,6 +313,6 @@ O último exemplo monta a situação diretamente no banco. Ele continuaria passa
 
 Retire temporariamente a configuração de concorrência e rode `./m only TransactionTests`. O índice único salvaria a decisão de Joana?
 
-**Resposta comentada.** A cópia antiga tenta recusar e não insere outra remessa. O índice não percebe essa alteração. Sem a condição sobre o estado original, a atualização pode sobrescrever o aceite. Restaure a configuração. O experimento intercala duas leituras em ordem controlada. Uma prova de carga com escritores simultâneos seria outra investigação.
+**Resposta comentada.** Observe duas falhas. Em `DoisAceitesComALeituraAntiga`, o segundo aceite tenta criar outra remessa. O índice único sobre `Dispatches.QuoteId` barra a duplicata e aparece `DbUpdateException` em vez da exceção de concorrência esperada. Já em `DuasLeiturasNaoPermitemSobrescreverADecisao`, a cópia antiga tenta recusar e não insere outra remessa. O índice não percebe essa alteração. Sem a condição sobre o estado original, a atualização pode sobrescrever o aceite. Restaure a configuração e confira os sete casos de `TransactionTests` com o mesmo comando. O experimento intercala duas leituras em ordem controlada. Uma prova de carga com escritores simultâneos seria outra investigação.
 
 **A seguir** · [A transportadora que pesa em onças](11%20-%20A%20transportadora%20que%20pesa%20em%20on%C3%A7as.md)

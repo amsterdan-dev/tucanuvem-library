@@ -337,6 +337,16 @@ public class ApiTests
         Assert.Equal("Pending", first.GetProperty("status").GetString());
 
         var id = first.GetProperty("id").GetGuid();
+        using var typo = await client.PostAsync(path + "/acietar", null, ct);
+        Assert.Equal(HttpStatusCode.NotFound, typo.StatusCode);
+        var pending = await client.GetFromJsonAsync<JsonElement>(path, ct);
+        Assert.Equal("Pending", pending.GetProperty("status").GetString());
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Ledger>();
+            Assert.Empty(db.Dispatches.ToList());
+        }
+
         int DispatchId()
         {
             using var scope = host.Services.CreateScope();
@@ -380,13 +390,16 @@ O teste segue o endereço devolvido em `Location` em vez de montar uma chave esp
 | Peso ou região inválidos | 400 |
 | Caixa válida sem cobertura | 422 |
 | Cotação criada | 201 e endereço para consulta |
-| Aceite e repetição | 200 em cada pedido |
+| Digitação incorreta de `acietar` | 404, cotação ainda pendente e nenhum envio |
+| Aceite e repetição após a primeira resposta | 200 em cada pedido |
 | Tentativa de inverter a decisão | 409 |
 | Consulta após a tentativa | 200, aceita e com o preço inicial |
 
+Se dois atendentes lerem `Pending` antes da primeira gravação, o segundo pode receber 409 mesmo pedindo o mesmo aceite. É a leitura antiga de `DoisAceitesComALeituraAntiga` do capítulo 10. A API traduz `DbUpdateConcurrencyException` para o mesmo status do conflito de decisões. Antes de anunciar uma recusa, consulte o endereço da cotação e leia o estado gravado.
+
 ### O envio que o visor não mostra
 
-Imagine que a API grave `Accepted` e se esqueça da coleta. A leitura do preço, os dois aceites e o conflito poderiam continuar corretos. Para observar a segunda obrigação, a fábrica abre um [novo contexto do EF Core](https://learn.microsoft.com/en-us/ef/core/change-tracking/) após cada resposta. A primeira leitura exige exatamente um envio ligado à cotação e guarda seu identificador. A segunda e a terceira exigem o mesmo identificador. Apagar a coleta e criar outra com um número diferente conservaria a contagem e violaria o acordo.
+Imagine que a API grave `Accepted` e se esqueça da coleta. A leitura do preço, os dois aceites e o conflito poderiam continuar corretos. Para observar a segunda obrigação, a fábrica abre um [novo contexto do EF Core](https://learn.microsoft.com/en-us/ef/core/change-tracking/) após cada resposta. Primeiro digitamos `acietar` de propósito. Sem a verificação do nome da ação, qualquer palavra diferente de `aceitar` poderia recusar a proposta. A cotação deve continuar pendente, sem envio. Após o aceite correto, a prova exige exatamente um envio ligado à cotação e guarda seu identificador. Tanto a repetição quanto o conflito devem preservar esse identificador. Apagar a coleta e criar outra com um número diferente conservaria a contagem e violaria o acordo.
 
 Nas recusas iniciais o arquivo começa vazio. Confira que continua sem cotações e sem envios. A prova se apoia no banco exclusivo de cada caso. Em uma base compartilhada seria necessário identificar as linhas da operação. O cliente HTTP comum enxerga só o recibo. O acesso ao banco pertence ao teste e não exige criar uma rota administrativa.
 
@@ -406,6 +419,7 @@ docker compose exec dev bash
 
 ```bash
 # dev
+set -o pipefail
 base=http://localhost:5550
 curl -fsS "$base/pronto" | jq .
 reply=$(curl -fsS -H 'Content-Type: application/json' \
@@ -414,12 +428,28 @@ echo "$reply" | jq .
 id=$(echo "$reply" | jq -er .id)
 curl -fsS -X POST "$base/cotacoes/$id/aceitar" | jq .
 curl -fsS "$base/cotacoes/$id" | jq .
-exit
 ```
 
 Em algumas execuções no Linux, `dotnet watch` registrou uma falha de leitura de `staticwebassets.development.json` e continuou iniciando a API. Aguarde a mensagem de escuta. O pedido a `/pronto` testa a inicialização. A troca de nome a seguir testa a recarga. Se a API parar ou o nome não mudar, examine o primeiro erro de compilação ou de inicialização no terminal A.
 
 O terminal B está dentro de `dev` e sempre usa 5550. O cliente falha em erros HTTP com `-f` e silencia a barra de progresso com `-sS`, preservando os erros. O `jq -er` extrai o identificador sem aspas e sinaliza um valor ausente. Confira `serra`, 2.859 centavos e a passagem de `Pending` para `Accepted`. Cada novo POST de criação gera outra identidade.
+
+## Exercício · O pedido repetido
+
+Mantenha A em execução e use o mesmo shell em B. Repita o aceite e tente recusar a mesma cotação. Por que não basta repetir o POST de criação? Como ver o status de um conflito sem perder a resposta de erro?
+
+**Resposta comentada.** A criação designa uma nova negociação. Repetir uma decisão exige usar a mesma chave. A opção `-i` mostra os cabeçalhos e o status. Aqui queremos ler também a resposta do conflito.
+
+```bash
+# dev, ainda em B
+curl -i -X POST "$base/cotacoes/$id/aceitar"
+curl -i -X POST "$base/cotacoes/$id/recusar"
+curl -fsS "$base/cotacoes/$id" | jq .
+```
+
+Espere 200, depois 409 e, na consulta, `Accepted`. Só então digite `exit` em B. Se já tiver saído e perdido o identificador, reabra o shell e refaça a sequência desde `set -o pipefail`. Você criará outra cotação para o exercício.
+
+## Confira a recarga
 
 Na máquina, abra `http://localhost:5550/pronto`, usando a porta externa que escolheu. Altere temporariamente `"cotador"` para `"cotador-teste"` nessa resposta, aguarde a recarga e confira a mudança. Desfaça a edição e observe a resposta original. Encerre o servidor com Ctrl+C no terminal A.
 
@@ -468,11 +498,5 @@ HELP
 ```
 
 Use o atalho na próxima partida. Pare com Ctrl+C antes de avançar. Ao investigar uma falha, comece pela primeira divergência. Se o preço já estiver errado no POST, reproduza a mesma caixa em `ExtensionTests`. Se o preço estiver certo e o GET falhar, investigue o caminho do arquivo e a confirmação da escrita.
-
-## Exercício · O pedido repetido
-
-Repita o aceite e tente recusar a mesma cotação. Por que não basta repetir o POST de criação? Como ver o status de um conflito sem perder a resposta de erro?
-
-**Resposta comentada.** A criação designa uma nova negociação. Repetir uma decisão exige usar a mesma chave. Dentro de `dev`, antes de sair, use `curl -i -X POST "$base/cotacoes/$id/recusar"`. A opção `-i` mostra os cabeçalhos e o status. Espere 409. Consulte a cotação outra vez e confirme que continua aceita.
 
 **A seguir** · [A última caixa do dia](13%20-%20A%20%C3%BAltima%20caixa%20do%20dia.md)

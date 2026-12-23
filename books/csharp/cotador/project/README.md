@@ -33,6 +33,7 @@ docker compose exec dev bash
 
 ```bash
 # dev
+set -o pipefail
 base=http://localhost:5550
 curl -fsS "$base/pronto" | jq .
 reply=$(curl -fsS -H 'Content-Type: application/json' \
@@ -65,7 +66,7 @@ Os testes do banco usam uma conexão SQLite em memória por cenário. As fábric
 
 ## Recuperar o fim de um capítulo
 
-Conserve `../pt-br` ao lado do projeto. A partir da bancada configurada na raiz de `project/`, extraia o capítulo 9 para repetir a comparação de persistência. Para começar o capítulo 10, por exemplo, esse é o ponto de partida.
+Use uma cópia intacta do projeto com `../pt-br` ao lado. Antes de extrair qualquer capítulo, o roteiro compara a referência inteira com a montagem final, inclusive os fontes C# em subpastas. Se já editou a referência, preserve suas alterações e faça a extração a partir de outra cópia limpa. A partir da bancada configurada na raiz de `project/`, extraia o capítulo 9 para repetir a comparação de persistência. Para começar o capítulo 10, por exemplo, esse é o ponto de partida.
 
 ```bash
 # Máquina
@@ -106,24 +107,31 @@ Execute a partir de `project/`. A rotina monta os fontes e o texto somente para 
 # Máquina
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="cotador-editorial-$$"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="cotador-editorial-${id:?}"
   trap 'docker compose down --volumes --rmi local' EXIT
   docker compose run --rm --build --no-deps -T \
     -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
 )
 ```
 
-Reserve alguns minutos. A rotina compila as 13 etapas, compara os totais exatos de testes e introduz uma alteração em cada cópia temporária. Nos capítulos com falha prevista, exige código 2, nome do teste e sinal esperado. No capítulo 11 a aproximação ainda passa. No 12 a mesma alteração precisa falhar. Os arquivos de estudo ficam intactos.
+Reserve alguns minutos. A rotina compila as 13 etapas, compara os totais exatos de testes e testa alterações isoladas nas cópias temporárias. Nos capítulos com falha prevista, exige código 2, nome do teste e sinal esperado. No capítulo 11 a aproximação ainda passa. No 12 a mesma alteração precisa falhar. Os arquivos de estudo ficam intactos.
 
 ## Conferência da imagem Release
 
 ```bash
 # Máquina
-docker compose -p cotador-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
-docker compose -p cotador-ensaio -f compose.rede.yaml down --volumes --rmi local
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="cotador-ensaio-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+)
 ```
 
-Como alternativa, use `./m wire`. O comando usa um nome próprio e solicita a limpeza ao sair. O serviço `client` verifica prontidão, erros de entrada e cobertura, criação, repetição, conflito e leitura final. Espere “Cotação confirmada na imagem Release.” e código zero. Se uma interrupção externa impedir a limpeza, confira o projeto em `docker compose ls` antes de remover somente aquele ensaio.
+Como alternativa, use `./m wire`. O comando usa um nome próprio e solicita a limpeza ao sair. O serviço `client` verifica prontidão, erros de entrada e cobertura, criação, adicional regional, recusa de uma ação inválida sem alterar a cotação, repetição, conflito e leitura final. Espere “Cotação confirmada na imagem Release.” e código zero. Se uma interrupção externa impedir a limpeza, confira o projeto em `docker compose ls` antes de remover somente aquele ensaio.
 
 ## Limites do laboratório
 

@@ -25,6 +25,7 @@ check_offer() {
     curl -fsS --max-time 8 "$base/cotacoes/$id" |
         jq -e --slurpfile sent /tmp/reply '.==$sent[0]'
 }
+check_offer 1001 serra norte 1681
 check_offer 10000 cidade norte 9420
 check_offer 10001 cidade sul 5850
 check_offer 19844 serra serra 3900
@@ -34,6 +35,9 @@ post /cotacoes 422 '{"grams":30000,"zone":"serra"}'
 post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
 jq -e '.carrier == "serra" and .cents == 2859 and .status == "Pending"' /tmp/reply
 path="/cotacoes/$(jq -er .id /tmp/reply)"
+post "$path/acietar" 404
+curl -fsS --max-time 8 "$base$path" |
+    jq -e --arg id "${path##*/}" '.id==$id and .status=="Pending"'
 post "$path/aceitar" 200
 jq -e '.status=="Accepted"' /tmp/reply
 post "$path/aceitar" 200

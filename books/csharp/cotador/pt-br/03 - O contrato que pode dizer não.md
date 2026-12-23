@@ -145,7 +145,7 @@ public class StrategyTests
 ./m test
 ```
 
-Confira os 21 exemplos. Compare os adicionais do último par. Subtrair 2.149 deixa passar um centavo a mais do que subtrair 2.150. Em uma cópia, retire a última chamada a `ThrowIfGreaterThan` e rode `./m only StrategyTests`. Procure a exceção ausente no cadastro. Um teste que cotasse só a cidade deixaria o erro passar porque nunca somaria esse adicional. Restaure a guarda e repita.
+Confira os 21 exemplos. Compare a última entrada de `RecusaCadastroAntesDaPesagem` com o contrato de `AceitaUltimoCentavoRepresentavel`. Subtrair 2.149 deixa passar um centavo a mais do que subtrair 2.150. Em uma cópia, retire a última chamada a `ThrowIfGreaterThan` e rode `./m only StrategyTests`. Procure a exceção ausente no cadastro. Um teste que cotasse só a cidade deixaria o erro passar porque nunca somaria esse adicional. Restaure a guarda e repita.
 
 Faça a viagem de volta com o mesmo pacote de 1.001 g. Na cidade, o clube cobra 1.400 em lugar de 1.500. Se todas as caixas da tabela fossem para a serra, cobrar o adicional em qualquer endereço faria a suíte passar. Cinco quilos custam 900 + 5 × 250 + 100, ou 2.250 centavos. Um grama depois a regra do clube se recusa a vender. A fábrica não tenta consertar a grafia `clue`. Cair silenciosamente na tabela da loja diante de um erro de cadastro cobraria outro preço.
 

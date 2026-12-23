@@ -95,6 +95,7 @@ check_offer() {
     curl -fsS --max-time 8 "$base/cotacoes/$id" |
         jq -e --slurpfile sent /tmp/reply '.==$sent[0]'
 }
+check_offer 1001 serra norte 1681
 check_offer 10000 cidade norte 9420
 check_offer 10001 cidade sul 5850
 check_offer 19844 serra serra 3900
@@ -104,6 +105,9 @@ post /cotacoes 422 '{"grams":30000,"zone":"serra"}'
 post /cotacoes 201 '{"grams":10001,"zone":"serra"}'
 jq -e '.carrier == "serra" and .cents == 2859 and .status == "Pending"' /tmp/reply
 path="/cotacoes/$(jq -er .id /tmp/reply)"
+post "$path/acietar" 404
+curl -fsS --max-time 8 "$base$path" |
+    jq -e --arg id "${path##*/}" '.id==$id and .status=="Pending"'
 post "$path/aceitar" 200
 jq -e '.status=="Accepted"' /tmp/reply
 post "$path/aceitar" 200
@@ -129,11 +133,17 @@ echo "Cotação confirmada na imagem Release."
 
 ```bash
 # Máquina
-docker compose -p cotador-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
-docker compose -p cotador-ensaio -f compose.rede.yaml down --volumes --rmi local
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="cotador-ensaio-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+)
 ```
 
-Reserve esse nome para o ensaio. O primeiro comando constrói os serviços, encerra o conjunto quando um deles sai e devolve o código do cliente. Observe 400, 422, 201, 200, 200 e 409, seguidos da confirmação do preço. Espere “Cotação confirmada na imagem Release.” e saída zero. O segundo comando remove os recursos e as imagens locais daquele ensaio. A base temporária desaparece com o servidor.
+O SDK gera um identificador aleatório para distinguir o ensaio de outras bancadas. O Compose constrói os serviços e devolve o código do cliente. Observe os 201 das ofertas cobertas, o 422 para falta de cobertura e o 400 para peso inválido. A ação escrita como `acietar` deve devolver 404 e manter a proposta pendente. Aceitar duas vezes devolve 200 nas duas tentativas. Inverter a decisão produz 409. Espere “Cotação confirmada na imagem Release.” e confira `echo $?` logo após o bloco. O resultado esperado é zero. O `trap` encerra o ensaio e remove os recursos locais. A base temporária desaparece com o servidor.
 
 A função `check_offer` confere o preço e a transportadora esperados na criação. Em seguida, `--slurpfile` lê a resposta guardada e põe o objeto na primeira posição de uma lista. O `GET` precisa devolver o mesmo objeto, mesmo que a ordem das propriedades mude. A comparação impede que um recibo correto na criação esconda uma leitura de outra cotação.
 
@@ -154,7 +164,10 @@ A função `check_offer` confere o preço e a transportadora esperados na criaç
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Desk run --no-launch-profile -- --urls http://0.0.0.0:5550 ;;
     wire) fixed "$@"
-        lab() { docker compose -p "cotador-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="cotador-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     sql) fixed "$@"; dev dotnet test --project tests/Checks --filter-class QueryTests --output Detailed --minimum-expected-tests 5 ;;
@@ -187,7 +200,7 @@ HELP
 ./m down
 ```
 
-O atalho dá ao projeto de rede um nome com o número do processo. A função `lab` guarda as opções comuns e o `trap` pede a limpeza ao sair. A última linha para a bancada de estudo. Para retomar, rode `./m up` e `./m watch`. O volume de perfil conserva o arquivo SQLite entre partidas. Se quiser descartar as cotações fictícias **e** o cache da bancada, confira o nome do projeto e use `docker compose down --volumes` na raiz correspondente.
+O atalho mostra o nome exclusivo do projeto de rede antes de iniciar. A função `lab` guarda as opções comuns e o `trap` pede a limpeza ao sair. A última linha para a bancada de estudo. Para retomar, rode `./m up` e `./m watch`. O volume de perfil conserva o arquivo SQLite entre partidas. Se quiser descartar as cotações fictícias **e** o cache da bancada, confira o nome do projeto e use `docker compose down --volumes` na raiz correspondente.
 
 A execução de laboratório não oferece autenticação, contato real com transportadoras, entrega externa, backups ou evolução do esquema. A linha em `Dispatch` registra uma intenção. Enviar a solicitação para outro sistema com segurança diante de repetições exigiria uma nova fronteira de trabalho.
 
@@ -201,7 +214,11 @@ Compare os dois endereços que o cliente guarda. As caixas têm o mesmo peso, v�
 
 Chega uma última mensagem. “Amanhã queremos a cotação mais barata entre as disponíveis, com a embalagem incluída em todas. Em empate, mantenham a preferência comercial.” Antes de criar outra classe, escolha uma caixa que reprove a política atual. Anote também que fornecedor deveria ser consultado mesmo depois de o primeiro aceitar.
 
-**Resposta comentada.** Use dez quilos para a cidade. O Norte com desconto e embalagem cobra 9.420 centavos. O Sul cobra 800 + 100 × 50 e, com a embalagem, chega a 5.950. A cadeia atual devolve o Norte cedo demais. Uma seleção por menor preço precisa reunir todas as ofertas elegíveis com os mesmos serviços, excluir recusas, comparar os centavos e aplicar a preferência no empate. Reaproveite os adaptadores. Envolva o Sul em `Wrapped`. Mantenha a regra antiga para a filial que ainda exige prioridade. Defina com a equipe o que fazer diante de uma falha técnica antes de prometer o menor preço.
+**Resposta comentada.** Use dez quilos para a cidade. O Norte com desconto e embalagem cobra 9.420 centavos. O Sul cobra 800 + 100 × 50 e, com a embalagem, chega a 5.950. A cadeia atual devolve o Norte cedo demais. Uma seleção por menor preço precisa reunir todas as ofertas elegíveis com os mesmos serviços, excluir recusas, comparar os centavos e aplicar a preferência no empate. Reaproveite os adaptadores. Na nova seleção, preserve a embalagem do Norte e envolva o Sul e a Serra em `Wrapped` uma vez cada. Para 10.001 g na serra, só a Serra atende e a embalagem leva o preço de 2.859 a 3.009.
+
+Teste o desempate na cidade com 1.367 g. O Norte arredonda 1.667 × 0,90 para 1.500 centavos. O Sul cobra 800 + 14 × 50, também 1.500. Com a embalagem, ambos chegam a 1.650. O preço sozinho esconde o resultado. Confira se o fornecedor escolhido foi o Norte. Com mais um grama, o Norte cobra 1.651 e o Sul ganha a disputa com os mesmos 1.650.
+
+Mantenha a regra antiga para a filial que ainda exige prioridade. Defina com a equipe o que fazer diante de uma falha técnica antes de prometer o menor preço.
 
 ## Volte ao cartão
 

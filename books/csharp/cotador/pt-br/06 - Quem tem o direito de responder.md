@@ -83,7 +83,7 @@ Trinta e seis casos passam. Separe os três cenários por peso. A 10 kg o Norte 
 
 ## Quando uma lista caberia melhor
 
-Para dois fornecedores fixos, um laço sobre uma lista ordenada também resolveria a busca. A cadeia ganha valor quando precisamos montar finais diferentes e reaproveitar os mesmos elos iniciais. Vamos colocar essa hipótese à prova quando chegar a terceira transportadora. Uma cadeia longa ou construída com dados externos pede limites de tamanho e atenção a ciclos. A nossa composição nasce pronta com referências imutáveis para o próximo elo.
+Para dois fornecedores fixos, um laço sobre uma lista ordenada também resolveria a busca. A cadeia ganha valor quando precisamos montar finais diferentes e reaproveitar a receita de montagem dos primeiros elos. Cada montagem cria novas instâncias, pois o sucessor fica fixo na construção. Vamos colocar essa hipótese à prova quando chegar a terceira transportadora. Uma cadeia longa ou construída com dados externos pede limites de tamanho e atenção a ciclos. A nossa composição nasce pronta com referências imutáveis para o próximo elo.
 
 ## Exercício · Auditoria da escolha
 
