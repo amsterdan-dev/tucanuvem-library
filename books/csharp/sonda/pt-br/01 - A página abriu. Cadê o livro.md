@@ -248,7 +248,9 @@ async function verificar() {
             const aba = await navegador.newPage()
             const alvo = "/livros/" + id + "?origem=cartaz"
             const api = "/api/livros/" + id
+            const pedidos = []
             const respostas = []
+            aba.on("request", r => pedidos.push(r.url()))
             aba.on("response", r => {
                 const url = new URL(r.url())
                 respostas.push([url.pathname + url.search, r.status()])
@@ -262,6 +264,8 @@ async function verificar() {
             assert.equal(doc.headers()["x-alvo"], alvo)
             assert.equal(new URL(aba.url()).hash, "#ficha")
             assert.deepEqual(respostas, [[alvo, 200], [api, status]], "par documento/ficha")
+            assert.deepEqual(pedidos, ["http://feira:8080" + alvo, "http://feira:8080" + api],
+                "pedidos iniciados até a leitura da ficha")
             assert.equal(await aba.locator("#ficha").isVisible(), true)
             assert.equal(visivel, texto)
             await aba.close()
@@ -286,7 +290,7 @@ O primeiro comando executa o teste no navegador sem janela. `logs` consulta os r
 [ [ '/livros/43?origem=cartaz', 200 ], [ '/api/livros/43', 404 ] ] Ficha indisponível (404)
 ```
 
-O teste exige exatamente dois pedidos de dados e documento por visita nesta versão. Se amanhã a página ganhar imagens externas, filtre pelo tipo de recurso ou pelos caminhos que importam. Uma mudança de decoração não deveria quebrar uma prova sobre livros.
+O programa da página pede a ficha. Fora dela, o Node acompanha o que o navegador faz. O evento `request` registra cada pedido iniciado e `response` registra a chegada dos cabeçalhos da resposta. Um pedido interrompido pode aparecer só na primeira lista. Até a leitura da tela, esperamos dois pedidos, um pelo documento e outro pelos dados, e uma resposta para cada um. Se amanhã a página ganhar imagens externas, filtre pelo tipo de recurso ou pelos caminhos que importam. Uma mudança de decoração não deveria quebrar uma prova sobre livros.
 
 O painel estava certo sobre a entrega de um documento. Lia também tinha razão sobre a ficha. Uma sondagem barata do HTML é útil para descobrir rapidamente se o servidor aceita trabalho. Para detectar a falha de Lia, acrescente uma visita a uma ficha conhecida e confira o texto final. Executar um navegador em toda checagem consome mais memória. Eu manteria os dois sinais separados e ajustaria a frequência conforme o custo de perder uma falha.
 

@@ -133,7 +133,7 @@ Access-Control-Request-Headers: x-balcao
 
 O navegador confere a permissão para a origem, o método e o cabeçalho. Um status de sucesso no OPTIONS sozinho é insuficiente. Abra uma página nova por caso para evitar que uma autorização preliminar recente torne a observação ambígua. Também usaremos URLs distintas.
 
-Além de conferir quais pedidos chegaram, verifique se quem está no quiosque consegue ver a mensagem. Experimente ocultar `#saida` com o atributo `hidden`. Mesmo que o texto esteja correto no HTML, a prova deve acusar `o resultado do quiosque está oculto`. Retire o atributo e repita.
+Além de conferir quais pedidos chegaram, verifique se quem está no quiosque consegue ver a mensagem.
 
 **Arquivo `testes/cors.cjs`**
 
@@ -208,6 +208,8 @@ Na primeira visita o GET chegou. O JavaScript não conseguiu ler a resposta. Na 
 ./m cors
 ./m cache
 ```
+
+Na cópia, confirme a sequência `./m up` e `./m cors` com a página intacta. Agora acrescente `hidden` ao elemento com `id="saida"` em `Feira/Origens.cs`. Salvar o arquivo deixa o processo antigo atendendo. Recrie a feira com `./m up` e repita `./m cors`. Mesmo com o texto no HTML, espere `o resultado do quiosque está oculto`. Retire o atributo e execute os dois comandos de novo para confirmar a recuperação.
 
 ## O que mudaria em produção?
 

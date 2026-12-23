@@ -33,7 +33,7 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
 }
 catch (DecoderFallbackException)
 {
-    Console.Error.WriteLine("O arquivo contém bytes inválidos para UTF-8.");
+    Console.Error.WriteLine("Sequência de bytes inválida para a codificação do arquivo.");
     return 2;
 }
 catch (InvalidDataException error)
@@ -60,8 +60,10 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
 {
     var books = new List<Book>();
     int lineNumber = 0;
-    var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
-    await foreach (var line in File.ReadLinesAsync(path, utf8, ct))
+    using var input = File.OpenRead(path);
+    var encoding = await SelectEncodingAsync(input, ct);
+    using var reader = new StreamReader(input, encoding, detectEncodingFromByteOrderMarks: false);
+    while (await reader.ReadLineAsync(ct) is string line)
     {
         lineNumber++;
         var title = line.Trim();
@@ -78,4 +80,27 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
     }
 
     return books;
+}
+
+static async Task<Encoding> SelectEncodingAsync(FileStream input, CancellationToken ct)
+{
+    var prefix = new byte[4];
+    int count = await input.ReadAtLeastAsync(prefix, prefix.Length,
+        throwOnEndOfStream: false, cancellationToken: ct);
+    input.Position = 0;
+
+    // A marca FF FE também inicia a sequência FF FE 00 00.
+    Encoding[] marked = [
+        new UTF32Encoding(bigEndian: false, byteOrderMark: true, throwOnInvalidCharacters: true),
+        new UTF32Encoding(bigEndian: true, byteOrderMark: true, throwOnInvalidCharacters: true),
+        new UnicodeEncoding(bigEndian: false, byteOrderMark: true, throwOnInvalidBytes: true),
+        new UnicodeEncoding(bigEndian: true, byteOrderMark: true, throwOnInvalidBytes: true)
+    ];
+    foreach (var encoding in marked)
+    {
+        if (prefix.AsSpan(0, count).StartsWith(encoding.GetPreamble()))
+            return encoding;
+    }
+
+    return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
 }

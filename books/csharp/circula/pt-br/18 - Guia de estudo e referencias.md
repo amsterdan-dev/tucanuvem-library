@@ -8,11 +8,11 @@ Faça uma rodada sem consultar a solução. Se você desligou tudo, comece com `
 | --- | --- |
 | [Instalação e fundamentos](01%20-%20Ferramentas%20e%20primeiro%20programa.md) | Gere o primeiro build, acompanhe as mudanças de saldo e explique por que o código de saída depende da entrada. |
 | [Domínio](04%20-%20Exemplares%20e%20emprestimos.md) | Crie dois exemplares com o mesmo título, empreste um e devolva o mesmo registro duas vezes. |
-| [CLI e testes](07%20-%20Testes%20de%20dominio.md) | Importe títulos de um arquivo e obtenha seis testes de domínio aprovados. |
+| [CLI e testes](07%20-%20Testes%20de%20dominio.md) | Importe títulos de um arquivo e obtenha sete testes de domínio aprovados. |
 | [Cadastro HTTP](09%20-%20Contrato%20HTTP%20e%20modulos.md) | Crie um exemplar e consulte a URL indicada em `Location`. Explique onde o título foi validado. |
 | [Empréstimos e módulos](09b%20-%20Emprestimos%20e%20contrato%20HTTP.md) | Empreste e devolva por HTTP. Aponte de qual projeto cada decisão depende. |
 | [Banco relacional](11%20-%20EF%20Core%20e%20migrations.md) | Gere as duas migrations com o CLI, suba o banco em branco e aplique as duas. Reinicie o processo Web e recupere o mesmo ID. |
-| [Integração](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) | Obtenha 16 testes xUnit aprovados e um `201` e um `409` disputando o mesmo exemplar de duas instâncias. |
+| [Integração](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) | Obtenha 17 testes xUnit aprovados e um `201` e um `409` disputando o mesmo exemplar de duas instâncias. |
 | [Operação](16%20-%20Publicacao%20e%20operacao.md) | Empacote a API, teste a prontidão e confira `401` para uma chamada anônima ao catálogo. |
 
 ## Respostas comentadas aos exercícios
@@ -37,6 +37,12 @@ Uma bibliotecária devolveu o exemplar e perdeu a conexão antes de ver a respos
 4. Localize as condições correspondentes em `Loan.Return`, `MemoryCatalog.ReturnAsync` e `PostgresLoanStore.ReturnAsync`. O que mudaria se o filtro usasse só o ID do exemplar?
 
 **Conferência.** O terminal repete `PUT /loans/{A}/return` e recebe `204`. Consulte os dois recibos. Compare o `returnedAt` de A com a primeira devolução e confirme que o de B continua nulo. Se o comando procurasse o empréstimo ativo pelo exemplar, poderia encerrar B. A identidade na URL é parte da proteção. No capítulo 15, procure `first_return`. Essa é a fotografia de A logo após a primeira devolução. O script chama `receipt` de novo com `old_loan` e compara os campos com essa fotografia. Para B, procure `before` e a nova leitura de `new_id`. A terceira comparação, com `other_before`, protege a outra cópia do mesmo título.
+
+### E se a resposta perdida fosse a da retirada?
+
+Agora mude uma única condição. A bibliotecária envia `POST /books/{id}/loans`, a API grava a retirada A e a conexão cai antes da chegada do recibo. O terminal guardou o exemplar e o código do leitor. Pense em dois horários para repetir o mesmo POST. No primeiro, A continua aberto. No segundo, outro balcão já devolveu A. Para cada horário, anote status, quantidade de recibos e empréstimos ativos. Você ligaria a repetição automática do terminal para a retirada e para a devolução? Que evidência permitiria distinguir a repetição de uma nova intenção?
+
+**Depois de decidir**, confira sua previsão em `BorrowAsync` e no armazenamento. Enquanto A está aberto, o reenvio encontra conflito, com 409, um recibo e um empréstimo ativo. O conflito sozinho não identifica o vencedor. Se A já foi devolvido e ninguém levou o exemplar, o mesmo corpo pode criar B. A resposta traz 201 e outro identificador. Há dois recibos e um empréstimo ativo. A devolução repetida aponta para o recibo conhecido. Para repetir uma retirada às cegas faltou uma identidade da tentativa que o servidor reconhecesse e ligasse ao resultado original. Sem ela, interrompa a repetição e confira a situação com o balcão.
 
 ## Diagnóstico das etapas de backend
 
@@ -66,7 +72,7 @@ Uma bibliotecária devolveu o exemplar e perdeu a conexão antes de ver a respos
 ## Retome o trabalho no dia seguinte
 
 1. Saia dos terminais de `dev` com `exit`. Na máquina, use `docker compose down`. Seus arquivos continuam na pasta do editor.
-2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres`. Na máquina, rode `./m test`. Confira os 16 testes.
+2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres`. Na máquina, rode `./m test`. Confira os 17 testes.
 3. Siga a [consulta do catálogo de estudo](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) em dois terminais. Gere em B uma credencial de leitura antes de executar `./m run` em A. Faça o GET em B com o ID anotado antes da pausa. Espere `200` e confira o título. Encerre a API com Ctrl+C em A e remova a credencial com `unset READ_TOKEN` em B.
 
 A API que queremos agora usa o ambiente de desenvolvimento dentro de `dev`. A imagem publicada localmente no capítulo 16 usa outra configuração de emissor. Apontar para ela com o token local pode fazer você investigar um problema de autenticação antes mesmo de consultar o catálogo.

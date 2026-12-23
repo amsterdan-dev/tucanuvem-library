@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Circula e Sonda · terceira rodada local em 23/12/2026.** O autor pediu uma nova rodada com três perspectivas e quer conhecer as correções antes da publicação. O [parecer com as mudanças e provas](auditoria-circula-sonda-rodada-3.md) parte da revisão `0cf7598` em `codex/revisao-acervo`. Manter as alterações locais até a decisão do autor.
+
 **Circula e Sonda · C · revisão local em 23/12/2026.** O [parecer das duas rodadas](auditoria-circula-sonda.md) registra seis avaliações por projeto, os ajustes nas aulas e as contraprovas. Passaram as 20 etapas do Circula, os 16 testes e a integração com PostgreSQL. No Sonda, passaram os 15 capítulos, nove exercícios de falha e recuperação e a prova de HTTP/3. O leitor passou nos 49 testes da auditoria.
 
 **Envio ao GitHub em 23/12/2026.** A [revisão dos dois títulos](https://github.com/caranguejo-mg/tucanuvem-library/commit/239453bd0e61f3da34bef9677b589b4f2a3ea77e) foi enviada à branch `codex/revisao-acervo`. O ensaio local com o [leitor atualizado](https://github.com/caranguejo-mg/tucanuvem/commit/8c256b63f4d98c3757fcfecb6446936dbf7acc99) passou nos 50 testes e carregou 34 livros. A Railway confirmou o leitor `8c256b6` e respondeu com HTTP 200 na página inicial, em `/health/live` e em `/health/ready`. Esse envio preservou a `main` do acervo e o catálogo anterior. A publicação das duas edições depende de integrar a revisão à `main` do acervo e conferir a execução de `entregar.yml`.

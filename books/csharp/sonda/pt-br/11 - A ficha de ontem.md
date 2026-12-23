@@ -99,7 +99,7 @@ O registro adiciona os serviços e encaixa a consulta ao cache antes das rotas. 
 
 Leia o teste em três partes. No Chromium, consumimos o corpo antes do próximo pedido e fazemos uma terceira consulta forçando recarga. Depois o Node, sem cache HTTP de aplicação configurado, faz pedidos ao mesmo middleware para testar a cópia compartilhada. Por fim, enviamos o validador manualmente. O navegador costuma combinar um 304 com a resposta que já possui e apresentar ao programa uma resposta completa. O cliente de ensaio deixa o 304 visível.
 
-O Chromium também poderia reutilizar uma resposta pública. Para saber se a cópia ficou privada, consulte o mesmo endereço duas vezes pelo Node, fora do cache do navegador. Procure a diretiva `private` e duas marcas distintas. Troque apenas `private` por `public` na rota `local` de `Mural.cs`, recrie a feira e observe qual verificação falha. Restaure a diretiva e recrie a feira antes de continuar.
+O Chromium também poderia reutilizar uma resposta pública. Para saber se a cópia ficou privada, consulte o mesmo endereço duas vezes pelo Node, fora do cache do navegador. Procure a diretiva `private` e duas marcas distintas.
 
 Uma comparação literal de strings também aceitaria a mesma etiqueta enviada duas vezes. Para distinguir os casos, tente a etiqueta sem `W/`, uma lista que inclua a etiqueta correta e o curinga `*`. A ficha existe, então cada GET deve receber 304 sem corpo. Ao trocar o idioma, volte a enviar apenas a etiqueta portuguesa e espere 200.
 
@@ -110,8 +110,8 @@ const { chromium } = require("playwright")
 const assert = require("node:assert/strict")
 const raiz = "http://feira:8080/mural/" + crypto.randomUUID()
 
-async function ler(perfil, headers = {}) {
-    const r = await fetch(raiz + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
+async function ler(perfil, headers = {}, mural = raiz) {
+    const r = await fetch(mural + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
     return { status: r.status, tag: r.headers.get("etag"),
         politica: r.headers.get("cache-control"),
         marca: r.headers.get("x-execucao"), texto: await r.text() }
@@ -144,12 +144,20 @@ async function prova() {
     assert.ok(primeira.marca && outra.marca)
     assert.notEqual(primeira.marca, outra.marca, "O cache compartilhado reutilizou a resposta privada")
     console.log("Chromium reutilizou a resposta privada")
-    const pt = await ler("publico")
-    assert.ok(pt.marca)
-    assert.equal((await ler("publico")).marca, pt.marca)
-    const en = await ler("publico", { "Accept-Language": "en" })
+    async function publica(headers, titulo, mural = raiz) {
+        const resposta = await ler("publico", headers, mural)
+        assert.equal(resposta.status, 200, "A variante pública precisa estar disponível")
+        assert.equal(resposta.texto, titulo)
+        assert.ok(resposta.marca)
+        return resposta
+    }
+    const ingles = { "Accept-Language": "en" }
+    const pt = await publica({}, "A terceira margem")
+    assert.equal((await publica({}, pt.texto)).marca, pt.marca)
+    const en = await publica(ingles, "The third bank")
     assert.notEqual(en.marca, pt.marca)
-    assert.notEqual(en.texto, pt.texto)
+    assert.equal((await publica(ingles, en.texto)).marca, en.marca)
+    assert.equal((await publica({}, pt.texto)).marca, pt.marca)
     const inicial = await ler("validar")
     assert.equal(inicial.status, 200)
     assert.ok(inicial.tag)
@@ -181,8 +189,10 @@ async function prova() {
     assert.equal(mudou.status, 200)
     assert.notEqual(mudou.tag, inicial.tag)
     assert.match(mudou.texto, /revista/)
-    assert.equal((await ler("publico")).texto, pt.texto)
+    assert.equal((await publica({}, pt.texto)).marca, pt.marca)
+    assert.equal((await publica(ingles, en.texto)).marca, en.marca)
     const novo = await ler("publico", { "Cache-Control": "no-cache" })
+    assert.equal(novo.status, 200)
     assert.equal(novo.texto, mudou.texto)
     const comum = await ler("publico")
     assert.equal(comum.status, 200)
@@ -190,7 +200,17 @@ async function prova() {
     assert.ok(novo.marca)
     assert.notEqual(novo.marca, pt.marca)
     assert.equal(comum.marca, novo.marca)
-    // A leitura sem instrução especial deve reutilizar a nova resposta.
+    // Neste mural, só o português entrou no cache antes da correção.
+    const segundo = "http://feira:8080/mural/" + crypto.randomUUID()
+    const anterior = await publica({}, "A terceira margem", segundo)
+    assert.equal((await fetch(segundo, { method: "PUT", signal: AbortSignal.timeout(5000) })).status, 204)
+    const revista = await publica(ingles, "The third bank revised", segundo)
+    const lia = await publica({}, anterior.texto, segundo)
+    assert.ok(lia.tag && revista.tag)
+    assert.equal(lia.tag, anterior.tag)
+    assert.equal(lia.marca, anterior.marca)
+    assert.notEqual(revista.marca, lia.marca)
+    console.log("Segundo mural:", lia.tag, revista.tag)
     console.log("Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída")
 }
 prova().catch(e => { console.error(e); process.exitCode = 1 })
@@ -210,7 +230,7 @@ Espere `Chromium reutilizou a resposta privada`, `Vary separou idiomas, 200 → 
 | Navegador, duas leituras normais e uma recarga | Marcas A, A, B | O navegador reutilizou uma cópia |
 | Node, duas leituras em `/local` | `private` e marcas distintas | O cache compartilhado não serviu a cópia anterior |
 | Node, duas leituras públicas | Mesma marca | O middleware pôde responder sem executar a rota |
-| Consulta em inglês | Outra marca e outro texto | A variante anterior não serviu |
+| Inglês duas vezes, depois português | 200 em todas, títulos corretos e marcas B, B, A se a primeira em português era A | Cada idioma recuperou a sua cópia |
 | Validação sem edição | 304 e corpo vazio | Use a representação anterior |
 | Pedido em inglês com a etiqueta portuguesa | 200 e `The third bank` | A edição continua a mesma, o idioma mudou |
 | Pedido em inglês com a etiqueta inglesa | 304 e corpo vazio | A cópia em inglês pode ser reutilizada |
@@ -218,6 +238,12 @@ Espere `Chromium reutilizou a resposta privada`, `Vary separou idiomas, 200 → 
 | URL pública logo após o PUT | Texto antigo | Outra chave de cache ainda estava fresca |
 
 Imagine que a etiqueta levasse só o número da edição. O que apareceria para quem trocou o idioma? Um `304` mandaria aproveitar o único texto guardado, ainda em português. `Vary` orienta a seleção da cópia no cache. Ao receber o pedido de validação, a origem também precisa conferir qual representação o leitor tem.
+
+Um 404 vazio também teria texto e marca diferentes da resposta em português. A função `publica` exige sucesso, o título esperado e uma marca presente antes de comparar as visitas.
+
+**Volte ao incidente de Lia.** Nossa prova consultou os dois idiomas antes da correção. Logo depois do PUT, ainda dentro dos 120 segundos, as duas cópias públicas trazem o título antigo. Como fazer só o colega ver a correção sem forçar uma recarga? Desenhe a ordem das visitas antes de continuar.
+
+No segundo mural da prova, confira as etiquetas `W/"pt-1"` e `W/"en-2"`. Em uma lista nova, peça `/publico` apenas em português, faça o PUT e só então peça `/publico` em inglês. A visita inglesa precisa chegar à origem e recebe `The third bank revised`. Consulte de novo em português e confira o título antigo e a marca da primeira visita. Se você consultar o inglês antes do PUT, já terá guardado a versão antiga nos dois idiomas.
 
 Por que a última linha é possível? O PUT ocorreu em `/mural/{lista}`. A outra URI termina em `/publico`. As [regras de invalidação da RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.4) não dão ao intermediário conhecimento de todas as páginas derivadas do mesmo dado. A leitura com `Cache-Control: no-cache` exige a ida adiante e recupera o título revisto. Ainda falta uma pergunta. A pessoa seguinte também recebe a correção sem pedir que a cópia seja conferida? Faça uma leitura comum e compare o título e a marca `X-Execucao`. O título mostra qual texto veio. A marca deve coincidir com a da recarga e diferir da primeira. Se cada visita refizesse o trabalho na origem, o título poderia continuar certo com uma marca nova.
 
@@ -242,6 +268,8 @@ Por que a última linha é possível? O PUT ocorreu em `/mural/{lista}`. A outra
 
 ## Faça uma correção parecer invisível
 
+Na cópia, inicie a feira com `./m up` e confirme que `./m cache` passa. Troque apenas `private` por `public` no perfil `local` de `Feira/Mural.cs`. Recrie a feira com `./m up` e rode `./m cache`. Qual verificação falha? Restaure a diretiva e repita os dois comandos antes de continuar.
+
 Na cópia da aula, troque apenas a interpolação `{idioma}-{versao}` por `{idioma}-1`. Recrie a feira e rode `./m cache`. O teste pedirá a ficha editada com a etiqueta antiga e receberá 304 onde esperava 200. O conteúdo novo existe. Foi o metadado que afirmou, incorretamente, que ele não mudou. Reponha a versão, recrie e prove a recuperação.
 
 Para a editora, eu manteria uma janela de frescor para a capa estável e revalidação para uma ficha corrigida com frequência. A segunda escolha ainda requer uma viagem de rede. Ela reduz bytes quando a resposta não mudou. Uma capa com endereço derivado do conteúdo pode permanecer em cache por muito mais tempo, desde que a página que aponta para ela seja atualizada.
@@ -253,7 +281,7 @@ Para a editora, eu manteria uma janela de frescor para a capa estável e revalid
 
 ### Depois da tentativa
 
-O teste da versão inglesa pode receber a mesma marca do português. O campo `Vary` faz parte da chave de seleção. Para o calendário público, limite a idade e identifique as variantes de escola ou idioma. Para o boletim sensível, proíba armazenamento quando necessário e valide autorização no servidor em cada acesso. Faça consultas alternadas com contas fictícias diferentes e prove que o segundo aluno jamais recebe as notas do primeiro. Cache não substitui autorização.
+A primeira leitura em inglês pode trazer o título em português e a mesma marca. A asserção do título acusa a troca antes de compararmos as marcas. O campo `Vary` faz parte da chave de seleção. Para o calendário público, limite a idade e identifique as variantes de escola ou idioma. Para o boletim sensível, proíba armazenamento quando necessário e valide autorização no servidor em cada acesso. Faça consultas alternadas com contas fictícias diferentes e prove que o segundo aluno jamais recebe as notas do primeiro. Cache não substitui autorização.
 
 A próxima visita pode evitar uma transferência de corpo e ainda assim falar com o servidor. Precisa abrir outra conexão para isso?
 

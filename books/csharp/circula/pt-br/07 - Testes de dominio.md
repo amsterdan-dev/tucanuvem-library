@@ -63,7 +63,9 @@ Para interpretar uma falha, introduza temporariamente uma regressão. Em `Loan.R
 
 ## Amplie a suíte
 
-Substitua o arquivo pelo exemplo completo. Além da repetição, ele cobre o estado inicial, a data inválida e os códigos em branco.
+Um balcão registra a retirada às 9h com deslocamento −03. Outro registra a devolução às 8h30 com deslocamento −04 no mesmo dia. O livro voltou antes de sair? Converta os relógios para UTC e anote quanto tempo o empréstimo durou. Se o sistema conservar os deslocamentos de cada balcão, como você perceberá?
+
+Substitua o arquivo pelo exemplo completo. Além da repetição, ele cobre o estado inicial, a conversão para UTC, a data inválida e os códigos em branco.
 
 **Arquivo `tests/Circula.Domain.Tests/LoanTests.cs`**
 
@@ -99,6 +101,21 @@ public sealed class LoanTests
 
         Assert.False(loan.IsActive);
         Assert.Equal(first, loan.ReturnedAt);
+    }
+
+    [Fact]
+    public void LoanStoresBothInstantsInUtc()
+    {
+        var pickup = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.FromHours(-3));
+        var dropoff = new DateTimeOffset(2026, 12, 14, 8, 30, 0, TimeSpan.FromHours(-4));
+        var loan = new Loan(Guid.NewGuid(), Guid.NewGuid(), "LEITOR-42", pickup);
+
+        loan.Return(dropoff);
+
+        Assert.Equal(Start, loan.BorrowedAt);
+        Assert.Equal(TimeSpan.Zero, loan.BorrowedAt.Offset);
+        Assert.Equal(Start.AddMinutes(30), loan.ReturnedAt);
+        Assert.Equal(TimeSpan.Zero, loan.ReturnedAt?.Offset);
     }
 
     [Fact]
@@ -141,7 +158,9 @@ dotnet test Circula.slnx
 
 Compare a devolução no próprio instante da retirada com a de um segundo antes. A primeira encerra o empréstimo. A segunda falha se ele ainda estiver ativo. Agora veja a terceira chamada de `RepeatedReturnKeepsTheFirstTimestamp`. O empréstimo já terminou, por isso até um relógio atrasado deve deixar a primeira data intacta. Em uma cópia, mova a verificação de data para antes da consulta a `ReturnedAt`. Identifique a exceção e restaure a ordem original.
 
-Você deve observar seis casos bem-sucedidos, pois os dois valores de `InlineData` contam separadamente. `Fact` define um teste sem parâmetros e `Theory` repete a mesma propriedade com dados variados. O SDK descobre os testes e executa um *runner*. O restore baixa as dependências NuGet, e as referências de projeto fazem o código de produção ser compilado para os testes.
+Os relógios marcam 12h e 12h30 em UTC. A retirada durou meia hora. [A igualdade de `DateTimeOffset`](https://learn.microsoft.com/en-us/dotnet/api/system.datetimeoffset.equals?view=net-10.0) compara o instante. As 9h em −03 e as 12h em UTC representam o mesmo instante. Por isso `LoanStoresBothInstantsInUtc` confere também o deslocamento `Offset`, que deve ser zero. Na cópia, retire só `.ToUniversalTime()` da atribuição a `BorrowedAt` em `Loan.cs`. Preveja qual verificação ainda passa e qual acusa −03. Restaure a conversão e repita a prova.
+
+Você deve observar sete casos bem-sucedidos, pois os dois valores de `InlineData` contam separadamente. `Fact` define um teste sem parâmetros e `Theory` repete a mesma propriedade com dados variados. O SDK descobre os testes e executa um *runner*. O restore baixa as dependências NuGet, e as referências de projeto fazem o código de produção ser compilado para os testes.
 
 Leia primeiro o nome do teste que falhou. Depois compare esperado e obtido e identifique se a falha veio de uma asserção ou de uma exceção anterior a ela. A diferença muda onde você vai investigar.
 

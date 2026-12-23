@@ -46,7 +46,9 @@ expect 200 "$BASE/health/live"
 expect 200 "$SECOND_BASE/health/live"
 expect 401 "$BASE/books"
 expect 401 -H 'Authorization: Bearer invalido' "$BASE/books"
-expect 404 "${reader[@]}" "$BASE/books/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+absent=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+expect 404 "${reader[@]}" "$BASE/books/$absent"
+expect 404 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$absent/loans"
 prior=$(catalog "$BASE" 0 100)
 expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/books"
 test "$prior" = "$(catalog "$SECOND_BASE" 0 100)"
@@ -55,9 +57,11 @@ expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":null}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"A\u0000B"}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d "$(jq -nc '{title: ("📚" * 100 + "A")}')" "$BASE/books"
+title=$(jq -nr '"📚" * 100')
+registration=$(jq -nc --arg title "$title" '{title: $title}')
 
 created=$(curl -sS --max-time 15 -o "$TMP/book.json" -D "$TMP/headers" -w '%{http_code}' \
-    "${writer[@]}" "${json[@]}" -d '{"title":"Exemplar do teste"}' "$BASE/books")
+    "${writer[@]}" "${json[@]}" -d "$registration" "$BASE/books")
 if [[ $created != 201 ]]; then
     echo "Cadastro esperava HTTP 201, recebi $created" >&2
     exit 1
@@ -65,7 +69,7 @@ fi
 book=$(jq -er '.id' "$TMP/book.json")
 tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
 curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/books/$book" |
-    jq -e --arg book "$book" '.id == $book and .title == "Exemplar do teste"' > /dev/null
+    jq -e --arg book "$book" --arg title "$title" '.id == $book and .title == $title' > /dev/null
 expect 400 "${reader[@]}" "$BASE/books?limit=0"
 expect 400 "${reader[@]}" "$BASE/books?limit=101"
 expect 400 "${reader[@]}" "$BASE/books?offset=-1"
@@ -116,10 +120,10 @@ fi
 
 # Mesmo título em outra cópia. As duas retiradas devem poder coexistir.
 other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
-    -d '{"title":"Exemplar do teste"}' "$SECOND_BASE/books" | jq -er '.id')
+    -d "$registration" "$SECOND_BASE/books" | jq -er '.id')
 test "$book" != "$other_book"
-expected_page=$(jq -cS --arg a "$book" --arg b "$other_book" '
-    . + [($a,$b) | {id:., title:"Exemplar do teste"}] | sort_by(.id)' <<<"$prior")
+expected_page=$(jq -cS --arg a "$book" --arg b "$other_book" --arg title "$title" '
+    . + [($a,$b) | {id:., title:$title}] | sort_by(.id)' <<<"$prior")
 actual_page=$(catalog "$BASE" 0 100)
 if [[ "$actual_page" != "$expected_page" ]]; then
     echo 'O catálogo perdeu ou alterou um exemplar.' >&2
@@ -144,7 +148,6 @@ receipt() {
 
 test "$(receipt "$SECOND_BASE" "$old_loan" "$book")" = "$(jq -cS . "$TMP/$winner.json")"
 expect 401 "$BASE/loans/$old_loan"
-absent=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
 expect 404 "${reader[@]}" "$BASE/loans/$absent"
 expect 404 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$absent/return"
 other_before=$(receipt "$BASE" "$other_loan" "$other_book")

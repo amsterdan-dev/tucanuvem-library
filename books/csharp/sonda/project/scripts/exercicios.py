@@ -14,7 +14,7 @@ casos = {
     '07': ('Sonda/Bytes.cs', 'Content-Length: 6', 'Content-Length: 1',
            ['bytes', 'corte'], ['Cabeçalhos 200 recebidos'], 'Corpo interrompido'),
     '08': ('Feira/Interesses.cs', 'itens.TryAdd(chave, pedido)', 'itens.TryAdd(Guid.NewGuid(), pedido)',
-           ['metodos'], ['ERR_ASSERTION', 'PUT', '201', '204'], 'saldo 0'),
+           ['metodos'], ['ERR_ASSERTION', 'GET', '404', '200'], 'saldo 0'),
     '09': ('Feira/Program.cs', 'ReturnHttpNotAcceptable = true', 'ReturnHttpNotAcceptable = false',
            ['contrato'], ['ERR_ASSERTION', '200', '406'], 'contrato recuperado'),
     '10': ('testes/borda.cjs', '["content-type", "x-origem"]', '["content-type"]',

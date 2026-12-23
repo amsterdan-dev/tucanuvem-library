@@ -53,10 +53,10 @@ Na mesma pasta, escolha a forma extensa ou os atalhos. `./m dotnet` preserva a C
 | 5 | `./m tcp feira`, `./m tcp recusada`, `./m tcp silencio`, `./m tcp fim` e `./m tcp pronta` | 0, 10, 12, 13 e 0. A troca de 2A por 2B só no emissor exige 14. |
 | 6 | `./m tls cadeia`, `./m tls nome` e `./m tls ok` | 22 por autoridade desconhecida, 21 por nome incompatível e 0 com `ALPN=h2`. |
 | 7 | `./m bytes corte` e `./m bytes ok` | 23 após um 200 com corpo incompleto e 0 após receber os seis bytes. |
-| 8 | `./m metodos` | 0. Dois interesses com POST, um com PUT repetido, substituição conferida por GET, cinco recusas sem perder o aviso e saldo zero mesmo após tentar alterar o item excluído. |
+| 8 | `./m metodos` | 0. Dois interesses com POST, um com PUT, estado e saldo conferidos antes e depois da repetição, cinco recusas sem perder o aviso e saldo zero mesmo após tentar alterar o item excluído. |
 | 9 | `./m contrato` | 0. Separa identidade de título ausente ou em branco. Detecta HTML após 302 e 200, verifica 404, 405, 406 e 415 e confirma o JSON esperado. |
 | 10 | `./m proxy` | 0. Em seis visitas, separa dois 404, um corte com 502 e uma espera com 504. Confirma o 200 final. |
-| 11 | `./m cache` | 0. Confere o reuso no Chromium, duas marcas distintas em `/local` pelo Node e a seleção da variante. Na revalidação, 200 → 304 → 200. A etiqueta portuguesa exige 200 em inglês, a inglesa permite 304. |
+| 11 | `./m cache` | 0. Confere o reuso no Chromium, duas marcas distintas em `/local` pelo Node e as duas variantes públicas com status 200, corpo e marca por idioma. No segundo mural, só o português ficou em cache antes da edição. Na revalidação, 200 → 304 → 200. A etiqueta portuguesa exige 200 em inglês, a inglesa permite 304. |
 | 12 | `./m versoes` | 0. Espere 409 no pedido isolado. Sete observações mostram reuso e renovação em HTTP/1.1 e dois pedidos simultâneos na mesma conexão HTTP/2. |
 | 13 | `./m cors` | 0. Quatro trilhas associam o que o JavaScript leu aos métodos que chegaram ao serviço. |
 | 14 | `./m probe https://feira:8443/api/livros/42` | 0. Registra duas leituras com a mesma conexão. Trocar 42 por 43 produz HTTP 404 e saída 24. |

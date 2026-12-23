@@ -8,7 +8,7 @@
 
 ## A caixa de livros recebidos
 
-A bibliotecária recebe um arquivo UTF-8 com um título por linha. Em disco o arquivo tem bytes. O leitor aplica uma codificação para entregar texto. A cada linha, vamos aparar espaços e ignorar as vazias. Comece vendo a versão síncrona, na qual a chamada que lê a próxima linha ocupa a thread até conseguir completar.
+A bibliotecária recebe arquivos com um título por linha. O formato habitual é UTF-8. Uma exportação antiga pode vir em UTF-16 ou UTF-32 com uma marca inicial que identifica a codificação. Em disco o arquivo tem bytes. O leitor aplica uma codificação para entregar texto. A cada linha, vamos aparar espaços e ignorar as vazias. Comece vendo a versão síncrona, na qual a chamada que lê a próxima linha ocupa a thread até conseguir completar.
 
 ```bash
 # dev
@@ -95,6 +95,10 @@ A primeira linha mostra `False`. O token foi passado à operação que efetivame
 
 A CLI recebe o caminho pelo argumento, converte cada linha aproveitável num `Book` e só imprime o lote quando a leitura termina. Escolhemos essa ordem para que uma falha no meio não produza uma listagem que pareça ser o arquivo inteiro.
 
+Antes de importar, resolva uma dúvida. O arquivo começa com `FF FE 50 00`. Quais bytes fazem parte do título? Os dois primeiros identificam UTF-16 com o byte menos significativo primeiro. Os dois seguintes formam o `P`. Essa assinatura inicial é a marca de ordem dos bytes, ou BOM. Como uma marca de UTF-32 pode começar com os mesmos dois bytes, olhamos primeiro as de quatro. Sem uma dessas marcas, a biblioteca usa UTF-8, com ou sem a própria assinatura.
+
+`SelectEncodingAsync` examina até quatro bytes e volta ao início do mesmo arquivo. [`ReadAtLeastAsync`](https://learn.microsoft.com/en-us/dotnet/api/system.io.stream.readatleastasync?view=net-10.0) com `throwOnEndOfStream: false` permite um arquivo curto ou vazio. `AsSpan(0, count)` delimita os bytes realmente lidos. Ignorar `count` poderia fazer os zeros que sobraram no vetor parecerem parte da marca. `GetPreamble()` fornece a assinatura que procuramos em cada tentativa.
+
 **Arquivo `src/Circula.Cli/Program.cs`**
 
 ```csharp
@@ -133,7 +137,7 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
 }
 catch (DecoderFallbackException)
 {
-    Console.Error.WriteLine("O arquivo contém bytes inválidos para UTF-8.");
+    Console.Error.WriteLine("Sequência de bytes inválida para a codificação do arquivo.");
     return 2;
 }
 catch (InvalidDataException error)
@@ -160,8 +164,10 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
 {
     var books = new List<Book>();
     int lineNumber = 0;
-    var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
-    await foreach (var line in File.ReadLinesAsync(path, utf8, ct))
+    using var input = File.OpenRead(path);
+    var encoding = await SelectEncodingAsync(input, ct);
+    using var reader = new StreamReader(input, encoding, detectEncodingFromByteOrderMarks: false);
+    while (await reader.ReadLineAsync(ct) is string line)
     {
         lineNumber++;
         var title = line.Trim();
@@ -179,6 +185,29 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
 
     return books;
 }
+
+static async Task<Encoding> SelectEncodingAsync(FileStream input, CancellationToken ct)
+{
+    var prefix = new byte[4];
+    int count = await input.ReadAtLeastAsync(prefix, prefix.Length,
+        throwOnEndOfStream: false, cancellationToken: ct);
+    input.Position = 0;
+
+    // A marca FF FE também inicia a sequência FF FE 00 00.
+    Encoding[] marked = [
+        new UTF32Encoding(bigEndian: false, byteOrderMark: true, throwOnInvalidCharacters: true),
+        new UTF32Encoding(bigEndian: true, byteOrderMark: true, throwOnInvalidCharacters: true),
+        new UnicodeEncoding(bigEndian: false, byteOrderMark: true, throwOnInvalidBytes: true),
+        new UnicodeEncoding(bigEndian: true, byteOrderMark: true, throwOnInvalidBytes: true)
+    ];
+    foreach (var encoding in marked)
+    {
+        if (prefix.AsSpan(0, count).StartsWith(encoding.GetPreamble()))
+            return encoding;
+    }
+
+    return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+}
 ```
 
 ```bash
@@ -190,7 +219,7 @@ dotnet run --project src/Circula.Cli -- ausente.txt
 
 O primeiro comando da aplicação imprime `Importados: 2`. O segundo termina com código `1` e uma mensagem que descreve a falha. Sem argumento, a CLI termina com código `2` antes de tentar abrir um arquivo. Se você pressionar Ctrl+C enquanto uma importação estiver pendente, o evento pede cancelamento, e a CLI retorna `130` quando a operação percebe o sinal. Com um arquivo pequeno, o processo pode já ter terminado quando o sinal chegar.
 
-`await foreach` permite que cada passo da enumeração assíncrona aguarde a próxima linha. `File.ReadLinesAsync` administra o leitor durante a enumeração e recebe o token. A CLI acumula os livros porque vai imprimir a contagem antes dos títulos. `IReadOnlyList<Book>` expõe leitura por índice e contagem ao chamador. A lista por trás da interface ainda pode ser alterada por quem tiver acesso ao objeto mutável.
+A cada volta, [`ReadLineAsync(ct)`](https://learn.microsoft.com/en-us/dotnet/api/system.io.streamreader.readlineasync?view=net-10.0) aguarda uma linha e recebe o sinal de cancelamento. Quando há uma string, até mesmo uma linha vazia, `is string line` guarda o texto em `line`. No fim chega `null` e o laço termina. `await foreach` seria uma alternativa com `File.ReadLinesAsync` se pudéssemos deixar a escolha final da codificação com a biblioteca. A CLI acumula os livros porque vai imprimir a contagem antes dos títulos. `IReadOnlyList<Book>` expõe leitura por índice e contagem ao chamador. A lista por trás da interface ainda pode ser alterada por quem tiver acesso ao objeto mutável.
 
 O `catch` de I/O cobre, por exemplo, um arquivo que deixou de existir. O de acesso trata falta de permissão. Os dois registram diagnósticos em `Console.Error`. Se entrar no `catch` ou retornar com sucesso, o `finally` remove o handler do console. Cancelar não reverte gravações que já terminaram. Ao chegarmos na API, vamos propagar o token ao banco e discutir separadamente a garantia de uma transação.
 
@@ -198,7 +227,7 @@ O `catch` de I/O cobre, por exemplo, um arquivo que deixou de existir. O de aces
 
 ### Quando os bytes mudam o título
 
-No exemplo síncrono, o leitor podia substituir bytes inválidos pelo caractere `�`. Uma bibliotecária que recebesse `P�o` teria de adivinhar o título. Por isso passamos uma [codificação UTF-8 com detecção de erros](https://learn.microsoft.com/en-us/dotnet/api/system.text.utf8encoding.-ctor?view=net-10.0) a [`ReadLinesAsync`](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.readlinesasync?view=net-10.0). O argumento `throwOnInvalidBytes` faz o decodificador lançar `DecoderFallbackException`. Um `�` já presente em texto bem codificado é outro caso. Ele tem uma sequência válida de bytes.
+No exemplo síncrono, o leitor podia substituir bytes inválidos pelo caractere `�`. Uma bibliotecária que recebesse `P�o` teria de adivinhar o título. Configuramos cada decodificador para lançar `DecoderFallbackException` diante de uma sequência inválida. Um `�` já presente em texto bem codificado é outro caso. Ele tem uma sequência válida de bytes.
 
 No terminal do container, `\343` escreve um único byte em octal. Ele não forma uma sequência UTF-8 válida com o `o` que vem depois. O que acontece com o primeiro título?
 
@@ -211,9 +240,9 @@ printf 'Primeiro\nPão\n' > lote.txt
 dotnet run --project src/Circula.Cli -- lote.txt
 ```
 
-Na primeira execução, espere o diagnóstico sobre UTF-8, saída 2 e nenhum título. Na segunda, confira os dois títulos, inclusive o `ã` de `Pão`. Só imprimimos depois de ler o lote inteiro.
+Na primeira execução, espere o diagnóstico de sequência inválida, saída 2 e nenhum título. Na segunda, confira os dois títulos, inclusive o `ã` de `Pão`. Só imprimimos depois de ler o lote inteiro.
 
-Há um limite nessa experiência. Alguns arquivos começam com uma marca de ordem dos bytes, a *byte order mark* (BOM). O [leitor de texto do .NET](https://learn.microsoft.com/en-us/dotnet/api/system.io.streamreader.-ctor?view=net-10.0) pode reconhecer essa marca e escolher a codificação indicada por ela. Compare os dois arquivos abaixo.
+A [detecção automática do leitor](https://learn.microsoft.com/en-us/dotnet/api/system.io.streamreader.-ctor?view=net-10.0) pode trocar o decodificador estrito por outro que substitui bytes inválidos. Por isso escolhemos a codificação e desligamos a troca automática. O leitor ainda consome a assinatura da codificação escolhida. Preveja os títulos e o efeito de deixar o terceiro arquivo com um byte a menos.
 
 ```bash
 # dev
@@ -221,9 +250,14 @@ printf '\357\273\277Pão\n' > marcado.txt
 dotnet run --project src/Circula.Cli -- marcado.txt
 printf '\377\376A\000B\000\012\000' > marcado.txt
 dotnet run --project src/Circula.Cli -- marcado.txt
+printf '\377\376P\000\343\000o' > curto.txt
+dotnet run --project src/Circula.Cli -- curto.txt
+echo $?
+printf '\000' >> curto.txt
+dotnet run --project src/Circula.Cli -- curto.txt
 ```
 
-O primeiro contém UTF-8 com a marca inicial e imprime `Pão`. O segundo começa com a marca de UTF-16 em ordem *little-endian* e imprime `AB`. A CLI aceita os dois. Ela detecta erros ao decodificar em UTF-8, mas o sucesso da importação, por si só, não comprova que o arquivo chegou nessa codificação.
+O primeiro arquivo imprime `Pão` e o segundo, `AB`. O terceiro usa UTF-16 com o byte menos significativo primeiro. Ao final sobra `6F` sozinho. Falta o byte `00` para completar o `o`. Espere código 2 sem o título parcial. O operador `>>` acrescenta o byte que falta ao fim do arquivo de ensaio. Agora confira `Pão` e saída zero. Em um lote real, peça uma nova exportação. Um arquivo truncado não revela qual byte se perdeu.
 
 ### Um caminho com espaços
 

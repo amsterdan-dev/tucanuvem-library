@@ -2,8 +2,8 @@ const { chromium } = require("playwright")
 const assert = require("node:assert/strict")
 const raiz = "http://feira:8080/mural/" + crypto.randomUUID()
 
-async function ler(perfil, headers = {}) {
-    const r = await fetch(raiz + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
+async function ler(perfil, headers = {}, mural = raiz) {
+    const r = await fetch(mural + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
     return { status: r.status, tag: r.headers.get("etag"),
         politica: r.headers.get("cache-control"),
         marca: r.headers.get("x-execucao"), texto: await r.text() }
@@ -36,12 +36,20 @@ async function prova() {
     assert.ok(primeira.marca && outra.marca)
     assert.notEqual(primeira.marca, outra.marca, "O cache compartilhado reutilizou a resposta privada")
     console.log("Chromium reutilizou a resposta privada")
-    const pt = await ler("publico")
-    assert.ok(pt.marca)
-    assert.equal((await ler("publico")).marca, pt.marca)
-    const en = await ler("publico", { "Accept-Language": "en" })
+    async function publica(headers, titulo, mural = raiz) {
+        const resposta = await ler("publico", headers, mural)
+        assert.equal(resposta.status, 200, "A variante pública precisa estar disponível")
+        assert.equal(resposta.texto, titulo)
+        assert.ok(resposta.marca)
+        return resposta
+    }
+    const ingles = { "Accept-Language": "en" }
+    const pt = await publica({}, "A terceira margem")
+    assert.equal((await publica({}, pt.texto)).marca, pt.marca)
+    const en = await publica(ingles, "The third bank")
     assert.notEqual(en.marca, pt.marca)
-    assert.notEqual(en.texto, pt.texto)
+    assert.equal((await publica(ingles, en.texto)).marca, en.marca)
+    assert.equal((await publica({}, pt.texto)).marca, pt.marca)
     const inicial = await ler("validar")
     assert.equal(inicial.status, 200)
     assert.ok(inicial.tag)
@@ -73,8 +81,10 @@ async function prova() {
     assert.equal(mudou.status, 200)
     assert.notEqual(mudou.tag, inicial.tag)
     assert.match(mudou.texto, /revista/)
-    assert.equal((await ler("publico")).texto, pt.texto)
+    assert.equal((await publica({}, pt.texto)).marca, pt.marca)
+    assert.equal((await publica(ingles, en.texto)).marca, en.marca)
     const novo = await ler("publico", { "Cache-Control": "no-cache" })
+    assert.equal(novo.status, 200)
     assert.equal(novo.texto, mudou.texto)
     const comum = await ler("publico")
     assert.equal(comum.status, 200)
@@ -82,7 +92,17 @@ async function prova() {
     assert.ok(novo.marca)
     assert.notEqual(novo.marca, pt.marca)
     assert.equal(comum.marca, novo.marca)
-    // A leitura sem instrução especial deve reutilizar a nova resposta.
+    // Neste mural, só o português entrou no cache antes da correção.
+    const segundo = "http://feira:8080/mural/" + crypto.randomUUID()
+    const anterior = await publica({}, "A terceira margem", segundo)
+    assert.equal((await fetch(segundo, { method: "PUT", signal: AbortSignal.timeout(5000) })).status, 204)
+    const revista = await publica(ingles, "The third bank revised", segundo)
+    const lia = await publica({}, anterior.texto, segundo)
+    assert.ok(lia.tag && revista.tag)
+    assert.equal(lia.tag, anterior.tag)
+    assert.equal(lia.marca, anterior.marca)
+    assert.notEqual(revista.marca, lia.marca)
+    console.log("Segundo mural:", lia.tag, revista.tag)
     console.log("Vary separou idiomas, 200 → 304 → 200, cópia antiga substituída")
 }
 prova().catch(e => { console.error(e); process.exitCode = 1 })

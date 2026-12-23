@@ -119,8 +119,8 @@ Espere `200` nas duas primeiras chamadas, mesmo se a segunda página estiver vaz
 
 ## A página que encolheu
 
-Imagine quatro fichas em ordem, A, B, C e D. Peça duas por vez. Entre a primeira e a segunda página entra outra ficha que ordena antes de A. Qual título aparece de novo?
+Refaça o bloco SQL da tabela temporária com uma mudança. No lugar de `INSERT INTO demo_pages VALUES (15);`, use `DELETE FROM demo_pages WHERE id = 10;`. Faça a previsão no papel antes de executar. A primeira leitura trouxe 10 e 20. Que fichas chegam na página seguinte com deslocamento e com a última chave lida? Se não houver duplicatas, podemos concluir que vimos todas as fichas que restaram?
 
-**Resposta comentada.** A primeira página trouxe A e B. Agora saltar dois deixa B, C e D. A página devolve B e C. A ordenação resolveu os empates, mas o conjunto mudou entre as consultas. Guardar a última chave lida e pedir as maiores é uma alternativa quando continuar de um ponto é mais importante que saltar para uma página arbitrária.
+**Resposta comentada.** Restaram 20, 30 e 40. Saltar dois agora pula o 30 e entrega só 40. Procurar as chaves maiores que 20 traz 30 e 40. Uma conferência que contasse apenas repetições aprovaria os dois resultados. Verifique também os identificadores ausentes. Continuar pela chave resolve essa mudança antes da posição de leitura. Ainda é possível que alguém retire uma ficha que você nem chegou a consultar.
 
 [Consultas eficientes com EF Core](https://learn.microsoft.com/ef/core/performance/efficient-querying) · [Paginação no EF Core](https://learn.microsoft.com/ef/core/querying/pagination)

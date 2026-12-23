@@ -32,6 +32,21 @@ public sealed class LoanTests
     }
 
     [Fact]
+    public void LoanStoresBothInstantsInUtc()
+    {
+        var pickup = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.FromHours(-3));
+        var dropoff = new DateTimeOffset(2026, 12, 14, 8, 30, 0, TimeSpan.FromHours(-4));
+        var loan = new Loan(Guid.NewGuid(), Guid.NewGuid(), "LEITOR-42", pickup);
+
+        loan.Return(dropoff);
+
+        Assert.Equal(Start, loan.BorrowedAt);
+        Assert.Equal(TimeSpan.Zero, loan.BorrowedAt.Offset);
+        Assert.Equal(Start.AddMinutes(30), loan.ReturnedAt);
+        Assert.Equal(TimeSpan.Zero, loan.ReturnedAt?.Offset);
+    }
+
+    [Fact]
     public void ReturnAtBorrowTimeIsAllowed()
     {
         var loan = NewLoan();

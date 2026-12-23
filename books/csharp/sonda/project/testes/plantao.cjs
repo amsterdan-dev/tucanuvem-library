@@ -24,7 +24,13 @@ async function ver(url) {
     try {
         const aba = await navegador.newPage()
         const trilha = []
-        aba.on("response", r => trilha.push([r.status(), r.url(), r.headers()["content-type"]]))
+        const posicoes = new Map()
+        aba.on("response", r => {
+            const pedido = r.request()
+            const anterior = posicoes.get(pedido.redirectedFrom())
+            posicoes.set(pedido, trilha.length)
+            trilha.push([r.status(), r.url(), r.headers()["content-type"], anterior])
+        })
         aba.on("requestfailed", r => trilha.push(["bloqueio ou falha", r.url()]))
         const doc = await aba.goto(url)
         assert.equal(doc.status(), 200)
@@ -55,9 +61,11 @@ function explica(campo, trilha) {
     if (campo === "livro")
         return trilha.some(([s, u]) => s === 404 && u === origem + "/api/livros/43")
     if (campo === "rota") {
-        const inicio = trilha.findIndex(([s, u]) => s === 302 && u === origem + "/atalho")
-        return inicio >= 0 && trilha.slice(inicio + 1).some(([s, u, t]) =>
-            s === 200 && u === origem + "/livros/42" && tipoDe(t) === "text/html")
+        return trilha.some(([s, u, t, anterior]) => {
+            const partida = trilha[anterior]
+            return partida?.[0] === 302 && partida[1] === origem + "/atalho" &&
+                s === 200 && u === origem + "/livros/42" && tipoDe(t) === "text/html"
+        })
     }
     return campo === "porta" && trilha.some(([s, u]) =>
         s === "bloqueio ou falha" && u === "http://feira:8082/api/livros/42")
@@ -83,6 +91,12 @@ async function prova() {
     const ruido = [[404, "http://feira:8080/favicon.ico"]]
     assert.equal(explica("livro", ruido), false)
     assert.equal(explica("rota", [[302, "http://feira:8080/atalho"]]), false)
+    const alheia = [
+        [302, "http://feira:8080/atalho"],
+        [404, "http://feira:8080/outro", "text/html", 0],
+        [200, "http://feira:8080/livros/42", "text/html"]
+    ]
+    assert.equal(explica("rota", alheia), false, "HTML de outro pedido")
     assert.equal(explica("porta", [[200, "http://feira:8082/api/livros/42"]]), false)
     for (const [i, campo] of campos.entries()) {
         const url = await novo(campo)

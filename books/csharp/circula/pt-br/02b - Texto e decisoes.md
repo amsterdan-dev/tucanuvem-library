@@ -124,7 +124,7 @@ Espere `2` nas duas tentativas. `./m cli` já inclui o separador `--`. O process
 
 ## Exercício
 
-Experimente `-- " 1 "` e depois `-- "1,0"`. Preveja a resposta de cada argumento com as regras de parsing escolhidas. Compare também o que ocorre se você trocar temporariamente `||` por `&&` na validação e passar `0`. Restaure a condição antes de iniciar [métodos e repetição](03%20-%20Metodos%20e%20repeticao.md).
+Experimente `./m cli " 1 "` e depois `./m cli "1,0"`. Confira o retorno com `echo $?` logo após cada comando. Se você passar `--` outra vez, a aplicação receberá dois argumentos e vai parar antes de tentar a conversão. Preveja a resposta de cada argumento com as regras de parsing escolhidas. Compare também o que ocorre se você trocar temporariamente `||` por `&&` na validação e passar `0`. Restaure a condição antes de iniciar [métodos e repetição](03%20-%20Metodos%20e%20repeticao.md).
 
 ## Que pedido passou sem querer?
 

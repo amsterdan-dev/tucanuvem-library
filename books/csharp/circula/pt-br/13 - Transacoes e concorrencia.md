@@ -226,7 +226,7 @@ dotnet list src/Circula.Application/Circula.Application.csproj reference
 dotnet list src/Circula.Api/Circula.Api.csproj reference
 ```
 
-Espere seis casos de domínio e dez de aplicação. Cada linha de `InlineData` conta como um caso. Compare os 30 caracteres cercados por espaços com os 31 algarismos. No primeiro pedido, os espaços das pontas saem antes da contagem. No segundo, a retirada precisa parar antes de chegar ao armazenamento. Se trocar `> 30` por `>= 30`, qual teste falha? Volte à condição original e confira o resultado.
+Espere sete casos de domínio e dez de aplicação. Cada linha de `InlineData` conta como um caso. Compare os 30 caracteres cercados por espaços com os 31 algarismos. No primeiro pedido, os espaços das pontas saem antes da contagem. No segundo, a retirada precisa parar antes de chegar ao armazenamento. Se trocar `> 30` por `>= 30`, qual teste falha? Volte à condição original e confira o resultado.
 
 O teste de devolução confere se o armazenamento recebeu o identificador do empréstimo e a hora com a mesma precisão da retirada. O teste `BorrowPassesNormalizedCodeAndTimeToTheStore` envia duas retiradas. Se o programa usasse `LEITOR-87` para todos os pedidos, acertaria a primeira comparação e falharia na segunda. Remova o segundo pedido por um instante e observe qual erro poderia passar despercebido. Restaure a verificação. Para conferir se o teste de precisão tem utilidade, troque temporariamente `return utc.AddTicks(-(utc.Ticks % 10));` por `return utc;` em `GetCurrentTime`. Repita o teste e procure os sete ticks a mais. Depois experimente `% 10_000` no lugar de `% 10`. Esse corte em milissegundos perde também 234 microssegundos que o recibo deveria conservar. Restaure o ajuste antes de prosseguir.
 

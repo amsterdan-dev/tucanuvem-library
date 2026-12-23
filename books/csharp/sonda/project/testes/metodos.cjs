@@ -34,12 +34,12 @@ async function prova() {
         await enviar("DELETE", "/" + chave, 204)
     await contar(0)
     const criado = await enviar("PUT", item, 201, dados)
-    await enviar("PUT", item, 204, dados)
     assert.equal(criado.headers.get("location"), new URL(base).pathname + item)
+    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados,
+        "O primeiro PUT gravou outra escolha")
     await contar(1)
-    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
     const ligado = { livro: 42, avisar: true }
-    for (const estado of [ligado, ligado, dados]) {
+    for (const estado of [dados, ligado, ligado, dados]) {
         await enviar("PUT", item, 204, estado)
         assert.deepEqual(await (await enviar("GET", item, 200)).json(), estado,
             "PUT respondeu sem substituir o estado")
@@ -65,6 +65,7 @@ async function prova() {
     }
     await enviar("PATCH", item, 204, { avisar: false })
     assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
+    await contar(1)
     console.log("Omissão recusada, desligamento confirmado")
     await enviar("DELETE", item, 204)
     await enviar("GET", item, 404)

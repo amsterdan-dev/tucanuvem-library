@@ -125,7 +125,7 @@ app.Run();
 
 ## Verifique o estado, mesmo se o código parecer certo
 
-Vamos usar o Node da bancada como cliente. `crypto.randomUUID()` separa cada ensaio. `fetch` aceita método, cabeçalhos e corpo. `JSON.stringify` produz o texto, enquanto `Content-Type` informa ao ASP.NET Core como interpretá-lo. A função `contar` faz uma consulta nova ao servidor. Se o PUT começar a criar uma chave aleatória por chamada, os dois códigos sozinhos podem passar e essa leitura vai acusar a duplicação.
+Vamos usar o Node da bancada como cliente. `crypto.randomUUID()` separa cada ensaio. `fetch` aceita método, cabeçalhos e corpo. `JSON.stringify` produz o texto, enquanto `Content-Type` informa ao ASP.NET Core como interpretá-lo. A função `contar` faz uma consulta nova ao servidor. Uma lista com um item ainda pode guardar a escolha errada. Se a criação ligar o aviso por engano e a repetição o desligar, o saldo e a leitura final estarão certos. Por isso, leia o item no endereço escolhido logo após o `201`, antes de repetir o PUT.
 
 O corpo de `Aviso` só define `avisar`. Nesta edição, o desserializador ignora um campo desconhecido como `livro` nesse PATCH. Ele não muda o livro da inscrição. Para conferir, acrescente `livro: 43` ao pedido de aviso e verifique se a leitura continua mostrando 42.
 
@@ -170,12 +170,12 @@ async function prova() {
         await enviar("DELETE", "/" + chave, 204)
     await contar(0)
     const criado = await enviar("PUT", item, 201, dados)
-    await enviar("PUT", item, 204, dados)
     assert.equal(criado.headers.get("location"), new URL(base).pathname + item)
+    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados,
+        "O primeiro PUT gravou outra escolha")
     await contar(1)
-    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
     const ligado = { livro: 42, avisar: true }
-    for (const estado of [ligado, ligado, dados]) {
+    for (const estado of [dados, ligado, ligado, dados]) {
         await enviar("PUT", item, 204, estado)
         assert.deepEqual(await (await enviar("GET", item, 200)).json(), estado,
             "PUT respondeu sem substituir o estado")
@@ -201,6 +201,7 @@ async function prova() {
     }
     await enviar("PATCH", item, 204, { avisar: false })
     assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
+    await contar(1)
     console.log("Omissão recusada, desligamento confirmado")
     await enviar("DELETE", item, 204)
     await enviar("GET", item, 404)
@@ -225,7 +226,8 @@ A prova preserva a primeira resposta apenas para conferir e remover o que criou.
 | --- | --- | --- |
 | Dois POSTs | 2 | As chaves geradas diferem |
 | Excluir ambas | 0 | Voltamos ao mesmo ponto de partida |
-| Criação e repetição do PUT | 1 | A chave existe no segundo pedido |
+| Criação por PUT | 1 | A chave escolhida já permite ler o livro 42 com o aviso desligado |
+| Repetição do PUT | 1 | A mesma chave continua com os mesmos dados |
 | Substituições por PUT | 1 | O GET confirma a mudança, a repetição e a volta ao valor inicial |
 | Dois PATCHs com `true` | 1 | O segundo valor já era verdadeiro |
 | Cinco pedidos inválidos | 1 | Cada `400` mantém o aviso ligado e a lista com um único item |
@@ -255,7 +257,9 @@ Procure `Reenvio de POST gerou dois interesses` e `DELETE 204/404, saldo 0`. O c
 
 ## Uma regressão que cabe em uma linha
 
-Na cópia de ensaio, dentro do PUT, substitua `itens.TryAdd(chave, pedido)` por `itens.TryAdd(Guid.NewGuid(), pedido)`. Recrie o servidor e execute `./m metodos`. O segundo PUT agora cria mais um recurso. Espere erro de asserção em PUT, com 201 em vez de 204, saída 1. A primeira divergência interrompe a prova. Restaure a chave do caminho, repita `./m up` e `./m metodos` e confirme o saldo final.
+Na cópia de ensaio, dentro do PUT, substitua `itens.TryAdd(chave, pedido)` por `itens.TryAdd(Guid.NewGuid(), pedido)`. Recrie o servidor e execute `./m metodos`. A criação ainda responde 201. A primeira consulta ao endereço escolhido recebe 404 em vez de 200 e o teste sai com código 1, antes da repetição. Restaure a chave do caminho, repita `./m up` e `./m metodos` e confirme o saldo final.
+
+Em outra tentativa, use `itens.TryAdd(chave, pedido with { Avisar = true })`. A chave agora está certa. Qual leitura mostra o erro que a repetição apagaria? Procure `O primeiro PUT gravou outra escolha`. Restaure o código e recrie a feira antes de prosseguir.
 
 Experimente agora remover apenas `itens[chave] = pedido;`. A segunda chamada ainda responde 204. Qual GET denuncia o erro? Procure a mensagem `PUT respondeu sem substituir o estado` na primeira mudança de falso para verdadeiro. Restaure a atribuição, recrie a feira e repita o ensaio.
 
@@ -263,12 +267,12 @@ Para Lia, salve a identidade da tentativa antes de enviar o pedido e reutilize-a
 
 ## Sua vez de defender a escolha
 
-1. Depois dos cinco pedidos inválidos, substitua somente o último PATCH por um PUT completo com `livro: 42` e `avisar: false`. Que dado muda? Use uma leitura do item antes de removê-lo.
+1. Na cópia de ensaio, encontre `await enviar("PATCH", item, 204, { avisar: false })`, logo antes da primeira exclusão. Troque só essa chamada por `await enviar("PUT", item, 204, dados)`. Preveja o estado e confira a leitura seguinte. Agora imagine enviar o mesmo PUT **depois** da exclusão. Que status e saldo você esperaria?
 2. Uma escola tem duas operações, “definir o limite de faltas para cinco” e “acrescentar uma falta”. Proponha dois contratos que suportem perda da resposta. Descreva o que continua arriscado se dois professores agirem ao mesmo tempo.
 
 ### Depois da tentativa
 
-O PUT volta o aviso para falso. Uma representação antiga, ainda que idempotente, pode sobrescrever uma escolha mais recente. Definir o limite admite PUT com uma precondição de versão se houver concorrência. Para acrescentar uma falta, uma possibilidade é endereçar o registro pelo identificador da aula e do aluno. Outra é persistir o recibo da tentativa. Um contador incrementado cegamente não distingue duas aulas de um reenvio.
+Antes da exclusão, o PUT responde 204 e desliga o aviso do único item. Depois da exclusão, o mesmo PUT voltaria a criar o item, com 201 e saldo 1. O PATCH sobre o item ausente recebe 404 e mantém o saldo em zero. Uma representação antiga, ainda que idempotente, pode sobrescrever uma escolha mais recente. Definir o limite admite PUT com uma precondição de versão se houver concorrência. Para acrescentar uma falta, uma possibilidade é endereçar o registro pelo identificador da aula e do aluno. Outra é persistir o recibo da tentativa. Um contador incrementado cegamente não distingue duas aulas de um reenvio.
 
 Quando o servidor confirmar a operação, ainda precisamos conferir **o que** ele entregou. Um cliente que esperava dados pode receber uma página HTML com status 200.
 

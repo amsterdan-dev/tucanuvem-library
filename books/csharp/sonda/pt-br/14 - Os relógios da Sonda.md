@@ -228,6 +228,17 @@ A diferença entre os dois relatórios do 42 ocorre dentro do mesmo comando. Exe
 
 ## Retire uma evidência
 
+Faça uma cópia sem `bin`, `obj` nem `.cache`, como no capítulo 1. Em outro terminal, entre na raiz da cópia. A feira gera a raiz de confiança ao iniciar. Sem ela, o cliente pode parar ao abrir `raiz.pem` antes de medir o DNS. Escolha uma porta local livre e confira primeiro o resultado com o código intacto.
+
+```bash
+# Máquina B, na cópia
+export COMPOSE_PROJECT_NAME=sonda-erro14 SONDA_PORT=15194
+./m up
+./m probe https://feira:8443/api/livros/42
+```
+
+Espere 200 e duas visitas. A porta 15194 pertence à máquina. Entre os serviços continua valendo `feira:8443`. A mudança abaixo afeta só o cliente, que o atalho recompila a cada execução. Ao terminar, rode `./m down` nesse mesmo terminal.
+
 1. Na cópia, remova apenas `"System.Net.NameResolution" or` da seleção de fontes em `Sonda/Rede.cs`. Execute o modo `probe` para o livro 42. Preveja o texto da linha DNS nas duas visitas. Restaure a fonte e confira os marcadores.
 2. Um aluno soma 70 ms de conexão, 80 de TLS e 200 até os cabeçalhos e anuncia 350 ms. Mostre a ambiguidade em uma linha do tempo. Que dado adicional pediria para responsabilizar o servidor?
 

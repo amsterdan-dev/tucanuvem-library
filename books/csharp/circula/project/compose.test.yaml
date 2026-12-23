@@ -16,6 +16,7 @@ services:
   testes:
     build: ./dev
     init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     depends_on:
       banco-teste:
         condition: service_healthy

@@ -40,10 +40,31 @@ for chapter in 01 02 02b 03 04 05 06 07 08 09 09b 10 11 12 13 14 15 16 17 18; do
                 status=0
                 dotnet run --no-build --project src/Circula.Cli -- lote.txt > saida 2> erro || status=$?
                 test "$status" = 2 && test ! -s saida || exit 1
-                grep -Fx 'O arquivo contém bytes inválidos para UTF-8.' erro
+                grep -Fx 'Sequência de bytes inválida para a codificação do arquivo.' erro
                 printf 'Primeiro\nPão\n' > lote.txt
                 dotnet run --no-build --project src/Circula.Cli -- lote.txt > saida
-                printf 'Importados: 2\nPrimeiro\nPão\n' | diff - saida ;;
+                printf 'Importados: 2\nPrimeiro\nPão\n' | diff - saida
+                python3 - <<'PYTHON'
+from pathlib import Path
+import subprocess
+
+def importar(dados, codigo, saida):
+    Path('marcado.txt').write_bytes(dados)
+    r = subprocess.run(['dotnet', 'src/Circula.Cli/bin/Debug/net10.0/Circula.Cli.dll',
+                        'marcado.txt'], capture_output=True, text=True)
+    assert (r.returncode, r.stdout) == (codigo, saida), r
+    assert r.stderr == ('Sequência de bytes inválida para a codificação do arquivo.\n' if codigo else ''), r
+
+importar(b'', 0, 'Importados: 0\n')
+importar(b'A', 0, 'Importados: 1\nA\n')
+for formato in ['utf-8-sig', 'utf-16-le', 'utf-16-be', 'utf-32-le', 'utf-32-be']:
+    marca = '' if formato == 'utf-8-sig' else '\ufeff'
+    dados = (marca + 'Primeiro\nPão📚').encode(formato)
+    importar(dados[:-1], 2, '')
+    importar(dados, 0, 'Importados: 2\nPrimeiro\nPão📚\n')
+print('Lotes curtos e cinco assinaturas conferidos, inclusive truncamento.')
+PYTHON
+                ;;
             07|13|18) dotnet test Circula.slnx --no-build ;;
             17) dotnet run --file laboratorio/boxing.cs | grep -F 'Mesmo objeto: False'
                 dotnet run --file laboratorio/csharp14.cs | grep -Fx '[infantil]' ;;

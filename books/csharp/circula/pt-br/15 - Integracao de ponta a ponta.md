@@ -74,6 +74,7 @@ services:
   testes:
     build: ./dev
     init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     depends_on:
       banco-teste:
         condition: service_healthy
@@ -84,6 +85,8 @@ services:
       ConnectionStrings__Circula: "Host=banco-teste;Database=circula;Username=circula;Password=circula_local"
     command: ["bash", "/fonte/scripts/integracao.sh"]
 ```
+
+Em Linux, o serviço `testes` usa os mesmos `DEV_UID` e `DEV_GID` que você conferiu no capítulo 1. Se a leitura de `/fonte` falhar, compare `id -u` e `id -g` com o campo `user` em `docker compose -f compose.test.yaml config` antes de alterar permissões.
 
 O banco de teste mantém seus arquivos em `tmpfs`. Ao parar esse container, os dados da rodada desaparecem. Os serviços de teste não publicam portas. O container `testes` recebe a pasta do estudante em `/fonte`, somente para leitura. Ele cria uma cópia temporária para o SDK poder gerar chaves, alterar arquivos de configuração e compilar sem afetar seu trabalho.
 
@@ -185,7 +188,9 @@ expect 200 "$BASE/health/live"
 expect 200 "$SECOND_BASE/health/live"
 expect 401 "$BASE/books"
 expect 401 -H 'Authorization: Bearer invalido' "$BASE/books"
-expect 404 "${reader[@]}" "$BASE/books/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+absent=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+expect 404 "${reader[@]}" "$BASE/books/$absent"
+expect 404 "${writer[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$absent/loans"
 prior=$(catalog "$BASE" 0 100)
 expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/books"
 test "$prior" = "$(catalog "$SECOND_BASE" 0 100)"
@@ -194,9 +199,11 @@ expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":null}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"A\u0000B"}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d "$(jq -nc '{title: ("📚" * 100 + "A")}')" "$BASE/books"
+title=$(jq -nr '"📚" * 100')
+registration=$(jq -nc --arg title "$title" '{title: $title}')
 
 created=$(curl -sS --max-time 15 -o "$TMP/book.json" -D "$TMP/headers" -w '%{http_code}' \
-    "${writer[@]}" "${json[@]}" -d '{"title":"Exemplar do teste"}' "$BASE/books")
+    "${writer[@]}" "${json[@]}" -d "$registration" "$BASE/books")
 if [[ $created != 201 ]]; then
     echo "Cadastro esperava HTTP 201, recebi $created" >&2
     exit 1
@@ -204,7 +211,7 @@ fi
 book=$(jq -er '.id' "$TMP/book.json")
 tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
 curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/books/$book" |
-    jq -e --arg book "$book" '.id == $book and .title == "Exemplar do teste"' > /dev/null
+    jq -e --arg book "$book" --arg title "$title" '.id == $book and .title == $title' > /dev/null
 expect 400 "${reader[@]}" "$BASE/books?limit=0"
 expect 400 "${reader[@]}" "$BASE/books?limit=101"
 expect 400 "${reader[@]}" "$BASE/books?offset=-1"
@@ -255,10 +262,10 @@ fi
 
 # Mesmo título em outra cópia. As duas retiradas devem poder coexistir.
 other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
-    -d '{"title":"Exemplar do teste"}' "$SECOND_BASE/books" | jq -er '.id')
+    -d "$registration" "$SECOND_BASE/books" | jq -er '.id')
 test "$book" != "$other_book"
-expected_page=$(jq -cS --arg a "$book" --arg b "$other_book" '
-    . + [($a,$b) | {id:., title:"Exemplar do teste"}] | sort_by(.id)' <<<"$prior")
+expected_page=$(jq -cS --arg a "$book" --arg b "$other_book" --arg title "$title" '
+    . + [($a,$b) | {id:., title:$title}] | sort_by(.id)' <<<"$prior")
 actual_page=$(catalog "$BASE" 0 100)
 if [[ "$actual_page" != "$expected_page" ]]; then
     echo 'O catálogo perdeu ou alterou um exemplar.' >&2
@@ -283,7 +290,6 @@ receipt() {
 
 test "$(receipt "$SECOND_BASE" "$old_loan" "$book")" = "$(jq -cS . "$TMP/$winner.json")"
 expect 401 "$BASE/loans/$old_loan"
-absent=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
 expect 404 "${reader[@]}" "$BASE/loans/$absent"
 expect 404 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$absent/return"
 other_before=$(receipt "$BASE" "$other_loan" "$other_book")
@@ -333,6 +339,12 @@ audit 0
 printf 'OK — dois exemplares, três recibos e devolução repetida\n'
 ```
 
+### Teste os dois lados do limite
+
+Se a API rejeitasse todos os títulos a partir de 200 unidades UTF-16, ainda recusaria 201. O que falta provar? O script usa `jq` para construir um título com cem 📚, cada um ocupando duas unidades. Com mais um `A`, a API deve recusar o pedido. Sem o `A`, deve cadastrar e devolver o título inteiro na leitura pela outra instância. `--arg` entrega o título ao filtro como texto. Usamos o mesmo título nos dois exemplares para que só os identificadores os distingam.
+
+Compare também dois pedidos de retirada com credencial de escrita e código de leitor válido. Para um exemplar inexistente, espere 404. Para um exemplar cadastrado que já saiu, espere 409. Uma tentativa sem permissão pararia antes dessa decisão.
+
 ### Uma recusa que pode enganar
 
 Antes da disputa, a segunda instância recebe os dois códigos no mesmo corpo. Os dois são válidos e a credencial permite escrever. Com um token de leitura, `403` esconderia a questão. Com o exemplar já fora, `409` também poderia esconder a gravação que o programa tentou fazer.
@@ -366,7 +378,7 @@ O seletor `receipt` confere o número do recibo e o exemplar solicitado. `jq -cS
 Quem chama `smoke.sh`? O próximo script junta as ferramentas que você já usou nos capítulos 7, 11 e 14. Acompanhe as etapas antes de executá-lo.
 
 1. Copiar os fontes e criar dois tokens exclusivos deste container.
-2. Compilar a solução, executar os 16 testes e conferir o modelo e o banco novo.
+2. Compilar a solução, executar os 17 testes e conferir o modelo e o banco novo.
 3. Iniciar dois processos com porta `0`. O sistema escolhe portas livres. O script lê os endereços dos logs e aguarda as APIs responderem.
 4. Conferir o documento OpenAPI, executar duas rodadas e provocar um erro de configuração. Se os dois endereços forem iguais, o teste deve parar.
 5. Ao sair, encerrar os processos e remover a cópia. A prontidão será conferida automaticamente quando acrescentarmos `DatabaseReadiness.cs` no próximo capítulo.
@@ -467,7 +479,9 @@ O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) 
 | `400` com título vazio e `404` para ID ausente | O contrato distingue validação de ausência |
 | Conferir `Location`, limites de página e código do leitor | O cadastro indica onde ler o recurso e a API recusa entradas inválidas |
 | Consultar o recibo existente sem token e o ausente com token | O primeiro pedido recebe 401. O segundo e a devolução do empréstimo inexistente recebem 404 |
-| Enviar um título nulo, um com `\u0000` e outro com cem 📚 mais A | Os três recebem 400. Cada emoji ocupa duas unidades UTF-16, portanto o último título tem 201 |
+| Enviar um título nulo, um com `\u0000` e outro com cem 📚 mais A | Os três recebem 400. O último título tem 201 unidades UTF-16 |
+| Cadastrar cem 📚 e ler pelo outro processo | O POST recebe 201 e o GET devolve o título completo com 200 unidades UTF-16 |
+| Pedir a retirada de um exemplar ausente com permissão | A API responde 404. O conflito 409 exige um exemplar que já saiu |
 | Tentar retirar e devolver como leitor, depois consultar o recibo | Após o PUT recusado o recibo continua aberto. O GET omite `memberCode` |
 | Consultar o banco após a repetição e no fim | Os três códigos pertencem aos recibos certos e o total ativo muda de dois para zero |
 | Criar no servidor A e ler no B | Os processos compartilham a base no teste |

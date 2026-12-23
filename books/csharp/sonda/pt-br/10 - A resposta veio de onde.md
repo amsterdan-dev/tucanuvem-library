@@ -132,7 +132,7 @@ Neste conjunto fechado, o rompimento da conexão se manifesta como `TypeError` n
 
 ## O teste conta passagens e compara identidades
 
-Cada DELETE consome o registro na origem. Se a borda reutilizar um código, a consulta seguinte poderá encontrar uma visita aparentemente correta. Guarde os códigos num `Set` no cliente. Na cópia de ensaio, substitua a criação de `visita` em `testes/borda.cjs` por um UUID fixo, repita a prova e procure `X-Visita repetido`. Restaure a geração por pedido.
+Cada DELETE consome o registro na origem. Se a borda reutilizar um código, a consulta seguinte poderá encontrar uma visita aparentemente correta. Guarde os códigos num `Set` no cliente.
 
 **Arquivo `testes/proxy.cjs`**
 
@@ -211,6 +211,8 @@ O programa termina com zero. Ele dá seis segundos ao cliente para que a borda p
 O último 200 é uma prova de recuperação com a rota saudável. A API não foi reiniciada. A borda de teste fecha as conexões no `finally`. Os modos de erro são caminhos deliberados de laboratório e não devem ser expostos em um serviço público.
 
 ## Desconfie da evidência incompleta
+
+Na cópia de ensaio, suba a feira com `./m up` e confirme que `./m proxy` termina com zero. Troque `crypto.randomUUID()` em `testes/borda.cjs` pela string `"11111111-1111-4111-8111-111111111111"`. Repita `./m proxy` e procure `X-Visita repetido`. Restaure a geração por pedido e confira de novo. A borda é iniciada a cada prova.
 
 1. Na cópia, retire `"x-origem"` da lista de campos repassados. Qual coluna da tabela muda sem que a API deixe de responder? Rode `./m proxy` e observe a primeira divergência. Restaure a lista e repita.
 2. Um pagamento devolveu 504. O banco mostra um débito. Escreva uma orientação de atendimento que evite tanto cobrar novamente quanto prometer sucesso antes da confirmação.

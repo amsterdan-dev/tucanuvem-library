@@ -11,7 +11,9 @@ async function verificar() {
             const aba = await navegador.newPage()
             const alvo = "/livros/" + id + "?origem=cartaz"
             const api = "/api/livros/" + id
+            const pedidos = []
             const respostas = []
+            aba.on("request", r => pedidos.push(r.url()))
             aba.on("response", r => {
                 const url = new URL(r.url())
                 respostas.push([url.pathname + url.search, r.status()])
@@ -25,6 +27,8 @@ async function verificar() {
             assert.equal(doc.headers()["x-alvo"], alvo)
             assert.equal(new URL(aba.url()).hash, "#ficha")
             assert.deepEqual(respostas, [[alvo, 200], [api, status]], "par documento/ficha")
+            assert.deepEqual(pedidos, ["http://feira:8080" + alvo, "http://feira:8080" + api],
+                "pedidos iniciados até a leitura da ficha")
             assert.equal(await aba.locator("#ficha").isVisible(), true)
             assert.equal(visivel, texto)
             await aba.close()
