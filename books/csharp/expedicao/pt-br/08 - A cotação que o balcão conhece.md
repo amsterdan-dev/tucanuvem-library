@@ -1,6 +1,6 @@
 # 8. A cotação que o balcão conhece
 
-O painel antigo lê `cents` e divide por cem. Um colega quer trocar o nome por `amount`. Ele alterou o registro C# da API e o teste do capítulo 6 continua lendo o mesmo tipo da aplicação. Você aprovaria a troca?
+O painel antigo lê `cents` e divide por cem. Um colega quer trocar o nome por `amount`. Ele mudou só o nome no JSON. A propriedade em C# continua sendo `Cents` e o teste do capítulo 6 continua lendo o mesmo tipo da aplicação. Você aprovaria a troca?
 
 Abra o painel imaginário no papel. Com 501 g, escreva **R$ 14,40**. Agora peça o documento que permite ao painel chegar a esse valor.
 
@@ -94,7 +94,7 @@ O teste do capítulo 6 continua valioso. Ele segue o endereço e volta depois de
 
 ## Exercício · Faça o painel perder o preço
 
-Em uma cópia de `Quotes.cs`, coloque `[property: System.Text.Json.Serialization.JsonPropertyName("amount")]` imediatamente antes de `int Cents` no registro `Quote`. Rode `./m only HttpTests` e `./m only SnapshotTests`. Qual deles ainda consegue ler o preço? Reverta e repita.
+Guarde uma cópia de `Quotes.cs` fora da árvore do projeto para o compilador não encontrar duas definições. No arquivo que a API compila, coloque `[property: System.Text.Json.Serialization.JsonPropertyName("amount")]` imediatamente antes de `int Cents` no registro `Quote`. Rode `./m only HttpTests` e `./m only SnapshotTests`. Qual deles ainda consegue ler o preço? Reverta e repita.
 
 **Resposta comentada.** O primeiro conhece o atributo usado para escrever e para ler. O segundo mostra `cents` na árvore aprovada e `amount` na recebida. Atualizar a referência por reflexo aceitaria a quebra. Peça um exemplo ao responsável pelo painel antes de mudar o acordo. Até um campo adicional reprova esta comparação estrita. Quando vários clientes independentes consomem a API, vale registrar também o subconjunto que cada um exige.
 

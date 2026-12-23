@@ -9,7 +9,8 @@ deliver() {
     dc run --rm -T client bash -ec '
         response=$(curl -fsS --max-time 5 --json "$1" http://api:8080/etiquetas)
         jq -er --argjson parcel "$1" "
-            select(.shipment==\$parcel.shipment and .grams==\$parcel.grams and .number>0)
+            select(.shipment==\$parcel.shipment and .grams==\$parcel.grams
+                and (.number|type)==\"number\" and .number>0 and .number==(.number|floor))
             | .number" <<<"$response"
     ' -- "$body"
 }

@@ -39,7 +39,7 @@ public class HttpTests
     }
 
     [Theory]
-    [InlineData("{}", 400)]
+    [InlineData("{\"shipment\":\"00000000-0000-0000-0000-000000000000\",\"grams\":500}", 400)]
     [InlineData("{", 400)]
     [InlineData("{\"shipment\":\"11111111-1111-4111-8111-111111111111\",\"grams\":30001}", 400)]
     public async Task RecusaSemEmitir(string json, int status)

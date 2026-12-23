@@ -64,6 +64,22 @@ try {
   for (const input of [parcel, grams, button]) assert.ok(await input.isEnabled())
   assert.equal(await parcel.inputValue(), next)
   assert.equal(await grams.inputValue(), '760')
+  for (const wrong of [
+    { shipment, grams: 760, number: 8 },
+    { shipment: next, grams: 806, number: 8 },
+    { shipment: next, grams: 760, number: 0 },
+    { shipment: next, grams: 760, number: 1.5 }
+  ]) {
+    await page.route('**/etiquetas', route => route.fulfill({ json: wrong }), { times: 1 })
+    const pending = page.waitForResponse('**/etiquetas')
+    await button.click()
+    assert.equal((await pending).status(), 200)
+    await status.getByText('Sem confirmação. Preserve a remessa.', { exact: true }).waitFor()
+    assert.equal(await parcel.inputValue(), next)
+    assert.equal(await grams.inputValue(), '760')
+  }
+  console.log('OK — quatro recibos incoerentes recusados')
+  await parcel.fill(next.toUpperCase())
   const retry = page.waitForResponse('**/etiquetas')
   await button.click()
   const result = await retry

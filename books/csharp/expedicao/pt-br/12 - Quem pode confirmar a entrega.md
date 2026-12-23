@@ -242,7 +242,7 @@ Espere sete linhas e 36 casos na suíte completa. O contrato do balcão público
 
 ## Exercício · O erro que um código de status esconde
 
-Antes de retornar `NotFound` no filtro, em uma cópia, registre `log.Confirmed[id] = "intruso"` dentro do ramo de recusa. Mantenha o status. Qual observação muda?
+Em uma cópia do projeto, abra chaves no ramo de recusa do `if` no filtro. Dentro delas coloque `log.Confirmed[id] = "intruso";` e, na linha seguinte, o `return Results.NotFound();` já existente. Deixe a chamada a `next` fora das chaves. Mantenha o status. Qual observação muda?
 
 **Resposta comentada.** O `404` continua correto. `Assert.Empty` revela a gravação. Se o endpoint também disparasse uma mensagem, precisaríamos observar a fila ou a tabela de saída. Veremos uma fila real no próximo capítulo.
 

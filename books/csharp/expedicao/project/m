@@ -33,8 +33,11 @@ case "$command" in
     watch) fixed "$@"; dev dotnet watch --project src/Shipping run --no-launch-profile -- --urls http://0.0.0.0:5097 ;;
     run) fixed "$@"; dev dotnet run --project src/Shipping --no-launch-profile -- --urls http://0.0.0.0:5097 ;;
     wire) fixed "$@"
+        trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="exp-rede-${trial_id:?}"
+        echo "Ensaio $project" >&2
         trial() {
-            docker compose -p "exp-rede-$$" -f compose.prova.yaml "$@"
+            docker compose -p "$project" -f compose.prova.yaml "$@"
         }
         trap 'trial down --volumes --rmi local' 0
         trial up -d --build api

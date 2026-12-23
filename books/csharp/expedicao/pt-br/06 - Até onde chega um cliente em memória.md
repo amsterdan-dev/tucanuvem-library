@@ -145,7 +145,7 @@ public class HttpTests
     }
 
     [Theory]
-    [InlineData("{}", 400)]
+    [InlineData("{\"shipment\":\"00000000-0000-0000-0000-000000000000\",\"grams\":500}", 400)]
     [InlineData("{", 400)]
     [InlineData("{\"shipment\":\"11111111-1111-4111-8111-111111111111\",\"grams\":30001}", 400)]
     public async Task RecusaSemEmitir(string json, int status)
@@ -207,7 +207,7 @@ Observe quatro decisões no teste.
 ./m test --minimum-expected-tests 28
 ```
 
-Conte cinco casos HTTP. Há duas histórias individuais e três entradas da teoria. Se o caso de JSON truncado lançar uma exceção antes de produzir uma resposta, confira a configuração de `ThrowOnBadRequest`. Se a contagem do depósito ficar em zero após uma emissão bem-sucedida, confirme que o teste observa a instância realmente resolvida pelo servidor.
+O primeiro corpo da teoria combina uma chave zerada com peso permitido. Se enviássemos a mesma chave com `"grams": 0`, o peso também seria inválido. A prova poderia continuar verde se a validação da chave desaparecesse. Conte cinco casos HTTP. Há duas histórias individuais e três entradas da teoria. Se o caso de JSON truncado lançar uma exceção antes de produzir uma resposta, confira a configuração de `ThrowOnBadRequest`. Se a contagem do depósito ficar em zero após uma emissão bem-sucedida, confirme que o teste observa a instância realmente resolvida pelo servidor.
 
 ## Exercício · A mensagem certa com o status errado
 

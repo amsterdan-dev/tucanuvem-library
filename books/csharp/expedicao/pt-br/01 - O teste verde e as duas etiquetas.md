@@ -63,7 +63,7 @@ ENTRYPOINT ["bash", "-c", "mkdir -p -m 700 \"$HOME\" && exec \"$@\"", "--"]
 CMD ["sleep", "infinity"]
 ```
 
-O serviço inclui `curl` para enviar requisições e `jq` para examinar JSON. O Python serve ao verificador editorial das etapas. Nenhuma dessas ferramentas precisa ficar na máquina. Criamos a área de estado durante a construção. O processo que vai compilar e testar usa um usuário sem privilégios. A entrada cria um diretório pessoal privado nesse volume e entrega o controle ao comando recebido.
+O serviço inclui `curl` para enviar requisições e `jq` para examinar JSON. O Python será usado nas provas de concorrência e no parceiro simulado. A equipe editorial também o usa para conferir as etapas. Você não precisa criar o verificador editorial. Nenhuma dessas ferramentas precisa ficar na máquina. Criamos a área de estado durante a construção. O processo que vai compilar e testar usa um usuário sem privilégios. A entrada cria um diretório pessoal privado nesse volume e entrega o controle ao comando recebido.
 
 **Arquivo `compose.yaml`**
 
@@ -86,6 +86,8 @@ volumes:
 ```
 
 O ponto à esquerda de `/work` é a pasta que você está editando. O volume `perfil` guarda o cache do SDK. A API vai escutar na porta 5097 dentro do container. Publicamos apenas no loopback da máquina. Se a porta estiver ocupada, acrescente `EXP_PORT=5098` ao arquivo `.env` depois de criá-lo e antes de subir o serviço. Os comandos dentro de `dev` continuam usando 5097.
+
+Ao usar duas cópias em paralelo, separe também o nome do projeto. O nome `expedicao` está fixado no arquivo. Mudar apenas de pasta ou de porta pode fazer as duas cópias usarem o mesmo serviço e o mesmo volume. Na segunda cópia, após criar o `.env` abaixo e antes do primeiro `docker compose up`, inclua nele as linhas `COMPOSE_PROJECT_NAME=exp-b` e `EXP_PORT=5102`, se o nome e a porta estiverem livres. Substitua as entradas se já existirem. Assim os terminais A e B na pasta dessa cópia usam o mesmo projeto. Confira se nenhum deles exporta essas variáveis com outros valores.
 
 ```bash
 # Máquina, uma vez na pasta nova
@@ -312,7 +314,7 @@ Na bancada recém-iniciada, procure `number`. Primeiro 1, depois 2. Cada respost
 docker compose exec dev dotnet watch --project src/Shipping run --no-launch-profile -- --urls http://0.0.0.0:5097
 ```
 
-O observador procura edições na pasta montada. Em `Dispatch.cs`, coloque temporariamente `Console.WriteLine("Envio iniciado");` logo antes do `try`. Repita uma requisição em B e procure a mensagem em A. Se o SDK pedir reinício, aceite. Desfaça a linha, salve e pare A. Esse diagnóstico simples permite distinguir um erro antes da chamada ao balcão de um problema na transportadora. Não registre o corpo de pedidos reais.
+O observador procura edições na pasta montada. Em `Dispatch.cs`, coloque temporariamente `Console.WriteLine("Envio iniciado");` logo antes do `try`. Em B, repita os dois blocos anteriores desde `docker compose exec dev bash`, desta vez enviando só o primeiro `curl`. Defina `api` e `data` novamente, pois o `exit` encerrou a sessão. Procure a mensagem em A e volte à máquina em B com `exit`. Se o SDK pedir reinício, aceite. Desfaça a linha, salve e pare A. Esse diagnóstico simples permite distinguir um erro antes da chamada ao balcão de um problema na transportadora. Não registre o corpo de pedidos reais.
 
 Por fim, `docker compose down` encerra o serviço e mantém o volume. Pode experimentá-lo agora e usar o comando de partida já conhecido. Para a rotina, crie este arquivo na raiz.
 

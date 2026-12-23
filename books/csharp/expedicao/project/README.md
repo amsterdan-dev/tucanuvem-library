@@ -66,7 +66,7 @@ Em `project/`, os scripts `contract` e `metrics` usam o SDK em `dev`. Os demais 
 | `docker compose exec dev bash scripts/contract.sh` | `./m contract` | Projeção OpenAPI aprovada e interação Pact confirmada no Kestrel |
 | `docker compose exec dev bash scripts/metrics.sh` | `./m metrics` | NUnit, MSTest, cobertura e a troca de sinal detectada pelo segundo conjunto de dados |
 | `bash scripts/db.sh` | `./m db` | PostgreSQL, disputa pela chave, falhas no parceiro, reinício e reentrega com Redis |
-| `bash scripts/browser.sh` | `./m browser` | Três envios reais da página em Chromium após a prova de rede |
+| `bash scripts/browser.sh` | `./m browser` | Cinco envios reais da página, uma interrupção e quatro respostas incoerentes simuladas em Chromium |
 | `bash scripts/load.sh` | `./m load` | k6 verifica o tempo, o volume e os pares de respostas na rede descartável |
 | `bash scripts/rehearse.sh` | `./m rehearse` | Reversão recusada quando há dados e aceita após remover apenas a marca fictícia |
 
@@ -87,7 +87,7 @@ Em `project/`, os scripts `contract` e `metrics` usam o SDK em `dev`. Os demais 
 
 - A rotina `db` encerra à força apenas o serviço `gateway` do seu laboratório. A tentativa de 803 g conserva os quatro segundos. Só na prova de queda de 804 g o roteiro recria o gateway com 90 segundos por tentativa, espera a confirmação da gravação e verifica o encerramento da conexão (curl 52 ou 56). Exija as confirmações posteriores e código de saída zero para aceitar a prova.
 - `metrics` monta uma cópia em uma pasta temporária e inclui o `Postage.cs` efetivo. Os diretórios de `labs/Metrics` são modelos. As porcentagens referem-se ao recorte MSTest da regra. O Stryker 5.2.0 indica que seu executor MTP está em prévia.
-- O banco começa vazio e a senha de laboratório nasce a cada partida. O encerramento normal ou por erro remove os volumes desse projeto temporário. Em caso de interrupção externa do Docker, confira o nome com `docker compose ls`. Identifique o ensaio pelo prefixo e pelo número do processo, confirme os recursos e limite qualquer limpeza àquele projeto. Não remova o volume de perfil da bancada de estudo.
+- O banco começa vazio e a senha de laboratório nasce a cada partida. O encerramento normal ou por erro remove os volumes desse projeto temporário. Em caso de interrupção externa do Docker, confira o nome com `docker compose ls -a`. Localize o nome completo impresso no início do ensaio, incluindo o UUID, confirme os recursos e limite qualquer limpeza àquele projeto. Não remova o volume de perfil da bancada de estudo.
 - Para usar a página manualmente, inicie `./m up` e `./m run`, abra `http://127.0.0.1:5097/balcao` e use uma remessa como `11111111-1111-4111-8111-111111111111`. As conferências privadas usam tíquetes criados dentro dos testes. A página de emissão não autentica usuários.
 
 ## Reconstrua o texto em uma pasta vazia
@@ -98,7 +98,9 @@ Mantenha `../pt-br` ao lado do projeto. O gerador lê somente os marcadores de a
 # Máquina, em project/
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="exp-editorial-$$"
+  trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="exp-editorial-${trial_id:?}"
+  echo "Ensaio $COMPOSE_PROJECT_NAME"
   trap 'docker compose down --volumes --rmi local' EXIT
   docker compose run --rm --build --no-deps -T \
     -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
@@ -134,15 +136,22 @@ Escolha de `01` a `18`. O gerador recusa um destino que já existe. Este exemplo
 
 ```bash
 # Máquina, em project/
-./m up
-docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 11
-./m down
 (
+  set -eu
+  trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="exp-etapa-${trial_id:?}"
+  export DEV_UID=$(id -u) DEV_GID=$(id -g)
+  echo "Ensaio $COMPOSE_PROJECT_NAME"
+  (
+    trap 'docker compose down --volumes --rmi local' EXIT
+    docker compose run --rm --build --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 11
+  )
   cd etapas/11
-  export COMPOSE_PROJECT_NAME=exp-onze EXP_PORT=5098
+  export COMPOSE_PROJECT_NAME="exp-onze-$trial_id" EXP_PORT=5098
+  echo "Ensaio $COMPOSE_PROJECT_NAME"
+  trap 'docker compose down --volumes --rmi local' EXIT
   ./m up
   ./m test --minimum-expected-tests 29
-  ./m down
 )
 ```
 

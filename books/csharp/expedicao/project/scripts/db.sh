@@ -2,7 +2,10 @@
 set -euo pipefail
 export LAB_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
 test -n "$LAB_PASSWORD"
-dc() { docker compose -p "exp-db-$$" -f compose.lab.yaml "$@"; }
+trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="exp-db-${trial_id:?}"
+echo "Ensaio $project" >&2
+dc() { docker compose -p "$project" -f compose.lab.yaml "$@"; }
 sql() { dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres "$@"; }
 trap 'dc down --volumes --rmi local' EXIT
 dc up -d --wait db
@@ -35,11 +38,12 @@ if [[ -z $seen || $seen != "$stored" ]]; then
 fi
 test "$(sql -c 'SELECT count(*) FROM labels')" = 3
 echo 'OK — restrição, rollback e concorrência'
+export LAB_WINDOW=4
 dc up -d --build partner gateway
-bash scripts/faults.sh "exp-db-$$"
+bash scripts/faults.sh "$project"
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 805')" = 5
 echo 'OK — cinco remessas, cinco registros'
 dc up -d --wait broker
-bash scripts/messages.sh "exp-db-$$"
+bash scripts/messages.sh "$project"
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=905')" = 1
 echo 'OK — uma emissão para duas entregas'

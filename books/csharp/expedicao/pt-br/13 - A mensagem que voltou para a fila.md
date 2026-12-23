@@ -57,7 +57,8 @@ deliver() {
     dc run --rm -T client bash -ec '
         response=$(curl -fsS --max-time 5 --json "$1" http://api:8080/etiquetas)
         jq -er --argjson parcel "$1" "
-            select(.shipment==\$parcel.shipment and .grams==\$parcel.grams and .number>0)
+            select(.shipment==\$parcel.shipment and .grams==\$parcel.grams
+                and (.number|type)==\"number\" and .number>0 and .number==(.number|floor))
             | .number" <<<"$response"
     ' -- "$body"
 }
@@ -106,7 +107,7 @@ echo 'OK — cinco remessas, cinco registros'
 ```bash
 echo 'OK — cinco remessas, cinco registros'
 dc up -d --wait broker
-bash scripts/messages.sh "exp-db-$$"
+bash scripts/messages.sh "$project"
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams=905')" = 1
 echo 'OK — uma emissão para duas entregas'
 ```
@@ -117,7 +118,7 @@ bash scripts/db.sh
 ./m db
 ```
 
-Compare as linhas `Processado` e `Reentrega`. O mesmo número apareceu duas vezes. O segundo `XPENDING` encontrou zero. O PostgreSQL respondeu uma linha de 905 g. São observações diferentes. Uma fila vazia também seria possível se alguém confirmasse antes de chamar a API e perdesse a caixa.
+Compare as linhas `Processado` e `Reentrega`. O mesmo número apareceu duas vezes. O segundo `XPENDING` encontrou zero. O PostgreSQL respondeu uma linha de 905 g. São observações diferentes. O grupo também teria zero pendências se alguém confirmasse antes de chamar a API e perdesse a caixa.
 
 ## Exercício · Um produtor apressado
 

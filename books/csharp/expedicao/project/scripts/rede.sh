@@ -31,10 +31,18 @@ data=$(jq -nc --arg id "$id" '{shipment:$id,grams:501}')
 post first 200 etiquetas --json "$data"
 post again 200 etiquetas --json "$data"
 for file in first again; do
-    jq -e --arg id "$id" '.shipment==$id and .grams==501 and .number>0' \
-        "$tmp/$file" >/dev/null
+    jq -e --arg id "$id" --arg file "$file" '
+        if .shipment != $id then error("\($file) devolveu outra remessa")
+        elif .grams != 501 then error("\($file) deveria devolver 501 g")
+        elif (.number|type) != "number" then error("\($file) exige number numérico")
+        elif .number <= 0 or .number != (.number|floor) then
+            error("\($file) exige number inteiro positivo")
+        else true end' "$tmp/$file" >/dev/null
 done
-test "$(jq .number "$tmp/first")" = "$(jq .number "$tmp/again")"
+if [[ $(jq .number "$tmp/first") != $(jq .number "$tmp/again") ]]; then
+    echo 'A repetição mudou o número da etiqueta.' >&2
+    exit 1
+fi
 post conflict 409 etiquetas --json "$(jq '.grams=502' <<<"$data")"
 grep -iq '^Content-Type: application/problem+json' "$tmp/conflict.h"
 jq -e '.status==409' "$tmp/conflict" >/dev/null

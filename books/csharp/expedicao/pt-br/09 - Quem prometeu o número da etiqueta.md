@@ -91,6 +91,8 @@ exit
 
 Pare A. `$ref` aponta para a definição de `Label`. Guardamos o destino dessa referência e os tipos das propriedades, com as chaves em ordem. Esta é a versão anterior para as alterações que faremos a seguir.
 
+Crie a subpasta `labs/Contract` pelo editor.
+
 **Arquivo `labs/Contract/approved.json`**
 
 ```json
@@ -114,7 +116,7 @@ Surpresa da bancada. O documento admite inteiro ou texto para `number` e `grams`
 
 ## Escreva o outro lado sem referenciar Shipping
 
-Crie a subpasta `labs/Contract` pelo editor. O programa abaixo representa o balcão. Ele envia o pedido e lê um recibo próprio. Se a API mudar o nome de uma propriedade, o compilador deste programa não fica sabendo. É essa independência que faltava no capítulo anterior.
+O programa abaixo representa o balcão. Ele envia o pedido e lê um recibo próprio. Se a API mudar o nome de uma propriedade, o compilador deste programa não fica sabendo. É essa independência que faltava no capítulo anterior.
 
 **Arquivo `labs/Contract/Contract.csproj`**
 
@@ -142,7 +144,7 @@ using PactNet.Verifier;
 
 var server = new Uri(args[0]);
 var dir = args[1];
-var order = new { shipment = "11111111-1111-4111-8111-111111111111", grams = 501 };
+var order = new { shipment = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA", grams = 501 };
 var pact = Pact.V4("Balcao", "Expedicao", new PactConfig { PactDir = dir })
     .WithHttpInteractions();
 pact.UponReceiving("a primeira remessa do balcao")
@@ -150,7 +152,7 @@ pact.UponReceiving("a primeira remessa do balcao")
     .WithJsonBody(order)
     .WillRespond()
     .WithStatus(HttpStatusCode.OK)
-    .WithJsonBody(new { order.shipment, order.grams, number = 1 });
+    .WithJsonBody(new { shipment = order.shipment.ToLowerInvariant(), order.grams, number = 1 });
 
 await pact.VerifyAsync(async context =>
 {
@@ -164,7 +166,7 @@ verifier.WithHttpEndpoint(server)
     .WithFileSource(new FileInfo(Path.Combine(dir, "Balcao-Expedicao.json")))
     .Verify();
 
-record Receipt(string Shipment, int Grams, int Number);
+record Receipt(Guid Shipment, int Grams, int Number);
 
 static class Counter
 {
@@ -173,12 +175,14 @@ static class Counter
         using var response = await http.PostAsJsonAsync("/etiquetas", new { shipment, grams });
         response.EnsureSuccessStatusCode();
         var label = await response.Content.ReadFromJsonAsync<Receipt>();
-        if (label?.Shipment != shipment || label.Grams != grams || label.Number <= 0)
+        if (label?.Shipment != Guid.Parse(shipment) || label.Grams != grams || label.Number <= 0)
             throw new Exception("Etiqueta incompatível");
         return $"#{label.Number} · {label.Grams} g";
     }
 }
 ```
+
+O pedido escreve a remessa em maiúsculas e a resposta usa minúsculas. São duas grafias do mesmo UUID. Ao comparar valores `Guid`, o consumidor aceita essa diferença sem confundir remessas distintas. Um exemplo só com algarismos não exercitaria a conversão.
 
 Leia em dois tempos. Em `VerifyAsync`, [PactNet](https://github.com/pact-foundation/pact-net) abre um servidor simulado e verifica a requisição que **o consumidor** enviou. O consumidor interpreta a resposta combinada. A interação bem-sucedida gera um arquivo. Em `Verify`, quem recebe a requisição gravada é **o provedor** em execução. O verificador nativo precisa de uma porta alcançável. Um `TestServer` em memória ficaria fora do alcance.
 
@@ -265,7 +269,7 @@ HELP
 
 ## Exercício · A balança passou a falar em quilos
 
-Em uma cópia de `Program.cs`, guarde `desk.Send(parcel)` em `label` e devolva `Results.Ok(label with { Grams = label.Grams / 1000 })`. Rode o contrato. Depois restaure o original.
+Guarde antes uma cópia de `src/Shipping/Program.cs` fora da árvore do projeto. No arquivo da API, guarde `desk.Send(parcel)` em `label` e devolva `Results.Ok(label with { Grams = label.Grams / 1000 })`. Rode o contrato. Depois restaure o original.
 
 **Resposta comentada.** O esquema continua aceitando um inteiro. Para 501 g o servidor agora envia zero. O cliente passou contra o simulador, mas a verificação do provedor encontra a diferença de valor. Se ambos os lados combinassem a mesma unidade errada, ainda precisaríamos da história da caixa e de uma medida conhecida para contestar o acordo.
 

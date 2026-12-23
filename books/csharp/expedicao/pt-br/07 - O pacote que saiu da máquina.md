@@ -112,10 +112,18 @@ data=$(jq -nc --arg id "$id" '{shipment:$id,grams:501}')
 post first 200 etiquetas --json "$data"
 post again 200 etiquetas --json "$data"
 for file in first again; do
-    jq -e --arg id "$id" '.shipment==$id and .grams==501 and .number>0' \
-        "$tmp/$file" >/dev/null
+    jq -e --arg id "$id" --arg file "$file" '
+        if .shipment != $id then error("\($file) devolveu outra remessa")
+        elif .grams != 501 then error("\($file) deveria devolver 501 g")
+        elif (.number|type) != "number" then error("\($file) exige number numérico")
+        elif .number <= 0 or .number != (.number|floor) then
+            error("\($file) exige number inteiro positivo")
+        else true end' "$tmp/$file" >/dev/null
 done
-test "$(jq .number "$tmp/first")" = "$(jq .number "$tmp/again")"
+if [[ $(jq .number "$tmp/first") != $(jq .number "$tmp/again") ]]; then
+    echo 'A repetição mudou o número da etiqueta.' >&2
+    exit 1
+fi
 post conflict 409 etiquetas --json "$(jq '.grams=502' <<<"$data")"
 grep -iq '^Content-Type: application/problem+json' "$tmp/conflict.h"
 jq -e '.status==409' "$tmp/conflict" >/dev/null
@@ -150,13 +158,17 @@ Use um Bash na raiz do projeto. Confira em `docker compose ls` se não há um pr
 # Máquina
 (
   set -eu
-  name="exp-rede-$$"
+  trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  name="exp-rede-${trial_id:?}"
+  echo "Ensaio $name" >&2
   trap 'docker compose -p "$name" -f compose.prova.yaml down --volumes --rmi local' EXIT
   docker compose -p "$name" -f compose.prova.yaml up -d --build api
   docker compose -p "$name" -f compose.prova.yaml run --rm --build -T client
 )
 echo $?
 ```
+
+Geramos um UUID exclusivo do ensaio e o reutilizamos até a limpeza. Isso evita escolher o mesmo nome de uma rodada que terminou sem remover os recursos. A expressão `${trial_id:?}` interrompe o comando se o identificador estiver vazio.
 
 O subshell limita o alcance de `set -e` e da limpeza. `-p` identifica o projeto e `-f` seleciona o arquivo. O servidor sobe em segundo plano. O cliente roda uma vez, informa o resultado e é removido. A limpeza descarta somente a rede, os serviços, os volumes e as imagens locais associados ao nome da prova. Evite usar `down --volumes` na bancada de estudo.
 
@@ -167,7 +179,7 @@ OK — repetição, conflito e JSON inválido
 OK — criação e leitura da cotação
 ```
 
-Se a primeira mensagem não aparecer, comece pela identificação do servidor e pelo primeiro status divergente. Se apenas a segunda faltar, procure o cabeçalho `Location` e o valor de `cents`. Para investigar a inicialização antes da limpeza, rode os comandos em sequência em um terminal separado com nome próprio e use `docker compose -p "$name" -f compose.prova.yaml logs api` enquanto o projeto ainda estiver ativo. Ao terminar, execute a limpeza daquele mesmo nome.
+Se a primeira mensagem não aparecer, comece pela identificação do servidor e pelo primeiro status divergente. Quando ambos os envios devolvem 200, `first` identifica a primeira resposta e `again` a repetição. O cliente indica qual campo da etiqueta viola o acordo antes de remover as respostas temporárias. Se apenas a segunda mensagem faltar, procure o cabeçalho `Location` e o valor de `cents`. Para investigar a inicialização antes da limpeza, rode os comandos em sequência em um terminal separado com nome próprio e use `docker compose -p "$name" -f compose.prova.yaml logs api` enquanto o projeto ainda estiver ativo. Ao terminar, execute a limpeza daquele mesmo nome.
 
 ## Guarde a prova independente
 
@@ -185,8 +197,11 @@ O atalho reaproveita os parâmetros do Compose por meio de uma função. No shel
 ```sh
     run) fixed "$@"; dev dotnet run --project src/Shipping --no-launch-profile -- --urls http://0.0.0.0:5097 ;;
     wire) fixed "$@"
+        trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="exp-rede-${trial_id:?}"
+        echo "Ensaio $project" >&2
         trial() {
-            docker compose -p "exp-rede-$$" -f compose.prova.yaml "$@"
+            docker compose -p "$project" -f compose.prova.yaml "$@"
         }
         trap 'trial down --volumes --rmi local' 0
         trial up -d --build api
@@ -221,7 +236,7 @@ HELP
 
 ## Exercício · O defeito que a suíte em memória deixa passar
 
-Em uma cópia, altere apenas a porta de escuta de `api` no Compose da prova para 8081. Mantenha o cliente em 8080. Compare `./m test` com `./m wire`. Restaure 8080 e repita a prova de rede.
+No mesmo projeto de estudo, use `./m up` para religar a bancada que parou no fim da prova. Em `compose.prova.yaml`, altere temporariamente apenas a porta de escuta de `api` para 8081. Mantenha o cliente em 8080. Rode `./m test` e depois `./m wire`. Restaure 8080, repita `./m wire` e encerre com `./m down`.
 
 **Resposta comentada.** O servidor em memória não consulta esse arquivo. A imagem pode compilar e o processo pode estar vivo sem atender no endereço contratado. O cliente encerra com `API indisponível` antes do primeiro envio. Um teste pequeno na rede revelou uma falha que nenhum dos 28 testes anteriores tinha motivo para encontrar.
 

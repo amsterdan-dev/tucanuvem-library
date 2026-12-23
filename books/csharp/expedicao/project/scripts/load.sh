@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-dc() { docker compose -p "exp-load-$$" -f compose.prova.yaml -f compose.load.yaml "$@"; }
+trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="exp-load-${trial_id:?}"
+echo "Ensaio $project" >&2
+dc() { docker compose -p "$project" -f compose.prova.yaml -f compose.load.yaml "$@"; }
 trap 'dc down --volumes --rmi local' EXIT
 dc up -d --build api
 dc run --rm --build -T client

@@ -167,14 +167,17 @@ A configuração fica em um arquivo separado, sem portas publicadas. A senha é 
 
 O script do banco roda no Bash da máquina para controlar o Compose. As chamadas a Python, psql, curl e jq acontecem nos serviços. O `cat` no container lê um identificador aleatório do Linux para criar a senha sem gravar um arquivo. A pasta `scripts` entra em `/proof` somente para leitura. Evite imprimir a configuração expandida do Compose com a senha.
 
-Veja os comandos de uma partida em uma subshell. `-p` escolhe o projeto isolado, `--wait` aguarda a verificação de saúde e `-T` deixa o SQL entrar pela entrada padrão. A expansão de `$$` usa o processo do terminal. Para ensaios concorrentes, abra terminais independentes.
+Veja os comandos de uma partida em uma subshell. `-p` escolhe o projeto isolado, `--wait` aguarda a verificação de saúde e `-T` deixa o SQL entrar pela entrada padrão. Use um identificador novo por ensaio e preserve-o para todos os comandos dessa rodada. O UUID do projeto é independente da senha do banco.
 
 ```bash
 # Máquina
 (
   set -eu
   export LAB_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
-  dc() { docker compose -p "exp-aula-$$" -f compose.lab.yaml "$@"; }
+  trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="exp-aula-${trial_id:?}"
+  echo "Ensaio $project" >&2
+  dc() { docker compose -p "$project" -f compose.lab.yaml "$@"; }
   trap 'dc down --volumes --rmi local' EXIT
   dc up -d --wait db
   dc exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres < sql/001-up.sql
@@ -196,7 +199,10 @@ O script acrescenta uma inserção válida dentro de uma transação, tenta inse
 set -euo pipefail
 export LAB_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
 test -n "$LAB_PASSWORD"
-dc() { docker compose -p "exp-db-$$" -f compose.lab.yaml "$@"; }
+trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="exp-db-${trial_id:?}"
+echo "Ensaio $project" >&2
+dc() { docker compose -p "$project" -f compose.lab.yaml "$@"; }
 sql() { dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres "$@"; }
 trap 'dc down --volumes --rmi local' EXIT
 dc up -d --wait db

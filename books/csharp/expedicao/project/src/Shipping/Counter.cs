@@ -36,8 +36,10 @@ public static class Counter
             } else if (response.status === 400) {
               statusLine.textContent = 'Confira os dados';
             } else {
-              if (!response.ok) throw new Error();
+              if (response.status !== 200) throw new Error();
               const data = await response.json();
+              if (data.shipment !== parcel.shipment.toLowerCase() || data.grams !== parcel.grams ||
+                  !Number.isInteger(data.number) || data.number <= 0) throw new Error();
               statusLine.textContent = 'Etiqueta #' + data.number + ' · ' + data.grams + ' g';
             }
           } catch {

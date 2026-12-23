@@ -147,8 +147,10 @@ class Relay(BaseHTTPRequestHandler):
             wrong = dict(json.loads(result), grams=806)
             self.reply(json.dumps(wrong).encode())
             return
-        if grams == 803 or (grams == 804 and first):
-            time.sleep(10 if grams == 803 else 120)
+        if grams == 803:
+            time.sleep(10)
+        if grams == 804 and first:
+            time.sleep(120)
             return
         self.reply(result)
 
@@ -206,6 +208,10 @@ post() {
         status=$(curl --max-time 110 -sS -o /tmp/body -w "%{http_code}" \
             --json "$1" http://gateway:8080/despachos)
         if [[ $status != 200 ]]; then echo "$status"; exit 0; fi
+        if [[ $(jq -r .grams <<<"$1") == 805 ]]; then
+            echo "Envio de 805 g esperava 502 e recebeu 200 com $(jq -r .grams /tmp/body) g." >&2
+            exit 1
+        fi
         jq -er --argjson sent "$1" "
             select(.shipment==\$sent.shipment and .grams==\$sent.grams
                 and (.number|type)==\"number\" and .number>0)
@@ -214,10 +220,13 @@ post() {
     ' -- "$data"
 }
 ready
-client curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://partner:8090
+client curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 2 http://partner:8090
 first=$(post 801)
 test "$(post 802)" = 502
-test "$(post 803)" = 504
+if [[ $(post 803) != 504 ]]; then
+    echo 'O prazo de 803 g deveria terminar antes da resposta. Confira LAB_WINDOW.' >&2
+    exit 1
+fi
 test "$(post 805)" = 502
 
 export LAB_WINDOW=90
@@ -241,7 +250,7 @@ fi
 dc start gateway
 ready
 again=$(post 804)
-client curl -fsS http://partner:8090 |
+client curl -fsS --max-time 2 http://partner:8090 |
     client jq -e '. == {"801":2,"802":1,"803":2,"804":2,"805":1}'
 rows=$(dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -c '
     SELECT request,shipment,grams,number FROM labels
@@ -259,7 +268,7 @@ done
 echo 'OK — perda, JSON inválido, prazo e queda'
 ```
 
-O caso de 803 g mede o prazo. As duas tentativas vencem em quatro segundos cada. O de 804 g pergunta outra coisa. Se o banco já confirmou a operação e o processo cair antes de avisar o balcão, será seguro pedir outra vez?
+No caso de 803 g, o parceiro prepara uma resposta válida e espera dez segundos antes de entregá-la. Se a janela for grande demais, a chamada terá sucesso e a prova falhará. Simplesmente fechar a conexão depois da espera seria ambíguo, pois a aplicação também responde `504` após duas falhas de transporte. As duas tentativas vencem em quatro segundos cada. O de 804 g pergunta outra coisa. Se o banco já confirmou a operação e o processo cair antes de avisar o balcão, será seguro pedir outra vez?
 
 Imagine que o Docker leve cinco segundos para abrir e encerrar o cliente que observa o contador. Com a mesma janela de quatro segundos, a segunda tentativa pode entregar a etiqueta antes da interrupção. O teste acabaria medindo a velocidade da máquina.
 
@@ -277,8 +286,9 @@ echo 'OK — restrição, rollback e concorrência'
 
 ```bash
 echo 'OK — restrição, rollback e concorrência'
+export LAB_WINDOW=4
 dc up -d --build partner gateway
-bash scripts/faults.sh "exp-db-$$"
+bash scripts/faults.sh "$project"
 test "$(sql -c 'SELECT count(*) FROM labels WHERE grams BETWEEN 801 AND 805')" = 5
 echo 'OK — cinco remessas, cinco registros'
 ```
@@ -293,7 +303,7 @@ Espere uma conexão encerrada no caso de 804 g. O `curl` pode informar `Empty re
 
 **Por que guardar duas respostas e consultar cinco linhas?** Para 801 e 804 g o balcão acabou recebendo uma etiqueta. O cliente confere remessa e peso com o que enviou. Em seguida, compara o número com o que o banco gravou para aquela caixa. Para 802 e 805 g, a resposta veio quebrada ou descrevia outra pesagem. Para 803 g, o prazo se esgotou. Nesses três casos o cliente não recebeu uma etiqueta em que pudesse confiar. O ensaio consegue olhar o banco por fora e mostrar o que aconteceu. O atendente não tem como descobrir isso apenas pelo código HTTP.
 
-Experimente retirar a comparação do peso em `Partner.cs`. A resposta inválida do caso de 802 g continua recusada. A de 805 g agora passa pelo leitor de JSON. A prova deve falhar. Reponha a comparação e repita.
+Experimente retirar a comparação do peso em `Partner.cs`. A resposta inválida do caso de 802 g continua recusada. A de 805 g agora passa pelo leitor de JSON. A prova deve falhar e mostrar que recebeu 200 com 806 g em vez de 502. Reponha a comparação e repita.
 
 ## Exercício · Posso devolver o dinheiro agora
 

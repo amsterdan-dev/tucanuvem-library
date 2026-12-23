@@ -47,8 +47,10 @@ public static class Counter
             } else if (response.status === 400) {
               statusLine.textContent = 'Confira os dados';
             } else {
-              if (!response.ok) throw new Error();
+              if (response.status !== 200) throw new Error();
               const data = await response.json();
+              if (data.shipment !== parcel.shipment.toLowerCase() || data.grams !== parcel.grams ||
+                  !Number.isInteger(data.number) || data.number <= 0) throw new Error();
               statusLine.textContent = 'Etiqueta #' + data.number + ' · ' + data.grams + ' g';
             }
           } catch {
@@ -62,6 +64,8 @@ public static class Counter
         """;
 }
 ```
+
+Um HTTP 200 sozinho não identifica a etiqueta da caixa. Compare a remessa e o peso com os valores enviados. O servidor escreve o UUID em minúsculas, por isso normalizamos as letras da entrada para comparar. O número da etiqueta deve ser inteiro e positivo. Diante de qualquer divergência, guarde a remessa para conferir a emissão.
 
 A chave vem da caixa. Imagine que Ana envia uma remessa de 501 g. Enquanto o serviço responde, ela já digita o código da próxima caixa. Quando o número aparece, a qual pacote ela deve colar a etiqueta? Desabilitar só o botão não resolve. Desabilitamos também os dois campos durante o envio e liberamos os três controles no `finally`. Uma edição depois da resposta limpa a mensagem antiga. Em caso de incerteza mantemos os dados no formulário. `textContent` trata a mensagem como texto. A região de status dá um destino estável ao anúncio da resposta.
 
@@ -157,6 +161,22 @@ try {
   for (const input of [parcel, grams, button]) assert.ok(await input.isEnabled())
   assert.equal(await parcel.inputValue(), next)
   assert.equal(await grams.inputValue(), '760')
+  for (const wrong of [
+    { shipment, grams: 760, number: 8 },
+    { shipment: next, grams: 806, number: 8 },
+    { shipment: next, grams: 760, number: 0 },
+    { shipment: next, grams: 760, number: 1.5 }
+  ]) {
+    await page.route('**/etiquetas', route => route.fulfill({ json: wrong }), { times: 1 })
+    const pending = page.waitForResponse('**/etiquetas')
+    await button.click()
+    assert.equal((await pending).status(), 200)
+    await status.getByText('Sem confirmação. Preserve a remessa.', { exact: true }).waitFor()
+    assert.equal(await parcel.inputValue(), next)
+    assert.equal(await grams.inputValue(), '760')
+  }
+  console.log('OK — quatro recibos incoerentes recusados')
+  await parcel.fill(next.toUpperCase())
   const retry = page.waitForResponse('**/etiquetas')
   await button.click()
   const result = await retry
@@ -174,11 +194,11 @@ try {
 
 O teste encontra os controles por rótulo ou função. Ele começa a ouvir a rede **antes** do clique. Se assinasse o evento depois, uma resposta rápida poderia escapar. Esperar só pelo texto da segunda emissão seria ainda mais perigoso. A primeira mensagem já contém exatamente o que queremos ler na segunda.
 
-Por isso a quarta chamada volta aos 501 g depois da recusa de 502 g. A tela ainda mostrava o aviso. Para passar, precisa sair desse estado, exibir o número original e recuperar o peso correto. Se o botão permanecer bloqueado após o conflito, o quarto clique também denunciará o problema. A resposta HTTP permite conferir a remessa mesmo que a tela só mostre peso e número.
+A página envia cinco pedidos de fato ao servidor. Além deles, o navegador intercepta uma tentativa para simular a perda da conexão e outras quatro para devolver respostas com outra remessa, peso incorreto, número zero ou número fracionário. Cada uma deve manter o aviso de falta de confirmação. No último envio real, digitamos o mesmo UUID em maiúsculas.
+
+Entre os envios reais, a quarta chamada volta aos 501 g depois da recusa de 502 g. A tela ainda mostrava o aviso. Para passar, precisa sair desse estado, exibir o número original e recuperar o peso correto. Se o botão permanecer bloqueado após o conflito, o quarto clique também denunciará o problema. A resposta HTTP permite conferir a remessa mesmo que a tela só mostre peso e número.
 
 **Como observar o meio da operação?** Uma rede rápida pode concluir o pedido antes da inspeção. A [interceptação do Playwright](https://playwright.dev/docs/network#abort-requests) segura apenas o próximo envio. `release.promise` é a espera e `release.resolve()` dá o sinal de liberação. Enquanto a requisição está parada, exigimos os dois campos e o botão desabilitados. Ao liberar, simulamos uma interrupção da rede. O aviso de falha deve surgir sem apagar os dados. A repetição usa o serviço verdadeiro do laboratório, com a remessa e o peso que ficaram no formulário.
-
-Retire temporariamente `input, ` do seletor de `controls`. A prova das quatro respostas ainda pode passar. A de edição durante a espera deve falhar. Restaure o seletor antes de continuar.
 
 O envio interrompido foi bloqueado no navegador antes de sair para a rede. Ele testa a reação do formulário, sem reproduzir o caso em que o servidor gravou e a resposta se perdeu. Esse segundo caminho ficou a cargo do capítulo 11.
 
@@ -211,7 +231,10 @@ Reaproveite a prova do capítulo 7. O segundo arquivo Compose acrescenta o naveg
 # Máquina
 (
   set -eu
-  dc() { docker compose -p "exp-ui-$$" -f compose.prova.yaml -f compose.browser.yaml "$@"; }
+  trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="exp-ui-${trial_id:?}"
+  echo "Ensaio $project" >&2
+  dc() { docker compose -p "$project" -f compose.prova.yaml -f compose.browser.yaml "$@"; }
   trap 'dc down --volumes --rmi local' EXIT
   dc up -d --build api
   dc run --rm --build -T client
@@ -224,7 +247,10 @@ Reaproveite a prova do capítulo 7. O segundo arquivo Compose acrescenta o naveg
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-dc() { docker compose -p "exp-browser-$$" -f compose.prova.yaml -f compose.browser.yaml "$@"; }
+trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="exp-browser-${trial_id:?}"
+echo "Ensaio $project" >&2
+dc() { docker compose -p "$project" -f compose.prova.yaml -f compose.browser.yaml "$@"; }
 trap 'dc down --volumes --rmi local' EXIT
 dc up -d --build api
 dc run --rm --build -T client
@@ -267,6 +293,8 @@ HELP
 # Máquina
 ./m browser
 ```
+
+Retire temporariamente `input, ` do seletor de `controls`. Rode `./m browser` de novo. A prova das quatro primeiras respostas ainda pode passar. A de edição durante a espera deve falhar. Restaure o seletor e repita o comando antes de continuar.
 
 ## Exercício · Separe a tela do restante
 

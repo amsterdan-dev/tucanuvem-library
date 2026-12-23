@@ -35,7 +35,7 @@ A reversão verifica os dados e muda o esquema sob o mesmo [bloqueio](https://ww
 
 ## Ensaie também a recusa
 
-O primeiro cliente já verifica emissão, repetição, conflito e cotação. A sondagem curta, ou *smoke test*, volta sempre à mesma remessa. `--force-recreate` troca o processo da API sem recriar o banco. Se a etiqueta existir só em memória, desconfiamos da resposta e conferimos o registro diretamente.
+O primeiro cliente já verifica emissão, repetição, conflito e cotação. A sondagem curta, ou *smoke test*, volta sempre à mesma remessa. `--force-recreate` troca o processo da API sem recriar o banco. Imagine que o servidor reinicie com um depósito vazio em memória. Ele também pode devolver a etiqueta número 1 e a linha antiga pode continuar intacta no banco. Para distinguir esses casos, a primeira tentativa após cada reinício usa 502 g com a mesma chave. A resposta deve ser `409`. Só então repetimos o pedido de 501 g, comparamos os três campos e conferimos a linha no banco.
 
 **Arquivo `scripts/rehearse.sh`**
 
@@ -44,7 +44,10 @@ O primeiro cliente já verifica emissão, repetição, conflito e cotação. A s
 set -euo pipefail
 export LAB_PASSWORD=$(docker run --rm --entrypoint cat postgres:18.7-alpine /proc/sys/kernel/random/uuid)
 test -n "$LAB_PASSWORD"
-dc() { docker compose -p "exp-release-$$" -f compose.lab.yaml "$@"; }
+trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="exp-release-${trial_id:?}"
+echo "Ensaio $project" >&2
+dc() { docker compose -p "$project" -f compose.lab.yaml "$@"; }
 sql() { dc exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U postgres "$@"; }
 trap 'dc down --volumes --rmi local' EXIT
 dc up -d --wait db
@@ -60,9 +63,18 @@ smoke() {
     dc run --rm -T client bash -ec '
         curl -fsS --max-time 2 --retry 15 --retry-all-errors --retry-delay 1 \
             http://api:8080/pronto | jq -e ".service==\"expedicao\""
+        url=http://api:8080/etiquetas
         data=$(jq -nc --arg id "$1" "{shipment:\$id,grams:501}")
-        curl -fsS --max-time 5 --json "$data" http://api:8080/etiquetas |
-            jq -e --argjson n "$2" ".number==\$n"
+        conflict=$(jq -c ".grams=502" <<<"$data")
+        status=$(curl -sS --max-time 5 -o /tmp/conflict -w "%{http_code}" --json "$conflict" "$url")
+        if [[ $status != 409 ]]; then
+            echo "A API reiniciada recebeu outro peso e devolveu $status. Esperava 409." >&2
+            exit 1
+        fi
+        status=$(curl -sS --max-time 5 -o /tmp/label -w "%{http_code}" --json "$data" "$url")
+        test "$status" = 200
+        jq -e --arg id "$1" --argjson n "$2" \
+            ".shipment==\$id and .grams==501 and .number==\$n" /tmp/label
     ' -- "$id" "$number"
     test "$(sql -c 'SELECT request, shipment, grams, number FROM labels')" = "$before"
 }
@@ -135,7 +147,7 @@ Procure as confirmações da recusa e da reaplicação. O ensaio usa o mesmo bin
 
 ## Monte a rotina de integração contínua
 
-Escolha quando pagar por cada prova. Este é um roteiro para executar localmente e, se a equipe desejar, reproduzir em tarefas separadas de CI. Nenhum comando publica a aplicação.
+Escolha quando pagar por cada prova. Este é um roteiro para executar localmente e, se a equipe desejar, reproduzir em tarefas separadas de CI. Nenhum comando publica a aplicação. Se uma tarefa começar em uma bancada desligada, execute `./m up` antes de `build`, `test`, `only`, `contract` ou `metrics`. Ao final dessa tarefa, pare a bancada com `./m down`.
 
 | Momento | Comandos na máquina | Decisão |
 | --- | --- | --- |
@@ -145,12 +157,12 @@ Escolha quando pagar por cada prova. Este é um roteiro para executar localmente
 | Ao mudar o esquema | `./m rehearse` | Testar compatibilidade e recusa da volta insegura |
 | Em bancada reservada | `./m metrics`, `./m load` | Revisar sobreviventes e comparar distribuições |
 
-Use `./m down` ao terminar o trabalho em `dev`. Para ramos que precisam da bancada em paralelo, atribua um projeto Compose e uma porta livres a cada um. Uma falha na montagem do ambiente também bloqueia a entrega, mas merece um diagnóstico diferente de uma regra quebrada.
+Use `./m down` ao terminar o trabalho em `dev`. Para ramos que precisam da bancada em paralelo, atribua um projeto Compose e uma porta livres a cada um. Como no capítulo 1, registre os pares no `.env` de cada cópia, um valor por linha. Por exemplo, use `COMPOSE_PROJECT_NAME=exp-a` e `EXP_PORT=5101` na primeira e `COMPOSE_PROJECT_NAME=exp-b` e `EXP_PORT=5102` na segunda, antes de subir as bancadas. Uma falha na montagem do ambiente também bloqueia a entrega, mas merece um diagnóstico diferente de uma regra quebrada.
 
 ## Faça uma exploração de dez minutos
 
-1. Abra `/balcao` com `./m run`. Registre a remessa. Envie com Enter, repita, troque o peso e volte ao valor inicial. Anote qual etapa perde informação ou deixa o operador sem saída.
-2. Reinicie a API local e repita o mesmo pedido. Compare com `./m rehearse`. Qual observação depende do perfil do armazenamento?
+1. Na máquina, execute `./m up` e depois `./m run`. Abra `/balcao` na porta da bancada. Registre a remessa. Envie com Enter, repita, troque o peso e volte ao valor inicial. Anote qual etapa perde informação ou deixa o operador sem saída.
+2. Pare a API com Ctrl+C e inicie-a de novo com `./m run`. Envie a mesma remessa **primeiro com outro peso válido**. Em memória, a chave foi esquecida e o novo pedido pode passar. Com o registro preservado em `./m rehearse`, a mudança de peso recebe conflito. Repetir o peso original e ver outra vez o número 1 não distinguiria as duas situações. Pare a API antes de continuar.
 3. Se uma falha desaparecer ao repetir a suíte, preserve o primeiro log, versão, semente, ordem, carga da máquina e instante observado. Execute o caso isolado e depois junto dos vizinhos. Investigue primeiro estado compartilhado, relógio, prontidão e concorrência. Se precisar isolá-lo temporariamente, registre responsável, risco descoberto e prazo de retorno.
 
 ## Exercício final · Corte uma prova sem perder uma promessa
@@ -161,7 +173,7 @@ Abra o caderno. Escolha dois testes que parecem repetir a mesma história. Apagu
 
 ## Devolva a caixa a Bia
 
-No início havia dois papéis e nenhum sinal de falha. Agora sabemos onde procurar. Uma chave alterada entre tentativas aparece no depósito. Uma resposta perdida depois da gravação aparece no intermediário. A confirmação esquecida fica pendente no broker. A etiqueta que o operador vê precisa coincidir com a que o banco guardou. Um sistema de cobrança independente ainda precisaria fornecer sua própria evidência.
+No início havia dois papéis e nenhum sinal de falha. Agora sabemos onde procurar. Uma chave alterada entre tentativas aparece no depósito. Uma resposta perdida depois da gravação aparece no intermediário. A confirmação esquecida fica pendente no broker. No navegador comparamos a tela com a resposta da API em memória. Em outra bancada comparamos a resposta com o PostgreSQL. Para provar que a etiqueta vista pelo operador é a mesma que ficou no banco, ainda precisaríamos seguir a mesma remessa da tela até a linha persistida. Um sistema de cobrança independente ainda precisaria fornecer sua própria evidência.
 
 Escreva sua decisão final em quatro linhas. Qual risco você aceita? Qual teste o reduz? Que resultado observou? Que evidência faria você mudar de ideia?
 

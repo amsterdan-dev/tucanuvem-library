@@ -91,6 +91,8 @@ O projeto NUnit executa os dois exemplos como comparação de escrita e descober
 
 ## Faça a primeira medição à mão
 
+Se deixou a bancada desligada durante o exercício do navegador, execute `./m up` na máquina antes de entrar em `dev`.
+
 ```bash
 # Máquina
 docker compose exec dev bash
@@ -163,7 +165,7 @@ echo 'OK — 501 g revelou a troca de sinal'
 docker compose exec dev bash scripts/metrics.sh
 ```
 
-Este atalho volta a usar `dev`. Os resultados são impressos no terminal antes de a pasta temporária ser removida. Para estudar a saída com calma, redirecione `./m metrics > medidas.log` no terminal da máquina.
+Este atalho volta a usar `dev`. Os resultados são impressos no terminal antes de a pasta temporária ser removida.
 
 **Em `m`, substitua**
 
@@ -199,6 +201,8 @@ HELP
 # Máquina
 ./m metrics
 ```
+
+Para estudar a saída com calma, você também pode executar `./m metrics > medidas.log` no terminal da máquina.
 
 | Casos MSTest | Linhas | Ramos | Pontuação de mutação observada | Troca de soma por subtração |
 | --- | --- | --- | --- | --- |

@@ -65,6 +65,8 @@ Um operador recebe `[7, 7]` na primeira volta e `[8, 8]` na segunda. Se cada vol
 
 Declaramos `original` fora da função que se repete. Pelo [ciclo de execução do k6](https://grafana.com/docs/k6/latest/using-k6/test-lifecycle/), cada usuário virtual tem sua própria cópia. Cada operador guarda o primeiro número válido e exige o mesmo nas voltas seguintes. Declarar a variável dentro da função faria o operador esquecer a etiqueta anterior.
 
+A variável `original` pertence a um usuário virtual. Ela permite conferir a repetição da etiqueta daquele usuário. Se todas as caixas recebessem sempre o número 1, com o peso e a remessa certos, essa condição sozinha poderia passar. Para comparar números de caixas distintas, volte à prova de concorrência do capítulo 10.
+
 O `check` avalia um **par** de respostas e inclui a identidade da caixa. Uma resposta válida para a caixa errada também reprova. O bloco `thresholds` torna as [condições do k6](https://grafana.com/docs/k6/latest/using-k6/thresholds/) critérios de saída do processo. Uma simples contagem de verificações falhas no relatório poderia passar despercebida numa rotina automática.
 
 - O percentil 95 das requisições deve ficar abaixo de 500 ms. As mais lentas ainda merecem investigação.
@@ -92,7 +94,10 @@ O primeiro cliente confirma a prontidão e percorre a história de uma caixa. De
 # Máquina
 (
   set -eu
-  dc() { docker compose -p "exp-carga-$$" -f compose.prova.yaml -f compose.load.yaml "$@"; }
+  trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="exp-carga-${trial_id:?}"
+  echo "Ensaio $project" >&2
+  dc() { docker compose -p "$project" -f compose.prova.yaml -f compose.load.yaml "$@"; }
   trap 'dc down --volumes --rmi local' EXIT
   dc up -d --build api
   dc run --rm --build -T client
@@ -105,7 +110,10 @@ O primeiro cliente confirma a prontidão e percorre a história de uma caixa. De
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-dc() { docker compose -p "exp-load-$$" -f compose.prova.yaml -f compose.load.yaml "$@"; }
+trial_id=$(docker run --rm --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="exp-load-${trial_id:?}"
+echo "Ensaio $project" >&2
+dc() { docker compose -p "$project" -f compose.prova.yaml -f compose.load.yaml "$@"; }
 trap 'dc down --volumes --rmi local' EXIT
 dc up -d --build api
 dc run --rm --build -T client
@@ -155,6 +163,6 @@ Na primeira prova desta edição houve 312 pares, 624 pedidos e zero falhas HTTP
 
 Em uma cópia do ensaio, troque apenas o peso **esperado** na comparação para 502. Conserve o pedido com 501. Execute a carga local e verifique o código de saída com `echo $?` imediatamente depois.
 
-**Resposta comentada.** O transporte pode continuar sem falhas. A verificação funcional deve cair a zero e o processo terminar com código diferente de zero. Restaure 501. Em um diagnóstico real, preserve o relatório e procure qual das duas respostas divergiu antes de ajustar qualquer limite.
+**Resposta comentada.** O transporte pode continuar sem falhas. A verificação funcional deve cair a zero e o processo terminar com código diferente de zero. O resumo conta pares reprovados. Como distinguir o primeiro pedido da repetição? Guarde o relatório. Nessa cópia, logo depois de ler o JSON do par, acrescente `if (__ITER === 0) console.log(__VU, a.grams, b.grams)`. Repita a prova. Na primeira rodada de cada operador você deve ver dois pesos de 501 g. O defeito está na expectativa de 502 g. Retire a linha de diagnóstico, restaure 501 e confira que a prova volta a passar.
 
 **A seguir** · [A última etiqueta antes da entrega](18%20-%20A%20%C3%BAltima%20etiqueta%20antes%20da%20entrega.md)

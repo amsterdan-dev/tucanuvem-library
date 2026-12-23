@@ -5,7 +5,7 @@ using PactNet.Verifier;
 
 var server = new Uri(args[0]);
 var dir = args[1];
-var order = new { shipment = "11111111-1111-4111-8111-111111111111", grams = 501 };
+var order = new { shipment = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA", grams = 501 };
 var pact = Pact.V4("Balcao", "Expedicao", new PactConfig { PactDir = dir })
     .WithHttpInteractions();
 pact.UponReceiving("a primeira remessa do balcao")
@@ -13,7 +13,7 @@ pact.UponReceiving("a primeira remessa do balcao")
     .WithJsonBody(order)
     .WillRespond()
     .WithStatus(HttpStatusCode.OK)
-    .WithJsonBody(new { order.shipment, order.grams, number = 1 });
+    .WithJsonBody(new { shipment = order.shipment.ToLowerInvariant(), order.grams, number = 1 });
 
 await pact.VerifyAsync(async context =>
 {
@@ -27,7 +27,7 @@ verifier.WithHttpEndpoint(server)
     .WithFileSource(new FileInfo(Path.Combine(dir, "Balcao-Expedicao.json")))
     .Verify();
 
-record Receipt(string Shipment, int Grams, int Number);
+record Receipt(Guid Shipment, int Grams, int Number);
 
 static class Counter
 {
@@ -36,7 +36,7 @@ static class Counter
         using var response = await http.PostAsJsonAsync("/etiquetas", new { shipment, grams });
         response.EnsureSuccessStatusCode();
         var label = await response.Content.ReadFromJsonAsync<Receipt>();
-        if (label?.Shipment != shipment || label.Grams != grams || label.Number <= 0)
+        if (label?.Shipment != Guid.Parse(shipment) || label.Grams != grams || label.Number <= 0)
             throw new Exception("Etiqueta incompatível");
         return $"#{label.Number} · {label.Grams} g";
     }
