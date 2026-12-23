@@ -23,7 +23,12 @@ post='{"title":"Fila parada","priority":"normal"}'
 call 201 POST /chamados --json "$post"
 path=$(field location)
 trace=$(field x-pauta-filtro)
-[[ $trace == endpoint || $trace == action ]]
+case ${2:-} in
+    minimal) test "$trace" = endpoint ;;
+    mvc) test "$trace" = action ;;
+    "") [[ $trace == endpoint || $trace == action ]] ;;
+    *) echo "Informe minimal ou mvc." >&2; exit 2 ;;
+esac
 first_id=$(field x-pauta-id)
 test -n "$first_id"
 [[ $path == "/chamados/$(jq -er .id "$body")" ]]
@@ -38,41 +43,69 @@ call 422 POST /chamados --json '{"title":" ","priority":"alta"}'
 test "$(field x-pauta-filtro)" = "$trace"
 rejected_id=$(field x-pauta-id)
 [[ -n $rejected_id && $rejected_id != "$first_id" && $rejected_id != "$bad_id" ]]
-jq -e '.errors.title and .errors.priority' "$body" >/dev/null
+jq -e '
+    def mensagens: type=="array" and length>0 and all(.[]; type=="string" and length>0);
+    (.errors.title | mensagens) and (.errors.priority | mensagens)
+' "$body" >/dev/null || {
+    echo "422 incompleto. Confira errors.title e errors.priority." >&2
+    exit 1
+}
 nul='{"title":"A\u0000B","priority":"normal"}'
 call 422 POST /chamados --json "$nul"
-jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
+jq -e '(.errors.title | length)>0 and (.errors | length == 1)' "$body" >/dev/null
+call 500 GET /laboratorio/falha
+failure_id=$(field x-pauta-id)
+[[ -n $failure_id && $failure_id == "$(jq -er .requestId "$body")" ]]
 call 404 GET /chamados/0
 jq -e '.code=="chamado_ausente"' "$body" >/dev/null
+call 200 GET "/chamados?after=${path##*/}"
+jq -e '.items==[] and .next==null' "$body" >/dev/null
+call 200 GET "$path"
+cp "$body" "$dir/open"
+openTag=$(field etag)
+still_open() {
+    call 200 GET "$path"
+    cmp "$dir/open" "$body"
+    test "$(field etag)" = "$openTag"
+}
 call 401 POST "$path/encerramento"
+still_open
 call 200 POST /laboratorio/sessoes/leitor
 reader=$(jq -er .accessToken "$body")
 call 403 POST "$path/encerramento" -H "Authorization: Bearer $reader"
-call 200 GET "$path"
-jq -e '.closed==false' "$body" >/dev/null
+still_open
 call 200 POST /laboratorio/sessoes/supervisor
 boss=$(jq -er .accessToken "$body")
 call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
 call 200 GET "$path"
 jq -e '.closed==true' "$body" >/dev/null
 closedTag=$(field etag)
+[[ -n $openTag && $closedTag != "$openTag" ]]
+cp "$body" "$dir/closed"
 call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
 call 200 GET "$path"
 [[ -n $closedTag && $(field etag) == "$closedTag" ]]
 jq -e '.closed==true' "$body" >/dev/null
 call 409 PUT "$path" --json "$post" -H "If-Match: $closedTag"
+call 200 GET "$path"
+test "$(field etag)" = "$closedTag"
+cmp "$dir/closed" "$body"
 
 call 200 GET '/chamados?limit=1'
-cursor=$(jq -er .next "$body")
+cursor=$(jq -er 'select((.items | length)==1 and .next==.items[0].id) | .next' "$body")
 call 201 POST /chamados --json '{"title":"Novo","priority":"urgente"}'
+new_id=$(jq -er .id "$body")
 call 200 GET "/chamados?after=$cursor&limit=2"
-jq -e --argjson c "$cursor" '.items | length==2 and .[0].id>$c and .[1].id>.[0].id' "$body" >/dev/null
+jq -e --argjson ids "[${path##*/},$new_id]" \
+    '([.items[].id]==$ids) and .next==null' "$body" >/dev/null
 call 200 GET '/chamados?priority=urgente'
-jq -e '.items | length>0 and all(.priority=="urgente")' "$body" >/dev/null
+jq -e --argjson id "$new_id" '([.items[].id]==[$id]) and .items[0].priority=="urgente"' "$body" >/dev/null
 call 200 GET '/chamados?after=2147483647'
 jq -e '.items==[] and .next==null' "$body" >/dev/null
 call 400 GET '/chamados?priority=normal&priority=urgente'
 call 400 GET '/chamados?priority='
+call 400 GET '/chamados?after='
+call 400 GET '/chamados?limit='
 call 400 GET '/chamados?limit=1&limit=1'
 call 400 GET '/chamados?after=0&after=2'
 call 400 GET '/chamados?limit=0'
@@ -89,7 +122,22 @@ b=$(field etag)
 [[ -n $a && $a == "$b" ]]
 cp "$body" "$dir/unmodified"
 call 422 PUT "$url" -H "If-Match: $a" --json "$nul"
-jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
+jq -e '(.errors.title | length)>0 and (.errors | length == 1)' "$body" >/dev/null
+call 200 GET "$url"
+test "$(field etag)" = "$a"
+cmp "$body" "$dir/unmodified"
+call 400 GET "$url" -H 'If-Match: sem-aspas'
+call 400 GET "$url" -H 'If-None-Match: sem-aspas'
+call 400 GET "$url" -H 'If-Match: *, "outra"'
+call 400 PUT "$url" --json "$ana" -H "If-Match: $a" -H 'If-None-Match: sem-aspas'
+call 400 PUT "$url" --json "$ana" -H "If-Match: $a" -H 'If-None-Match: *, "outra"'
+call 412 GET "$url" -H "If-Match: W/$a"
+call 412 GET "$url" -H 'If-Match: "outra"' -H 'If-None-Match: *'
+call 200 GET "$url" -H 'If-Match: *'
+call 304 GET "$url" -H "If-Match: $a" -H "If-None-Match: W/$a"
+test ! -s "$body"
+call 412 PUT "$url" --json "$ana" -H "If-Match: $a" -H 'If-None-Match: *'
+call 412 PUT "$url" --json "$ana" -H "If-Match: $a" -H "If-None-Match: W/$a"
 call 200 GET "$url"
 test "$(field etag)" = "$a"
 cmp "$body" "$dir/unmodified"
@@ -103,12 +151,16 @@ call 412 PUT "$url" -H "If-Match: W/$a" --json "$ana"
 call 204 PUT "$url" -H "If-Match: $a" --json "$ana"
 test ! -s "$body"
 test -z "$(field etag)"
-call 412 PUT "$url" -H "If-Match: $b" --json "$bruno"
 call 200 GET "$url"
 tag=$(field etag)
 [[ -n $tag && $tag != "$b" ]]
+cp "$body" "$dir/ana"
+call 412 PUT "$url" -H "If-Match: $b" --json "$bruno"
+call 200 GET "$url"
+test "$(field etag)" = "$tag"
+cmp "$body" "$dir/ana"
 jq -e '.priority=="urgente" and .title=="Erro ao imprmir"' "$body" >/dev/null
-call 204 PUT "$url" -H "If-Match: $b, $tag" --json "$both"
+call 204 PUT "$url" -H "If-Match: $b, $tag" -H "If-None-Match: W/$b" --json "$both"
 call 200 GET "$url"
 jq -e '.priority=="urgente" and .title=="Erro ao imprimir"' "$body" >/dev/null
 tag=$(field etag)
@@ -149,17 +201,34 @@ done
 call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
 test "$(field location)" = "$first"
 cmp "$body" "$dir/receipt"
+call 204 PUT "$first" --json "$both" -H "If-Match: $saved_tag"
+call 200 GET "$first"
+updated=$(field etag)
+[[ -n $updated && $updated != "$saved_tag" ]]
+jq -e --argjson x "$both" '.title==$x.title and .priority==$x.priority' "$body" >/dev/null
+cp "$body" "$dir/edited"
+call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
+test "$(field location)" = "$first"
+cmp "$body" "$dir/receipt"
+call 200 GET "$first"
+test "$(field etag)" = "$updated"
+cmp "$body" "$dir/edited"
+call 200 GET "/chamados?after=$new_id"
+jq -e --argjson id "${first##*/}" '([.items[].id]==[$id]) and .next==null' "$body" >/dev/null
 echo 'OK — repetição recuperou o mesmo recibo.'
 
+deadline=$((SECONDS + 6))
 curl -s --max-time 2 "$base/laboratorio/relatorio?ms=10000" -o /dev/null &
 slow=$!
 for i in {1..40}; do
-    if [[ $(curl -fsS "$base/laboratorio/ocupado") == true ]]; then break; fi
+    if (( SECONDS >= deadline )); then break; fi
+    if [[ $(curl --max-time 1 -fsS "$base/laboratorio/ocupado") == true ]]; then break; fi
     sleep 0.03
 done
 busy=
 for i in {1..30}; do
-    status=$(curl -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
+    if (( SECONDS >= deadline )); then break; fi
+    status=$(curl --max-time 1 -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
     if [[ $status == 429 ]]; then busy=yes; break; fi
     sleep 0.03
 done
@@ -168,11 +237,15 @@ exit_code=0
 wait "$slow" || exit_code=$?
 test "$exit_code" = 28
 for i in {1..40}; do
-    status=$(curl -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
+    if (( SECONDS >= deadline )); then break; fi
+    status=$(curl --max-time 1 -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
     if [[ $status == 200 ]]; then break; fi
     sleep 0.05
 done
-test "$status" = 200
+if [[ $status != 200 ]] || (( SECONDS >= deadline )); then
+    echo "A vaga não voltou dentro do prazo do ensaio." >&2
+    exit 1
+fi
 echo 'OK — 429 durante o trabalho, vaga livre após cancelamento.'
 
 call 200 GET /openapi/v1.json
@@ -180,11 +253,19 @@ jq -e '
   .paths as $p |
   $p["/chamados"].post.responses["201"].headers.Location and
   $p["/chamados/{id}"].get.responses["200"].headers.ETag and
+  $p["/chamados/{id}"].get.responses["412"] and
+  ($p["/chamados/{id}"].get.parameters | any(.name=="If-Match" and (.required|not))) and
+  ($p["/chamados/{id}"].put.parameters | any(.name=="If-None-Match" and (.required|not))) and
   $p["/chamados/{id}"].put.responses["412"] and
+  $p["/chamados/{id}"].put.responses["428"] and
   ($p["/chamados/{id}"].put.parameters | any(.name=="If-Match" and .required)) and
   ($p["/chamados/{id}/encerramento"].post.security[0] | has("Bearer")) and
-  ($p | keys | all(startswith("/chamados")))
-' "$body" >/dev/null
+  (.components.securitySchemes.Bearer | .type=="http" and .scheme=="bearer") and
+  ($p | keys == ["/chamados", "/chamados/{id}", "/chamados/{id}/encerramento"])
+' "$body" >/dev/null || {
+    echo "Confira caminhos, respostas, cabeçalhos e autenticação em /openapi/v1.json." >&2
+    exit 1
+}
 call 200 GET /chamados/42
 jq -e '.summary | startswith("#42")' "$body" >/dev/null
 echo 'OK — documento e resposta verificados.'

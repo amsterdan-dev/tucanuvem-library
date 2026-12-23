@@ -213,13 +213,13 @@ Tente alterar a prioridade do item encerrado por PUT. Depois tente mandar `close
 
 ```bash
 # dev B
-curl -i -X PUT "$item" --json "$dados"
+curl -i -X PUT "$item" --json '{"title":"Impressora liberada","priority":"urgente"}'
 curl -i -X PUT "$item" --json '{"title":"Outro","priority":"urgente","closed":false}'
 curl -sS "$item" | jq .
 unset leitor chefe
 ```
 
-**Resposta comentada.** Na etapa atual o primeiro corpo é legível, mas a operação conflita com o estado e recebe `409`. O segundo nem passa pela leitura do DTO e recebe `400`. A representação deve continuar encerrada. No capítulo 12 o primeiro pedido também precisará da versão lida no GET. A pergunta sobre quem pode editar cada chamado em uma organização com várias equipes exigiria uma política que examinasse o recurso e o usuário juntos.
+**Resposta comentada.** Na etapa atual o primeiro corpo é legível, mas a operação conflita com o estado e recebe `409`. O segundo nem passa pela leitura do DTO e recebe `400`. No GET, confira que o chamado continua encerrado, com prioridade `normal` e o título “Impressora liberada”. No capítulo 12 o primeiro pedido também precisará da versão lida no GET. A pergunta sobre quem pode editar cada chamado em uma organização com várias equipes exigiria uma política que examinasse o recurso e o usuário juntos.
 
 ## Uma consulta antes da intervenção
 

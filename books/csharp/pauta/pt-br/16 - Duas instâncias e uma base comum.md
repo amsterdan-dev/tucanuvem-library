@@ -175,7 +175,7 @@ sealed class PgTickets(NpgsqlDataSource source) : ITickets
             """);
         cmd.Parameters.AddWithValue(id);
         if (await cmd.ExecuteNonQueryAsync(ct) == 1) return 204;
-        return await Find(id, ct) is null ? 404 : 204;
+        return (await Find(id, ct))?.Value.Closed == true ? 204 : 404;
     }
 
     public async Task<int> Replace(int id, Edit edit, string[] expected, CancellationToken ct)
@@ -196,6 +196,12 @@ sealed class PgTickets(NpgsqlDataSource source) : ITickets
     }
 }
 ```
+
+### Quem chegou tarde?
+
+No encerramento, zero linhas alteradas permite mais de uma explicação. O chamado já estava fechado ou o ID ainda não existia. Imagine que o pedido de encerrar o 43 chega antes da abertura. O `UPDATE` não encontra o 43. Outra instância cria o chamado antes da consulta seguinte. Se a consulta testar apenas a existência, devolveremos `204` para uma ficha que continua aberta. Por isso `Close` só confirma o sucesso nessa segunda leitura se encontrar a ficha fechada. Se estiver aberta ou ausente, responde `404` pela tentativa anterior. Aqui uma ficha fechada nunca reabre.
+
+O mesmo cuidado vale para os números das páginas. Se a abertura do 43 ainda não confirmou e a do 44 já confirmou, uma leitura pode avançar até o 44 sem ver o 43. Um cursor que avança só para IDs maiores não voltará para buscá-lo. Para obter uma fotografia completa é preciso definir que instante todas as páginas representam.
 
 ### Uma linha, dois escritores
 
@@ -384,7 +390,8 @@ public sealed class TicketsController(Actions service) : ControllerBase
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Ticket>(200)]
-    [ProducesResponseType(304), ProducesResponseType(404)]
+    [ProducesResponseType(304), ProducesResponseType(400)]
+    [ProducesResponseType(404), ProducesResponseType(412)]
     public Task<IResult> Get(int id) => service.Get(id, HttpContext);
 
     [TraceAction]
@@ -520,7 +527,7 @@ Leia o desenho da rede em voz alta. O cliente `testes` conversa com `minimal:808
 
 Primeiro, ninguém. As duas APIs principais estão em `Production` e a nossa bancada ainda não tem um emissor externo de identidades. Um `401` comprova a recusa de uma pessoa sem credencial. O que nos daria confiança no caminho que grava o encerramento?
 
-Depois da disputa, vamos iniciar um processo temporário dentro de `testes`. Ele usa a conexão com o mesmo banco de exercício e atende somente em `127.0.0.1:5097`, no próprio container. Só esse processo executa a API em `Development` e emite a credencial de supervisor. O cliente e o processo que a emitiu ficam juntos. O que vai atravessar a rede é a consulta às duas APIs principais para verificar o que ficou gravado.
+Depois da disputa, vamos iniciar a API dentro de `testes` em duas etapas. Ela usa o mesmo banco de exercício e atende somente em `127.0.0.1:5097`, no próprio container. Primeiro confirmamos que a rota de sessão continua ausente em `Production`. Só depois iniciamos o processo em `Development` para obter a credencial de supervisor. A credencial fica no próprio container. As consultas e as tentativas de editar a ficha encerrada seguem pela rede até as duas APIs principais.
 
 Por isso montamos os fontes para leitura e damos ao container de ensaio acesso a **este banco descartável**. O script copia só os arquivos de projeto e os fontes C# para uma pasta temporária. Busca as dependências, compila a API e encerra o processo ao sair. Não aponte esse serviço de teste para uma base compartilhada.
 
@@ -554,6 +561,8 @@ create "$a" a & p=$!
 create "$b" b & q=$!
 wait "$p"
 wait "$q"
+grep -iq '^X-Pauta-Filtro: endpoint[[:space:]]*$' "$work/a.h"
+grep -iq '^X-Pauta-Filtro: action[[:space:]]*$' "$work/b.h"
 cmp "$work/a.json" "$work/b.json"
 id=$(jq -er .id "$work/a.json")
 path=/chamados/$id
@@ -580,7 +589,7 @@ for host in "$a" "$b"; do
             echo "$verb com NUL em $host retornou $code. Esperava 422." >&2
             exit 1
         fi
-        jq -e '.errors.title and (.errors | length == 1)' "$work/problem" >/dev/null
+        jq -e '(.errors.title | length)>0 and (.errors | length == 1)' "$work/problem" >/dev/null
         test "$(read_tag "$host")" = "$tag"
         cmp "$work/a.json" "$work/last"
     done
@@ -608,6 +617,10 @@ for host in "$a" "$b"; do
     jq -e --argjson x "$winner" '.title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$host$path" -H "If-None-Match: $current")" = 304
     test "$(put "$host" "$post")" = 412
+    test "$(read_tag "$host")" = "$current"
+    jq -e --argjson x "$winner" '.title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
+    test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT "$host$path" --json "$post" \
+        -H "If-Match: $current" -H 'If-None-Match: *')" = 412
     test "$(read_tag "$host")" = "$current"
     jq -e --argjson x "$winner" '.title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
     test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$host$path/encerramento")" = 401
@@ -648,6 +661,8 @@ for host in "$a" "$b"; do
 done
 echo "OK — recibo original e edição preservada nos dois servidores."
 echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
+echo "Ana $(cat "$work/left"), Bruno $(cat "$work/right")"
+jq -c '{title,priority}' "$work/edited.json"
 
 # Apenas neste laboratório, um terceiro processo isolado pode emitir a identidade.
 (
@@ -656,34 +671,84 @@ echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
     mkdir api
     cp /origem/api/*.cs /origem/api/*.csproj api/
     dotnet build api -o app -warnaserror
+    local_api=http://127.0.0.1:5097
+    ASPNETCORE_ENVIRONMENT=Production dotnet app/Pauta.Api.dll \
+        --urls "$local_api" > producao.log 2>&1 &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
+    curl -fsS --retry-connrefused --retry 20 --retry-delay 1 "$local_api$path" -o /dev/null
+    test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+        "$local_api/laboratorio/sessoes/supervisor")" = 404
+    kill "$pid"
+    wait "$pid" || :
+    trap - EXIT
+    echo "OK — sessão de laboratório ausente até no loopback em Production."
     ASPNETCORE_ENVIRONMENT=Development dotnet app/Pauta.Api.dll \
         --urls http://127.0.0.1:5097 > servidor.log 2>&1 &
     pid=$!
     trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
-    local_api=http://127.0.0.1:5097
     curl -fsS --retry-connrefused --retry 20 --retry-delay 1 "$local_api$path" -o /dev/null
     boss=$(curl -fsS -X POST "$local_api/laboratorio/sessoes/supervisor" | jq -er .accessToken)
     close() {
         test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$local_api$path/encerramento" \
             -H "Authorization: Bearer $boss")" = 204
     }
+    test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$local_api/chamados/0/encerramento" \
+        -H "Authorization: Bearer $boss")" = 404
     close
     closed=$(read_tag "$a")
     [[ -n $closed && $closed != "$saved" ]]
     jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+    cp last closed.json
     close
     if [[ $(read_tag "$b") != "$closed" ]]; then
         echo "A repetição do encerramento trocou a versão." >&2
         exit 1
     fi
     jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+    tag=$closed
+    for host in "$a" "$b"; do
+        test "$(put "$host" "$post")" = 409
+        test "$(read_tag "$host")" = "$closed"
+        cmp closed.json last
+    done
+    echo "OK — edição recusada após encerramento nas duas APIs."
 )
 echo "OK — dois encerramentos autorizados e uma única mudança de versão."
+
+# Sem chave, até duas aberturas iguais são operações distintas.
+plain() {
+    local result
+    result=$(curl -sS --max-time 15 -o "$work/plain" -w '%{http_code}' "$1/chamados" --json "$2")
+    test "$result" = 201 || return 1
+    jq -er .id "$work/plain"
+}
+one=$(plain "$a" "$post")
+two=$(plain "$b" "$post")
+urgent=$(plain "$a" "$ana")
+(( id < one && one < two && two < urgent ))
+for host in "$a" "$b"; do
+    cursor=$(curl -fsS "$host/chamados?after=$id&priority=normal&limit=1" |
+        jq -er --argjson one "$one" 'select([.items[].id]==[$one] and .next==$one) | .next')
+    curl -fsS "$host/chamados?after=$cursor&priority=normal&limit=1" |
+        jq -e --argjson two "$two" '([.items[].id]==[$two]) and .next==null' >/dev/null
+    curl -fsS "$host/chamados?after=$id&priority=normal" |
+        jq -e --argjson ids "[$one,$two]" '([.items[].id]==$ids) and .next==null' >/dev/null
+    curl -fsS "$host/chamados?after=$id&priority=urgente" |
+        jq -e --argjson id "$urgent" '([.items[].id]==[$id]) and .next==null' >/dev/null
+done
+echo "OK — sem chave, novos IDs e prioridades separadas nos dois servidores."
 ```
 
 As duas criações começam com a mesma chave. Comparamos a resposta, o ID e o endereço. A leitura de versão confirma que as duas APIs enxergam a mesma ficha. O teste aceita qualquer ordem de chegada dos PUTs. Escolhido o vencedor pelos status, lê os campos nos dois servidores, exige uma etiqueta nova e força outra tentativa com a versão antiga. Depois confere a etiqueta e o conteúdo novamente.
 
-No final, repetimos a abertura mesmo depois de uma edição. A resposta deve continuar igual ao recibo inicial. Reaproveitar a chave para dados diferentes deve produzir `409`. Cada caso apanha um erro que uma mera contagem de respostas de sucesso deixaria passar.
+Depois da disputa, repetimos a abertura mesmo depois de uma edição. A resposta deve continuar igual ao recibo inicial. Reaproveitar a chave para dados diferentes deve produzir `409`. Cada caso apanha um erro que uma mera contagem de respostas de sucesso deixaria passar.
+
+A resposta de abertura precisa incluir `X-Pauta-Filtro: endpoint` no primeiro serviço e `X-Pauta-Filtro: action` no segundo. Se alguém subir duas cópias da mesma variante, comparar apenas o JSON esconderá a troca.
+
+O processo auxiliar começa em Production no próprio contêiner do teste. Uma tentativa de obter a sessão de supervisor chega pelo loopback e precisa receber `404`. Desse modo eliminamos a explicação alternativa de que o bloqueio ocorreu só porque o pedido veio de fora. Depois reiniciamos esse processo em Development para testar o encerramento autorizado. Mesmo com a etiqueta mais recente, um PUT sobre uma ficha encerrada deve receber `409` e conservar o corpo e a versão.
+
+Para terminar, o roteiro abre mais três chamados sem chave. Os dois com prioridade normal têm o mesmo conteúdo e IDs diferentes. O terceiro é urgente. A consulta começa depois do ID da disputa para não misturar esse grupo com o anterior. Antes de executar, preveja o cursor ao pedir um normal por página. A primeira resposta precisa apontar para o primeiro ID. Na segunda resposta o cursor deve ser nulo. Se buscar apenas `limit` registros, como você distinguirá uma página cheia com sucessor de uma página cheia sem sucessor?
 
 ### Três perguntas para ler o resultado
 
@@ -697,13 +762,13 @@ No final, repetimos a abertura mesmo depois de uma edição. A resposta deve con
 
 ## A primeira resposta e a ficha de hoje
 
-Ana já editou o chamado. Uma repetição da abertura devolve o título original. Isso significa que o sistema apagou a edição? Preencha duas colunas antes de olhar `verify_saved`. O que você espera ler no recibo de criação e o que espera obter ao consultar o endereço devolvido?
+Ana venceu a disputa e mudou a prioridade para urgente, sem trocar o título. Uma repetição da abertura devolve a prioridade normal. Isso significa que o sistema apagou a edição? Preencha duas colunas antes de olhar `verify_saved`. O que você espera ler no recibo de criação e o que espera obter ao consultar o endereço devolvido?
 
 ![A abertura produz o recibo inicial. Uma edição muda a ficha. Repetir a abertura recupera o primeiro recibo e o GET continua lendo a ficha editada.](imagens/recibo.png)
 
 **Pista.** Pense numa segunda via do protocolo que o balcão imprimiu quando a impressora quebrou. O papel conta o que aconteceu naquele momento.
 
-**Conferência.** Guarde a ficha e a etiqueta logo depois da disputa. Ao repetir a criação, compare o corpo e o endereço com o primeiro recibo. Agora faça uma nova leitura nos dois servidores. Exija a versão salva e os dados de quem venceu. Repita a leitura depois do 409. Se o servidor restaurasse a ficha antiga para gerar o recibo, a comparação entre recibos passaria. O primeiro GET após a repetição denunciaria a perda. Aqui `cmp` compara os bytes porque controlamos as duas representações. Um cliente que aceite ordens diferentes das propriedades precisaria comparar os campos.
+**Conferência.** Se Ana venceu, o recibo diz normal e o GET diz urgente. Se Bruno venceu, compare os títulos “Impressora” e “Impressora B”. Guarde a ficha e a etiqueta logo depois da disputa. Ao repetir a criação, compare o corpo e o endereço com o primeiro recibo. Agora faça uma nova leitura nos dois servidores. Exija a versão salva e os dados de quem venceu. Repita a leitura depois do 409. Se o servidor restaurasse a ficha antiga para gerar o recibo, a comparação entre recibos passaria. O primeiro GET após a repetição denunciaria a perda. Aqui `cmp` compara os bytes porque controlamos as duas representações. Um cliente que aceite ordens diferentes das propriedades precisaria comparar os campos.
 
 ## Execute primeiro o comando completo
 
@@ -722,17 +787,22 @@ unset PAUTA_PG_PASSWORD
 
 A primeira linha usa a imagem que já escolhemos para o banco, mas troca o programa inicial por `cat`. O kernel Linux fornece um UUID novo e o shell guarda a saída sem imprimi-la. `export` disponibiliza a variável ao Compose para a inicialização do banco e as duas conexões. O trecho `:?` no YAML interrompe a leitura se a variável estiver vazia ou ausente. O valor pode ser visto por quem administra o Docker. Evite o rastreamento do shell e não compartilhe a configuração resolvida. O `unset` retira a variável do terminal ao fim da rodada.
 
-`-f` seleciona o arquivo de integração. `--build` incorpora alterações de código nas imagens. `--exit-code-from testes` devolve o resultado do cliente e já implica interromper o conjunto quando um container termina. Escrevemos `--abort-on-container-exit` também para tornar visível essa escolha. Procure as linhas do cliente e o código `0` antes da limpeza.
+`-f` seleciona o arquivo de integração. `--build` incorpora alterações de código nas imagens. `--exit-code-from testes` devolve o resultado do cliente e já implica interromper o conjunto quando um container termina. Escrevemos `--abort-on-container-exit` também para tornar visível essa escolha. Com o defeito intencional, espere a mensagem sobre a versão do encerramento e código diferente de zero. Termine a limpeza, restaure `AND NOT closed` e repita o bloco inteiro em banco novo. Só na rodada restaurada procure as linhas abaixo e o código `0` antes da limpeza.
 
 ```text
 OK — criação simultânea devolveu o mesmo chamado 43.
 OK — título com NUL recusado nas duas APIs, sem criar ou editar.
 OK — recibo original e edição preservada nos dois servidores.
 OK — duas instâncias, um 204, um 412 e o mesmo vencedor.
+Ana 204, Bruno 412
+{"title":"Impressora","priority":"urgente"}
+OK — sessão de laboratório ausente até no loopback em Production.
+OK — edição recusada após encerramento nas duas APIs.
 OK — dois encerramentos autorizados e uma única mudança de versão.
+OK — sem chave, novos IDs e prioridades separadas nos dois servidores.
 ```
 
-O ID acima é um exemplo. A prova usa o que recebeu. `down --volumes` remove o banco descartável desse projeto. `--rmi local` remove as imagens de serviço sem etiqueta personalizada. Confira as referências de [início](https://docs.docker.com/reference/cli/docker/compose/up/) e [encerramento](https://docs.docker.com/reference/cli/docker/compose/down/) do Compose.
+Se Bruno vencer, espere `Ana 412, Bruno 204` e a ficha “Impressora B” com prioridade normal. O ID acima é um exemplo. A prova usa o que recebeu. `down --volumes` remove o banco descartável desse projeto. `--rmi local` remove as imagens de serviço sem etiqueta personalizada. Confira as referências de [início](https://docs.docker.com/reference/cli/docker/compose/up/) e [encerramento](https://docs.docker.com/reference/cli/docker/compose/down/) do Compose.
 
 ## Automatize a limpeza sem encurtar a CLI do .NET
 
@@ -800,10 +870,10 @@ export PAUTA_PG_PASSWORD
 docker compose -p pauta-pratica -f compose.pg.yaml up -d --build minimal mvc
 docker compose -p pauta-pratica -f compose.pg.yaml run --build --rm -T testes
 docker compose -p pauta-pratica -f compose.pg.yaml exec -T postgres \
-  psql -U pauta -d pauta -c 'SELECT id,title,priority,initial_priority,closed FROM tickets ORDER BY id;'
+  psql -U pauta -d pauta -c 'SELECT id,title,priority,initial_priority,closed,request_key IS NOT NULL AS com_chave FROM tickets ORDER BY id;'
 ```
 
-Anote o último ID, o conteúdo vencedor e o estado de encerramento. O chamado novo deve estar fechado, e o 42 continua aberto. Neste exemplo ele foi 43. Ajuste `id` para o valor observado. `--no-deps` aproveita os serviços existentes. O último `curl` dá tempo para a API voltar a aceitar conexões.
+Procure a linha com `com_chave` verdadeiro. Anote o ID dessa linha, o conteúdo vencedor e o estado de encerramento. O chamado da disputa deve estar fechado, e o 42 continua aberto. Neste exemplo o chamado da disputa recebeu o ID 43. Ajuste `id` para o valor observado. `--no-deps` aproveita os serviços existentes. O último `curl` dá tempo para a API voltar a aceitar conexões.
 
 ```bash
 # Máquina
@@ -815,7 +885,23 @@ docker compose -p pauta-pratica -f compose.pg.yaml run --rm -T --no-deps \
   testes curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://mvc:8080/chamados/$id"
 ```
 
-**Resposta comentada.** Em uma primeira rodada limpa, a tabela deve ter duas linhas, o chamado 42 e uma única criação. Se Ana ganhou, a prioridade atual será urgente e a inicial continuará normal. Se Bruno ganhou, procure o título “Impressora B”. Depois de reiniciar as APIs, o outro servidor precisa devolver o mesmo chamado. A evidência distingue a perda do processo da perda do banco. Ainda não exercitamos a restauração de um backup.
+**Resposta comentada.** Em uma primeira rodada limpa, a tabela deve ter cinco linhas. Conte o chamado 42, a única criação com chave e as três aberturas sem chave. Pode haver saltos nos IDs. Procure a linha com chave para conferir a disputa. Se Ana ganhou, a prioridade atual será urgente e a inicial continuará normal. Se Bruno ganhou, procure o título “Impressora B”. Depois de reiniciar as APIs, o outro servidor precisa devolver o mesmo chamado. A evidência distingue a perda do processo da perda do banco. Ainda não exercitamos a restauração de um backup.
+
+A ficha sobreviveu, mas será que o recibo também sobreviveu? Nesta base descartável o cliente de teste já saiu. Recupere a chave da única abertura com chave na prática. Em uma integração real, quem guarda esse valor para repetir o pedido é o cliente. Não mostre a configuração da conexão.
+
+```bash
+# Máquina, antes da limpeza e no mesmo terminal
+chave=$(docker compose -p pauta-pratica -f compose.pg.yaml exec -T postgres \
+  psql -U pauta -d pauta -Atc 'SELECT request_key FROM tickets WHERE request_key IS NOT NULL;')
+docker compose -p pauta-pratica -f compose.pg.yaml run --rm -T --no-deps \
+  testes curl -i -H "Idempotency-Key: ${chave:?Confira a chave do ensaio}" \
+  --json '{"title":"Impressora","priority":"normal"}' http://mvc:8080/chamados
+docker compose -p pauta-pratica -f compose.pg.yaml run --rm -T --no-deps \
+  testes curl -fsS "http://minimal:8080/chamados/$id"
+unset chave
+```
+
+Espere o mesmo `Location` no 201 e o recibo de “Impressora”, com prioridade normal e `closed` falso. O GET ainda precisa devolver a ficha encerrada com os campos vencedores. Se o POST criar outro ID ou reabrir o anterior, a persistência da ficha por si só não bastou.
 
 Depois de conferir o nome do projeto descartável, remova os recursos da prática. Se terminou o estudo, encerre também a bancada.
 
@@ -832,7 +918,7 @@ Volte à pergunta de Ana e Bruno. A primeira versão do Pauta respondia sucesso 
 
 Você também sabe distinguir três perguntas. A versão que li ainda serve? Esse pedido de abertura já foi aceito? O servidor parou de trabalhar quando desisti? As respostas vêm, respectivamente, da versão, do recibo e da observação da operação. Nenhum desses mecanismos resolve os outros dois problemas sozinho.
 
-**Limites da entrega.** A rede é de estudo. Leitura, abertura e edição continuam públicas dentro dela. O encerramento exige autorização e o ensaio em Production comprova a recusa anônima. O encerramento autorizado usou o processo temporário em Development. As duas instâncias em Production apenas leram o resultado. Faltam um emissor real, políticas por recurso, gestão de segredos, migrações, retenção de recibos, recuperação da base e testes de carga antes de considerar uma implantação real.
+**Limites da entrega.** A rede é de estudo. Leitura, abertura e edição continuam públicas dentro dela. O encerramento exige autorização e o ensaio em Production comprova a recusa anônima. O encerramento autorizado usou o processo temporário em Development. As duas instâncias em Production confirmaram que a ficha encerrada recusou novas edições. Faltam um emissor real, políticas por recurso, gestão de segredos, migrações, retenção de recibos, recuperação da base e testes de carga antes de considerar uma implantação real.
 
 ## Decisão de engenharia
 

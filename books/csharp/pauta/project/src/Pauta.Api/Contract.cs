@@ -20,6 +20,8 @@ static class Contract
             {
                 var route = ctx.Description.RelativePath!;
                 var method = ctx.Description.HttpMethod;
+                var hasId = ctx.Description.ParameterDescriptions.Any(p =>
+                    p.Name == "id" && p.Source == Microsoft.AspNetCore.Mvc.ModelBinding.BindingSource.Path);
                 if (route.EndsWith("/encerramento"))
                 {
                     op.Security = [new OpenApiSecurityRequirement
@@ -27,16 +29,23 @@ static class Contract
                         [new OpenApiSecuritySchemeReference("Bearer", ctx.Document)] = []
                     }];
                 }
-                else if (method == "PUT") Header(op, "If-Match", true);
-                else if (method == "POST") Header(op, "Idempotency-Key", false);
-                else if (method == "GET" && route.Contains("{id}"))
+                else if (method == "PUT")
+                {
+                    Header(op, "If-Match", true);
                     Header(op, "If-None-Match", false);
+                }
+                else if (method == "POST") Header(op, "Idempotency-Key", false);
+                else if (method == "GET" && hasId)
+                {
+                    Header(op, "If-Match", false);
+                    Header(op, "If-None-Match", false);
+                }
 
                 if (op.Responses is { } responses)
                 {
                     if (responses.TryGetValue("201", out var created))
                         Output(created, "Location");
-                    if (responses.TryGetValue("200", out var ok) && route.Contains("{id}"))
+                    if (responses.TryGetValue("200", out var ok) && hasId)
                         Output(ok, "ETag");
                 }
                 return Task.CompletedTask;

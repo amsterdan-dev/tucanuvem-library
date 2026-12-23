@@ -14,7 +14,7 @@ base=http://127.0.0.1:5094
 pasta=$(mktemp -d)
 status=$(curl -sS --max-time 10 -D "$pasta/h" -o "$pasta/b" -w '%{http_code}' \
   -X POST "$base/chamados" --json '{"title":" ","priority":"alta"}')
-test "$status" = 422 && jq -e '.errors.title and .errors.priority' "$pasta/b"
+test "$status" = 422 && jq -e '(.errors.title | length)>0 and (.errors.priority | length)>0' "$pasta/b"
 echo $?
 ```
 
@@ -54,7 +54,12 @@ post='{"title":"Fila parada","priority":"normal"}'
 call 201 POST /chamados --json "$post"
 path=$(field location)
 trace=$(field x-pauta-filtro)
-[[ $trace == endpoint || $trace == action ]]
+case ${2:-} in
+    minimal) test "$trace" = endpoint ;;
+    mvc) test "$trace" = action ;;
+    "") [[ $trace == endpoint || $trace == action ]] ;;
+    *) echo "Informe minimal ou mvc." >&2; exit 2 ;;
+esac
 first_id=$(field x-pauta-id)
 test -n "$first_id"
 [[ $path == "/chamados/$(jq -er .id "$body")" ]]
@@ -69,18 +74,33 @@ call 422 POST /chamados --json '{"title":" ","priority":"alta"}'
 test "$(field x-pauta-filtro)" = "$trace"
 rejected_id=$(field x-pauta-id)
 [[ -n $rejected_id && $rejected_id != "$first_id" && $rejected_id != "$bad_id" ]]
-jq -e '.errors.title and .errors.priority' "$body" >/dev/null
+jq -e '
+    def mensagens: type=="array" and length>0 and all(.[]; type=="string" and length>0);
+    (.errors.title | mensagens) and (.errors.priority | mensagens)
+' "$body" >/dev/null || {
+    echo "422 incompleto. Confira errors.title e errors.priority." >&2
+    exit 1
+}
 nul='{"title":"A\u0000B","priority":"normal"}'
 call 422 POST /chamados --json "$nul"
-jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
+jq -e '(.errors.title | length)>0 and (.errors | length == 1)' "$body" >/dev/null
+call 500 GET /laboratorio/falha
+failure_id=$(field x-pauta-id)
+[[ -n $failure_id && $failure_id == "$(jq -er .requestId "$body")" ]]
 call 404 GET /chamados/0
 jq -e '.code=="chamado_ausente"' "$body" >/dev/null
+call 200 GET "$path"
+cp "$body" "$dir/open"
+still_open() {
+    call 200 GET "$path"
+    cmp "$dir/open" "$body"
+}
 call 401 POST "$path/encerramento"
+still_open
 call 200 POST /laboratorio/sessoes/leitor
 reader=$(jq -er .accessToken "$body")
 call 403 POST "$path/encerramento" -H "Authorization: Bearer $reader"
-call 200 GET "$path"
-jq -e '.closed==false' "$body" >/dev/null
+still_open
 call 200 POST /laboratorio/sessoes/supervisor
 boss=$(jq -er .accessToken "$body")
 call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
@@ -92,7 +112,9 @@ call 409 PUT "$path" --json "$post"
 - `set -euo pipefail` ajuda a interromper o roteiro em falhas de comandos, variáveis ausentes e erros em um pipeline. `trap` remove a pasta criada por essa execução.
 - A linha `: > "$body"` esvazia o arquivo. Se a próxima resposta não tiver conteúdo e o cliente não reescrever o arquivo, não queremos analisar o JSON do pedido anterior.
 - `shift 3` consome os três parâmetros fixos. `"$@"` preserva o restante, inclusive um cabeçalho com espaços.
-- O teste compara o ID com `Location` e usa o endereço retornado. Só depois confere título e estado. A leitura entre as duas tentativas de encerramento protege contra uma falha discreta. Seria possível fechar o chamado e devolver 403. A consulta intermediária exige que ele continue aberto. A última leitura confere o efeito do pedido autorizado.
+- Para cada campo recusado, exigimos pelo menos uma mensagem. No `jq`, um vetor vazio por si só não faz a verificação falhar. A função `mensagens` exige uma lista com pelo menos uma entrada e confere se cada entrada é uma string não vazia. Assim uma única string no lugar da lista também falha.
+- O segundo argumento opcional identifica a variante. `contrato.sh` passa `minimal` ou `mvc` e exige o filtro correspondente. Sem esse argumento, o ensaio manual aceita qualquer uma das duas assinaturas. A resposta `500` também precisa trazer o mesmo identificador no cabeçalho e no corpo.
+- O teste compara o ID com `Location` e usa o endereço retornado. Em seguida, confere título e estado. Depois de cada recusa de encerramento, `still_open` compara a ficha inteira com a cópia guardada. Isso protege contra uma falha discreta. Seria possível fechar o chamado e devolver 403. A consulta intermediária exige que ele continue aberto. A última leitura confere o efeito do pedido autorizado.
 
 Rode a suíte contra a API que já está aberta.
 
@@ -163,6 +185,7 @@ stop() {
 trap 'stop; rm -r -- "$dir"' EXIT
 dotnet build src/Pauta.Api -warnaserror -o "$dir/app"
 for host in minimal mvc; do
+    echo "Testando $host"
     touch "$dir/$host.log"
     ConnectionStrings__Pauta='' ASPNETCORE_ENVIRONMENT=Development dotnet "$dir/app/Pauta.Api.dll" \
         --urls http://127.0.0.1:0 --Pauta:Host="$host" > "$dir/$host.log" 2>&1 &
@@ -175,7 +198,7 @@ for host in minimal mvc; do
     done
     [[ -n $base ]] || { cat "$dir/$host.log"; exit 1; }
     python3 scripts/cliente.py "$base"
-    bash scripts/http.sh "$base"
+    bash scripts/http.sh "$base" "$host"
     echo "OK — $host"
     stop
 done
@@ -214,6 +237,6 @@ Espere `OK — minimal`, `OK — mvc` e código `0`. A prova aqui é equivalênc
 
 Troque temporariamente `["errors"]` por `["campos"]` em `Rules.cs`. Preveja qual asserção deverá falhar. Rode a suíte e restaure o nome original. Repita a execução.
 
-**Resposta comentada.** O status ainda é `422`. A expressão que procura as duas propriedades no corpo devolve falso e `jq -e` encerra com código diferente de zero. A falha aparece mesmo se a mesma alteração quebrar os dois servidores de forma idêntica. Comparar apenas uma resposta com a outra não detectaria uma regressão comum às duas.
+**Resposta comentada.** O status ainda é `422`. A expressão que procura as duas listas no corpo devolve falso. O código de saída de `jq -e` aciona o bloco depois de `||`. A mensagem indica quais campos conferir, sem despejar os dados das chamadas. Restaure `errors` e procure os dois resultados de sucesso. A falha aparece mesmo se a mesma alteração quebrar os dois servidores de forma idêntica. Comparar apenas uma resposta com a outra não detectaria uma regressão comum às duas.
 
 **A seguir** · [Uma lista que muda durante a leitura](11%20-%20Uma%20lista%20que%20muda%20durante%20a%20leitura.md)

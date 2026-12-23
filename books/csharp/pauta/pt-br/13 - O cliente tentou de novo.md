@@ -157,7 +157,7 @@ curl -i "$u" --json '{"title":"Balança","priority":"normal"}' -H "$cab"
 curl -fsS "$u?after=42" | jq '.items | map(.id)'
 ```
 
-Espere `201` com o endereço do primeiro chamado, `409` para a balança e apenas um ID na lista. Rode de novo só a primeira chamada com o cabeçalho. Se executar a linha que produz `key` e remontar `cab`, terá declarado uma intenção nova.
+Espere `201` com o endereço do primeiro chamado, `409` para a balança e apenas um ID na lista. Para ver de novo o recibo, repita a linha que usa `"$pedido"` e `"$cab"`, trocando `-sS` por `-i` e retirando `-o /dev/null`. Consulte a lista novamente para confirmar o mesmo ID. Se executar a linha que produz `key` e remontar `cab`, terá declarado uma intenção nova.
 
 ## Guarde o recibo como prova
 
@@ -192,10 +192,26 @@ done
 call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
 test "$(field location)" = "$first"
 cmp "$body" "$dir/receipt"
+call 204 PUT "$first" --json "$both" -H "If-Match: $saved_tag"
+call 200 GET "$first"
+updated=$(field etag)
+[[ -n $updated && $updated != "$saved_tag" ]]
+jq -e --argjson x "$both" '.title==$x.title and .priority==$x.priority' "$body" >/dev/null
+cp "$body" "$dir/edited"
+call 201 POST /chamados --json "$post" -H "Idempotency-Key: $key"
+test "$(field location)" = "$first"
+cmp "$body" "$dir/receipt"
+call 200 GET "$first"
+test "$(field etag)" = "$updated"
+cmp "$body" "$dir/edited"
+call 200 GET "/chamados?after=$new_id"
+jq -e --argjson id "${first##*/}" '([.items[].id]==[$id]) and .next==null' "$body" >/dev/null
 echo 'OK — repetição recuperou o mesmo recibo.'
 ```
 
 Execute `./m test`. A função `field` lê o último cabeçalho recebido. Salvamos `Location` e copiamos o corpo antes que a chamada seguinte sobrescreva esses arquivos. `cmp` termina com sucesso quando os arquivos são idênticos. Não exigimos igualdade do identificador de rastreamento. Há dois pedidos HTTP mesmo quando uma única ficha foi aberta.
+
+Antes da última repetição, editamos a ficha. Tente prever as duas leituras. O POST repetido precisa devolver o recibo de abertura, e o GET deve conservar a nova edição e a etiqueta que ela ganhou. Se ambos devolverem a ficha atual, perdemos o recibo. Se ambos devolverem a original, perdemos a edição. Por fim, a consulta depois de `new_id`, a última abertura válida do capítulo 11, deve trazer só o ID do recibo. Assim percebemos até uma duplicata criada silenciosamente enquanto a resposta repetia o recibo certo.
 
 **Qual campo o servidor comparou?** Se mudarmos título e prioridade juntos, até uma implementação que só compara o título devolverá `409`. Por isso a primeira tentativa muda só a prioridade e a segunda muda só o título. Depois de cada recusa, releia a ficha. Por fim, repita a abertura original. Assim você observa separadamente se a ficha e o recibo sobreviveram.
 

@@ -76,7 +76,8 @@ Mantenha a pasta `../pt-br` ao lado deste projeto. Escolha uma etapa de `01` a `
 # Máquina, em project/
 docker compose run --build --rm -T --no-deps -v ../pt-br:/pt-br:ro dev python3 scripts/etapas.py 11 /work/etapas/11
 cd etapas/11
-printf 'COMPOSE_PROJECT_NAME=pauta11\nPAUTA_HTTP_PORT=5095\n' > .env
+printf 'COMPOSE_PROJECT_NAME=pauta11\nPAUTA_HTTP_PORT=5095\nDEV_UID=%s\nDEV_GID=%s\n' \
+    "${DEV_UID:-$(id -u)}" "${DEV_GID:-$(id -g)}" > .env
 ./m up
 ./m build
 ./m test

@@ -63,7 +63,7 @@ sealed class PgTickets(NpgsqlDataSource source) : ITickets
             """);
         cmd.Parameters.AddWithValue(id);
         if (await cmd.ExecuteNonQueryAsync(ct) == 1) return 204;
-        return await Find(id, ct) is null ? 404 : 204;
+        return (await Find(id, ct))?.Value.Closed == true ? 204 : 404;
     }
 
     public async Task<int> Replace(int id, Edit edit, string[] expected, CancellationToken ct)

@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(3/34) Pauta · C · revisão local.** O [parecer de Pauta](auditoria-pauta-projeto-livro.md) registra as correções, a reconstrução independente de *APIs REST com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(2/34) Sonda · C · revisão local.** O [parecer de Sonda](auditoria-sonda-projeto-livro.md) registra as correções, a reconstrução independente de *Redes de computadores e HTTP para quem desenvolve APIs* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **Circula · C · auditoria local em 23/12/2026.** O [parecer do projeto e da reconstrução](auditoria-circula-projeto-livro.md) reúne as duas fases técnicas, a reconstrução inicial, a confirmação e a nova prova após ampliar o teste do relógio. A edição local `35ddbc1b6b45` de *C# para Backends* corrige a cronologia dos empréstimos e a importação, reforça os testes HTTP e organiza os exercícios de diagnóstico. O ciclo ficou restrito ao primeiro livro. Nenhum envio ao GitHub ou à Railway nesta auditoria.

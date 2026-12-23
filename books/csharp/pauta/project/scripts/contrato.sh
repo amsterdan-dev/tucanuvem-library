@@ -13,6 +13,7 @@ stop() {
 trap 'stop; rm -r -- "$dir"' EXIT
 dotnet build src/Pauta.Api -warnaserror -o "$dir/app"
 for host in minimal mvc; do
+    echo "Testando $host"
     touch "$dir/$host.log"
     ConnectionStrings__Pauta='' ASPNETCORE_ENVIRONMENT=Development dotnet "$dir/app/Pauta.Api.dll" \
         --urls http://127.0.0.1:0 --Pauta:Host="$host" > "$dir/$host.log" 2>&1 &
@@ -25,7 +26,7 @@ for host in minimal mvc; do
     done
     [[ -n $base ]] || { cat "$dir/$host.log"; exit 1; }
     python3 scripts/cliente.py "$base"
-    bash scripts/http.sh "$base"
+    bash scripts/http.sh "$base" "$host"
     echo "OK — $host"
     stop
 done

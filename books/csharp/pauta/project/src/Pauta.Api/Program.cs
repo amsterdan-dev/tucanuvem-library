@@ -21,8 +21,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(
     options => options.ThrowOnBadRequest = false);
 builder.Services.AddScoped(sp => new Actions(
     sp.GetRequiredService<ITickets>(), sp.GetRequiredService<Rules>()));
-builder.Services.AddControllers();
 var host = builder.Configuration["Pauta:Host"] ?? "minimal";
+if (host == "mvc") builder.Services.AddControllers();
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = ctx =>
@@ -47,7 +47,11 @@ app.Use(async (context, next) =>
     var request = context.Request;
     var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
     var id = context.TraceIdentifier;
-    context.Response.Headers["X-Pauta-Id"] = id;
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Pauta-Id"] = id;
+        return Task.CompletedTask;
+    });
     app.Logger.LogInformation("Entrada {Id} {Method} rota {Route}",
         id, request.Method, route ?? "sem rota");
 

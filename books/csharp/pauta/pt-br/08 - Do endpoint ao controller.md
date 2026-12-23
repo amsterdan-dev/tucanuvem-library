@@ -102,11 +102,11 @@ builder.Services.AddScoped<Actions>();
 ```csharp
 builder.Services.AddScoped(sp => new Actions(
     sp.GetRequiredService<TicketStore>(), sp.GetRequiredService<Rules>()));
-builder.Services.AddControllers();
 var host = builder.Configuration["Pauta:Host"] ?? "minimal";
+if (host == "mvc") builder.Services.AddControllers();
 ```
 
-O registro `AddControllers` prepara os serviços. O mapeamento é outra decisão. Se o valor estiver incorreto, falhe na partida para que um erro de digitação não escolha a implementação errada.
+O registro `AddControllers` prepara os serviços do MVC. Faça isso apenas na variante que vai usá-los. Registrar controllers também permite descobrir as descrições das ações. No capítulo 15 elas poderiam aparecer no documento da outra API. O mapeamento é uma decisão separada e seleciona os caminhos que vão responder. Se o valor estiver incorreto, falhe na partida para que um erro de digitação não escolha a implementação errada.
 
 **Em `src/Pauta.Api/Program.cs`, substitua**
 

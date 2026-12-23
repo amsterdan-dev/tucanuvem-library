@@ -50,6 +50,24 @@ app.UseRouting();
 
 `UseExceptionHandler` envolve os componentes seguintes. Se o processamento falhar antes de iniciar a resposta, pode gerar a resposta de erro. `UseStatusCodePages` tenta preencher respostas 4xx e 5xx que terminaram sem corpo. Um corpo de validação já escrito deve permanecer intacto. A rota de falha só existe em Development. Sua função é lançar uma exceção conhecida antes de qualquer escrita. [Tratamento de erros de API](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0)
 
+Ao preparar um erro, o manipulador pode limpar cabeçalhos que já tínhamos preenchido. Se o identificador sumir, como ligar a resposta à linha de entrada? Registre uma função com `OnStarting`. Ela aplica o identificador imediatamente antes de enviar os cabeçalhos, inclusive quando o tratamento da exceção troca a resposta. O valor de `id` continua sendo o do pedido original.
+
+**Em `src/Pauta.Api/Program.cs`, substitua**
+
+```csharp
+    context.Response.Headers["X-Pauta-Id"] = id;
+```
+
+**Por**
+
+```csharp
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Pauta-Id"] = id;
+        return Task.CompletedTask;
+    });
+```
+
 A ordem importa. Imagine que um endpoint já enviou as primeiras linhas de um arquivo grande. Se a leitura falhar, o servidor não pode voltar ao começo da mesma resposta e substituir o status por um `500` limpo. Um teste de resposta curta não cobre esse cenário.
 
 ## Nomeie a ausência que a aplicação conhece
@@ -105,7 +123,7 @@ curl -sS "$base/chamados/0" | jq '{status, code, requestId}'
 curl -sS "$base/laboratorio/falha" | jq '{status, requestId}'
 ```
 
-Copie o segundo `requestId` e procure a entrada correspondente em A. Uma exceção saiu do middleware de registro antes da linha de saída. O manipulador mais externo concluiu o pedido. Por isso um registro de entrada pode existir sem o seu par. Voltaremos à medição de duração mesmo em falhas.
+Na resposta `500` do comando com `curl -i`, confirme que o cabeçalho `X-Pauta-Id` e o campo `requestId` têm o mesmo valor. Cada nova chamada ganha outro identificador. Copie o segundo `requestId` e procure a entrada correspondente em A. Uma exceção saiu do middleware de registro antes da linha de saída. O manipulador mais externo concluiu o pedido. Por isso um registro de entrada pode existir sem o seu par. Voltaremos à medição de duração mesmo em falhas.
 
 ## Exercício · Uma decisão que sobreviva à tradução
 

@@ -57,4 +57,4 @@ Os capítulos formam um projeto contínuo. **Arquivo** apresenta o conteúdo com
 
 ## Como saber se terminou
 
-Peça a uma colega que escolha qual cliente salva primeiro. Demonstre o que acontece com o segundo pedido e confira os campos na leitura final. Troque a ordem e explique por que o resultado continua válido. Na prova final, cada pedido pode chegar a uma instância diferente. Você deve conseguir apontar a operação que impede as duas de aceitar a mesma versão.
+No ensaio manual do capítulo 12, peça a uma colega que escolha qual cliente salva primeiro. Demonstre o que acontece com o segundo pedido e confira os campos na leitura final. Troque a ordem e explique por que o resultado continua válido. Na prova paralela do capítulo 16, cada pedido segue para uma instância diferente. Descubra o vencedor pela resposta e pela leitura da ficha. Você deve conseguir apontar a operação que impede as duas de aceitar a mesma versão.

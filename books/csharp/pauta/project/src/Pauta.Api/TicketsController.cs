@@ -13,7 +13,8 @@ public sealed class TicketsController(Actions service) : ControllerBase
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Ticket>(200)]
-    [ProducesResponseType(304), ProducesResponseType(404)]
+    [ProducesResponseType(304), ProducesResponseType(400)]
+    [ProducesResponseType(404), ProducesResponseType(412)]
     public Task<IResult> Get(int id) => service.Get(id, HttpContext);
 
     [TraceAction]

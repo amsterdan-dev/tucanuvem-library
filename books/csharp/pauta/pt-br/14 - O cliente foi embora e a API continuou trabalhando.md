@@ -188,15 +188,18 @@ echo 'OK — repetição recuperou o mesmo recibo.'
 ```bash
 echo 'OK — repetição recuperou o mesmo recibo.'
 
+deadline=$((SECONDS + 6))
 curl -s --max-time 2 "$base/laboratorio/relatorio?ms=10000" -o /dev/null &
 slow=$!
 for i in {1..40}; do
-    if [[ $(curl -fsS "$base/laboratorio/ocupado") == true ]]; then break; fi
+    if (( SECONDS >= deadline )); then break; fi
+    if [[ $(curl --max-time 1 -fsS "$base/laboratorio/ocupado") == true ]]; then break; fi
     sleep 0.03
 done
 busy=
 for i in {1..30}; do
-    status=$(curl -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
+    if (( SECONDS >= deadline )); then break; fi
+    status=$(curl --max-time 1 -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
     if [[ $status == 429 ]]; then busy=yes; break; fi
     sleep 0.03
 done
@@ -205,15 +208,19 @@ exit_code=0
 wait "$slow" || exit_code=$?
 test "$exit_code" = 28
 for i in {1..40}; do
-    status=$(curl -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
+    if (( SECONDS >= deadline )); then break; fi
+    status=$(curl --max-time 1 -sS -o /dev/null -w '%{http_code}' "$base/laboratorio/relatorio?ms=0")
     if [[ $status == 200 ]]; then break; fi
     sleep 0.05
 done
-test "$status" = 200
+if [[ $status != 200 ]] || (( SECONDS >= deadline )); then
+    echo "A vaga não voltou dentro do prazo do ensaio." >&2
+    exit 1
+fi
 echo 'OK — 429 durante o trabalho, vaga livre após cancelamento.'
 ```
 
-Execute `./m test`. O teste espera uma recusa e depois dá um intervalo limitado para observar a liberação. A janela é bem menor que os dez segundos do trabalho inteiro. Ela é uma tolerância do ensaio local. Escolher uma meta de latência para os usuários exigiria medições sob carga representativa.
+Execute `./m test`. O teste espera uma recusa e verifica se a vaga voltou antes de seis segundos contados desde o início do ensaio. A variável `SECONDS` do Bash mede segundos inteiros. Cada consulta curta tem prazo de um segundo. Conferimos o relógio também depois da resposta, pois um 200 recebido ao fim dos dez segundos de trabalho chegaria tarde demais para demonstrar cancelamento. Ela é uma tolerância do ensaio local. Escolher uma meta de latência para os usuários exigiria medições sob carga representativa.
 
 ## Exercício · Tire um argumento
 

@@ -21,6 +21,8 @@ create "$a" a & p=$!
 create "$b" b & q=$!
 wait "$p"
 wait "$q"
+grep -iq '^X-Pauta-Filtro: endpoint[[:space:]]*$' "$work/a.h"
+grep -iq '^X-Pauta-Filtro: action[[:space:]]*$' "$work/b.h"
 cmp "$work/a.json" "$work/b.json"
 id=$(jq -er .id "$work/a.json")
 path=/chamados/$id
@@ -47,7 +49,7 @@ for host in "$a" "$b"; do
             echo "$verb com NUL em $host retornou $code. Esperava 422." >&2
             exit 1
         fi
-        jq -e '.errors.title and (.errors | length == 1)' "$work/problem" >/dev/null
+        jq -e '(.errors.title | length)>0 and (.errors | length == 1)' "$work/problem" >/dev/null
         test "$(read_tag "$host")" = "$tag"
         cmp "$work/a.json" "$work/last"
     done
@@ -75,6 +77,10 @@ for host in "$a" "$b"; do
     jq -e --argjson x "$winner" '.title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$host$path" -H "If-None-Match: $current")" = 304
     test "$(put "$host" "$post")" = 412
+    test "$(read_tag "$host")" = "$current"
+    jq -e --argjson x "$winner" '.title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
+    test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT "$host$path" --json "$post" \
+        -H "If-Match: $current" -H 'If-None-Match: *')" = 412
     test "$(read_tag "$host")" = "$current"
     jq -e --argjson x "$winner" '.title==$x.title and .priority==$x.priority' "$work/last" >/dev/null
     test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$host$path/encerramento")" = 401
@@ -115,6 +121,8 @@ for host in "$a" "$b"; do
 done
 echo "OK — recibo original e edição preservada nos dois servidores."
 echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
+echo "Ana $(cat "$work/left"), Bruno $(cat "$work/right")"
+jq -c '{title,priority}' "$work/edited.json"
 
 # Apenas neste laboratório, um terceiro processo isolado pode emitir a identidade.
 (
@@ -123,26 +131,70 @@ echo "OK — duas instâncias, um 204, um 412 e o mesmo vencedor."
     mkdir api
     cp /origem/api/*.cs /origem/api/*.csproj api/
     dotnet build api -o app -warnaserror
+    local_api=http://127.0.0.1:5097
+    ASPNETCORE_ENVIRONMENT=Production dotnet app/Pauta.Api.dll \
+        --urls "$local_api" > producao.log 2>&1 &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
+    curl -fsS --retry-connrefused --retry 20 --retry-delay 1 "$local_api$path" -o /dev/null
+    test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+        "$local_api/laboratorio/sessoes/supervisor")" = 404
+    kill "$pid"
+    wait "$pid" || :
+    trap - EXIT
+    echo "OK — sessão de laboratório ausente até no loopback em Production."
     ASPNETCORE_ENVIRONMENT=Development dotnet app/Pauta.Api.dll \
         --urls http://127.0.0.1:5097 > servidor.log 2>&1 &
     pid=$!
     trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
-    local_api=http://127.0.0.1:5097
     curl -fsS --retry-connrefused --retry 20 --retry-delay 1 "$local_api$path" -o /dev/null
     boss=$(curl -fsS -X POST "$local_api/laboratorio/sessoes/supervisor" | jq -er .accessToken)
     close() {
         test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$local_api$path/encerramento" \
             -H "Authorization: Bearer $boss")" = 204
     }
+    test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$local_api/chamados/0/encerramento" \
+        -H "Authorization: Bearer $boss")" = 404
     close
     closed=$(read_tag "$a")
     [[ -n $closed && $closed != "$saved" ]]
     jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+    cp last closed.json
     close
     if [[ $(read_tag "$b") != "$closed" ]]; then
         echo "A repetição do encerramento trocou a versão." >&2
         exit 1
     fi
     jq -e --slurpfile old edited.json '. == ($old[0] | .closed = true)' last >/dev/null
+    tag=$closed
+    for host in "$a" "$b"; do
+        test "$(put "$host" "$post")" = 409
+        test "$(read_tag "$host")" = "$closed"
+        cmp closed.json last
+    done
+    echo "OK — edição recusada após encerramento nas duas APIs."
 )
 echo "OK — dois encerramentos autorizados e uma única mudança de versão."
+
+# Sem chave, até duas aberturas iguais são operações distintas.
+plain() {
+    local result
+    result=$(curl -sS --max-time 15 -o "$work/plain" -w '%{http_code}' "$1/chamados" --json "$2")
+    test "$result" = 201 || return 1
+    jq -er .id "$work/plain"
+}
+one=$(plain "$a" "$post")
+two=$(plain "$b" "$post")
+urgent=$(plain "$a" "$ana")
+(( id < one && one < two && two < urgent ))
+for host in "$a" "$b"; do
+    cursor=$(curl -fsS "$host/chamados?after=$id&priority=normal&limit=1" |
+        jq -er --argjson one "$one" 'select([.items[].id]==[$one] and .next==$one) | .next')
+    curl -fsS "$host/chamados?after=$cursor&priority=normal&limit=1" |
+        jq -e --argjson two "$two" '([.items[].id]==[$two]) and .next==null' >/dev/null
+    curl -fsS "$host/chamados?after=$id&priority=normal" |
+        jq -e --argjson ids "[$one,$two]" '([.items[].id]==$ids) and .next==null' >/dev/null
+    curl -fsS "$host/chamados?after=$id&priority=urgente" |
+        jq -e --argjson id "$urgent" '([.items[].id]==[$id]) and .next==null' >/dev/null
+done
+echo "OK — sem chave, novos IDs e prioridades separadas nos dois servidores."

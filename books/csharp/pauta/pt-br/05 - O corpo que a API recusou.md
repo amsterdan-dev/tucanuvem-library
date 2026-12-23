@@ -136,7 +136,7 @@ sealed class Actions(TicketStore db, Rules rules)
 }
 ```
 
-Registre o serviço por requisição. O armazenamento singleton permanece compartilhado.
+Registre `Actions` por requisição. Hoje ele não guarda dados de quem chamou. O escopo é uma escolha de composição. Imagine que amanhã ele receba também o `RequestStamp` do capítulo 3. Se fosse singleton, tentaria conservar um serviço que pertence a uma requisição além do fim dela. Com `Actions` no escopo do pedido, duas chamadas podem usar identificadores diferentes e ainda consultar o mesmo armazenamento singleton.
 
 **Em `src/Pauta.Api/Program.cs`, substitua**
 

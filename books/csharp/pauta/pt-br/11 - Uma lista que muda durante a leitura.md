@@ -156,6 +156,26 @@ Uma lista vazia tem uma representação válida, `{"items":[],"next":null}`, e r
 
 ## Exija que a página avance
 
+Mantenha em A a API que recebeu Papel e Balança. Use um terceiro terminal da máquina para `./m test`. A suíte inicia e encerra processos próprios. Se você já encerrou a API de A, inicie outra com a versão deste capítulo e refaça em B o bloco “Insira uma ficha durante a leitura” antes do exercício de urgência.
+
+**Em `scripts/http.sh`, substitua**
+
+```bash
+call 200 GET "$path"
+cp "$body" "$dir/open"
+```
+
+**Por**
+
+```bash
+call 200 GET "/chamados?after=${path##*/}"
+jq -e '.items==[] and .next==null' "$body" >/dev/null
+call 200 GET "$path"
+cp "$body" "$dir/open"
+```
+
+A expressão `${path##*/}` remove tudo até a última barra. Na base em memória recém-iniciada, nenhum chamado deve aparecer depois da primeira abertura válida. Se um POST recusado gravar uma ficha, a lista vai denunciá-lo.
+
 Amplie a suíte ao final de `scripts/http.sh`. A primeira linha da substituição é a âncora. Ao final da edição, ela deve aparecer uma única vez.
 
 **Em `scripts/http.sh`, substitua**
@@ -170,36 +190,63 @@ call 409 PUT "$path" --json "$post"
 call 409 PUT "$path" --json "$post"
 
 call 200 GET '/chamados?limit=1'
-cursor=$(jq -er .next "$body")
+cursor=$(jq -er 'select((.items | length)==1 and .next==.items[0].id) | .next' "$body")
 call 201 POST /chamados --json '{"title":"Novo","priority":"urgente"}'
+new_id=$(jq -er .id "$body")
 call 200 GET "/chamados?after=$cursor&limit=2"
-jq -e --argjson c "$cursor" '.items | length==2 and .[0].id>$c and .[1].id>.[0].id' "$body" >/dev/null
+jq -e --argjson ids "[${path##*/},$new_id]" \
+    '([.items[].id]==$ids) and .next==null' "$body" >/dev/null
 call 200 GET '/chamados?priority=urgente'
-jq -e '.items | length>0 and all(.priority=="urgente")' "$body" >/dev/null
+jq -e --argjson id "$new_id" '([.items[].id]==[$id]) and .items[0].priority=="urgente"' "$body" >/dev/null
 call 200 GET '/chamados?after=2147483647'
 jq -e '.items==[] and .next==null' "$body" >/dev/null
 call 400 GET '/chamados?priority=normal&priority=urgente'
 call 400 GET '/chamados?priority='
+call 400 GET '/chamados?after='
+call 400 GET '/chamados?limit='
 call 400 GET '/chamados?limit=1&limit=1'
 call 400 GET '/chamados?after=0&after=2'
 call 400 GET '/chamados?limit=0'
 call 400 GET '/chamados?after=abc'
 ```
 
-Rode `./m test`. `--argjson` passa o cursor como número, evitando comparar IDs como texto. A verificação pede uma página ordenada sem repetir a fronteira. Consulte também a discussão sobre [paginação por chave e por deslocamento](https://learn.microsoft.com/en-us/ef/core/querying/pagination). O princípio de ordenação se aplica mesmo antes de usarmos SQL.
+Rode `./m test`. `jq -er` extrai o valor de `next`. O Bash o insere em `after=$cursor` na URL. Já `--argjson` entrega ao `jq` os IDs esperados como números ou como lista de números para comparar com a resposta. Na primeira página com limite um, `select` exige que o cursor seja o ID que acabamos de ler. Um cursor errado poderia fazer a próxima página repetir esse mesmo item. Conferimos os dois IDs esperados na ordem e exigimos o fim da lista. Consulte também a discussão sobre [paginação por chave e por deslocamento](https://learn.microsoft.com/en-us/ef/core/querying/pagination). O princípio de ordenação se aplica mesmo antes de usarmos SQL.
 
-Faça uma contraprova numa cópia. Troque `Invalid("priority")` por `false` no serviço e repita `./m test`. Observe em qual modo a consulta com duas prioridades chega a `200`. Uma recusa em apenas um modo pode vir da própria conversão. Restaure a verificação e exija `400` nos dois, preservando o `200` para uma prioridade única. Se um dia a tela aceitar várias filas, faça o contrato receber uma lista, decida se a ordem importa e conserve os filtros ao avançar o cursor.
+Faça uma contraprova numa cópia. Copie a pasta do projeto para fora da original, sem os artefatos de compilação nem o `.env`. Abra outro terminal da máquina na cópia. Por padrão as duas pastas usam o mesmo nome de projeto Compose. Sem mudar esse nome, `./m test` pode rodar no container da outra pasta. Escolha um nome exclusivo e uma porta livre. No Linux, se você ajustou `DEV_UID` e `DEV_GID`, repita os dois ajustes na cópia.
+
+```bash
+# Máquina, na cópia
+export COMPOSE_PROJECT_NAME=pauta-contraprova-11 PAUTA_HTTP_PORT=15094
+./m up
+./m test
+```
+
+Mantenha o terminal aberto. Troque `Invalid("priority")` por `false` no serviço e repita `./m test`. Observe em qual modo a consulta com duas prioridades chega a `200`. Uma recusa em apenas um modo pode vir da própria conversão. Restaure a verificação e exija `400` nos dois, preservando o `200` para uma prioridade única. Quando terminar, execute `./m down` na cópia e feche só esse terminal. Na pasta original continuam A e B. Se um dia a tela aceitar várias filas, faça o contrato receber uma lista, decida se a ordem importa e conserve os filtros ao avançar o cursor.
 
 ## Exercício · Uma urgência ficou para trás
 
-Depois de consultar a primeira página de urgentes, promova a urgente um chamado de ID menor que o cursor. Ele aparecerá na página seguinte? Como alertaria a equipe?
+Confira primeiro se o papel ainda é o 43 e a balança é o 44. Se perdeu essa fila, refaça as duas aberturas em um processo novo. Na bancada em B só a balança é urgente. Com limite um, o campo `next` ainda é nulo. Crie outro urgente antes de pedir a primeira página. Depois, promova o chamado do papel, que tem ID menor que o da balança. O papel aparecerá na página seguinte? Preveja os IDs antes da última consulta.
 
-**Resposta comentada.** A condição `id > after` exclui esse registro. Para uma fila operacional, pode fazer sentido avisar que há mudanças e oferecer atualizar desde o início. Para uma auditoria exata, precisamos definir um instante de referência e consultar um conjunto consistente. O cursor isolado não fornece essa garantia. Até uma sequência de banco pode entregar números em uma ordem e confirmar transações em outra.
+```bash
+# dev B, no mesmo processo que abriu Papel e Balança
+curl -fsS "$u" --json '{"title":"Caixa","priority":"urgente"}' | jq .id
+cursor=$(curl -fsS "$u?priority=urgente&limit=1" | jq -er .next)
+echo "$cursor"
+curl -i -X PUT "$u/43" --json '{"title":"Papel","priority":"urgente"}'
+curl -fsS "$u?priority=urgente&after=$cursor&limit=1" | jq .
+curl -fsS "$u?priority=urgente" | jq '.items | map(.id)'
+```
+
+Use o ID do papel que você obteve se não for 43. Como alertaria a equipe?
+
+**Resposta comentada.** Na sequência acima, o cursor é 44, o PUT devolve 204 e a próxima página traz só 45. A nova consulta desde o início encontra 43, 44 e 45. A condição `id > after` exclui o 43 da continuação. Para uma fila operacional, pode fazer sentido avisar que há mudanças e oferecer atualizar desde o início. Para uma auditoria exata, precisamos definir um instante de referência e consultar um conjunto consistente. O cursor isolado não fornece essa garantia. Até uma sequência de banco pode entregar números em uma ordem e confirmar transações em outra.
 
 ## Quem ficou na página anterior?
 
 Ninguém editou as fichas desta vez. Os chamados 41 e 43 estão com prioridade normal. Os chamados 42 e 44 são urgentes. Ana pede um urgente por página e recebe o 42. Em seguida, muda o filtro para prioridade normal. O aplicativo conserva o cursor 42. Qual chamado Ana vai ver primeiro? O que você mudaria no aplicativo?
 
 **Resposta comentada.** O primeiro normal depois de 42 é o 43. A ficha 41 ficou de fora, embora Ana nunca a tenha visto. A chave 42 só indicava progresso na fila de urgentes. Ao trocar o filtro, recomece sem cursor ou restaure a posição já visitada na fila escolhida, se essa for a promessa da tela. Para distinguir os dois problemas deste capítulo, refaça a troca sem editar nenhum dado. Se ainda faltar a ficha 41, investigue quais parâmetros o cliente conservou.
+
+Antes de editar o próximo capítulo, guarde uma cópia da pasta do projeto fora da pasta atual. Inclua `m`, os fontes, os roteiros, o Dockerfile de desenvolvimento e as configurações versionáveis. Deixe de fora `bin`, `obj`, `.env` e os dados locais. Assim você poderá repetir a perda da atualização na etapa 11. Na primeira passagem, continue na pasta atual.
 
 **A seguir** · [Duas pessoas salvaram. Qual edição sobreviveu?](12%20-%20Duas%20pessoas%20salvaram.%20Qual%20edi%C3%A7%C3%A3o%20sobreviveu.md)

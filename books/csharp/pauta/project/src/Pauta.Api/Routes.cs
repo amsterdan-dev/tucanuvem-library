@@ -8,7 +8,7 @@ static class Routes
             .Produces<Page>().ProducesProblem(400);
         group.MapGet("/{id:int}", (int id, Actions service, HttpContext ctx) =>
             service.Get(id, ctx))
-            .Produces<Ticket>().Produces(304).ProducesProblem(404);
+            .Produces<Ticket>().Produces(304).ProducesProblem(400).ProducesProblem(404).ProducesProblem(412);
         group.MapPost("/", (Edit edit, Actions service, HttpContext ctx) =>
             service.Create(edit, ctx))
             .AddEndpointFilter<TraceEndpoint>()

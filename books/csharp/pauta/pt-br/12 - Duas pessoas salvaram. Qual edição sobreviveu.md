@@ -6,7 +6,7 @@ Ana e Bruno saem da reunião com propostas diferentes.
 
 Os dois têm razão sobre o que desejam. O servidor, porém, recebeu de Bruno um título corrigido **e** a prioridade normal. Imagine duas situações. Na primeira, ele nem viu a mudança de prioridade. Na segunda, viu e decidiu revertê-la. O corpo enviado seria idêntico. O que o cliente precisa acrescentar ao pedido para que a API reconheça a diferença?
 
-Use a etapa 11 com armazenamento em memória. A primeira experiência deve falhar em preservar a alteração. Se estiver no projeto final, recupere o final do 11 conforme o README ou avance para a leitura da versão no novo contrato.
+Use a etapa 11 com armazenamento em memória. A primeira experiência deve falhar em preservar a alteração. Se estiver no projeto final, retome a cópia guardada no fim do 11. Sem essa cópia, você pode reconstruir até o 11 ou seguir para “Conheça a versão que acabou de ler” com o projeto pronto. Encerre uma bancada antes de abrir a outra na mesma porta.
 
 ## Primeiro, consiga perder a edição
 
@@ -51,7 +51,9 @@ Em uma leitura, o navegador pode perguntar “a cópia que tenho ainda serve?”
 | Cabeçalho do pedido | Operação deste laboratório | Diante de uma etiqueta que coincide |
 | --- | --- | --- |
 | `If-None-Match` | GET | `304 Not Modified`, reutilize o corpo que já tem |
+| `If-Match` | GET | Pode ler se as demais condições permitirem |
 | `If-Match` | PUT | Pode gravar se o restante das regras permitir |
+| `If-None-Match` | PUT | `412`, a versão atual foi excluída pelo cliente |
 
 Vamos separar a leitura dos cabeçalhos da operação que precisa ser indivisível. Pare A e crie o arquivo seguinte.
 
@@ -67,15 +69,33 @@ record Snapshot(Ticket Value, Guid Version)
 
 static class Versioning
 {
+    private static bool ValidList(IList<EntityTagHeaderValue> tags) =>
+        tags.Count > 0 && (tags.Count == 1 || !tags.Any(t => t.Equals(EntityTagHeaderValue.Any)));
+
+    private static IResult InvalidTag() =>
+        Results.Problem(statusCode: 400, title: "Etiqueta inválida.");
+
     public static IResult Read(HttpContext context, Snapshot snapshot)
     {
         var tag = new EntityTagHeaderValue(snapshot.Tag);
+        if (context.Request.Headers.TryGetValue("If-Match", out var required))
+        {
+            if (!EntityTagHeaderValue.TryParseStrictList(required, out var tagsRequired)
+                || !ValidList(tagsRequired))
+                return InvalidTag();
+            if (!tagsRequired.Any(t => t.Equals(EntityTagHeaderValue.Any) || t.Compare(tag, true)))
+                return Results.Problem(statusCode: 412, title: "A etiqueta não corresponde à versão atual.");
+        }
+        bool unchanged = false;
+        if (context.Request.Headers.TryGetValue("If-None-Match", out var raw))
+        {
+            if (!EntityTagHeaderValue.TryParseStrictList(raw, out var tags) || !ValidList(tags))
+                return InvalidTag();
+            unchanged = tags.Any(t => t.Equals(EntityTagHeaderValue.Any) || t.Compare(tag, false));
+        }
         context.Response.Headers.ETag = snapshot.Tag;
         context.Response.Headers.CacheControl = "private, no-cache";
-        if (context.Request.Headers.TryGetValue("If-None-Match", out var raw)
-            && EntityTagHeaderValue.TryParseStrictList(raw, out var tags)
-            && tags.Any(t => t.Equals(EntityTagHeaderValue.Any) || t.Compare(tag, false)))
-            return Results.StatusCode(304);
+        if (unchanged) return Results.StatusCode(304);
         return TypedResults.Ok(snapshot.Value);
     }
 
@@ -91,7 +111,16 @@ static class Versioning
             || tags.Count == 0 || tags.Any(t => t.Equals(EntityTagHeaderValue.Any)))
             return Results.Problem(statusCode: 400, title: "Forneça etiquetas explícitas.");
 
-        expected = tags.Where(t => !t.IsWeak).Select(t => t.ToString()).ToArray();
+        var allowed = tags.Where(t => !t.IsWeak);
+        if (context.Request.Headers.TryGetValue("If-None-Match", out var other))
+        {
+            if (!EntityTagHeaderValue.TryParseStrictList(other, out var excluded) || !ValidList(excluded))
+                return InvalidTag();
+            allowed = allowed.Where(candidate =>
+                !excluded.Any(t => t.Equals(EntityTagHeaderValue.Any) || t.Compare(candidate, false)));
+        }
+
+        expected = allowed.Select(t => t.ToString()).ToArray();
         return null;
     }
 }
@@ -101,7 +130,13 @@ static class Versioning
 
 `private` impede o uso em caches compartilhados. `no-cache` permite guardar e exige revalidação antes de reutilizar. `no-store` pede que a resposta não seja armazenada. Observe a diferença nas [diretivas de cache da RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2).
 
-Para GET, a comparação fraca aceita equivalência. Para a edição, descartamos etiquetas fracas e comparamos a grafia completa, inclusive maiúsculas e minúsculas. `If-Match: *` expressa existência no protocolo. Escolhemos recusá-lo por política nessa tela porque queremos uma versão explícita. A lista de etiquetas permite apresentar várias candidatas. Usar o parser da biblioteca evita dividir o texto por vírgulas que façam parte de uma etiqueta.
+A força da comparação depende do cabeçalho. `If-Match` exige comparação forte. `If-None-Match` usa comparação fraca, inclusive no PUT. Se o cliente enviar os dois, [avalie primeiro If-Match](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2.2). Um GET com uma etiqueta exigida diferente da atual e `If-None-Match: *` falha com `412` antes de chegar à condição que poderia dar `304`.
+
+O prefixo `W/` marca uma etiqueta fraca. Antes de rodar os testes, imagine que a versão atual seja `"abc"`. Que resposta você espera para um GET com `If-None-Match: W/"abc"`? E para um PUT com `If-Match: W/"abc"`? No GET, a equivalência basta para reusar a cópia e o servidor devolve `304`. No PUT, a comparação forte falha e a tentativa recebe `412`.
+
+Imagine um PUT com duas etiquetas aceitas em `If-Match`, A e B. Se `If-None-Match` também proíbe A, só B pode autorizar a gravação. Por isso retiramos da lista as candidatas excluídas e entregamos o restante à gravação. Com `If-None-Match: *`, nenhuma candidata sobrevive. Compare com uma consulta anterior à gravação. Que outra pessoa poderia trocar a etiqueta no intervalo?
+
+`If-Match: *` expressa existência no protocolo. No GET aceitamos esse teste. No PUT escolhemos recusá-lo por política nessa tela porque queremos uma versão explícita. A lista de etiquetas permite apresentar várias candidatas. O curinga só vale sozinho. Na nossa API, quando analisamos uma condição e encontramos uma lista malformada, devolvemos `400`. Ignorar uma exclusão escrita sem aspas poderia autorizar justamente a edição que o cliente tentou impedir. Usar o parser da biblioteca evita dividir o texto por vírgulas que façam parte de uma etiqueta.
 
 ## A comparação precisa ficar junto da gravação
 
@@ -279,10 +314,10 @@ Leve o contexto da requisição ao serviço. Na versão minimal ele é um parâm
 | Situação em uma edição comum | Resposta da API |
 | --- | --- |
 | DTO com prioridade inválida | `422` antes de examinar a versão |
-| Edição válida sem cabeçalho | `428 Precondition Required` |
-| Etiqueta malformada ou curinga recusado pela aplicação | `400` |
+| Edição válida sem `If-Match` | `428 Precondition Required` |
+| `If-Match` ou `If-None-Match` malformado, ou `If-Match: *` no PUT | `400` |
 | Com cabeçalho válido, chamado ausente ou encerrado | `404` ou `409` |
-| Em chamado aberto, nenhuma etiqueta forte corresponde | `412 Precondition Failed` |
+| Em chamado aberto, a versão atual não satisfaz as condições | `412 Precondition Failed` |
 | Edição aceita | `204 No Content` |
 
 No [428](https://www.rfc-editor.org/rfc/rfc6585.html#section-3) explicitamos `no-store`. O `204` não inclui um novo validador. O servidor recebeu JSON, guardou propriedades e pode serializá-las com outra disposição de bytes. A [regra de PUT para validadores](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.4) exige que a representação tenha sido salva sem transformação para enviar esse validador na resposta de sucesso. Aqui a próxima etiqueta vem de um GET.
@@ -378,7 +413,37 @@ jq . "$lab/cache.json"
 
 O `304` não traz corpo novo. O JSON exibido foi lido do arquivo do cliente. Se outra edição acontecer entre as duas consultas, um `200` com o novo corpo é uma resposta correta. Este validador poupa transferência. O servidor ainda precisou buscar a versão atual.
 
+### Agora inverta a ordem
+
+Para a segunda demonstração do sumário, use a API **em memória**. Reinicie o processo em A para voltar ao estado inicial. Em B, repita os passos de “Conheça a versão que acabou de ler”, até ver `Mesma versão`. Use as etiquetas novas. Agora execute só as duas linhas de PUT de “Deixe Bruno decidir” em ordem inversa, seguidas do GET e do `jq`. Antes de olhar a resposta, escreva o título e a prioridade que você espera encontrar.
+
+Bruno deve receber `204` e Ana, `412`. Confira “Erro ao imprimir” e prioridade `normal`. A correção de Bruno sobreviveu. Para conciliar as duas mudanças, desta vez Ana precisa reler a ficha antes de editar a prioridade. No capítulo 16, dois processos vão disputar a gravação sem que você controle a ordem de chegada.
+
 ## Faça o teste exigir a causa correta
+
+O corpo pode continuar idêntico mesmo se o servidor tiver trocado a versão. Guarde a etiqueta da ficha aberta e confira as duas evidências depois de cada recusa.
+
+**Em `scripts/http.sh`, substitua**
+
+```bash
+cp "$body" "$dir/open"
+still_open() {
+    call 200 GET "$path"
+    cmp "$dir/open" "$body"
+}
+```
+
+**Por**
+
+```bash
+cp "$body" "$dir/open"
+openTag=$(field etag)
+still_open() {
+    call 200 GET "$path"
+    cmp "$dir/open" "$body"
+    test "$(field etag)" = "$openTag"
+}
+```
 
 O caso que espera `409` para um chamado encerrado precisa agora levar uma etiqueta. A última resposta em `scripts/http.sh` antes dessa tentativa é a leitura do chamado fechado. Capture o cabeçalho enquanto ainda pertence a essa resposta. Agora repita o encerramento e leia a ficha outra vez. Se uma confirmação repetida gerasse uma nova etiqueta, os dois pedidos ainda responderiam 204. A comparação das etiquetas é que revela esse trabalho a mais.
 
@@ -392,16 +457,21 @@ call 409 PUT "$path" --json "$post"
 
 ```bash
 closedTag=$(field etag)
+[[ -n $openTag && $closedTag != "$openTag" ]]
+cp "$body" "$dir/closed"
 call 204 POST "$path/encerramento" -H "Authorization: Bearer $boss"
 call 200 GET "$path"
 [[ -n $closedTag && $(field etag) == "$closedTag" ]]
 jq -e '.closed==true' "$body" >/dev/null
 call 409 PUT "$path" --json "$post" -H "If-Match: $closedTag"
+call 200 GET "$path"
+test "$(field etag)" = "$closedTag"
+cmp "$dir/closed" "$body"
 ```
 
 Na ficha aberta, tente salvar o título com NUL do capítulo 5, desta vez com a etiqueta correta. O `422` indica a recusa. Conferir os bytes da ficha e a etiqueta depois da resposta mostra se a tentativa deixou alguma mudança. Só então Ana e Bruno começam a disputa.
 
-Acrescente a disputa no fim do roteiro. São duas experiências. Na primeira, conhecemos a ordem dos pedidos. Na segunda, aceitamos qualquer vencedor. `$!` guarda o identificador de cada chamada em segundo plano e `wait` espera os dois resultados.
+Acrescente a disputa no fim do roteiro. São duas experiências. Na primeira, conhecemos a ordem dos pedidos. Guarde a ficha e a etiqueta depois do sucesso de Ana, antes da tentativa de Bruno. Se capturássemos a etiqueta só depois da recusa, como perceberíamos uma segunda troca indevida de versão? Na segunda, aceitamos qualquer vencedor. `$!` guarda o identificador de cada chamada em segundo plano e `wait` espera os dois resultados.
 
 **Em `scripts/http.sh`, substitua**
 
@@ -425,7 +495,22 @@ b=$(field etag)
 [[ -n $a && $a == "$b" ]]
 cp "$body" "$dir/unmodified"
 call 422 PUT "$url" -H "If-Match: $a" --json "$nul"
-jq -e '.errors.title and (.errors | length == 1)' "$body" >/dev/null
+jq -e '(.errors.title | length)>0 and (.errors | length == 1)' "$body" >/dev/null
+call 200 GET "$url"
+test "$(field etag)" = "$a"
+cmp "$body" "$dir/unmodified"
+call 400 GET "$url" -H 'If-Match: sem-aspas'
+call 400 GET "$url" -H 'If-None-Match: sem-aspas'
+call 400 GET "$url" -H 'If-Match: *, "outra"'
+call 400 PUT "$url" --json "$ana" -H "If-Match: $a" -H 'If-None-Match: sem-aspas'
+call 400 PUT "$url" --json "$ana" -H "If-Match: $a" -H 'If-None-Match: *, "outra"'
+call 412 GET "$url" -H "If-Match: W/$a"
+call 412 GET "$url" -H 'If-Match: "outra"' -H 'If-None-Match: *'
+call 200 GET "$url" -H 'If-Match: *'
+call 304 GET "$url" -H "If-Match: $a" -H "If-None-Match: W/$a"
+test ! -s "$body"
+call 412 PUT "$url" --json "$ana" -H "If-Match: $a" -H 'If-None-Match: *'
+call 412 PUT "$url" --json "$ana" -H "If-Match: $a" -H "If-None-Match: W/$a"
 call 200 GET "$url"
 test "$(field etag)" = "$a"
 cmp "$body" "$dir/unmodified"
@@ -439,12 +524,16 @@ call 412 PUT "$url" -H "If-Match: W/$a" --json "$ana"
 call 204 PUT "$url" -H "If-Match: $a" --json "$ana"
 test ! -s "$body"
 test -z "$(field etag)"
-call 412 PUT "$url" -H "If-Match: $b" --json "$bruno"
 call 200 GET "$url"
 tag=$(field etag)
 [[ -n $tag && $tag != "$b" ]]
+cp "$body" "$dir/ana"
+call 412 PUT "$url" -H "If-Match: $b" --json "$bruno"
+call 200 GET "$url"
+test "$(field etag)" = "$tag"
+cmp "$body" "$dir/ana"
 jq -e '.priority=="urgente" and .title=="Erro ao imprmir"' "$body" >/dev/null
-call 204 PUT "$url" -H "If-Match: $b, $tag" --json "$both"
+call 204 PUT "$url" -H "If-Match: $b, $tag" -H "If-None-Match: W/$b" --json "$both"
 call 200 GET "$url"
 jq -e '.priority=="urgente" and .title=="Erro ao imprimir"' "$body" >/dev/null
 tag=$(field etag)
@@ -480,8 +569,17 @@ O bloqueio que protege a gravação existe em uma instância. No capítulo 16 va
 
 ## Corrigir o texto sem perder a urgência
 
-Bruno recebe 412. Um colega propõe ler a etiqueta nova e reenviar o formulário antigo com essa etiqueta. Reconstrua os dois campos que seriam enviados.
+Em memória, reinicie a API, repita “Conheça a versão que acabou de ler” e execute o primeiro bloco de “Deixe Bruno decidir”. Bruno recebeu 412. Um colega propõe ler a etiqueta nova e reenviar o formulário antigo com essa etiqueta. Preveja os dois campos finais antes de tentar.
 
-**Resposta comentada.** A etiqueta é recente, mas a prioridade do formulário ainda é normal. Esse pedido pode ser aceito e apagar a decisão de Ana. Releia a ficha, aplique a correção do título sobre a versão urgente e envie os dados combinados com a etiqueta daquela leitura. Se houver outro conflito, repita a decisão.
+```bash
+# dev B, na experiência em memória
+nova=$(etiqueta "$lab/atual.h")
+curl -i -X PUT "$url" -H "If-Match: $nova" --json "$bruno"
+curl -fsS "$url" | jq '{title,priority}'
+```
+
+Confira o resultado. Para recuperar a intenção dos dois, reinicie a API em memória, retome em “Conheça a versão que acabou de ler” e desta vez execute “Deixe Bruno decidir” até a leitura do resultado conciliado. Compare os dois resultados, inclusive os status.
+
+**Resposta comentada.** A etiqueta é recente, mas a prioridade do formulário ainda é normal. Nos dois ensaios a sequência dos três PUTs com etiqueta foi 204, 412 e 204. O formulário antigo deixou a prioridade normal. O conciliado conservou a urgência. Releia a ficha, aplique a correção do título sobre a versão urgente e envie os dados combinados com a etiqueta daquela leitura. Se houver outro conflito, repita a decisão.
 
 **A seguir** · [O cliente tentou de novo](13%20-%20O%20cliente%20tentou%20de%20novo.md)

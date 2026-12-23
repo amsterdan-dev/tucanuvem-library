@@ -57,11 +57,13 @@ for host in $hosts; do
         call 400 POST /chamados --json '{"title":'
         call 415 POST /chamados -H 'Content-Type: text/plain' -d texto
         call 422 POST /chamados --json '{"title":" ","priority":"alta"}'
-        jq -e '.errors.title and .errors.priority' "$body"
+        jq -e '(.errors.title | length)>0 and (.errors.priority | length)>0' "$body"
         call 400 POST /chamados --json '{"id":4,"priority":"normal","title":"boa"}'
     fi
     if (( n>=6 )); then
         call 500 GET /laboratorio/falha
+        test -n "$(field x-pauta-id)"
+        test "$(field x-pauta-id)" = "$(jq -er .requestId "$body")"
         jq -e '.status==500 and .requestId and (has("exception")|not)' "$body"
         call 404 GET /chamados/0
         jq -e '.code=="chamado_ausente"' "$body"

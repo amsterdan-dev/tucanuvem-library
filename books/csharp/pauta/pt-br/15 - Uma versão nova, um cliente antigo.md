@@ -93,6 +93,8 @@ static class Contract
             {
                 var route = ctx.Description.RelativePath!;
                 var method = ctx.Description.HttpMethod;
+                var hasId = ctx.Description.ParameterDescriptions.Any(p =>
+                    p.Name == "id" && p.Source == Microsoft.AspNetCore.Mvc.ModelBinding.BindingSource.Path);
                 if (route.EndsWith("/encerramento"))
                 {
                     op.Security = [new OpenApiSecurityRequirement
@@ -100,16 +102,23 @@ static class Contract
                         [new OpenApiSecuritySchemeReference("Bearer", ctx.Document)] = []
                     }];
                 }
-                else if (method == "PUT") Header(op, "If-Match", true);
-                else if (method == "POST") Header(op, "Idempotency-Key", false);
-                else if (method == "GET" && route.Contains("{id}"))
+                else if (method == "PUT")
+                {
+                    Header(op, "If-Match", true);
                     Header(op, "If-None-Match", false);
+                }
+                else if (method == "POST") Header(op, "Idempotency-Key", false);
+                else if (method == "GET" && hasId)
+                {
+                    Header(op, "If-Match", false);
+                    Header(op, "If-None-Match", false);
+                }
 
                 if (op.Responses is { } responses)
                 {
                     if (responses.TryGetValue("201", out var created))
                         Output(created, "Location");
-                    if (responses.TryGetValue("200", out var ok) && route.Contains("{id}"))
+                    if (responses.TryGetValue("200", out var ok) && hasId)
                         Output(ok, "ETag");
                 }
                 return Task.CompletedTask;
@@ -141,7 +150,7 @@ static class Contract
 
 Siga uma chamada no código. Para o PUT, `Header` adiciona `If-Match` à lista de parâmetros com `Required` verdadeiro. Para o GET de um item, `Output` procura a resposta `200` já declarada e nela descreve `ETag`. São direções diferentes. Marcar `Bearer` no documento orienta o cliente. A exigência efetiva continua na política de autorização da rota de encerramento.
 
-A seleção pelo texto da rota é barata aqui e frágil a renomeações. Se o catálogo crescer, prefira selecionar por metadados explícitos e mantenha um teste da superfície publicada. Veja a [geração nativa de OpenAPI](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi?view=aspnetcore-10.0) e os [transformadores de documento e operação](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-10.0).
+Procure o parâmetro de rota `id` nos metadados. Uma descrição pode conservar a restrição `{id:int}`, enquanto outra mostra `{id}`. Buscar apenas a segunda grafia pode deixar a operação sem a descrição da etiqueta. A seleção do encerramento pelo sufixo da rota é barata aqui e frágil a renomeações. Se o catálogo crescer, prefira selecionar por metadados explícitos e mantenha um teste da superfície publicada. Veja a [geração nativa de OpenAPI](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi?view=aspnetcore-10.0) e os [transformadores de documento e operação](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-10.0).
 
 **Em `src/Pauta.Api/Program.cs`, substitua**
 
@@ -188,7 +197,7 @@ static class Routes
             .Produces<Page>().ProducesProblem(400);
         group.MapGet("/{id:int}", (int id, Actions service, HttpContext ctx) =>
             service.Get(id, ctx))
-            .Produces<Ticket>().Produces(304).ProducesProblem(404);
+            .Produces<Ticket>().Produces(304).ProducesProblem(400).ProducesProblem(404).ProducesProblem(412);
         group.MapPost("/", (Edit edit, Actions service, HttpContext ctx) =>
             service.Create(edit, ctx))
             .AddEndpointFilter<TraceEndpoint>()
@@ -224,7 +233,8 @@ public sealed class TicketsController(Actions service) : ControllerBase
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Ticket>(200)]
-    [ProducesResponseType(304), ProducesResponseType(404)]
+    [ProducesResponseType(304), ProducesResponseType(400)]
+    [ProducesResponseType(404), ProducesResponseType(412)]
     public IResult Get(int id) => service.Get(id, HttpContext);
 
     [TraceAction]
@@ -286,11 +296,19 @@ jq -e '
   .paths as $p |
   $p["/chamados"].post.responses["201"].headers.Location and
   $p["/chamados/{id}"].get.responses["200"].headers.ETag and
+  $p["/chamados/{id}"].get.responses["412"] and
+  ($p["/chamados/{id}"].get.parameters | any(.name=="If-Match" and (.required|not))) and
+  ($p["/chamados/{id}"].put.parameters | any(.name=="If-None-Match" and (.required|not))) and
   $p["/chamados/{id}"].put.responses["412"] and
+  $p["/chamados/{id}"].put.responses["428"] and
   ($p["/chamados/{id}"].put.parameters | any(.name=="If-Match" and .required)) and
   ($p["/chamados/{id}/encerramento"].post.security[0] | has("Bearer")) and
-  ($p | keys | all(startswith("/chamados")))
-' "$body" >/dev/null
+  (.components.securitySchemes.Bearer | .type=="http" and .scheme=="bearer") and
+  ($p | keys == ["/chamados", "/chamados/{id}", "/chamados/{id}/encerramento"])
+' "$body" >/dev/null || {
+    echo "Confira caminhos, respostas, cabeçalhos e autenticação em /openapi/v1.json." >&2
+    exit 1
+}
 call 200 GET /chamados/42
 jq -e '.summary | startswith("#42")' "$body" >/dev/null
 echo 'OK — documento e resposta verificados.'
@@ -300,7 +318,7 @@ echo 'OK — documento e resposta verificados.'
 
 ## Exercício · Uma quebra que conserva o tipo
 
-Em uma cópia de estudo, retire `.ProducesProblem(412)` do PUT minimal, rode a suíte e restaure o trecho. Agora imagine manter `title` como string, mas passar a incluir o número no início, como sugeriu a equipe.
+Prepare uma cópia de estudo como no capítulo 11. No terminal exclusivo da cópia, exporte `COMPOSE_PROJECT_NAME=pauta-contraprova-15` e `PAUTA_HTTP_PORT=15095`, se livres. Rode `./m up` e confirme o sucesso inicial de `./m test`. Retire apenas `.ProducesProblem(412)` do PUT minimal. Confira o trecho de `MapPut` com `docker compose exec dev cat /work/src/Pauta.Api/Routes.cs`. Rode `./m test` e procure a indicação do documento na rodada minimal. Restaure o trecho, repita a suíte, execute `./m down` na cópia e feche esse terminal. Se a suíte continuar verde, confira no capítulo 8 a condição que envolve `AddControllers`. Quando as descrições de MVC entram também no processo minimal, elas podem encobrir a retirada do 412. Confirme o modo pelo filtro da resposta e confira, separadamente, as respostas do PUT em `/openapi/v1.json`. Agora imagine manter `title` como string, mas passar a incluir o número no início, como sugeriu a equipe.
 
 **Resposta comentada.** A primeira mudança quebra a conferência do documento, embora uma edição antiga continue recebendo `412`. Na segunda, o consumidor simples aceita a string. Uma prova melhor cria um chamado, lê a ficha e confere que `title` corresponde exatamente ao texto enviado. A suíte já faz essa comparação com “Fila parada”. Isso protege uma expectativa semântica que o tipo sozinho não expressa.
 
