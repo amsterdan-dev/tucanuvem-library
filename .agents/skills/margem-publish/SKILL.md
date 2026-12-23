@@ -1,6 +1,6 @@
 ---
 name: margem-publish
-description: Ensaiar a prévia ou conduzir a publicação autorizada de conteúdo Tucanuvem e conferir o R2.
+description: Ensaiar a prévia ou conduzir a publicação autorizada de conteúdo Tucanuvem e conferir o volume da Railway.
 ---
 
 # Tucanuvem · publish
@@ -9,5 +9,5 @@ Parta do pedido atual, de [AGENTS](../../../AGENTS.md), do [manual](../../../EDI
 
 1. Confira a autorização do ciclo, os direitos e todas as línguas e recursos. Inspecione diffs e commits locais nos dois clones. Nunca transporte permissão anterior.
 2. Antes de liberar conteúdo, confira se o [parecer de reconstrução](../../../docs/metodologia/montagem.md#parecer-que-libera-a-entrega) cobre a versão selecionada ou justifica a dispensa. Se a prova necessária estiver pendente, mantenha as mudanças locais.
-3. Compare a revisão fixa e teste leitor e projeto. Em prévia mude só a ficha copiada fora do Git. Confirme que a origem continua em draft. Com limite local registre provas e pare aqui.
-4. Na entrega liberada siga o guia da seção 7. Confira a seleção, execução do SHA exato, etapa efetiva e leitura pública esperada. Registre restrições. Nunca manipule ponteiro ou segredos.
+3. Compare a revisão fixa. Use `../books/m publicar-livros --simular` e `../books/m validar --livro pasta` nos clones vizinhos. Em prévia mude só a ficha copiada fora do Git. Confirme que a origem continua em draft. Com limite local registre provas e pare aqui.
+4. Na entrega liberada siga o guia da seção 7 e gere o pacote com `../books/m publicar-livros` após o push. A ativação com `../books/m ativar-livros` é separada e exige autorização. O Actions só valida. Confira a seleção, execução do SHA exato, etapa efetiva e leitura pública esperada. Registre restrições. Nunca manipule ponteiro ou segredos.

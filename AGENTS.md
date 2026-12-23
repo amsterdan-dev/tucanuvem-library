@@ -1,10 +1,12 @@
 # Tucanuvem · instruções para agentes do acervo
 
+**Clones locais.** O repositório `tucanuvem` fica em `books/` e `tucanuvem-library` em `margem-library/`. A pasta de conteúdo é `margem-library/books/`.
+
 **Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Preserve os nomes técnicos dos repositórios, das skills `margem-*`, do armazenamento local e do domínio ativo até uma migração autorizada. Referências a Margem em auditorias e entregas antigas são históricas. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
 
-Você está em **`caranguejo-mg/margem-library`**, repositório privado dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
+Você está em **`caranguejo-mg/tucanuvem-library`**, repositório privado dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
-**Regra principal** — um push de conteúdo na `main` pode alterar a [biblioteca em produção](https://tucanuvem.vercel.app). Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/books](https://github.com/caranguejo-mg/books) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/books/blob/main/AGENTS.md). Não é necessário criar um deploy na Vercel nem obter chaves do R2 para editar livros.
+**Regra principal** — depois do push, a [entrega em Docker](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/entrega-local.md) é um passo explícito. A validação do acervo é manual. Só altere os gatilhos com autorização e depois de conferir a revisão pública do leitor. Para editar um livro, trabalhe em `books/` aqui. O repositório separado [caranguejo-mg/tucanuvem](https://github.com/caranguejo-mg/tucanuvem) contém o site, o indexador, o validador e o publicador. Para alterações nesses componentes, siga [as instruções do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/AGENTS.md). A edição local dispensa acesso à Railway.
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
@@ -31,7 +33,7 @@ Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skil
 
 ## Leitura pública
 
-Somente livros próprios com autorização de distribuição entram em `books/`. As 23 obras de terceiros estão em `caranguejo-mg/margem-arquivo`, repositório privado isolado dos workflows. Preserve a privacidade também deste repositório, do leitor e do bucket, inclusive por conterem históricos antigos.
+Somente livros próprios com autorização de distribuição entram em `books/`. Mantenha privados o acervo e os pacotes. O repositório do leitor é público e só pode receber o software, testes e documentação sem dados privados.
 
 - Registre `"project"` e `"access": "draft"` em `book.json` durante a escrita. Mantenha o rascunho local. Para prévia use uma cópia descartável autorizada somente no ambiente de teste. Troque para `"access": "public"` na entrega autorizada após revisar capítulos, ilustrações, licenças e anexos. Todas as edições e recursos de leitura do livro ficam disponíveis ao público.
 - Confira sem login a estante, o sumário, a leitura e os recursos. Rotas de obras retiradas devem dar 404. O caminho `project/` continua privado. Nunca reative um catálogo anterior à abertura. As instruções de sessão e os ensaios da seção 8 descrevem a implantação privada anterior e não se aplicam ao leitor público.
@@ -59,8 +61,8 @@ git ls-files 'books/*/*/book.json' | grep -E '^books/[^/]+/[^/]+/book\.json$'
 margem-library/
 ├── AGENTS.md, README.md, .gitignore
 ├── .github/
-│   ├── precisa-publicar.sh        decide se o push precisa de publicação
-│   └── workflows/acervo.yml       valida, testa projetos e sincroniza o R2
+│   ├── precisa-publicar.sh        compara a revisão ativa com o acervo
+│   └── workflows/acervo.yml       valida e testa projetos sob demanda
 └── books/
     └── <categoria>/
         └── <pasta-do-livro>/
@@ -98,7 +100,7 @@ margem-library/
 | Trocar figura ou capa | Use `imagens/` com GIF, PNG, JPG, JPEG ou WebP reais. Comece o nome por letra ou número ASCII e use apenas letras ASCII, números, ponto, hífen ou sublinhado. | Confira o tipo real e abra a imagem. Exemplo de referência, `![Fluxo](imagens/fluxo-01.png)`. |
 | Oferecer download | Em `arquivos/` use nomes como `exemplo-01.tar.gz`, com letras minúsculas ASCII, números e hífens, começando por letra ou número. Revise o pacote com `tar -tvzf` antes de incluí-lo. | Sem caminhos absolutos, travessia por `..`, links perigosos, chaves, `.env`, `.git` ou dados pessoais. Teste o download. |
 | Renomear ou retirar | Confira o escopo e os links de entrada antes. Procure o nome original e o codificado com `git grep -n -F`. Ajuste os links e sumários afetados. | Sem referências quebradas. Remover o link sozinho deixa o arquivo acessível. Preserve favoritos quando possível. |
-| Alterar o site, login ou formato | O código fica no [repositório do leitor](https://github.com/caranguejo-mg/books). Não crie uma cópia aqui. Consulte a seção 6 para mudanças nos dois repositórios. | Leitor compatível antes de publicar conteúdo que exija o novo formato. |
+| Alterar o site, login ou formato | O código fica no [repositório do leitor](https://github.com/caranguejo-mg/tucanuvem). Não crie uma cópia aqui. Consulte a seção 6 para mudanças nos dois repositórios. | Leitor compatível antes de publicar conteúdo que exija o novo formato. |
 
 Em `imagens/` e `arquivos/` não use subpastas ou arquivos ocultos. Um pacote é independente de `project/`. Não compacte o projeto inteiro automaticamente.
 
@@ -170,9 +172,9 @@ git diff --cached --check
 
 O [workflow](.github/workflows/acervo.yml) define `READER_REVISION`, o commit exato do leitor. A raiz deste repositório não tem `package.json`. Escolha a opção disponível.
 
-1. **Só o acervo, sem acesso ao leitor.** Faça as verificações locais. Com autorização para enviar para revisão, abra um pull request para `main` e acompanhe o Actions. Ele obtém a revisão privada pelo próprio acesso. Um push em outra branch sem PR não dispara esse workflow. Se não houver execução autorizada, informe que a validação completa ficou pendente. Não envie à `main` apenas para testar.
-2. **Leitor já clonado ao lado.** Compare `git -C ../books rev-parse HEAD` com `READER_REVISION`. Use `npm --prefix ../books ci` na instalação inicial ou depois de mudança no lockfile. Execute `BIBLIOTECA_DIR="$PWD/books" npm --prefix ../books run check`. Se as revisões diferirem, o resultado local é complementar. Preserve a branch do outro clone.
-3. **Validação com a revisão fixa, mesmo sem clone vizinho.** Use esta opção também quando o leitor local estiver em outra revisão. Com acesso de leitura ao código privado, use GitHub CLI autenticado, Node 26 e o bloco abaixo. Confirme primeiro que o SHA fixado e o código a executar são confiáveis. O leitor é extraído em uma pasta temporária privada, sem modificar este repositório.
+1. **Só o acervo, sem acesso ao leitor.** Faça as verificações locais. Para uma conferência completa, use a revisão pública do leitor indicada no item 3.
+2. **Leitor já clonado ao lado.** Compare `git -C ../books rev-parse HEAD` com `READER_REVISION`. Use `../books/m validar` e `../books/m validar --livro pasta`. Para ensaiar o envio do catálogo, execute `../books/m publicar-livros --simular`.
+3. **Validação com a revisão fixa, mesmo sem clone vizinho.** Use esta opção também quando o leitor local estiver em outra revisão. Para obter o leitor público, use GitHub CLI autenticado, Node 26 e o bloco abaixo. Confirme primeiro que o SHA fixado e o código a executar são confiáveis. O leitor é extraído em uma pasta temporária privada, sem modificar este repositório.
 
 ```sh
 (
@@ -182,17 +184,17 @@ O [workflow](.github/workflows/acervo.yml) define `READER_REVISION`, o commit ex
   printf '%s\n' "$ref" | grep -Eq '^[0-9a-f]{40}$'
   export BIBLIOTECA_DIR="$PWD/books"
   test -d "$BIBLIOTECA_DIR"
-  unset TEST_R2 VERCEL R2_ENDPOINT
+  unset TUCANUVEM_STORAGE TUCANUVEM_VOLUME
   leitor=$(mktemp -d)
   printf 'Leitor temporário em %s\n' "$leitor"
-  gh api "repos/caranguejo-mg/books/tarball/$ref" | tar -xz --strip-components=1 -C "$leitor"
+  gh api "repos/caranguejo-mg/tucanuvem/tarball/$ref" | tar -xz --strip-components=1 -C "$leitor"
   cd "$leitor"
   npm ci
   npm run check
 )
 ```
 
-Ao fim, descarte apenas a cópia temporária criada para o teste. A suíte verifica tipos, build, leitura pública, exclusão de rascunhos, páginas, links internos, âncoras, imagens, anexos e publicação simulada. Use o acervo completo e mantenha `TEST_R2` desativado. A suíte lê o disco, inclusive alterações não incluídas no Git. A CI recebe somente os arquivos do commit. Confira se o novo livro ou idioma apareceu de fato, além de conferir os totais.
+Ao fim, descarte apenas a cópia temporária criada para o teste. A suíte verifica tipos, build, leitura pública, exclusão de rascunhos, páginas, links internos, âncoras, imagens, anexos e publicação simulada. Use o acervo completo sem credenciais. A suíte lê o disco, inclusive alterações não incluídas no Git. A CI recebe somente os arquivos do commit. Confira se o novo livro ou idioma apareceu de fato, além de conferir os totais.
 
 ## 5. Projetos de estudo
 
@@ -216,29 +218,28 @@ Não execute comandos de limpeza global do Docker. Revise artefatos gerados. Na 
 
 ## 6. Publicação, acessos e recuperação
 
-O [filtro](.github/precisa-publicar.sh) considera todas as diferenças entre o início e o fim do push, incluindo exclusões. Para prever a decisão **depois do commit e antes do envio**, use `bash .github/precisa-publicar.sh origin/main HEAD` com `origin/main` atualizado. A saída `true` significa que a alteração é elegível. Uma base ausente ou zerada também habilita a publicação.
+O [guia de entrega](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve o leitor e o volume da Railway. O acervo original permanece neste Git privado.
 
-| Evento | O que deve acontecer |
+| Ação | Resultado |
 | --- | --- |
-| Pull request para `main` | Validação e testes aplicáveis, sem publicação. |
-| Push na `main` só de documentação | Validação roda e **Publicar no R2 privado** fica `skipped`. Inclui `AGENTS.md`, `README.md`, Markdown na raiz e em `.github/`, `.agents/skills/<nome>/SKILL.md` e tudo em `docs/` na raiz. |
-| Push na `main` com mudanças em `books/`, no filtro ou no YAML | Validação, testes específicos quando aplicáveis e publicação habilitada após aprovação. Markdown dentro de `books/` é conteúdo para o filtro. |
-| **Run workflow** na `main` | Pode escrever no R2 mesmo sem mudança recente de conteúdo. A opção `projects` acrescenta as provas de todos os projetos C# e .NET. Não use como teste inofensivo. |
+| Push ou pull request | Registra o trabalho. A validação do acervo é manual. |
+| `../books/m publicar-livros --simular` | Prévia local sem credenciais. |
+| `../books/m publicar-livros` | Pacote local verificado com as duas branches `main` limpas e sincronizadas. Sem base, testa todos os projetos. Com `--base PASTA`, compara com o pacote ativo anterior. |
+| `../books/m ativar-livros PASTA INSTANCIA ANTERIOR` | Envio e ativação autorizados por SSH. Verifique destino, revisões, catálogo e edição anterior. |
+| **Run workflow** (se habilitado) | Só valida. A opção `projects` seleciona todos os projetos. |
 
-- O Actions usa `READER_READ_KEY` para ler o site. O publicador usa as variáveis `R2_ENDPOINT` e `R2_BUCKET` e os secrets `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY`. A ausência de `R2_BUCKET` pula a publicação. O par `margem-github-publisher` tem leitura e escrita no bucket privado `margem-library`. A Vercel usa outro par, `margem-vercel-reader`, somente leitura. A chave `LIBRARY_READ_KEY` no repositório do site permite validar o leitor com este acervo.
-- Nunca imprima valores de credenciais, cookies ou arquivos de ambiente. Não reutilize chaves pessoais no Actions, não publique o bucket e não habilite `r2.dev` ou domínios públicos. Rotação, revogação e testes reais temporários precisam estar no escopo autorizado.
-- O publicador envia objetos por SHA-256 em `objects/`, grava e verifica o catálogo em `catalogs/` e troca `current.json` por último, com escrita condicional. Preserve a proteção por ETag. Não grave o apontador à mão, não apague objetos antigos nem rode o publicador em produção para corrigir um texto. Restaure pelo Git.
+Nunca imprima credenciais, cookies ou arquivos de ambiente. Não coloque chaves no Actions ou no leitor. Não grave `active` à mão. Restaure pelo Git, valide as autorizações atuais e gere uma nova entrega.
 - Se mudar o formato, publique primeiro um leitor capaz de ler o catálogo ativo e o novo. Depois atualize `READER_REVISION` no YAML para o SHA completo testado e disponível no GitHub. Valide e acompanhe essa mudança antes de introduzir conteúdo dependente. Correções comuns de livros dispensam mexer no YAML.
-- Se houver outra publicação em andamento, confira a ponta da `main` e o SHA de cada execução. Um push posterior só de documentação pode permitir que a publicação anterior termine. Ele não recupera uma publicação que já falhou. Em falha de autenticação, ETag ou integridade, investigue a primeira etapa com erro antes de tentar novamente.
+- Evite entregas locais e manuais em paralelo. Se a base mudou, examine o destino antes de repetir.
 
 ## 7. Entrega e evidências
 
 1. Use `git add --` com os caminhos exatos da tarefa. Confira `git diff --cached --stat`, `git diff --cached --check` e o diff selecionado em ambiente privado. Preserve arquivos alheios e evite `git add .`. Não envie segredos, dependências ou resultados de testes.
-2. Faça commit e envio conforme o escopo do pedido. Uma solicitação de revisão não autoriza publicar um teste temporário. Para publicação autorizada na `main`, confirme branch, remoto, commits pendentes e validação. Use `git push origin main` sem forçar. Identifique a execução pelo SHA, por exemplo após o push da `main` com `gh run list -R caranguejo-mg/margem-library -w acervo.yml -e push --commit "$(git rev-parse HEAD)" -L 3`.
-3. Em [Validar e publicar acervo](https://github.com/caranguejo-mg/margem-library/actions/workflows/acervo.yml), confira **Ler e validar todas as edições** e os testes aplicáveis. Para documentação, confirme a mensagem de dispensa e o job pulado. Para conteúdo, confira **Publicar no R2 privado → Sincronizar objetos e ativar o catálogo**.
-4. `changed: true` indica catálogo ativado. `uploaded` conta objetos de conteúdo enviados, podendo ser zero após mudança de metadados. `changed: false` indica catálogo idêntico. `skipped` indica que o job não rodou. Se esperava uma alteração, confira o commit, a pasta, o idioma e os arquivos selecionados.
-5. Após publicar, aguarde cerca de 15 segundos e recarregue a página exata sem senha. O servidor verifica o catálogo na primeira requisição após esse intervalo. Confira capítulo e recursos afetados. Uma execução verde sozinha não comprova o resultado visual.
-6. Informe o que mudou, os testes executados e qualquer limitação de acesso. Se houve envio, inclua commit, link da execução e resultado da publicação. Se não verificou a página pública, declare isso. Para afirmar que não houve deploy, confira também o histórico da Vercel no intervalo.
+2. Faça commit e envio conforme o escopo do pedido. Uma solicitação de revisão não autoriza publicar um teste temporário. Para publicação autorizada na `main`, confirme branch, remoto, commits pendentes e validação. Use `git push origin main` sem forçar.
+3. Com autorização de produção, prepare o pacote. Confira os dois SHAs, os projetos selecionados, o catálogo e o índice. Só a ativação separada altera o volume.
+4. Confira no operador que `ativa` corresponde a `acervo/VERSAO`. Registre a instância e o ID anterior.
+5. Recarregue a página exata sem senha. Confira o capítulo, a busca e os recursos afetados.
+6. Informe arquivos, testes, limitações e, em caso de envio, commit, comando e resultado verificado no destino.
 
 ## 8. Teste reversível do MyMeetings
 
@@ -259,12 +260,12 @@ Na raiz do acervo, use uma sessão Bash dedicada. Execute um bloco por vez. Pres
 
 1. Confirme acesso de escrita à `main` do acervo e leitura do Actions, do bucket privado e dos [deployments do projeto margem](https://vercel.com/amsterdan-vasconcelos-projects-abee6310/margem/deployments). Use `gh`, `wrangler` e `vercel` já autenticados, `jq`, `sha256sum` e Node 26. Combine uma janela sem outros envios.
 2. Abra o [sumário em produção](https://tucanuvem.vercel.app/livros/mymeetings-arquitetura-de-um-monolito-modular-com-ddd-1-edicao-2026-12-15/pt-br/sumario) com sessão válida. Se o endereço mudou, localize MyMeetings na biblioteca. Confirme título e idioma. Guarde em memória o texto visível do artigo e a lista ordenada dos destinos dos links. Use sempre a mesma região da página. Não cole o livro em logs.
-3. Confira a seção 1. Verifique que `origin` aponta para `caranguejo-mg/margem-library` na leitura e na escrita. Não prossiga com publicação pendente, branch divergente ou outras alterações.
+3. Confira a seção 1. Verifique que `origin` aponta para `caranguejo-mg/tucanuvem-library` na leitura e na escrita. Não prossiga com publicação pendente, branch divergente ou outras alterações.
 
 ```sh
 set -eo pipefail
 umask 077
-repo=caranguejo-mg/margem-library
+repo=caranguejo-mg/tucanuvem-library
 arquivo='books/csharp/mymeetings/pt-br/Sumário.md'
 git fetch origin main
 git status -sb
@@ -439,6 +440,6 @@ Exija catálogo A no log da volta e no R2, `cmp` e `git diff` sem diferenças e 
 
 **O mesmo ID ativo pode ocultar tentativas canceladas.** Exija consulta bem-sucedida, lista vazia e nenhuma página adicional. Em caso de falha, registros ou paginação, confira [todo o intervalo](https://vercel.com/amsterdan-vasconcelos-projects-abee6310/margem/deployments) sem filtrar estado ou ambiente. Sem evidência completa, informe que não foi possível confirmar zero deploys.
 
-Informe os dois SHAs e links do Actions, a restauração no Git, R2 e navegador, o ID ativo e o total de tentativas na Vercel. Descarte só as cópias temporárias do teste. Em 17/12/2026, a [ida de referência](https://github.com/caranguejo-mg/margem-library/actions/runs/50005321315) e a [volta de referência](https://github.com/caranguejo-mg/margem-library/actions/runs/50006046776) seguiram esta seção. Cada execução enviou um objeto. O texto e os 31 destinos dos links voltaram ao estado inicial, sem novo deploy.
+Informe os dois SHAs e links do Actions, a restauração no Git, R2 e navegador, o ID ativo e o total de tentativas na Vercel. Descarte só as cópias temporárias do teste. Em 17/12/2026, a [ida de referência](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50005321315) e a [volta de referência](https://github.com/caranguejo-mg/tucanuvem-library/actions/runs/50006046776) seguiram esta seção. Cada execução enviou um objeto. O texto e os 31 destinos dos links voltaram ao estado inicial, sem novo deploy.
 
-**Consultas adicionais** — [manual dos livros](https://github.com/caranguejo-mg/books/blob/main/docs/livros.md) · [código do indexador](https://github.com/caranguejo-mg/books/blob/main/src/library/catalog.server.ts) · [painéis e acessos](https://github.com/caranguejo-mg/books/blob/main/docs/operacao.md) · [diagnóstico](https://github.com/caranguejo-mg/books/blob/main/docs/diagnostico.md) · [roteiros do leitor](https://github.com/caranguejo-mg/books/blob/main/docs/agentes.md).
+**Consultas adicionais** — [manual dos livros](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/livros.md) · [código do indexador](https://github.com/caranguejo-mg/tucanuvem/blob/main/src/library/catalog.server.ts) · [painéis e acessos](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/operacao.md) · [diagnóstico](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/diagnostico.md) · [roteiros do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/agentes.md).
