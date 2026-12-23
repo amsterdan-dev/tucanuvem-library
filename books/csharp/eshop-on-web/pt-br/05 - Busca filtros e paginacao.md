@@ -260,12 +260,12 @@ Os 12 produtos iniciais cabem na primeira página. Insira duas linhas de exercí
 ```bash
 docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO products ("Name", "Description", "Category", "Brand", "Image", "Price", "Available", "Active", "Revision")
-SELECT 'Amostra de paginação ' || n, 'Linha do exercício', 'Laboratório', 'Margem Lab',
+SELECT 'Amostra de paginação ' || n, 'Linha do exercício', 'Laboratório', 'Tucanuvem Lab',
        '/catalog/lab.png', 1.00, 0, true, gen_random_uuid()
 FROM generate_series(1, 2) AS series(n)
 WHERE NOT EXISTS (
     SELECT 1 FROM products p
-    WHERE p."Brand" = 'Margem Lab' AND p."Name" = 'Amostra de paginação ' || n
+    WHERE p."Brand" = 'Tucanuvem Lab' AND p."Name" = 'Amostra de paginação ' || n
 )
 ORDER BY n;
 SQL
@@ -276,7 +276,7 @@ SQL
 ./m curl -fsS 'http://127.0.0.1:5214/api/catalog?page=10001'
 ```
 
-`Margem Lab` é uma marca fictícia usada para separar as amostras dos produtos da loja. Antes de apagar as amostras, filtre pela marca `Margem Lab` com `./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Margem Lab' --data-urlencode 'page=2'`. Preveja o total e quantos itens aparecerão nessa página. Repita com `page=1`. Só as duas amostras passam pelo filtro, ambas na primeira página. A segunda existe como consulta e devolve uma lista vazia com total dois. Compare com pedir um produto inexistente no exercício seguinte. Volte agora às consultas sem filtro.
+`Tucanuvem Lab` é uma marca fictícia usada para separar as amostras dos produtos da loja. Antes de apagar as amostras, filtre pela marca `Tucanuvem Lab` com `./m curl -fsS --get http://127.0.0.1:5214/api/catalog --data-urlencode 'brand=Tucanuvem Lab' --data-urlencode 'page=2'`. Preveja o total e quantos itens aparecerão nessa página. Repita com `page=1`. Só as duas amostras passam pelo filtro, ambas na primeira página. A segunda existe como consulta e devolve uma lista vazia com total dois. Compare com pedir um produto inexistente no exercício seguinte. Volte agora às consultas sem filtro.
 
 O total é `14` em todas as chamadas. A primeira página mantém os 12 produtos do seed. A segunda tem só as duas amostras, em ordem de ID. A terceira tem `items: []`. A consulta com `0` resulta em `page: 1`, e a consulta com `10001` resulta em `page: 10000` com `items: []`. O tamanho dos resultados e o número da página são informações diferentes. Também é possível devolver uma página vazia sem concluir que o catálogo inteiro está vazio.
 
@@ -285,7 +285,7 @@ Remova as duas linhas de exercício antes de seguir.
 ```bash
 docker compose exec -T database psql -U shop -d eshop -v ON_ERROR_STOP=1 <<'SQL'
 DELETE FROM products
-WHERE "Brand" = 'Margem Lab' AND "Category" = 'Laboratório'
+WHERE "Brand" = 'Tucanuvem Lab' AND "Category" = 'Laboratório'
   AND "Name" IN ('Amostra de paginação 1', 'Amostra de paginação 2');
 SQL
 ```

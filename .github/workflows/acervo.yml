@@ -59,8 +59,8 @@ jobs:
           node .github/editorial.mjs
           docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo node:26.14.0-alpine node .github/modernidade.mjs
           docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo python:3.13-slim python -B .github/casos/avisos.py
-          docker build -f docs/capas/Dockerfile -t margem-capas:local docs/capas
-          docker run --rm --init --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" margem-capas:local conferir
+          docker build -f docs/capas/Dockerfile -t tucanuvem-capas:local docs/capas
+          docker run --rm --init --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" tucanuvem-capas:local conferir
       - name: Comparar os contratos das duas versões
         if: steps.changes.outputs.shop == 'true' || steps.changes.outputs.meetings == 'true'
         working-directory: acervo

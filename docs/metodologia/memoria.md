@@ -4,7 +4,7 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
-**Circula e Sonda · terceira rodada local em 23/12/2026.** O autor pediu uma nova rodada com três perspectivas e quer conhecer as correções antes da publicação. O [parecer com as mudanças e provas](auditoria-circula-sonda-rodada-3.md) parte da revisão `0cf7598` em `codex/revisao-acervo`. Manter as alterações locais até a decisão do autor.
+**Circula, Sonda e Pátio · entrega autorizada em 23/12/2026.** O autor dispensou a apresentação prévia e autorizou o envio à produção. A [terceira revisão e as duas rodadas independentes](auditoria-circula-sonda-rodada-3.md#reconstrução-para-publicação) acompanham a consolidação de `3b53d2c` e a adoção do prefixo `tucanuvem-` nas 14 skills. O leitor de referência é `1ca9f5f`. A entrega automática confere o leitor, valida as pastas alteradas e registra a ativação no [histórico da Railway no Actions](https://github.com/caranguejo-mg/tucanuvem-library/actions/workflows/entregar.yml). Grade Onze permanece fora do catálogo.
 
 **Circula e Sonda · C · revisão local em 23/12/2026.** O [parecer das duas rodadas](auditoria-circula-sonda.md) registra seis avaliações por projeto, os ajustes nas aulas e as contraprovas. Passaram as 20 etapas do Circula, os 16 testes e a integração com PostgreSQL. No Sonda, passaram os 15 capítulos, nove exercícios de falha e recuperação e a prova de HTTP/3. O leitor passou nos 49 testes da auditoria.
 
@@ -110,13 +110,13 @@ Comece pelo pedido. Abra os arquivos mesmo que a ferramenta não faça descobert
 
 | Trabalho | Procedimentos | Saída que outra sessão deve encontrar |
 | --- | --- | --- |
-| Entender um título em curso | [margem-book](../../.agents/skills/margem-book/SKILL.md) | Última prova, restrição vigente e decisão que falta |
-| Propor ou planejar | [margem-plan](../../.agents/skills/margem-plan/SKILL.md) e [margem-naming](../../.agents/skills/margem-naming/SKILL.md) | Promessa, par título e projeto, cena e mapa |
-| Transformar uma dúvida em aula | [margem-research](../../.agents/skills/margem-research/SKILL.md) e [margem-writing](../../.agents/skills/margem-writing/SKILL.md) | Afirmação sustentada, exemplo e variação independente |
-| Criar ou atualizar uma obra ou seu projeto | [margem-audit](../../.agents/skills/margem-audit/SKILL.md) | [Parecer por obra](montagem.md#parecer-que-libera-a-entrega) com tentativas, comparação, correção e confirmação por novos agentes |
-| Ensaiar e revisar | [margem-project](../../.agents/skills/margem-project/SKILL.md) e [margem-review](../../.agents/skills/margem-review/SKILL.md) | Comando, dados, erro específico e passagem recuperada |
-| Criar a identidade | [margem-cover](../../.agents/skills/margem-cover/SKILL.md), `margem-design` e `margem-motion` | Registro, painel e gesto avaliados em repouso e em ação |
-| Separar prévia de publicação | [margem-publish](../../.agents/skills/margem-publish/SKILL.md) e `margem-deploy` | Provas locais ou, se autorizado, SHA e verificação real no destino |
+| Entender um título em curso | [tucanuvem-book](../../.agents/skills/tucanuvem-book/SKILL.md) | Última prova, restrição vigente e decisão que falta |
+| Propor ou planejar | [tucanuvem-plan](../../.agents/skills/tucanuvem-plan/SKILL.md) e [tucanuvem-naming](../../.agents/skills/tucanuvem-naming/SKILL.md) | Promessa, par título e projeto, cena e mapa |
+| Transformar uma dúvida em aula | [tucanuvem-research](../../.agents/skills/tucanuvem-research/SKILL.md) e [tucanuvem-writing](../../.agents/skills/tucanuvem-writing/SKILL.md) | Afirmação sustentada, exemplo e variação independente |
+| Criar ou atualizar uma obra ou seu projeto | [tucanuvem-audit](../../.agents/skills/tucanuvem-audit/SKILL.md) | [Parecer por obra](montagem.md#parecer-que-libera-a-entrega) com tentativas, comparação, correção e confirmação por novos agentes |
+| Ensaiar e revisar | [tucanuvem-project](../../.agents/skills/tucanuvem-project/SKILL.md) e [tucanuvem-review](../../.agents/skills/tucanuvem-review/SKILL.md) | Comando, dados, erro específico e passagem recuperada |
+| Criar a identidade | [tucanuvem-cover](../../.agents/skills/tucanuvem-cover/SKILL.md), `tucanuvem-design` e `tucanuvem-motion` | Registro, painel e gesto avaliados em repouso e em ação |
+| Separar prévia de publicação | [tucanuvem-publish](../../.agents/skills/tucanuvem-publish/SKILL.md) e `tucanuvem-deploy` | Provas locais ou, se autorizado, SHA e verificação real no destino |
 
 ## Decisões que sobrevivem à sessão
 

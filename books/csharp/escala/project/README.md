@@ -93,7 +93,7 @@ Para experimentar fora do roteiro use `./m dotnet build Escala -c Release -warna
 
 ## Reconstrução e recuperação
 
-Na raiz de `margem-library`, execute o verificador em uma cópia revisada. Ele cria um projeto Compose exclusivo, monta os fontes e os capítulos para leitura e descarta os volumes do próprio ensaio. A chave efêmera é compartilhada apenas entre os dois serviços dessa execução.
+Na raiz de `tucanuvem-library`, execute o verificador em uma cópia revisada. Ele cria um projeto Compose exclusivo, monta os fontes e os capítulos para leitura e descarta os volumes do próprio ensaio. A chave efêmera é compartilhada apenas entre os dois serviços dessa execução.
 
 ```bash
 # Máquina A, raiz do acervo

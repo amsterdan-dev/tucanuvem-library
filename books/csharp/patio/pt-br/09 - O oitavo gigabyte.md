@@ -29,7 +29,7 @@ Some primeiro os serviços essenciais, 3.584 MiB. Com observação são 4.608 Mi
 ```bash
 # A, se já concluiu o capítulo 8, aproveite os dois registros feitos ali
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' \
-  $(docker ps -q --filter label=margem.patio=estudo)
+  $(docker ps -q --filter label=tucanuvem.patio=estudo)
 ./m lab medir
 ```
 

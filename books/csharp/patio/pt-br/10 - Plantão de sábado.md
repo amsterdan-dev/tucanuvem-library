@@ -37,7 +37,7 @@ docker run --rm --network container:patio-estudo-db mcr.microsoft.com/dotnet/sdk
   curl -si http://127.0.0.1:18081/api/pronta http://127.0.0.1:18082/api/pronta
 docker logs --since 5m --tail 20 patio-estudo-porta
 docker logs --since 5m --tail 20 patio-estudo-web-tarefas
-docker ps --filter label=margem.patio=estudo
+docker ps --filter label=tucanuvem.patio=estudo
 ```
 
 O Caddy devolve 502 para a prontidão de Tarefas. A resposta da outra API deve trazer `catalogo`. O proxy está acessível. A falha de HTML ainda admite duas hipóteses, a web não iniciou ou iniciou e falhou ao carregar a lista. Leia o log de destino recusado e compare com o teste **dentro da própria API**.

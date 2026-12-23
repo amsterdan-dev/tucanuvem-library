@@ -95,15 +95,15 @@ touch books/csharp/novo/{book.json,project/compose.editorial.yaml}
 commit
 expect HEAD^ false false '["novo"]'
 echo 'Seleção por livro conferida.'
-mkdir -p .agents/skills/margem-book
-touch .agents/skills/margem-book/SKILL.md
+mkdir -p .agents/skills/tucanuvem-book
+touch .agents/skills/tucanuvem-book/SKILL.md
 commit
 [[ $(bash "$publish" HEAD^ HEAD) == false ]]
 expect HEAD^ false false '[]'
-touch .agents/skills/margem-book/programa.sh
+touch .agents/skills/tucanuvem-book/programa.sh
 commit
 [[ $(bash "$publish" HEAD^ HEAD) == true ]]
-git mv .agents/skills/margem-book/SKILL.md docs/ajuda.md
+git mv .agents/skills/tucanuvem-book/SKILL.md docs/ajuda.md
 commit
 [[ $(bash "$publish" HEAD^ HEAD) == false ]]
 git mv docs/ajuda.md books/csharp/novo/aula.md

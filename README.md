@@ -26,16 +26,16 @@ Ao criar ou atualizar um livro ou seu projeto, siga a [regra de reconstrução i
 
 **Só tem este repositório?** Faça a [conferência local da edição](AGENTS.md#conferência-local-sem-rede). A [validação completa](AGENTS.md#validação-completa) usa a revisão pública do leitor.
 
-**Quer abrir o leitor no computador?** Use as pastas locais `tucanuvem/` para `tucanuvem` e `margem-library/` para `tucanuvem-library`. Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../tucanuvem ci`. A edição e a validação local dispensam acesso à Railway.
+**Quer abrir o leitor no computador?** Use as pastas locais `tucanuvem/` para `tucanuvem` e `tucanuvem-library/` para `tucanuvem-library`. Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../tucanuvem ci`. A edição e a validação local dispensam acesso à Railway.
 
 ```text
 pasta-de-trabalho/
 ├── books/                    código do leitor e package.json
-└── margem-library/           execute aqui os comandos deste guia
+└── tucanuvem-library/           execute aqui os comandos deste guia
     └── books/                categorias e livros
 ```
 
-Na raiz de `margem-library`, confira `git status -sb`. Se houver trabalho em andamento, preserve-o antes de trocar de branch ou restaurar arquivos. Continue quando não houver alterações pendentes.
+Na raiz de `tucanuvem-library`, confira `git status -sb`. Se houver trabalho em andamento, preserve-o antes de trocar de branch ou restaurar arquivos. Continue quando não houver alterações pendentes.
 
 ```sh
 git switch main

@@ -16,7 +16,7 @@ prefix = '/userAccess/UserRegistrations'
 proposal_route = '/api/meetings/MeetingGroupProposals'
 administration_route = '/api/administration/meetingGroupProposals'
 stamp = secrets.token_hex(6)
-member = f'margem-{stamp}@example.test'
+member = f'tucanuvem-{stamp}@example.test'
 password = 'Lab-7' + secrets.token_hex(14)
 group_name = f'Encontros de arquitetura {stamp}'
 wrong_password = 'Wrong-7' + secrets.token_hex(14)
@@ -113,7 +113,7 @@ assert {
 anon.expect('GET', '/api/userAccess/emails', status=404)
 buyer.expect('POST', session + '/login', status=400, data={'login': member, 'password': password}, csrf=False)
 buyer.expect('POST', prefix, data={
-    'login': member, 'password': password, 'email': member, 'firstName': 'Teste', 'lastName': 'Margem',
+    'login': member, 'password': password, 'email': member, 'firstName': 'Teste', 'lastName': 'Tucanuvem',
     'confirmLink': base + prefix + '/' + mail_marker + '/',
 })
 note('cadastro', http=200)

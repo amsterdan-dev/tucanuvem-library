@@ -11,7 +11,7 @@ cd "$tmp"
 unset POSTGRES_PASSWORD COMPOSE_DISABLE_ENV_FILE COMPOSE_FILE
 for tool in bash dirname docker; do ln -s "$(command -v "$tool")" "bin/$tool"; done
 prepare() { PATH="$PWD/bin" bash scripts/setup-local.sh --prepare; }
-if DOCKER_HOST=unix:///tmp/margem-sem-daemon.sock prepare 2>/dev/null; then exit 1; fi
+if DOCKER_HOST=unix:///tmp/tucanuvem-sem-daemon.sock prepare 2>/dev/null; then exit 1; fi
 test ! -e .env
 prepare
 grep -Eq '^POSTGRES_PASSWORD=[a-f0-9]{48}$' .env

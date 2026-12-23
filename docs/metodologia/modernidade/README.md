@@ -12,7 +12,7 @@ Use esses critérios também fora do HTTP. Uma restauração que perdeu a restri
 
 ## Como repetir
 
-Comece pela [skill](../../../.agents/skills/margem-modernidade/SKILL.md) e pelo [roteiro de validação](../../validacao.md). Na raiz do acervo, faça primeiro a conferência sem rede com a imagem disponível e execute os casos HTTP.
+Comece pela [skill](../../../.agents/skills/tucanuvem-modernidade/SKILL.md) e pelo [roteiro de validação](../../validacao.md). Na raiz do acervo, faça primeiro a conferência sem rede com a imagem disponível e execute os casos HTTP.
 
 ```bash
 docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/acervo:ro" -w /acervo node:26.14.0-alpine node .github/modernidade.mjs

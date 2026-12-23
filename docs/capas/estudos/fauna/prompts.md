@@ -1,6 +1,6 @@
 # Ilustração sem texto
 
-Três chamadas independentes com o gerador integrado `image_gen`, fundo opaco, para o [estudo da Margem](README.md). Cada uma combina o trecho comum com o trecho do projeto, separados por uma linha em branco. O desenho final é uma imagem rasterizada em estilo vetorial. As capas em WebP preservam a composição inteira, sem texto sobreposto. Uma nova geração pode variar.
+Três chamadas independentes com o gerador integrado `image_gen`, fundo opaco, para o [estudo da Tucanuvem](README.md). Cada uma combina o trecho comum com o trecho do projeto, separados por uma linha em branco. O desenho final é uma imagem rasterizada em estilo vetorial. As capas em WebP preservam a composição inteira, sem texto sobreposto. Uma nova geração pode variar.
 
 ## Trecho comum
 

@@ -1,5 +1,5 @@
 ---
-name: margem-naming
+name: tucanuvem-naming
 description: Escolher ou avaliar títulos, nomes de projetos, conflitos de identidade e promessa de um livro Tucanuvem.
 ---
 

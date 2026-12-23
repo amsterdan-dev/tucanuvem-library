@@ -1,5 +1,5 @@
 ---
-name: margem-research
+name: tucanuvem-research
 description: Pesquisar e atualizar uma afirmação técnica de livro Tucanuvem com fontes e prova de versão.
 ---
 

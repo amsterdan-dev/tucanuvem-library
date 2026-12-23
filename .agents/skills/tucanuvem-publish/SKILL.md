@@ -1,5 +1,5 @@
 ---
-name: margem-publish
+name: tucanuvem-publish
 description: Ensaiar a prévia ou conduzir a publicação autorizada de conteúdo Tucanuvem e conferir o volume da Railway.
 ---
 

@@ -1,6 +1,6 @@
 # Circula e Sonda · terceira rodada de revisão
 
-Em 23/12/2026, três agentes independentes examinaram os dois livros em português e seus projetos. Cada um trabalhou com uma perspectiva e sem consultar os outros pareceres. A base foi a revisão `0cf7598` do acervo e o leitor `8c256b6`. O autor pediu para conhecer o resultado antes de publicar. As mudanças permanecem locais.
+Em 23/12/2026, três agentes independentes examinaram os dois livros em português e seus projetos. Cada um trabalhou com uma perspectiva e sem consultar os outros pareceres. A base foi a revisão `0cf7598` do acervo e o leitor `8c256b6`. O autor inicialmente pediu para conhecer o resultado antes de publicar. Depois autorizou a entrega. A revisão técnica ficou registrada em `3b53d2c`.
 
 A [auditoria anterior](auditoria-circula-sonda.md) registrou as duas primeiras rodadas. Nesta, o iniciante tentou usar uma pasta limpa e interpretar as instruções. O professor variou os exercícios. O engenheiro introduziu defeitos em cópias descartáveis e procurou testes que ainda passavam. Um teste que aceitou um defeito simulado indica uma lacuna na prova. Não há evidência de que o defeito simulado ocorresse nas versões em uso.
 
@@ -52,4 +52,25 @@ As impressões abaixo seguem o [método do primeiro parecer](auditoria-circula-s
 | Circula | 89 | `7fe80f3dacc4d6c6f7e66b895249ab925e39a11fbd785e01cb300186c1447d4f` |
 | Sonda | 65 | `91057346a3d13afae1faf0b53a3f2563cd2c74150eb73f5ac73aa6b6485d271b` |
 
-Não houve leitura-piloto humana. A avaliação de três perspectivas e a reconstrução pelos verificadores têm objetivos diferentes das [duas rodadas de estudantes](montagem.md#regra-permanente-de-reconstrução) para liberação de uma edição alterada. A decisão de publicar fica com o autor.
+Não houve leitura-piloto humana. A avaliação de três perspectivas e a reconstrução pelos verificadores têm objetivos diferentes das [duas rodadas de estudantes](montagem.md#regra-permanente-de-reconstrução) para liberação de uma edição alterada. O parecer complementar abaixo registra a confirmação da edição autorizada.
+
+
+## Reconstrução para publicação
+
+O lote em português parte de `3b53d2c` e incorpora a mudança de nome para Tucanuvem. O leitor de referência é `1ca9f5f`. Em Sonda, mudou o caminho local no README depois do cálculo acima. Em Pátio, mudaram o rótulo de controle dos contêineres, as páginas e o pacote. As pastas `project/` ficam fora do volume do leitor.
+
+Seis agentes recomeçaram em pastas separadas a partir de todas as páginas de cada livro, sem acesso ao projeto pronto nem aos relatos dos colegas. A rodada B começou após o confronto da A. Os identificadores abaixo seguem o formato `livro_<projeto>_<rodada>`. Os agentes extraíram blocos de arquivo, interpretaram as substituições e geraram os artefatos das ferramentas. O primeiro obstáculo comum foi obter acesso ao Docker da bancada. Os ensaios em contêineres usaram dados descartáveis.
+
+| Obra | Rodada A | Rodada B | Confronto com a referência |
+| --- | --- | --- | --- |
+| Circula | `livro_circula_a` montou os projetos e guardou o modelo anterior ao índice. A CLI importou o lote válido e recusou integralmente o título de 201 caracteres na linha 3. Na cópia, após restaurar as dependências, foram geradas as duas migrations. O EF confirmou o modelo final e os sete testes do domínio passaram. | `livro_circula_b` reconstruiu os sete projetos, repetiu a falha e a recuperação na CLI, gerou as migrations em ordem e confirmou os 17 testes de domínio e aplicação. A reaplicação do SQL no PostgreSQL manteve duas migrations. A devolução repetida não encerrou a retirada seguinte. | Os 37 arquivos ensinados coincidiram em bytes nas duas tentativas. O atalho `m` é executável. Os alunos deixaram `smoke.sh` e `integracao.sh` com modo 0644. Ambos são chamados via `bash` no capítulo 15. Os nomes datados gerados pelo EF ficam fora da comparação literal. |
+| Sonda | `livro_sonda_a` reproduziu a leitura curta que termina com código 1 e a recuperação com TCP e UDP. | `livro_sonda_b` trocou o byte 2A por 2B, obteve o código 14 e voltou a zero ao corrigir o byte. | Em cada rodada, as 34 substituições deram uma única correspondência e os 39 arquivos e modos de execução coincidiram. Em cópias das duas entregas, as provas de métodos e cache passaram com o servidor Feira e Chromium. O segundo mural passou de 200 a 304 e a 200 com a nova variante. |
+| Pátio | `livro_patio_a` transcreveu as montagens A a G, separou o caderno e verificou que o modelo original passa e a publicação indevida do PostgreSQL é recusada. | `livro_patio_b` confirmou a recusa da porta 5432, as permissões de escrita por aplicação e as restrições de acesso cruzado no PostgreSQL descartável. | Os 83 arquivos transcritos e a trava npm gerada em cada rodada coincidiram com o pacote em bytes e permissão de execução. São 19 executáveis. O validador do projeto conferiu os 84 arquivos com a referência. |
+
+A prova individual cobre a montagem e os exercícios citados. As integrações completas ficam a cargo das bancadas dos projetos. O teste isolado de Sonda usou loopback. As provas dos avaliadores não incluem a recuperação completa do Pátio nem uma leitura-piloto humana.
+
+### Outros arquivos da mesma entrega
+
+- Em Escala e Radar, a alteração se limita ao nome da pasta do clone no README. Em MyMeetings, muda a identidade fictícia de um participante do teste. Nenhum dos três muda o percurso das aulas.
+- No estudo histórico eShopOnWeb, a amostra do capítulo 5 passou a usar `Tucanuvem Lab` na criação, filtro e limpeza. Conferimos a mesma substituição nos quatro anexos afetados, preservando os demais arquivos, caminhos e permissões. O caminho de teste do socket inexistente continua a simular ausência do Docker. O verificador dos estudos com anexos reconstruiu os manifestos de eShopOnWeb e MyMeetings.
+- O inventário de direitos, as 34 capas, as 16 montagens editoriais e os 51 testes do leitor passaram. Os 14 capítulos revisados abriram no Chromium a 390 e 1280 px. Na simulação da Railway, o volume voltou a servir os 34 livros depois da interrupção e da reinicialização.

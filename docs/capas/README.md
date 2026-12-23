@@ -18,12 +18,12 @@ Parta das três referências aprovadas. Em [Circula](../../books/csharp/circula/
 
 ## Verificar uma edição sem gravar no acervo
 
-A partir da raiz de `margem-library`, use Bash e Docker. A primeira construção obtém o Chromium e o Playwright do [ambiente fixado](Dockerfile). Os comandos de conferência e geração funcionam sem rede. O sufixo `:ro` impede alterações no acervo durante a conferência.
+A partir da raiz de `tucanuvem-library`, use Bash e Docker. A primeira construção obtém o Chromium e o Playwright do [ambiente fixado](Dockerfile). Os comandos de conferência e geração funcionam sem rede. O sufixo `:ro` impede alterações no acervo durante a conferência.
 
 ```bash
-docker build -f docs/capas/Dockerfile -t margem-capas:local docs/capas
+docker build -f docs/capas/Dockerfile -t tucanuvem-capas:local docs/capas
 docker run --rm --init --network none --user "$(id -u):$(id -g)" \
-  -v "$PWD:/acervo:ro" margem-capas:local conferir
+  -v "$PWD:/acervo:ro" tucanuvem-capas:local conferir
 ```
 
 O comando `conferir` cruza as pastas com o registro, o primeiro título do sumário e o projeto de cada `book.json`. Detecta nomes repetidos de título, projeto, animal e paleta mesmo com variação de caixa, acentos e pontuação. Confere formato, opacidade, dimensões, cor medida, cores reservadas e arquivos de capa idênticos. Reconstitui o painel e a tabela em memória e compara os resultados byte a byte. Se o painel divergir, verifique os arquivos e a versão do ambiente antes de gerar outra cópia. A referência foi validada em Linux x64.
@@ -40,10 +40,10 @@ Use o [trecho para novas capas](ilustracoes.md#trecho-comum-para-novas-capas) co
 4. Importe somente as novas artes em uma cópia de trabalho. No exemplo, substitua `nova-pasta` pela chave cadastrada. Cada argumento após `gerar` seleciona uma arte para conversão. A pasta de entrada é montada somente para leitura.
 
 ```bash
-entrada=/tmp/artes-margem
+entrada=/tmp/artes-tucanuvem
 pasta=nova-pasta
 docker run --rm --init --network none --user "$(id -u):$(id -g)" \
-  -v "$PWD:/acervo" -v "$entrada:/entrada:ro" margem-capas:local gerar "$pasta"
+  -v "$PWD:/acervo" -v "$entrada:/entrada:ro" tucanuvem-capas:local gerar "$pasta"
 ```
 
 Cada PNG importado vira um WebP com qualidade 0,97. A ferramenta mede a cor **depois** de comprimir a imagem. A fonte para futuras conferências é o WebP do próprio livro. Os demais WebP permanecem intactos. Os recortes em `arte/` e as primeiras propostas em `estudos/` são documentos históricos.
@@ -63,9 +63,9 @@ Para atualizar o painel e a tabela após uma correção editorial, execute `gera
 
 ```bash
 docker run --rm --init --network none --user "$(id -u):$(id -g)" \
-  -v "$PWD:/acervo" margem-capas:local gerar
+  -v "$PWD:/acervo" tucanuvem-capas:local gerar
 docker run --rm --init --network none --user "$(id -u):$(id -g)" \
-  -v "$PWD:/acervo:ro" margem-capas:local conferir
+  -v "$PWD:/acervo:ro" tucanuvem-capas:local conferir
 ```
 
 ## Aceite editorial

@@ -63,7 +63,7 @@ Argumentos inválidos devolvem 2. Evite transformar uma duração ou a ordem de 
 
 ## Reconstruir o livro
 
-Na raiz de `margem-library`, o [executor](../../../../.github/validar-livro.sh) usa o serviço `dev` e monta os originais para leitura. A montagem temporária começa vazia. A prova em C# restringe os arquivos por etapa, recusa trechos ausentes ou repetidos, compila em Release e verifica estado, saída e retorno. Na última aula repete os dois lados das experiências dos capítulos 7 a 15 e compara byte a byte os arquivos do aluno com a referência. Não executa blocos de terminal extraídos do livro na máquina. O ensaio dos atalhos que chamam Docker é separado.
+Na raiz de `tucanuvem-library`, o [executor](../../../../.github/validar-livro.sh) usa o serviço `dev` e monta os originais para leitura. A montagem temporária começa vazia. A prova em C# restringe os arquivos por etapa, recusa trechos ausentes ou repetidos, compila em Release e verifica estado, saída e retorno. Na última aula repete os dois lados das experiências dos capítulos 7 a 15 e compara byte a byte os arquivos do aluno com a referência. Não executa blocos de terminal extraídos do livro na máquina. O ensaio dos atalhos que chamam Docker é separado.
 
 ```bash
 # Máquina A, raiz do acervo

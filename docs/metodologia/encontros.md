@@ -67,7 +67,7 @@ Reproduzi essa janela em uma cópia isolada com `docker-compose.yml`, `compose.t
 
 Sem abrir os capítulos, o leitor sabe que alguém propõe e outra pessoa decide. Ainda precisa deduzir o que o grupo oferece, por que uma pessoa proporia um grupo e o que outra pessoa procura no catálogo. A abertura exige uma lembrança de dois outros livros. Em seguida aparecem cinco nomes em inglês, schemas, Identity, fachadas e filas. “Vamos reconstruir o MyMeetings atualizado” ainda permite esperar uma cópia da aplicação privada.
 
-O próprio [capítulo 1](../../books/csharp/mymeetings/pt-br/01%20-%20Da%20proposta%20ao%20primeiro%20ambiente.md) já tem a cena que resolve boa parte do problema. Lia quer reunir pessoas em Recife. Traga essa intenção para a apresentação, acrescente quem procura o grupo e deixe o leitor prever em qual momento ele deveria aparecer. Só depois relacione o problema aos outros volumes. A ficha indica o projeto de referência e o autor original. Ao rever a edição, aplicar a assinatura editorial Margem ao texto da coleção, mantendo o crédito de Kamil Grzybek, a licença e as atribuições das figuras.
+O próprio [capítulo 1](../../books/csharp/mymeetings/pt-br/01%20-%20Da%20proposta%20ao%20primeiro%20ambiente.md) já tem a cena que resolve boa parte do problema. Lia quer reunir pessoas em Recife. Traga essa intenção para a apresentação, acrescente quem procura o grupo e deixe o leitor prever em qual momento ele deveria aparecer. Só depois relacione o problema aos outros volumes. A ficha indica o projeto de referência e o autor original. Ao rever a edição, aplicar a assinatura editorial Tucanuvem ao texto da coleção, mantendo o crédito de Kamil Grzybek, a licença e as atribuições das figuras.
 
 ### Dois programas que respondem à mesma pergunta
 

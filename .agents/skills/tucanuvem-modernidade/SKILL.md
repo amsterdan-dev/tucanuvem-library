@@ -1,11 +1,11 @@
 ---
-name: margem-modernidade
+name: tucanuvem-modernidade
 description: Revisar atualidade técnica, suporte, alternativas e compatibilidade de projetos e capítulos da Tucanuvem, inclusive mudanças entre controllers e Minimal APIs.
 ---
 
 # Revisar uma decisão técnica
 
-Use a [matriz de modernidade](../../../docs/metodologia/modernidade/README.md) com a [auditoria independente](../margem-audit/SKILL.md) e o [roteiro de testes](../../../docs/validacao.md). Trabalhe na raiz do acervo. Não use o resultado de uma auditoria passada para autorizar uma publicação.
+Use a [matriz de modernidade](../../../docs/metodologia/modernidade/README.md) com a [auditoria independente](../tucanuvem-audit/SKILL.md) e o [roteiro de testes](../../../docs/validacao.md). Trabalhe na raiz do acervo. Não use o resultado de uma auditoria passada para autorizar uma publicação.
 
 1. Fixe o SHA, o escopo, a data e o ambiente. Isole a tentativa do aluno. Escreva o comportamento em termos que ele possa observar antes de consultar a solução.
 2. Liste as versões instaladas pela imagem, SDK, runtime, plataforma alvo, banco e dependências relevantes. Consulte fontes primárias de suporte, segurança, migração e incompatibilidades. Identifique prévias, etiquetas flutuantes, travas ausentes e divergências entre capítulo, pacote, CI e projeto. Um scanner offline não consulta avisos recentes.

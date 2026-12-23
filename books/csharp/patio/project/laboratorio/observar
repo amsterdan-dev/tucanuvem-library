@@ -11,10 +11,10 @@ sed -e 's/15s/3s/g' -e 's/api-tarefas:8080/127.0.0.1:8081/' -e 's/api-catalogo:8
     -e 's/node:9100/127.0.0.1:9100/' obs/prometheus.yml > "$l/prometheus.yml"
 chmod 444 "$l/prometheus.yml"
 docker run --rm --network none --entrypoint promtool -v "$PWD/obs:/etc/prometheus:ro" prom/prometheus:v3.17.0 check config /etc/prometheus/prometheus.yml
-docker run --rm -d --label "margem.patio=$lab" --name "$nome-node" --network "$rede" --memory=128m prom/node-exporter:v1.9.1 '--collector.filesystem.fs-types-exclude=^(proc|sysfs|tmpfs)$'
-docker run --rm -d --label "margem.patio=$lab" --name "$nome-prom" --network "$rede" --memory=512m \
+docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-node" --network "$rede" --memory=128m prom/node-exporter:v1.9.1 '--collector.filesystem.fs-types-exclude=^(proc|sysfs|tmpfs)$'
+docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-prom" --network "$rede" --memory=512m \
   -v "$l/prometheus.yml:/etc/prometheus/prometheus.yml:ro" -v "$PWD/obs/alertas.yml:/etc/prometheus/alertas.yml:ro" prom/prometheus:v3.17.0
-docker run --rm -d --label "margem.patio=$lab" --name "$nome-grafana" --network "$rede" --memory=384m \
+docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-grafana" --network "$rede" --memory=384m \
   -e PROM_URL=http://127.0.0.1:9090 -e GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana \
   -e GF_SERVER_HTTP_PORT=3300 -v "$l/segredos/grafana:/run/secrets/grafana:ro" \
   -v "$PWD/obs/provisioning:/etc/grafana/provisioning:ro" -v "$PWD/obs/paineis:/var/lib/paineis:ro" grafana/grafana:13.4.0

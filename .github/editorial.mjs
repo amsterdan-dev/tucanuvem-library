@@ -27,7 +27,7 @@ for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/ma
 
 const skills = 'book plan research writing naming project cover review audit modernidade publish'.split(' ')
 for (const nome of skills) {
-  const id = 'margem-' + nome
+  const id = 'tucanuvem-' + nome
   const file = '.agents/skills/' + id + '/SKILL.md'
   assert(ler(file).startsWith('---\nname: ' + id + '\ndescription: ') &&
     /\ndescription: .{35,}\n---\n/.test(ler(file)), 'skill ' + id)

@@ -1,4 +1,4 @@
-# Três capas com animais para a Margem
+# Três capas com animais para a Tucanuvem
 
 **Estudo histórico com títulos na imagem.** A coleção adotou a [segunda proposta, sem texto](../fauna/README.md). Consulte o [guia vigente](../../README.md) para criar ou revisar uma capa.
 

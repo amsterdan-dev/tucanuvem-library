@@ -28,7 +28,7 @@ sql() {
   banco -d "$1" -v dono="dono_$1" -v usuario="app_$1" < "db/$2.sql"
 }
 iniciar_banco() {
-  docker run -d --rm --label "margem.patio=$lab" --name "$nome-db" --network none --memory 1024m \
+  docker run -d --rm --label "tucanuvem.patio=$lab" --name "$nome-db" --network none --memory 1024m \
     -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres -v "$l/segredos:/run/secrets:ro" "$pg" >/dev/null
   for i in {1..60};do
     if docker exec "$nome-db" pg_isready -h 127.0.0.1 -U postgres -q;then break;fi
@@ -38,7 +38,7 @@ iniciar_banco() {
 }
 parar() {
   if docker container inspect "$1" >/dev/null 2>&1; then
-    test "$(docker inspect -f '{{index .Config.Labels "margem.patio"}}' "$1")" = "$lab"
+    test "$(docker inspect -f '{{index .Config.Labels "tucanuvem.patio"}}' "$1")" = "$lab"
     docker stop "$1"
   fi
   # O processo já saiu. O Docker ainda pode estar removendo o contêiner de --rm.
@@ -53,7 +53,7 @@ parar() {
 }
 subir_api() {
   local i
-  docker run --rm -d --label "margem.patio=$lab" --name "$nome-$1" --network "container:$nome-db" --memory 512m \
+  docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-$1" --network "container:$nome-db" --memory 512m \
    -e APP="$1" -e BANCO=127.0.0.1 -e PORTA="$2" -e PROXY=127.0.0.1 \
    -v "$l/segredos/$1:/run/secrets/senha:ro" "$3" >/dev/null
   for i in {1..30};do
@@ -67,10 +67,10 @@ subir_apps() {
   for x in tarefas catalogo; do
     if [[ $x == tarefas ]];then i=1;else i=2;fi
     subir_api "$x" "808$i" "$api"
-    docker run --rm -d --label "margem.patio=$lab" --name "$nome-web-$x" --network "container:$nome-db" --memory 384m \
+    docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-web-$x" --network "container:$nome-db" --memory 384m \
       -e APP="$x" -e PORT="300$i" -e API_INTERNA="http://127.0.0.1:808$i" "$web" >/dev/null
   done
-  docker run -d --rm --label "margem.patio=$lab" --name "$nome-porta" --network "container:$nome-db" \
+  docker run -d --rm --label "tucanuvem.patio=$lab" --name "$nome-porta" --network "container:$nome-db" \
     -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$l/segredos/acesso:/run/secrets/acesso:ro" \
     -e TAREFAS=http://127.0.0.1:18081 -e CATALOGO=http://127.0.0.1:18082 \
     -e API_A=127.0.0.1:8081 -e WEB_A=127.0.0.1:3001 -e API_B=127.0.0.1:8082 \
@@ -139,7 +139,7 @@ case "${1:-}" in
     fi ;;
   medir)
     sondar amostra
-    mapfile -t ids < <(docker ps -q --filter "label=margem.patio=$lab")
+    mapfile -t ids < <(docker ps -q --filter "label=tucanuvem.patio=$lab")
     (( ${#ids[@]} > 0 ))
     docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' "${ids[@]}" ;;
   sql) shift; banco "$@" ;;
@@ -432,10 +432,10 @@ sed -e 's/15s/3s/g' -e 's/api-tarefas:8080/127.0.0.1:8081/' -e 's/api-catalogo:8
     -e 's/node:9100/127.0.0.1:9100/' obs/prometheus.yml > "$l/prometheus.yml"
 chmod 444 "$l/prometheus.yml"
 docker run --rm --network none --entrypoint promtool -v "$PWD/obs:/etc/prometheus:ro" prom/prometheus:v3.17.0 check config /etc/prometheus/prometheus.yml
-docker run --rm -d --label "margem.patio=$lab" --name "$nome-node" --network "$rede" --memory=128m prom/node-exporter:v1.9.1 '--collector.filesystem.fs-types-exclude=^(proc|sysfs|tmpfs)$'
-docker run --rm -d --label "margem.patio=$lab" --name "$nome-prom" --network "$rede" --memory=512m \
+docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-node" --network "$rede" --memory=128m prom/node-exporter:v1.9.1 '--collector.filesystem.fs-types-exclude=^(proc|sysfs|tmpfs)$'
+docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-prom" --network "$rede" --memory=512m \
   -v "$l/prometheus.yml:/etc/prometheus/prometheus.yml:ro" -v "$PWD/obs/alertas.yml:/etc/prometheus/alertas.yml:ro" prom/prometheus:v3.17.0
-docker run --rm -d --label "margem.patio=$lab" --name "$nome-grafana" --network "$rede" --memory=384m \
+docker run --rm -d --label "tucanuvem.patio=$lab" --name "$nome-grafana" --network "$rede" --memory=384m \
   -e PROM_URL=http://127.0.0.1:9090 -e GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana \
   -e GF_SERVER_HTTP_PORT=3300 -v "$l/segredos/grafana:/run/secrets/grafana:ro" \
   -v "$PWD/obs/provisioning:/etc/grafana/provisioning:ro" -v "$PWD/obs/paineis:/var/lib/paineis:ro" grafana/grafana:13.4.0

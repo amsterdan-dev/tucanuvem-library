@@ -14,7 +14,7 @@ Complete com o animal, a ação, a composição e a paleta da nova ficha. Use os
 
 O texto em inglês e a referência abaixo documentam a produção original. Para criar outra capa, use exclusivamente o trecho novo acima e a ficha da nova cena.
 
-A referência de linguagem visual é o [trabalho de ilustração da Kurzgesagt](https://kurzgesagt.org/what-we-do?visit=videos). Na Margem, a cena precisa funcionar em um cartão estreito. Distingue-se a espécie pelo contorno, acompanha-se o olhar do animal e percebe-se um acontecimento. A composição muda de um livro para outro.
+A referência de linguagem visual é o [trabalho de ilustração da Kurzgesagt](https://kurzgesagt.org/what-we-do?visit=videos). Na Tucanuvem, a cena precisa funcionar em um cartão estreito. Distingue-se a espécie pelo contorno, acompanha-se o olhar do animal e percebe-se um acontecimento. A composição muda de um livro para outro.
 
 As capas foram criadas com a ferramenta integrada `image_gen`, com fundo opaco. Para cada cena, o pedido combinou o trecho comum com o texto do projeto, separados por uma linha em branco. Em Travessa houve também uma correção localizada. Os pedidos em inglês documentam a criação. Para uma nova capa, escreva uma cena própria e confira a imagem final. A geração pode variar, inclusive na cor. O [registro](colecao.json) informa as cores medidas nos WebP.
 

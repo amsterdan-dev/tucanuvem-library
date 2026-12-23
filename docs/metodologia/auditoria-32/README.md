@@ -6,7 +6,7 @@ Após a [última publicação ab86d03](https://github.com/caranguejo-mg/tucanuve
 
 Em 19/12/2026, o autor autorizou reconstruir e revisar os 32 livros e projetos, corrigir as falhas comprovadas, validar em Docker, fazer um commit por obra e publicar cada correção. Começamos pelo Circula e encerramos na Travessa. A autorização cobriu este lote.
 
-Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicamos a [auditoria independente](../../../.agents/skills/margem-audit/SKILL.md) e o [ciclo de entrega](../memoria.md#como-acompanhar-cada-ciclo). As 518 páginas incluem 32 sumários e 486 páginas de leitura, entre capítulos, subdivisões e apêndices.
+Partimos do acervo `bacbdbf` e do leitor `224f8b0`. Aplicamos a [auditoria independente](../../../.agents/skills/tucanuvem-audit/SKILL.md) e o [ciclo de entrega](../memoria.md#como-acompanhar-cada-ciclo). As 518 páginas incluem 32 sumários e 486 páginas de leitura, entre capítulos, subdivisões e apêndices.
 
 - **START** delimita os materiais permitidos e a tarefa do estudante.
 - **A** reconstrói sem a solução, compara e investiga causas técnicas e pedagógicas.

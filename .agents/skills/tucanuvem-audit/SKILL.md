@@ -1,5 +1,5 @@
 ---
-name: margem-audit
+name: tucanuvem-audit
 description: Coordenar a reconstrução independente em duas rodadas ao criar ou atualizar livros e projetos da Tucanuvem. Comparar as entregas feitas a partir das páginas e Docker.
 ---
 

@@ -51,7 +51,7 @@ docker compose version
 export PATIO_LAB=estudo
 bash laboratorio/lab construir
 bash laboratorio/lab iniciar
-docker ps --filter label=margem.patio=estudo
+docker ps --filter label=tucanuvem.patio=estudo
 ```
 
 `construir` chama `docker build` para duas versões da API e uma da web. No capítulo 6 vamos repetir o comando individual. `iniciar` usa um banco descartável com `--network none` e conecta os demais processos ao mesmo espaço de rede via `--network container:patio-estudo-db`. Um espaço de rede agrupa interfaces e portas. Aqui todos compartilham o mesmo endereço de retorno e precisam de portas diferentes. O isolamento da bancada em relação ao exterior é real. A separação entre as quatro redes do desenho ainda precisa ser testada em uma VM.

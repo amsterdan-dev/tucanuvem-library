@@ -12,6 +12,6 @@
 
 Cada cena sugere uma ação que ainda está acontecendo. A fruta está no ar, uma gota toca a superfície e o polvo estende um braço para alcançar a bolha. Para julgar o reconhecimento, veja primeiro as [capas em miniatura](miniaturas.png). Em seguida compare os [cartões do leitor](cartoes.png) e a [versão no celular](celular.png).
 
-A referência visual é o [processo de ilustração da Kurzgesagt](https://kurzgesagt.org/what-we-do?visit=videos). As cenas da Margem usam cores contrastantes, formas geométricas e profundidade em camadas. Os [prompts](prompts.md) registram como as imagens foram criadas.
+A referência visual é o [processo de ilustração da Kurzgesagt](https://kurzgesagt.org/what-we-do?visit=videos). As cenas da Tucanuvem usam cores contrastantes, formas geométricas e profundidade em camadas. Os [prompts](prompts.md) registram como as imagens foram criadas.
 
 Cada capa tem 1024 × 1536 pixels. O [registro da coleção](../../colecao.json) indica uma amostra de cada paisagem e mantém reservadas as cores da edição anterior. O [painel completo](../../colecao.webp) permite comparar estes três originais aos demais livros.

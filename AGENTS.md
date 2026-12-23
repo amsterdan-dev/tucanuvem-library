@@ -1,8 +1,8 @@
 # Tucanuvem · instruções para agentes do acervo
 
-**Clones locais.** O repositório `tucanuvem` fica em `tucanuvem/` e `tucanuvem-library` em `margem-library/`. A pasta de conteúdo é `margem-library/books/`.
+**Clones locais.** O repositório `tucanuvem` fica em `tucanuvem/` e `tucanuvem-library` em `tucanuvem-library/`. A pasta de conteúdo é `tucanuvem-library/books/`.
 
-**Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Preserve os nomes técnicos dos repositórios, das skills `margem-*`, do armazenamento local e do domínio ativo até uma migração autorizada. Referências a Margem em auditorias e entregas antigas são históricas. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
+**Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Use o prefixo `tucanuvem-` nas skills. Preserve os endereços públicos, os dados dos leitores e as referências históricas de auditorias e entregas anteriores. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
 
 Você está em **`caranguejo-mg/tucanuvem-library`**, repositório público dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
@@ -12,7 +12,7 @@ Você está em **`caranguejo-mg/tucanuvem-library`**, repositório público dos 
 
 **Para retomar a metodologia da Tucanuvem**, consulte o [plano de nove etapas e o histórico](docs/metodologia/plano.md). O andamento desse plano é independente da fila de livros.
 
-Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](docs/metodologia/memoria.md) e as [skills locais](.agents/skills/). Abra `margem-book/SKILL.md` para a sequência completa. Se a ferramenta não descobrir skills, abra o arquivo diretamente.
+Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](docs/metodologia/memoria.md) e as [skills locais](.agents/skills/). Abra `tucanuvem-book/SKILL.md` para a sequência completa. Se a ferramenta não descobrir skills, abra o arquivo diretamente.
 
 **Antes de criar ou revisar um livro**, leia o [padrão de didática e profundidade](docs/didatica.md) e o [guia de escrita e revisão](docs/metodologia/escrita.md). Na apresentação, explique o projeto para quem acaba de conhecê-lo. Introduza o vocabulário técnico ao construir os conceitos. Antes de dar nome a um livro ou projeto, consulte o [inventário e guia de títulos](docs/titulos-e-capas.md).
 
@@ -20,9 +20,9 @@ Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](doc
 
 Para C# e .NET, consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
-Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skills/margem-modernidade/SKILL.md) e confira a [matriz de suporte e decisões](docs/metodologia/modernidade/README.md).
+Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skills/tucanuvem-modernidade/SKILL.md) e confira a [matriz de suporte e decisões](docs/metodologia/modernidade/README.md).
 
-**Reconstrução independente obrigatória.** Para criar ou atualizar um livro ou projeto, aplique a [regra de reconstrução](docs/metodologia/montagem.md#regra-permanente-de-reconstrução) e a [skill de auditoria](.agents/skills/margem-audit/SKILL.md). Quando o percurso for afetado, delegue as duas rodadas a seis agentes estudantes, três por rodada, sem histórico compartilhado. Cada tentativa começa em pasta vazia com as páginas e Docker. Registre a confirmação ou a dispensa fundamentada antes da entrega.
+**Reconstrução independente obrigatória.** Para criar ou atualizar um livro ou projeto, aplique a [regra de reconstrução](docs/metodologia/montagem.md#regra-permanente-de-reconstrução) e a [skill de auditoria](.agents/skills/tucanuvem-audit/SKILL.md). Quando o percurso for afetado, delegue as duas rodadas a seis agentes estudantes, três por rodada, sem histórico compartilhado. Cada tentativa começa em pasta vazia com as páginas e Docker. Registre a confirmação ou a dispensa fundamentada antes da entrega.
 
 ## Ciclo de cada livro
 
@@ -58,7 +58,7 @@ git ls-files 'books/*/*/book.json' | grep -E '^books/[^/]+/[^/]+/book\.json$'
 ## 2. Mapa e regras do acervo
 
 ```text
-margem-library/
+tucanuvem-library/
 ├── AGENTS.md, README.md, .gitignore
 ├── .github/
 │   ├── precisa-publicar.sh        compara a revisão ativa com o acervo

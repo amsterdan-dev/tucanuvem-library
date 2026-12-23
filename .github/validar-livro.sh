@@ -13,7 +13,7 @@ case "$category/$book" in
     csharp/eshop-on-web|csharp/mymeetings) exec bash .github/casos/verificar.sh "$book" ;;
 esac
 cd "books/$category/$book/project"
-export COMPOSE_PROJECT_NAME="margem-$book-$$-$RANDOM"
+export COMPOSE_PROJECT_NAME="tucanuvem-$book-$$-$RANDOM"
 export COMPOSE_DISABLE_ENV_FILE=1
 chave() { docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid; }
 arquivo=compose.yaml

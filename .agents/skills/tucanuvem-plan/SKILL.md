@@ -1,5 +1,5 @@
 ---
-name: margem-plan
+name: tucanuvem-plan
 description: Planejar volume da Tucanuvem, pré-requisitos, projeto independente, capítulos e mapa de provas.
 ---
 

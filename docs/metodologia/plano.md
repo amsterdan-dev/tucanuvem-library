@@ -20,8 +20,8 @@
 
 ### Especialização dos agentes
 
-- [x] **4. Skills editoriais no acervo.** Preparar `margem-book`, `margem-plan`, `margem-research`, `margem-writing`, `margem-naming`, `margem-project`, `margem-cover`, `margem-review` e `margem-publish`. Exercitar um pedido realista para cada procedimento, inclusive o caso de manter o trabalho local. Conferir os filtros de publicação antes de enviar qualquer skill.
-- [x] **5. Skills do site.** No leitor, preparar `margem-design`, `margem-motion` e `margem-deploy`. Usar as referências do Impeccable e os guias de produto e design. Demonstrar como integrar uma capa e sua animação, testar celular, teclado, temas claro e escuro, pausa e redução de movimento e ensaiar a entrega sem publicar.
+- [x] **4. Skills editoriais no acervo.** Preparar `tucanuvem-book`, `tucanuvem-plan`, `tucanuvem-research`, `tucanuvem-writing`, `tucanuvem-naming`, `tucanuvem-project`, `tucanuvem-cover`, `tucanuvem-review` e `tucanuvem-publish`. Exercitar um pedido realista para cada procedimento, inclusive o caso de manter o trabalho local. Conferir os filtros de publicação antes de enviar qualquer skill.
+- [x] **5. Skills do site.** No leitor, preparar `tucanuvem-design`, `tucanuvem-motion` e `tucanuvem-deploy`. Usar as referências do Impeccable e os guias de produto e design. Demonstrar como integrar uma capa e sua animação, testar celular, teclado, temas claro e escuro, pausa e redução de movimento e ensaiar a entrega sem publicar.
 
 ### Continuidade e qualidade
 

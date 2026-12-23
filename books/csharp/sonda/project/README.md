@@ -92,7 +92,7 @@ export COMPOSE_PROJECT_NAME=sonda-etapa03 SONDA_PORT=15184
 
 ## Prova editorial isolada
 
-A partir da raiz de `margem-library`, execute em uma cópia revisada.
+A partir da raiz de `tucanuvem-library`, execute em uma cópia revisada.
 
 ```bash
 bash .github/validar-livro.sh sonda

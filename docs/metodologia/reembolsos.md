@@ -99,7 +99,7 @@ Continuam três pontos editoriais.
 
 - **Quem está usando o sistema?** No capítulo 6, Paulo, do financeiro, importa uma lista da loja com o nome `lia`. O capítulo 4 acaba de explicar que só o titular pode agir. Neste piloto, Paulo conduz o ensaio representando Lia. A empresa não concedeu uma autorização geral ao financeiro. A linha da 42 serve para mostrar a diferença. Dizer isso antes do primeiro comando evita ensinar por acidente que uma lista mista recebe uma identidade coletiva.
 - **Como retomar?** O sumário menciona o extrator de `project/`. Essa pasta é privada. Quem segue as aulas consegue construir todos os arquivos, mas não tem uma retomada pública pronta. O Python da imagem do capítulo 1 também é justificado pela reconstrução privada. Recomendo uma retomada ao fim do 6 e outra ao fim do 10 com as pastas montadas do texto, sem banco, perfil ou artefatos. Informar o que o estudante precisa executar para criar os dados de cada exercício.
-- **Quem assina?** A ficha e o primeiro título coincidem. Falta `- **Autora:** Margem` no sumário da obra própria. O idioma é `pt-br`. Encontrei a capa e nenhum anexo de código na edição. A atribuição das leituras técnicas está junto às decisões. Preservar a capa e as referências. Não fiz nova apuração independente da cadeia de direitos.
+- **Quem assina?** A ficha e o primeiro título coincidem. Falta `- **Autora:** Tucanuvem` no sumário da obra própria. O idioma é `pt-br`. Encontrei a capa e nenhum anexo de código na edição. A atribuição das leituras técnicas está junto às decisões. Preservar a capa e as referências. Não fiz nova apuração independente da cadeia de direitos.
 
 ### Ensaios em ordem de leitura
 

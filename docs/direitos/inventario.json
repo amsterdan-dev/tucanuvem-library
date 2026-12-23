@@ -445,11 +445,11 @@
       },
       "arquivos/balcao-retomada-14.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "91cd394b254d0f0bd63000651945ef4ebc1d7e972c812102996c320909fa1ec8"
+        "sha256": "0b4ad3f289f4eb1cf526de29f4de5f78dea540235fd32fd64eaf1fc76725ca99"
       },
       "arquivos/balcao-retomada-20.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "0636d44c32486576fd208402352896b7db085b9f2b1c35b33f645cbc690b3dbb"
+        "sha256": "3f0cd210c9e4c8139236568c782521ada741566dfd27bf67f4c64187532acf35"
       },
       "arquivos/eshop-capitulo-09.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -473,7 +473,7 @@
       },
       "arquivos/eshop-capitulo-14.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "ae22ff858d8de26f8f47d4555152612730ca32dcd649a9a14570e2a73c6ac23d"
+        "sha256": "73068419f4560a51f1f58a400c581eaed05a8d57a8a3dab6e2d97d98115e529a"
       },
       "arquivos/eshop-capitulo-15.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -485,7 +485,7 @@
       },
       "arquivos/eshop-capitulo-17.tar.gz": {
         "origem": "Estudo com aviso MIT",
-        "sha256": "3286c30d67cc29eb7996607147afe53553242a0b1ca6d61aee4699b5aae19edf"
+        "sha256": "e6723bf17fe089d84d3c91b5b87a829d2ccccd747785a61dc965649b389c3d58"
       },
       "arquivos/eshop-capitulo-18.tar.gz": {
         "origem": "Estudo com aviso MIT",
@@ -1064,7 +1064,7 @@
       },
       "arquivos/patio.tar.gz": {
         "origem": "Projeto da edição",
-        "sha256": "bde85115ac9969c97a4847762cc9a6d9e39be0c9c8d585201d853449390779f1"
+        "sha256": "fe7f8cb0ef7c0082100831216136f61646a818a90973d9c80006f6e639d0d9d6"
       }
     }
   },
