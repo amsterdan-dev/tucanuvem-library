@@ -6,7 +6,7 @@ Se ignorarmos o campo extra, o valor cadastrado continuará protegido. Então po
 
 ## Defina o idioma do arquivo
 
-Usaremos JSON Lines em UTF-8, com um objeto por linha. A única propriedade admitida é `despesa`, um inteiro positivo. O nome está em minúsculas. Uma linha em branco conta como inválida. Não há cabeçalho. A identidade vem de quem dispara o processamento.
+Usaremos JSON Lines em UTF-8, com um objeto por linha. A única propriedade admitida é `despesa`, um inteiro positivo. O nome está em minúsculas. Uma linha em branco conta como inválida. Não há cabeçalho. A identidade vem de quem dispara o processamento e vale para todas as linhas daquela execução. O turno pode misturar titulares. Lia só consegue pedir os próprios reembolsos. As linhas de Rui precisam ser processadas por ele.
 
 ```text
 {"despesa":41}
@@ -208,8 +208,8 @@ Espere onze casos novos e 31 no conjunto. Os testes combinam uma chamada direta 
 
 ## Exercício · Duas chaves iguais
 
-Altere `AllowDuplicateProperties` para `true`. Rode a classe e observe o exemplo com dois campos `despesa`. Tente explicar também o resultado da linha seguinte.
+Altere `AllowDuplicateProperties` para `true`. Rode a classe e observe o exemplo com dois campos `despesa`. Preveja o resultado da linha seguinte antes de consultar a resposta. A primeira asserção que falha interrompe o teste, embora `ToArray()` já tenha processado as duas linhas.
 
-**Resposta comentada.** O desserializador aceita o último código, 41. A primeira linha agora consome a despesa que a segunda deveria registrar. Um erro de formato mudou a decisão seguinte. Restaure `false`. Repare que o arquivo não precisou saber como a API produz um 409.
+**Resposta comentada.** O desserializador aceita o último código, 41. Na primeira linha sai `Registrado` e na segunda sai `Repetido`. Um erro de formato mudou a decisão seguinte. Para ver a segunda divergência, inverta temporariamente as duas asserções de `LinhaRuimNaoConsomeDespesa` e rode `./m only ImportarTests` de novo. Você esperava `Registrado` na linha 2. Reponha a ordem e restaure `false`. Confirme os onze casos. Repare que o arquivo não precisou saber como a API produz um 409.
 
 **A seguir** · [6. O arquivo das seis](06%20-%20O%20arquivo%20das%20seis.md)

@@ -31,7 +31,7 @@ public static class Entrada
             }
             return falhou ? 3 : 0;
         }
-        catch (Exception erro) when (erro is Microsoft.Data.Sqlite.SqliteException or CarimboAusenteException)
+        catch (Exception erro) when (erro is Microsoft.Data.Sqlite.SqliteException or PagamentoAusenteException or CarimboAusenteException)
         {
             saida.WriteLine("Falha de armazenamento. Confira as linhas já processadas.");
             return 5;

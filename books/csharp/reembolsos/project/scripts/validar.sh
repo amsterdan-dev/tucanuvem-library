@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 11 15 20 31 37 40 43 47 50 56 66 69)
+counts=(0 4 11 15 20 31 37 40 43 48 51 57 67 70)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -49,6 +49,10 @@ for key in {01..13}; do
         conferir_saida 4 "$work/ausente"
         touch "$work/vazio"
         ArquivoReembolsos="$work/teste.db" conferir_saida 0 "$work/vazio"
+        if [[ $key == 06 ]]; then
+            conferir_saida 3 "amostras/turno A.jsonl"
+            grep -Fxq '5 43 Registrado' "$work/lote"
+        fi
     fi
     case "$key" in
         01)
@@ -80,6 +84,10 @@ for key in {01..13}; do
             sed -i 's/if (trilha.ExecuteNonQuery() != 1) throw new CarimboAusenteException();/trilha.ExecuteNonQuery();/' src/Infra/Registro.cs
             negative AuditoriaTests.FalhaNoCarimboDesfazPagamento 'Assert.Throws() Failure' ;;
         09)
+            cp src/Infra/Registro.cs "$work/registro.cs"
+            sed -i '/if (existente.ExecuteScalar() is null)/d' src/Infra/Registro.cs
+            negative FalhaTests.SemPagamentoNaoHaRepeticao 'Actual:   Conflict'
+            cp "$work/registro.cs" src/Infra/Registro.cs
             sed -i 's/return 5;/return 3;/' src/Lote/Entrada.cs
             negative FalhaTests.MantemLinhaConcluidaAntesDaFalha 'Expected: 5' ;;
         10)

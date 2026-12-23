@@ -101,10 +101,10 @@ public class ContratoTests
 # Máquina
 ./m only ContratoTests
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 69
+./m test --no-build --minimum-expected-tests 70
 ```
 
-Três casos novos completam 69. Na sua cópia de treino, mude apenas `"no-store"` para `"private"` e repita `./m only ContratoTests`. Os códigos 200, 200 e 404 continuam certos. A verificação de `NoStore` deve falhar. Restaure o valor e repita. Você provou o que a API instrui um cache a fazer. A fábrica de testes não reproduz um navegador, e essa diretiva não apaga cópias anteriores nem impede capturas de tela. Qualquer pessoa ainda pode assumir o nome de Lia neste laboratório.
+Três casos novos completam 70. Na sua cópia de treino, mude apenas `"no-store"` para `"private"` e repita `./m only ContratoTests`. Os códigos 200, 200 e 404 continuam certos. A verificação de `NoStore` deve falhar. Restaure o valor e repita. Você provou o que a API instrui um cache a fazer. A fábrica de testes não reproduz um navegador, e essa diretiva não apaga cópias anteriores nem impede capturas de tela. Qualquer pessoa ainda pode assumir o nome de Lia neste laboratório.
 
 O POST recebe a identidade simulada pelo cabeçalho e o código pela rota. Não usa o corpo, mesmo se alguém mandar outro valor. O arquivo, por sua vez, recusa campos desconhecidos. As entradas têm políticas de formato distintas e protegem o mesmo valor de negócio. Se o contrato HTTP precisar rejeitar explicitamente qualquer corpo, acrescente essa exigência ao adaptador e ajuste o teste de contrato.
 
@@ -205,6 +205,16 @@ post() {
     test "$status" = "$esperado"
 }
 
+comprovante() {
+    local pessoa=$1 codigo=$2 esperado=$3
+    local -a via
+    curl -fsS --max-time 8 -H "X-Operador: $pessoa" -o /tmp/via \
+        "$base/meus-reembolsos/$codigo/comprovante"
+    mapfile -t via </tmp/via
+    test "${#via[@]}" = 1
+    test "${via[0]}" = "$esperado"
+}
+
 post 41 "" 401
 post 41 rui 403
 post 41 lia 200
@@ -213,44 +223,49 @@ printf '%s\n' '{"despesa":41}' '{"despesa":43}' >"/tmp/turno A.jsonl"
 rc=0
 dotnet Lote.dll lia "/tmp/turno A.jsonl" >/tmp/saida || rc=$?
 test "$rc" = 3
-grep -Fx '1 41 Repetido' /tmp/saida
-grep -Fx '2 43 Registrado' /tmp/saida
+mapfile -t linhas </tmp/saida
+test "${#linhas[@]}" = 2
+test "${linhas[0]}" = '1 41 Repetido'
+test "${linhas[1]}" = '2 43 Registrado'
 post 43 lia 409
 post 42 rui 200
 jq -e '.codigo==42 and .centavos==15500' /tmp/resposta
 post 42 rui 409
 curl -fsS --max-time 8 -H 'X-Operador: rui' "$base/meus-reembolsos" |
     jq -e 'map([.codigo,.centavos,.canal]) == [[42,15500,"Http"]]'
-curl -fsS --max-time 8 -H 'X-Operador: rui' "$base/meus-reembolsos/42/comprovante" |
-    grep -Fx 'Despesa 42 | R$ 155,00'
+comprovante rui 42 'Despesa 42 | R$ 155,00'
 test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -H 'X-Operador: lia' \
     "$base/meus-reembolsos/42/comprovante")" = 404
 curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos" |
     jq -e 'map([.codigo,.centavos,.canal]) == [[41,4280,"Http"],[43,870,"Arquivo"]]'
 test "$(sqlite3 -readonly "$ArquivoReembolsos" \
     'SELECT operador,canal FROM auditoria WHERE codigo=42')" = 'rui|Http'
-curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/41/comprovante" |
-    grep -Fx 'Despesa 41 | R$ 42,80'
-curl -fsS -H 'X-Operador: lia' "$base/meus-reembolsos/43/comprovante" |
-    grep -Fx 'Despesa 43 | R$ 8,70'
+comprovante lia 41 'Despesa 41 | R$ 42,80'
+comprovante lia 43 'Despesa 43 | R$ 8,70'
 echo 'Uma vez por despesa, nas duas direções.'
 ```
 
-`depends_on` ordena a partida e o cliente volta a consultar a rota de prontidão enquanto o servidor inicializa. A função `post` lê o código sem tratar automaticamente todo 4xx como falha. A execução de lote captura o 3 esperado. Se o importador devolver zero diante da repetição, o ensaio precisa falhar.
+`depends_on` ordena a partida e o cliente volta a consultar a rota de prontidão enquanto o servidor inicializa. A função `post` lê o código sem tratar automaticamente todo 4xx como falha. A execução de lote captura o 3 esperado. O Bash lê o relatório em uma lista com `mapfile -t`, retirando a quebra de linha no fim de cada item. Conferimos a quantidade e depois cada posição. Procurar uma linha isolada aceitaria tanto um relatório invertido quanto um comprovante com a linha certa seguida de outra despesa. Cada comprovante precisa ter exatamente uma linha. Se o importador devolver zero diante da repetição, o ensaio precisa falhar.
 
-Antes de executar, reserve o nome `reembolsos-ensaio` para esta experiência. Se estiver ocupado, escolha outro nos dois comandos. Execute o segundo mesmo se o primeiro falhar.
+Execute o bloco inteiro na raiz da sua cópia. O SDK fornece um identificador novo para cada ensaio. Guarde o nome impresso até confirmar a limpeza.
 
 ```bash
 # Máquina
-docker compose -p reembolsos-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
-docker compose -p reembolsos-ensaio -f compose.rede.yaml down --volumes --rmi local
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="reembolsos-ensaio-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+)
 ```
 
-`-p` separa os recursos do ensaio dos de estudo e `-f` escolhe a composição. A saída de `client` encerra os serviços e determina o resultado. O segundo comando remove os containers, a rede, o volume descartável e as imagens locais do ensaio sem etiquetas personalizadas.
+`-p` separa os recursos do ensaio dos de estudo e `-f` escolhe a composição. A saída de `client` encerra os serviços e determina o resultado. Ao sair do bloco, a ação registrada com `trap` remove os containers, a rede, o volume descartável e as imagens locais do ensaio sem etiquetas personalizadas.
 
-Confira “Uma vez por despesa, nas duas direções.” e código zero no primeiro comando. Lia tem dois lançamentos. Os 4.280 centavos da 41 e os 870 da 43 somam R$ 51,50. Rui não entra na conta dela. O comprovante da 43 precisa dizer R$ 8,70.
+Confira “Uma vez por despesa, nas duas direções.” e código zero no bloco. Lia tem dois lançamentos. Os 4.280 centavos da 41 e os 870 da 43 somam R$ 51,50. Rui não entra na conta dela. O comprovante da 43 precisa dizer R$ 8,70.
 
-Imagine que a 41 apareça com 870 centavos e a 43 com 4.280. A soma ainda dá R$ 51,50. Por isso o cliente compara as linhas completas, na ordem prevista, e lê os dois comprovantes. A consulta somente para leitura do `sqlite3` verifica diretamente se o operador da 42 é Rui e o canal é `Http`. Essa prova conhece a tabela por dentro. O contrato público do extrato deliberadamente esconde o operador.
+Imagine que a 41 apareça com 870 centavos e a 43 com 4.280. A soma ainda dá R$ 51,50. Por isso o cliente compara as linhas completas, na ordem prevista, e lê os dois comprovantes de Lia. Também confere o extrato de Rui, seu recibo de R$ 155,00 e o 404 quando Lia tenta obter a via dele. A consulta somente para leitura do `sqlite3` verifica diretamente se o operador da 42 é Rui e o canal é `Http`. Essa prova conhece a tabela por dentro. O contrato público do extrato deliberadamente esconde o operador.
 
 ## Repita com isolamento
 
@@ -269,7 +284,10 @@ Imagine que a 41 apareça com 870 centavos e a 43 com 4.280. A soma ainda dá R$
     mapa) fixed "$@"; dev dotnet test --project tests/Checks --filter-class MapaTests --output Detailed --minimum-expected-tests 6 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5570 ;;
     wire) fixed "$@"
-        lab() { docker compose -p "reembolsos-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="reembolsos-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     help|-h|--help)
@@ -295,7 +313,7 @@ HELP
         ;;
 ```
 
-O nome inclui `$$`, o número do processo do script. A função `lab` usa o mesmo nome para iniciar e encerrar. A ação em `EXIT` pede a limpeza ao sair. Se uma interrupção brusca impedir a limpeza, confira `docker compose ls` antes de mexer em um ensaio específico.
+O atalho também imprime o nome exclusivo do ensaio. A função `lab` usa o mesmo nome para iniciar e encerrar. A ação em `EXIT` pede a limpeza ao sair. Se uma interrupção brusca impedir a limpeza, confira `docker compose ls` antes de mexer em um ensaio específico.
 
 ```bash
 # Máquina
@@ -305,9 +323,9 @@ O nome inclui `$$`, o número do processo do script. A função `lab` usa o mesm
 
 ## Exercício · A implementação esquecida
 
-Volte apenas a ligação de `IEmissor` em `Program.cs` para `Simples`. Execute `./m only EmitirTests` e depois `./m only FormatoTests`. Qual teste diferencia “existe um novo emissor” de “a API está usando o novo emissor”?
+Volte apenas a ligação de `IEmissor` em `Program.cs` para `Simples`. Execute `./m only EmitirTests` e depois `./m only FormatoTests`. Quais testes distinguem “existe um novo emissor” de “a API está usando o novo emissor”?
 
-**Resposta comentada.** A segunda via ainda existe e os dois formatadores continuam funcionando isoladamente. `HostEscolheuNovoFormato` encontra o texto anterior na resposta HTTP. Restaure `DecimalBrasileiro` e confira a suíte.
+**Resposta comentada.** A segunda via ainda existe e os dois formatadores continuam funcionando isoladamente. Duas verificações passam pela API e encontram o texto anterior. Em `EmitirTests.BaixaSemPagarDeNovo`, o recibo de Rui traz `15500 centavos` em vez de `R$ 155,00`. Em `FormatoTests.HostEscolheuNovoFormato`, o de Lia traz `4280 centavos` em vez de `R$ 42,80`. Os testes que instanciam diretamente os formatadores continuam verdes porque não consultam a escolha feita em `Program.cs`. Restaure `DecimalBrasileiro` e confira a suíte.
 
 ```bash
 # Máquina

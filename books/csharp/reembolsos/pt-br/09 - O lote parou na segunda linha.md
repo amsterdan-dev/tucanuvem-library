@@ -14,10 +14,11 @@ Cada linha confirmada encerra uma transação. O arquivo inteiro atravessa vári
 | --- | --- | --- |
 | Linha fora do formato | Ler a próxima | Invalida, saída final 3 |
 | Despesa já paga | Ler a próxima | Repetido, saída final 3 |
+| Outro titular ou despesa desconhecida | Ler a próxima | Proibido ou Inexistente, saída final 3 |
 | Falha de acesso ao arquivo | Interromper | Saída 4 |
-| Falha SQLite ou carimbo ausente | Interromper | Saída 5 |
+| Falha SQLite, pagamento ignorado sem registro anterior ou carimbo ausente | Interromper | Saída 5 |
 
-Um erro técnico pode interromper o processo depois de avisos de negócio. O código final representa a interrupção. As linhas anteriores continuam no relatório. Confira o que ficou registrado antes de retomar.
+Um erro técnico pode interromper o processo depois de avisos de negócio. O código final representa a interrupção. As linhas anteriores continuam no relatório. Em `MantemLinhaConcluidaAntesDaFalha`, exija a primeira linha, `1 43 Registrado`, seguida do aviso de armazenamento. Um relatório vazio também esconderia o detalhe interno e o código 999, mas deixaria Paulo sem saber qual operação terminou. Confira o que ficou registrado antes de retomar.
 
 ## Traduza a falha onde existe um destinatário
 
@@ -35,7 +36,7 @@ Um erro técnico pode interromper o processo depois de avisos de negócio. O có
 ```csharp
             return falhou ? 3 : 0;
         }
-        catch (Exception erro) when (erro is Microsoft.Data.Sqlite.SqliteException or CarimboAusenteException)
+        catch (Exception erro) when (erro is Microsoft.Data.Sqlite.SqliteException or PagamentoAusenteException or CarimboAusenteException)
         {
             saida.WriteLine("Falha de armazenamento. Confira as linhas já processadas.");
             return 5;
@@ -126,6 +127,8 @@ public class FalhaTests
             Assert.False(dados.Obter(41)!.Reembolsada);
             Assert.DoesNotContain("detalhe interno", texto.ToString());
             Assert.DoesNotContain("999", texto.ToString());
+            Assert.Equal(new[] { "1 43 Registrado", "Falha de armazenamento. Confira as linhas já processadas." },
+                texto.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
 
             using var db = host.Banco.Abrir();
             using var cmd = db.CreateCommand();
@@ -146,6 +149,50 @@ public class FalhaTests
                 retomada.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
             Assert.True(dados.Obter(41)!.Reembolsada);
             cmd.CommandText = "SELECT count(*) FROM pagamentos";
+            Assert.Equal(2L, cmd.ExecuteScalar());
+        }
+        finally { File.Delete(arquivo); }
+    }
+
+    [Fact]
+    public async Task SemPagamentoNaoHaRepeticao()
+    {
+        using var host = new Cenario();
+        using var http = host.Cliente();
+        using var db = host.Banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            CREATE TRIGGER omitir BEFORE INSERT ON pagamentos WHEN NEW.codigo=41
+            BEGIN SELECT RAISE(IGNORE); END;
+            """;
+        cmd.ExecuteNonQuery();
+
+        var dados = new Registro(host.Banco);
+        var ct = TestContext.Current.CancellationToken;
+        using var falha = await http.PostAsync("/despesas/41/reembolsos", null, ct);
+        Assert.Equal(HttpStatusCode.InternalServerError, falha.StatusCode);
+        var arquivo = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(arquivo, """
+                {"despesa":41}
+                {"despesa":43}
+                """);
+            using var texto = new StringWriter();
+            Assert.Equal(5, Entrada.Rodar(["lia", arquivo], () => dados, texto));
+            Assert.DoesNotContain("Repetido", texto.ToString());
+            Assert.DoesNotContain("43", texto.ToString());
+            Assert.False(dados.Obter(41)!.Reembolsada);
+            Assert.False(dados.Obter(43)!.Reembolsada);
+            cmd.CommandText = "SELECT COUNT(*) FROM auditoria";
+            Assert.Equal(0L, cmd.ExecuteScalar());
+
+            cmd.CommandText = "DROP TRIGGER omitir";
+            cmd.ExecuteNonQuery();
+            Assert.Equal(0, Entrada.Rodar(["lia", arquivo], () => dados, TextWriter.Null));
+            using var nova = await http.PostAsync("/despesas/41/reembolsos", null, ct);
+            Assert.Equal(HttpStatusCode.Conflict, nova.StatusCode);
+            cmd.CommandText = "SELECT COUNT(*) FROM auditoria WHERE canal='Arquivo'";
             Assert.Equal(2L, cmd.ExecuteScalar());
         }
         finally { File.Delete(arquivo); }
@@ -223,17 +270,19 @@ public class FalhaTests
 ./m test
 ```
 
-Confira quatro casos novos e 47 no total. Os dois primeiros usam a mesma falha na auditoria em canais distintos. Procure o texto do gatilho no corpo HTTP e na saída do lote. Ele serve ao diagnóstico interno. A aplicação não deve devolvê-lo ao solicitante. Logs e acesso a esses logs são outra preocupação operacional.
+Confira cinco casos novos e 48 no total. Os dois primeiros usam a mesma falha na auditoria em canais distintos. Procure o texto do gatilho no corpo HTTP e na saída do lote. Ele serve ao diagnóstico interno. A aplicação não deve devolvê-lo ao solicitante. Logs e acesso a esses logs são outra preocupação operacional.
 
-O terceiro caso dá a duas tarefas uma leitura antiga de propósito. Mesmo se uma começar a escrever depois que a outra terminar, ambas calcularam o lançamento com a despesa aberta. O teste aceita qualquer vencedora e exige a mesma origem no carimbo. Ele verifica a disputa e deixa de fora medições de carga.
+Em `SemPagamentoNaoHaRepeticao`, o gatilho silencia a primeira escrita. Aqui o arquivo começa pela 41 e termina na 43. Antes de rodar, preveja o que aconteceria se toda inserção sem efeito significasse repetição. A API devolveria 409. O lote anunciaria a 41 como repetida, gravaria a 43 e sairia com 3. O teste exige 500 no celular e interrupção com 5 no lote, sem pagamentos nem carimbos. Retiramos o gatilho, repetimos o mesmo arquivo e obtemos saída zero e dois carimbos de arquivo. Só agora o novo pedido da 41 pelo celular encontra um pagamento e recebe 409.
+
+`DuasLeiturasUmaVencedora` dá a duas tarefas uma leitura antiga de propósito. Mesmo se uma começar a escrever depois que a outra terminar, ambas calcularam o lançamento com a despesa aberta. O teste aceita qualquer vencedora e exige a mesma origem no carimbo. Ele verifica a disputa e deixa de fora medições de carga.
 
 ## Duas pessoas podem ouvir “registrado”?
 
-O terceiro teste conversa diretamente com o banco. Imagine que a gravação responda `false` e que `Solicitar` ignore a resposta ao atender o celular. O teste anterior perceberia?
+`DuasLeiturasUmaVencedora` conversa diretamente com o banco. Imagine que `Solicitar` anuncie sucesso mesmo quando a gravação responde `false`, qualquer que seja o canal. O teste anterior perceberia?
 
-`GanhadorAssociado` faz os pedidos passarem pelo caso de uso. `DepoisDaLeitura` guarda a resposta de cada consulta até as duas terminarem. A barreira funciona como uma porta que abre quando chegam dois participantes. Se um faltar, a espera tem limite e o teste falha. Nenhuma conexão fica presa durante a espera.
+`GanhadorAssociado` faz os pedidos passarem pelo caso de uso. `DepoisDaLeitura` guarda a resposta de cada consulta até as duas terminarem. A barreira funciona como uma porta que abre quando chegam dois participantes. Ela garante as duas leituras, mas deixa em aberto qual canal vai perder a gravação. Se um faltar, a espera tem limite e o teste falha. Nenhuma conexão fica presa durante a espera.
 
-**Diagnóstico.** O terceiro teste ainda passaria. No quarto, os dois leram a despesa aberta. Só um pode anunciar `Registrado`. O canal dessa resposta precisa coincidir com a linha da 41 de 4.280 centavos. Uma contagem correta no banco deixaria passar duas promessas de sucesso.
+**Diagnóstico.** `DuasLeiturasUmaVencedora` ainda passaria. Em `GanhadorAssociado`, os dois leram a despesa aberta. Só um pode anunciar `Registrado`. O canal dessa resposta precisa coincidir com a linha da 41 de 4.280 centavos. Uma contagem correta no banco deixaria passar duas promessas de sucesso.
 
 **Retomada dos três papéis.** O teste troca a pane por uma inserção ignorada. Essa tentativa também interrompe o lote com 5 e mantém a 41 aberta. Para a retomada, retira o segundo gatilho e prepara uma saída vazia para distinguir as duas tentativas. O arquivo e o banco continuam os mesmos. Reenviar tudo depois do reparo produz `Repetido` na 43, `Registrado` na 41 e `Inexistente` no 999. Dessa vez o lote termina com 3, pois conseguiu ler até o fim e houve recusas.
 
@@ -241,6 +290,6 @@ O terceiro teste conversa diretamente com o banco. Imagine que a gravação resp
 
 Troque `return 5` por `return 3` no programa de lote. Rode a classe e decida como Paulo deveria retomar o serviço.
 
-**Resposta comentada.** O agendador agora pode interpretar uma interrupção como um relatório completo com recusas. O teste espera 5. Restaure o código. Neste cenário conhecido, a 43 já foi confirmada. Corrija a causa e reenvie a partir da 41, incluindo a linha que nunca foi lida. Se a posição exata se perdeu, reprocessar a mesma lista devolve repetições para as chaves já ocupadas. Isso protege o lançamento interno. Um serviço de pagamento externo exigiria sua própria garantia.
+**Resposta comentada.** O agendador agora pode interpretar uma interrupção como um relatório completo com recusas. Tanto `MantemLinhaConcluidaAntesDaFalha` quanto `SemPagamentoNaoHaRepeticao` esperam 5 na interrupção. Restaure o código. Corrija a causa antes de retomar. No primeiro teste, a 43 já foi confirmada. Reinicie na 41 e inclua a 999, que ficou por ler. No segundo, a falha chegou logo na primeira linha. Reenvie o arquivo inteiro com a 41 e a 43. Se a posição exata se perdeu, reprocessar a mesma lista devolve repetições para as chaves já ocupadas. Isso protege o lançamento interno. Um serviço de pagamento externo exigiria sua própria garantia.
 
 **A seguir** · [10. Quanto Lia tem a receber](10%20-%20Quanto%20Lia%20tem%20a%20receber.md)

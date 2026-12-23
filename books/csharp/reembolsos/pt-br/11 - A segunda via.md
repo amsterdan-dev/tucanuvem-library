@@ -273,7 +273,7 @@ public class EmitirTests
 ./m test
 ```
 
-Seis casos novos, 56 ao todo. O espião conta chamadas. Para as três entradas sem pagamento próprio, o contador precisa ficar em zero. Na leitura autorizada, o mesmo caso de uso trabalha com dois emissores. O teste HTTP baixa a segunda via duas vezes e volta ao extrato para conferir que o lançamento continua único.
+Seis casos novos, 57 ao todo. O espião conta chamadas. Para as três entradas sem pagamento próprio, o contador precisa ficar em zero. Na leitura autorizada, o mesmo caso de uso trabalha com dois emissores. O teste HTTP baixa a segunda via duas vezes e volta ao extrato para conferir que o lançamento continua único.
 
 **Confira sua demonstração.** `DoisValores` guarda o extrato e pede a 41, a 43 e a 41 de novo. Os valores têm de ser 4.280, 870 e 4.280 centavos, nessa ordem. Escolher sempre o menor valor produziria duas cópias idênticas da 41, ambas erradas. Rui continua sem acesso. Conferir o extrato inteiro ao final revela uma troca de valores que uma contagem deixaria passar. Para saber se houve uma tentativa de escrita desfeita, teríamos de observar a tentativa em si.
 

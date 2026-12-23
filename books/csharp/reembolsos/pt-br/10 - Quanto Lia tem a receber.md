@@ -196,7 +196,7 @@ public class ExtratoTests
 ./m test
 ```
 
-São três casos novos e 50 no total. A primeira história mistura operadores, canais e ordem de chegada. Verifique os valores e a sequência. Uma lista de dois elementos ainda estaria errada se um deles pertencesse a Rui.
+São três casos novos e 51 no total. A primeira história mistura operadores, canais e ordem de chegada. Verifique os valores e a sequência. Uma lista de dois elementos ainda estaria errada se um deles pertencesse a Rui.
 
 ## Uma origem desconhecida vale zero?
 

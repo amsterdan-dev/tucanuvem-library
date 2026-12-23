@@ -51,6 +51,8 @@ public class FalhaTests
             Assert.False(dados.Obter(41)!.Reembolsada);
             Assert.DoesNotContain("detalhe interno", texto.ToString());
             Assert.DoesNotContain("999", texto.ToString());
+            Assert.Equal(new[] { "1 43 Registrado", "Falha de armazenamento. Confira as linhas já processadas." },
+                texto.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
 
             using var db = host.Banco.Abrir();
             using var cmd = db.CreateCommand();
@@ -71,6 +73,50 @@ public class FalhaTests
                 retomada.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
             Assert.True(dados.Obter(41)!.Reembolsada);
             cmd.CommandText = "SELECT count(*) FROM pagamentos";
+            Assert.Equal(2L, cmd.ExecuteScalar());
+        }
+        finally { File.Delete(arquivo); }
+    }
+
+    [Fact]
+    public async Task SemPagamentoNaoHaRepeticao()
+    {
+        using var host = new Cenario();
+        using var http = host.Cliente();
+        using var db = host.Banco.Abrir();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            CREATE TRIGGER omitir BEFORE INSERT ON pagamentos WHEN NEW.codigo=41
+            BEGIN SELECT RAISE(IGNORE); END;
+            """;
+        cmd.ExecuteNonQuery();
+
+        var dados = new Registro(host.Banco);
+        var ct = TestContext.Current.CancellationToken;
+        using var falha = await http.PostAsync("/despesas/41/reembolsos", null, ct);
+        Assert.Equal(HttpStatusCode.InternalServerError, falha.StatusCode);
+        var arquivo = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(arquivo, """
+                {"despesa":41}
+                {"despesa":43}
+                """);
+            using var texto = new StringWriter();
+            Assert.Equal(5, Entrada.Rodar(["lia", arquivo], () => dados, texto));
+            Assert.DoesNotContain("Repetido", texto.ToString());
+            Assert.DoesNotContain("43", texto.ToString());
+            Assert.False(dados.Obter(41)!.Reembolsada);
+            Assert.False(dados.Obter(43)!.Reembolsada);
+            cmd.CommandText = "SELECT COUNT(*) FROM auditoria";
+            Assert.Equal(0L, cmd.ExecuteScalar());
+
+            cmd.CommandText = "DROP TRIGGER omitir";
+            cmd.ExecuteNonQuery();
+            Assert.Equal(0, Entrada.Rodar(["lia", arquivo], () => dados, TextWriter.Null));
+            using var nova = await http.PostAsync("/despesas/41/reembolsos", null, ct);
+            Assert.Equal(HttpStatusCode.Conflict, nova.StatusCode);
+            cmd.CommandText = "SELECT COUNT(*) FROM auditoria WHERE canal='Arquivo'";
             Assert.Equal(2L, cmd.ExecuteScalar());
         }
         finally { File.Delete(arquivo); }

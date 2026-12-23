@@ -240,7 +240,15 @@ Uma falha depois da confirmação já encontra as duas linhas persistidas. Reenv
 ```csharp
         cmd.Parameters.AddWithValue("$id", item.Codigo);
         cmd.Parameters.AddWithValue("$valor", item.Centavos);
-        if (cmd.ExecuteNonQuery() == 0) return false;
+        if (cmd.ExecuteNonQuery() == 0)
+        {
+            using var existente = db.CreateCommand();
+            existente.Transaction = tx;
+            existente.CommandText = "SELECT 1 FROM pagamentos WHERE codigo=$id";
+            existente.Parameters.AddWithValue("$id", item.Codigo);
+            if (existente.ExecuteScalar() is null) throw new PagamentoAusenteException();
+            return false;
+        }
 
         using var trilha = db.CreateCommand();
         trilha.Transaction = tx;
@@ -257,10 +265,13 @@ Uma falha depois da confirmação já encontra as duas linhas persistidas. Reenv
     }
 }
 
+public sealed class PagamentoAusenteException : Exception { }
 public sealed class CarimboAusenteException : Exception { }
 ```
 
-O retorno antecipado por chave ocupada encerra a tentativa sem escrever a trilha. Se a gravação do carimbo falhar, a transação será descartada sem `Commit`. As duas instruções usam a mesma conexão e a mesma transação. A preparação adiciona uma tabela. O que fazer com despesas anteriores ao capítulo 8? Vamos preservar o pagamento e admitir que desconhecemos a origem.
+No capítulo 7, com a tabela sem gatilhos, zero linhas inseridas era o sinal de uma chave ocupada. Agora vamos provocar também gravações ignoradas. Quem diz que uma despesa já foi paga precisa encontrar o lançamento. Quando o banco informa zero, a consulta procura o código exato na mesma transação. Se o encontrar, a tentativa termina sem novo carimbo. Se faltar o pagamento, `PagamentoAusenteException` interrompe a operação. A próxima aula vai mostrar como comunicar essa falha nos dois canais.
+
+O pagamento e o carimbo formam um compromisso. Se a gravação do carimbo falhar, a transação será descartada sem `Commit`. As duas instruções usam a mesma conexão e a mesma transação. A preparação adiciona uma tabela. O que fazer com despesas anteriores ao capítulo 8? Vamos preservar o pagamento e admitir que desconhecemos a origem.
 
 ## Quebre a segunda escrita
 
@@ -375,6 +386,7 @@ public class AuditoriaTests
         using var host = new Cenario();
         var caso = new Solicitar(new Registro(host.Banco));
         Assert.Equal(Situacao.Proibido, caso.Executar(42, "lia").Situacao);
+        Assert.False(new Registro(host.Banco).Obter(42)!.Reembolsada);
         using var db = host.Banco.Abrir();
         using var cmd = db.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM auditoria";
@@ -439,6 +451,8 @@ A 41 paga no capítulo 7 antecede a criação da tabela. Criar a tabela hoje nã
 **Conferência.** Compare o carimbo inteiro antes e depois. Deve continuar com `rui`, `Arquivo` e a hora da primeira gravação. Conferir só despesas de Lia deixaria passar um programa que escreve `lia` em todas as fichas. Dois instantes podem coincidir no mesmo segundo. A mudança de canal torna a substituição visível até nesse caso.
 
 Se dois pedidos forem processados no mesmo segundo, gravar de novo a hora atual pode produzir o mesmo texto. Por isso há uma terceira tentativa. No banco temporário do teste, simulamos um carimbo de 2001. A repetição deve preservar até esse instante distante. Não precisamos esperar um segundo e torcer para o relógio avançar.
+
+Em `NegativaNaoViraPagamento`, Lia tenta solicitar a 42 de Rui. Além da resposta `Proibido`, confira duas consequências independentes. Uma nova leitura encontra a 42 ainda em aberto e a tabela de auditoria permanece vazia. Apenas contar carimbos não revelaria uma gravação sem origem.
 
 Agora compare os dois gatilhos. `RAISE(ABORT, ...)` interrompe a instrução com erro. Já `RAISE(IGNORE)` deixa de inserir o carimbo em silêncio. Se bastasse chegar à linha seguinte, o pagamento poderia ficar registrado sem a origem. O método `ExecuteNonQuery` devolve quantas linhas a instrução afetou. Exigimos uma. Se voltarem zero, `CarimboAusenteException` interrompe a operação antes do `Commit`. A leitura seguinte encontra a despesa aberta. Retirado o segundo gatilho, a tentativa conclui as duas gravações.
 

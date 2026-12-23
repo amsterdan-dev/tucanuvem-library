@@ -33,7 +33,7 @@ O sistema trabalha com despesas fictícias previamente aprovadas. Neste livro, �
 
 Pode comparar o seu trabalho com o [fim do capítulo 6](arquivos/reembolsos-06.tar.gz) ou o [fim do 10](arquivos/reembolsos-10.tar.gz). Cada pacote contém o código até aquela aula. No fim do capítulo 6, cada processo ainda guarda os pedidos em memória. Ao sair dele, a lista se perde. No pacote do capítulo 10, a aplicação já usa o arquivo do banco no volume da bancada. Nesse caso, retomar o mesmo volume também retoma os pedidos. Para abrir uma bancada independente, pare a anterior com `./m down` e escolha um nome de projeto novo.
 
-Salve apenas o pacote escolhido em uma pasta vazia. Abra o Bash nessa pasta. Para o capítulo 6, use os comandos abaixo. Para o 10, mude `06` para `10` nas duas primeiras linhas. A primeira usa a imagem do SDK para descompactar como seu usuário. A segunda separa os volumes pelo nome do projeto. Mantenha esse nome nos terminais que participam do mesmo ensaio.
+Salve apenas o pacote escolhido em uma pasta vazia. Abra o Bash nessa pasta. Para o capítulo 6, use os comandos abaixo. Para o 10, mude `06` para `10` nas duas primeiras linhas. A primeira usa a imagem do SDK para descompactar como seu usuário. A segunda separa os volumes pelo nome do projeto. Se já tiver usado esse nome e quiser uma base vazia, acrescente um sufixo novo, como `-turno2`. Mantenha o nome escolhido nos terminais que participam do mesmo ensaio.
 
 ```bash
 docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0.405 tar -xzf reembolsos-06.tar.gz
@@ -42,7 +42,7 @@ export COMPOSE_PROJECT_NAME=reembolsos-retomada-06
 ./m test
 ```
 
-Confira 37 casos no primeiro pacote e 50 no segundo. Comece pelo capítulo seguinte. No fim do 6, um segundo processo ainda esquece os pagamentos. No fim do 10, ele consegue ler o que o anterior gravou.
+Confira 37 casos no primeiro pacote e 51 no segundo. Comece pelo capítulo seguinte. No fim do 6, um segundo processo ainda esquece os pagamentos. No fim do 10, ele consegue ler o que o anterior gravou.
 
 ## Parte I · O botão e a regra
 
@@ -60,11 +60,11 @@ Confira 37 casos no primeiro pacote e 50 no segundo. Comece pelo capítulo segui
 
 - [7. Uma chave compartilhada](07%20-%20Uma%20chave%20compartilhada.md) · Ligue os dois processos ao mesmo SQLite e inverta a ordem de chegada. **40 testes.**
 - [8. Quem carimbou a ficha](08%20-%20Quem%20carimbou%20a%20ficha.md) · Faça a auditoria e o pagamento sobreviverem juntos. **43 testes.**
-- [9. O lote parou na segunda linha](09%20-%20O%20lote%20parou%20na%20segunda%20linha.md) · Provoque uma falha técnica e descubra até onde o lote avançou. **47 testes.**
+- [9. O lote parou na segunda linha](09%20-%20O%20lote%20parou%20na%20segunda%20linha.md) · Provoque uma falha técnica e descubra até onde o lote avançou. **48 testes.**
 
 ## Parte IV · Quanto custa mudar
 
-- [10. Quanto Lia tem a receber](10%20-%20Quanto%20Lia%20tem%20a%20receber.md) · Compare uma leitura direta com uma escrita protegida. **50 testes.**
-- [11. A segunda via](11%20-%20A%20segunda%20via.md) · Separe a emissão do comprovante da autorização de acesso. **56 testes.**
-- [12. Quanto custa mudar um recibo](12%20-%20Quanto%20custa%20mudar%20um%20recibo.md) · Troque o formato, meça o impacto e viole uma fronteira de propósito. **66 testes.**
-- [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md) · Execute os dois programas publicados numa rede isolada. **69 testes.**
+- [10. Quanto Lia tem a receber](10%20-%20Quanto%20Lia%20tem%20a%20receber.md) · Compare uma leitura direta com uma escrita protegida. **51 testes.**
+- [11. A segunda via](11%20-%20A%20segunda%20via.md) · Separe a emissão do comprovante da autorização de acesso. **57 testes.**
+- [12. Quanto custa mudar um recibo](12%20-%20Quanto%20custa%20mudar%20um%20recibo.md) · Troque o formato, meça o impacto e viole uma fronteira de propósito. **67 testes.**
+- [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md) · Execute os dois programas publicados numa rede isolada. **70 testes.**

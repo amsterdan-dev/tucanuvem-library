@@ -124,7 +124,7 @@ public sealed class Registro(Banco banco) : IRegistro
 }
 ```
 
-A junção à esquerda permite distinguir uma despesa em aberto de uma inexistente. O valor vem do cadastro. Os [parâmetros](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/parameters) separam valores e instruções. Na escrita, [ON CONFLICT](https://www.sqlite.org/lang_upsert.html) trata a colisão da chave. Uma linha inserida confirma o sucesso. Zero linhas revela que outro lançamento já ocupa a chave. Continuamos deixando outras falhas chegarem ao chamador.
+A junção à esquerda permite distinguir uma despesa em aberto de uma inexistente. O valor vem do cadastro. Os [parâmetros](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/parameters) separam valores e instruções. Na escrita, [ON CONFLICT](https://www.sqlite.org/lang_upsert.html) trata a colisão da chave. Uma linha inserida confirma o sucesso. Neste esquema, ainda sem gatilhos, zero linhas indica que outro lançamento já ocupa a chave. Continuamos deixando outras falhas chegarem ao chamador.
 
 ## Aponte os dois programas para o mesmo arquivo
 

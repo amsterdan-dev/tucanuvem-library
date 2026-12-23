@@ -47,6 +47,7 @@ public class AuditoriaTests
         using var host = new Cenario();
         var caso = new Solicitar(new Registro(host.Banco));
         Assert.Equal(Situacao.Proibido, caso.Executar(42, "lia").Situacao);
+        Assert.False(new Registro(host.Banco).Obter(42)!.Reembolsada);
         using var db = host.Banco.Abrir();
         using var cmd = db.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM auditoria";

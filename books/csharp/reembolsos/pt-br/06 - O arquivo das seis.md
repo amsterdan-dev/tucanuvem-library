@@ -283,4 +283,6 @@ Inverta os números da expressão `falhou ? 3 : 0`, rode `./m only EntradaTests`
 
 **Resposta comentada.** Um arquivo de Rui contendo a despesa 41 produz uma linha legível com `Proibido`. A inversão devolve zero mesmo assim. O relatório e a saída atendem a consumidores diferentes. Precisamos testar os dois.
 
+Uma última linha bem-sucedida também pode esconder um erro. Nesta etapa em memória, troque só `falhou |=` por `falhou =` em `Entrada.cs`. Rode outra vez `./m lote lia "amostras/turno A.jsonl"` e confira `echo $?` imediatamente. As cinco linhas do relatório continuam iguais. Agora a quinta, `5 43 Registrado`, apaga o sinal das recusas anteriores e o processo devolve zero. Reponha `|=` e confirme a saída 3 com o mesmo arquivo. Um teste de uma linha só não revela essa diferença.
+
 **A seguir** · [7. Uma chave compartilhada](07%20-%20Uma%20chave%20compartilhada.md)

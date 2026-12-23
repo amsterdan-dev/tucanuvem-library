@@ -33,7 +33,15 @@ public sealed class Registro(Banco banco) : IRegistro
             """;
         cmd.Parameters.AddWithValue("$id", item.Codigo);
         cmd.Parameters.AddWithValue("$valor", item.Centavos);
-        if (cmd.ExecuteNonQuery() == 0) return false;
+        if (cmd.ExecuteNonQuery() == 0)
+        {
+            using var existente = db.CreateCommand();
+            existente.Transaction = tx;
+            existente.CommandText = "SELECT 1 FROM pagamentos WHERE codigo=$id";
+            existente.Parameters.AddWithValue("$id", item.Codigo);
+            if (existente.ExecuteScalar() is null) throw new PagamentoAusenteException();
+            return false;
+        }
 
         using var trilha = db.CreateCommand();
         trilha.Transaction = tx;
@@ -50,4 +58,5 @@ public sealed class Registro(Banco banco) : IRegistro
     }
 }
 
+public sealed class PagamentoAusenteException : Exception { }
 public sealed class CarimboAusenteException : Exception { }

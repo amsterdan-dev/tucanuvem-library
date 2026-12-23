@@ -162,7 +162,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class MapaTe
 ./m test
 ```
 
-`Detailed` permite ver os três projetos em cada grupo de verificações. Exigimos os seis casos. Com os quatro de formato, a suíte chega a 66.
+`Detailed` permite ver os três projetos em cada grupo de verificações. Exigimos os seis casos. Com os quatro de formato, a suíte chega a 67.
 
 ## Compare duas formas de organizar o trabalho
 
@@ -305,6 +305,6 @@ Dentro do `ItemGroup` de `src/Importacao/Importacao.csproj`, acrescente temporar
 <ProjectReference Include="../Infra/Infra.csproj" />
 ```
 
-**Resposta comentada.** O adaptador agora pode chamar a infraestrutura diretamente. Ainda não fez isso. A referência aparece nas declarações mesmo quando o assembly compilado não a utiliza. O teste `DeclaracoesDoProjeto` encontra a diferença. Retire a linha, rode `./m mapa` e confirme os 66 casos com `./m test`.
+**Resposta comentada.** O adaptador agora pode chamar a infraestrutura diretamente. Ainda não fez isso. A referência aparece nas declarações mesmo quando o assembly compilado não a utiliza. O teste `DeclaracoesDoProjeto` encontra a diferença. Retire a linha, rode `./m mapa` e confirme os 67 casos com `./m test`.
 
 **A seguir** · [13. O fechamento do turno](13%20-%20O%20fechamento%20do%20turno.md)
