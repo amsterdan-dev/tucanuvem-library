@@ -97,6 +97,7 @@ static class Versoes
         new(new SocketsHttpHandler
         {
             UseProxy = false,
+            AllowAutoRedirect = false,
             SslOptions = Canal.Opcoes("feira"),
             PooledConnectionLifetime = renovar ? TimeSpan.Zero : TimeSpan.FromMinutes(2)
         })
@@ -125,10 +126,23 @@ static class Versoes
             return 1;
 
         using var novo = Cliente(HttpVersion.Version11, true);
-        if ((await Ver(novo)).Conexao == (await Ver(novo)).Conexao) return 1;
+        var c = await Ver(novo);
+        var d = await Ver(novo);
+        if (c.Protocolo != "HTTP/1.1" || d.Protocolo != "HTTP/1.1" || c.Conexao == d.Conexao)
+        {
+            Console.Error.WriteLine("Esperava duas conexões distintas em HTTP/1.1");
+            return 1;
+        }
 
         using var dois = Cliente(HttpVersion.Version20);
         var anterior = await Ver(dois);
+        using var isolada = await dois.GetAsync("/transporte?grupo=" + Guid.NewGuid());
+        if (isolada.StatusCode != HttpStatusCode.Conflict)
+        {
+            Console.Error.WriteLine("O grupo com um único pedido deveria terminar em 409");
+            return 1;
+        }
+        Console.WriteLine("Pedido isolado recebeu 409");
         string rota = "/transporte?grupo=" + Guid.NewGuid();
         var par = await Task.WhenAll(Ver(dois, rota), Ver(dois, rota));
         if (par.Any(v => v.Protocolo != "HTTP/2" || v.Conexao != anterior.Conexao)
@@ -139,12 +153,15 @@ static class Versoes
 }
 ```
 
-`Ver` chama `GetAsync`, que utiliza as opções padrão desse cliente. A leitura sem grupo prepara o canal de HTTP/2. As duas chamadas seguintes começam sem esperar o resultado uma da outra. `Task.WhenAll` aguarda as duas. A combinação com a barreira evita tirar conclusões de diferenças de alguns milissegundos.
+`Ver` chama `GetAsync`. Com `AllowAutoRedirect = false`, uma resposta de redirecionamento fica visível ao cliente. No capítulo 14, isso evita atribuir ao endereço medido uma resposta obtida em outro destino. A leitura sem grupo prepara o canal de HTTP/2. Antes do par, fazemos uma chamada sozinha com uma chave exclusiva. A barreira deve esperar cinco segundos e devolver 409. Sem esse controle, um servidor que respondesse imediatamente também poderia apresentar a mesma conexão e dois identificadores distintos. Usamos uma nova chave para o par. As duas chamadas seguintes começam sem esperar o resultado uma da outra. `Task.WhenAll` aguarda as duas. A combinação com a barreira evita tirar conclusões de diferenças de alguns milissegundos.
 
 **Em `Sonda/Program.cs`, substitua**
 
 ```csharp
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
+Console.Error.WriteLine("     bytes corte | bytes ok");
 ```
 
 **Por**
@@ -154,6 +171,10 @@ if (args is ["versoes"])
     return await Versoes.Comparar();
 
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
+Console.Error.WriteLine("     bytes corte | bytes ok");
+Console.Error.WriteLine("     versoes");
 ```
 
 ```bash
@@ -163,12 +184,13 @@ docker compose run --rm -T dev dotnet run --project Sonda -- versoes
 echo "$?"
 ```
 
-Você verá sete linhas de observação. Substitua os identificadores das conexões por letras em ordem de aparição. Em nosso ensaio o desenho ficou assim.
+Espere a mensagem `Pedido isolado recebeu 409` e sete linhas de observação com os identificadores. Substitua os identificadores das conexões por letras em ordem de aparição. Em nosso ensaio o desenho ficou assim.
 
 ```text
 1.1    A  pedido 1 → resposta → A  pedido 2
 1.1    B  pedido 1 → resposta → C  pedido 1
 2      D  aquecimento
+       D  pedido isolado em outro grupo → 409 após cinco segundos
        D  pedido de um participante ─┐
        D  pedido do outro ───────────┴─ ambos liberados
 ```

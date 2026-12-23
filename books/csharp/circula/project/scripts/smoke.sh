@@ -5,6 +5,8 @@ set -euo pipefail
 : "${WRITE_TOKEN:?Gere o token librarian antes do teste.}"
 BASE=${BASE:-http://127.0.0.1:5086}
 SECOND_BASE=${SECOND_BASE:-http://127.0.0.1:5087}
+BASE=${BASE%/}
+SECOND_BASE=${SECOND_BASE%/}
 if [[ $BASE == "$SECOND_BASE" ]]; then
     echo 'Use endereços distintos para as duas instâncias.' >&2
     exit 1
@@ -50,6 +52,9 @@ expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/bo
 test "$prior" = "$(catalog "$SECOND_BASE" 0 100)"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"   "}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"title":null}' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"A\u0000B"}' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d "$(jq -nc '{title: ("📚" * 100 + "A")}')" "$BASE/books"
 
 created=$(curl -sS --max-time 15 -o "$TMP/book.json" -D "$TMP/headers" -w '%{http_code}' \
     "${writer[@]}" "${json[@]}" -d '{"title":"Exemplar do teste"}' "$BASE/books")
@@ -61,7 +66,11 @@ book=$(jq -er '.id' "$TMP/book.json")
 tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
 curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/books/$book" |
     jq -e --arg book "$book" '.id == $book and .title == "Exemplar do teste"' > /dev/null
+expect 400 "${reader[@]}" "$BASE/books?limit=0"
 expect 400 "${reader[@]}" "$BASE/books?limit=101"
+expect 400 "${reader[@]}" "$BASE/books?offset=-1"
+expect 200 "${reader[@]}" "$BASE/books?offset=10000"
+expect 400 "${reader[@]}" "$BASE/books?offset=10001"
 expect 400 "${reader[@]}" "$BASE/books?offset=x"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
 expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
@@ -69,7 +78,7 @@ expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"LEITOR-42","memberCode
 
 borrow() {
     local instance=$1 label=$2 pedido=$3
-    curl -sS --max-time 15 -o "$TMP/$label.json" -w '%{http_code}\n' \
+    curl -sS --max-time 15 -D "$TMP/$label.headers" -o "$TMP/$label.json" -w '%{http_code}\n' \
         "${writer[@]}" "${json[@]}" -d "$pedido" "$instance/books/$book/loans" > "$TMP/$label.status"
 }
 
@@ -100,6 +109,10 @@ jq -e --arg book "$book" '
     and (.borrowedAt | type == "string") and has("returnedAt") and .returnedAt == null
     and (has("memberCode") | not)' "$TMP/$winner.json" > /dev/null
 old_loan=$(jq -er '.id' "$TMP/$winner.json")
+if ! tr -d '\r' < "$TMP/$winner.headers" | grep -Fxi "Location: /loans/$old_loan" > /dev/null; then
+    echo 'Location deve apontar para o recibo vencedor.' >&2
+    exit 1
+fi
 
 # Mesmo título em outra cópia. As duas retiradas devem poder coexistir.
 other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
@@ -130,6 +143,10 @@ receipt() {
 }
 
 test "$(receipt "$SECOND_BASE" "$old_loan" "$book")" = "$(jq -cS . "$TMP/$winner.json")"
+expect 401 "$BASE/loans/$old_loan"
+absent=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+expect 404 "${reader[@]}" "$BASE/loans/$absent"
+expect 404 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$absent/return"
 other_before=$(receipt "$BASE" "$other_loan" "$other_book")
 jq -e '.returnedAt == null' <<<"$other_before" > /dev/null
 
@@ -141,6 +158,10 @@ fi
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
 first_return=$(receipt "$BASE" "$old_loan" "$book")
 jq -e '.returnedAt | type == "string"' <<<"$first_return" > /dev/null
+if [[ $(jq -cS 'del(.returnedAt)' <<<"$first_return") != "$(jq -cS 'del(.returnedAt)' "$TMP/$winner.json")" ]]; then
+    echo 'A primeira devolução alterou outros campos do recibo.' >&2
+    exit 1
+fi
 
 new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$seguinte" "$BASE/books/$book/loans" | jq -er '.id')
 test "$new_id" != "$old_loan"

@@ -139,6 +139,8 @@ O prazo explícito acompanha a leitura do corpo porque, com essa opção de conc
 
 ```csharp
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
 ```
 
 **Por**
@@ -148,6 +150,9 @@ if (args is ["bytes", "ok" or "corte"])
     return await Bytes.Medir(args[1] == "corte");
 
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
+Console.Error.WriteLine("     bytes corte | bytes ok");
 ```
 
 ```bash

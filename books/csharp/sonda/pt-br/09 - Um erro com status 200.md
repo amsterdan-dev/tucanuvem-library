@@ -12,7 +12,7 @@ Volte ao capítulo 1. A página HTML e os dados que a preenchem são recursos di
 | Que formato este corpo realmente declara? | `Content-Type` na mensagem que traz o corpo | `text/html; charset=utf-8` |
 | Para onde o cliente pode seguir? | `Location` no redirecionamento | `/livros/42` |
 
-Leia `Accept: application/json, text/plain;q=0.5` como uma preferência por JSON, com texto simples de menor peso. `q=0` exclui o tipo correspondente. A preferência não garante a escolha. A [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.1) permite que um servidor desconsidere a preferência quando não encontra uma representação aceitável. Vamos escolher a recusa explícita, pois entregar um formato que a gráfica não lê tornaria o diagnóstico mais caro.
+Leia `Accept: application/json, text/plain;q=0.5` como uma preferência por JSON, com texto simples de menor peso. `q=0` exclui o tipo correspondente. A preferência não garante a escolha. A [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.1) permite que um servidor desconsidere a preferência quando não encontra uma representação aceitável. Vamos testar quando a gráfica recebe uma recusa explícita e quando ainda precisa conferir o formato por conta própria.
 
 ## Uma segunda entrada para o mesmo catálogo
 
@@ -55,7 +55,7 @@ public class FichasController : ControllerBase
 
 Ao devolver um objeto, `Ok` permite que o formatador escolha a representação. `Vary: Accept` avisa a um cache que esse campo pode distinguir respostas para o mesmo caminho. Em um erro, `Problem` entrega um documento com significado estruturado. O identificador `type` representa uma categoria estável, enquanto o título é texto para pessoas. A [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) recomenda considerar o status efetivo da mensagem. Nunca use a frase traduzida do título como chave de uma regra.
 
-Há uma decisão separada no sentido de entrada. O que significa receber `{}`? Se usássemos o valor padrão zero, a busca devolveria 404 por um número que ninguém escolheu. E se chegarem dois números no campo `id`? Nas opções do formatador JSON de MVC, exija o argumento do construtor e [recuse propriedades repetidas no .NET 10](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). A convenção de [resposta automática de `ApiController`](https://learn.microsoft.com/en-us/aspnet/core/web-api/?view=aspnetcore-10.0#automatic-http-400-responses) encerra esses pedidos com 400 antes da consulta. Essa configuração afeta os controladores. As rotas mínimas têm opções de JSON próprias.
+Há uma decisão separada no sentido de entrada. O que significa receber `{}`? Se usássemos o valor padrão zero, a busca devolveria 404 por um número que ninguém escolheu. E se chegarem dois números no campo `id`? Nas opções do formatador JSON de MVC, exija o argumento do construtor e [recuse propriedades repetidas no .NET 10](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0). A convenção de [resposta automática de `ApiController`](https://learn.microsoft.com/en-us/aspnet/core/web-api/?view=aspnetcore-10.0#automatic-http-400-responses) encerra esses pedidos com 400 antes da consulta. Essa configuração afeta os controladores. As rotas mínimas usam as opções de JSON que configuramos no capítulo 8.
 
 **Em `Feira/Program.cs`, substitua**
 
@@ -91,6 +91,15 @@ Registre os serviços antes de construir a aplicação. Depois mapeie os control
 `-H` inclui o campo entre aspas. A primeira chamada mantém o comportamento usual do curl de não seguir o redirecionamento. Veja `302 Found` e `Location: /livros/42`. A segunda mostra `406 Not Acceptable` e `Vary: Accept`. Se receber uma página já no primeiro pedido, confira se o cliente seguiu o endereço automaticamente.
 
 A terceira chamada mantém o livro e o cabeçalho, muda o caminho e recebe 200 em JSON. A quarta volta à gráfica e oferece uma alternativa de peso menor. Confira 200, `Content-Type: application/json` e `Vary: Accept`. Se o controlador respondesse sempre 406 ao encontrar a palavra XML, acertaria a segunda chamada e erraria a quarta.
+
+E se a gráfica atribuir peso zero ao JSON? Compare com o pedido anterior, alterando somente o peso.
+
+```bash
+# Máquina A
+./m curl -si -H 'Accept: application/xml, application/json;q=0' http://feira:8080/fichas/42
+```
+
+Na bancada desta edição, o controlador ainda responde 200 em JSON. O cliente excluiu esse formato pela preferência, mas o servidor o enviou. O teste de XML sozinho demonstra uma recusa específica. Ele não prova que todas as combinações de pesos serão respeitadas. Antes de imprimir, a gráfica precisa conferir o tipo recebido.
 
 ## Separe um erro de rota de um erro de representação
 

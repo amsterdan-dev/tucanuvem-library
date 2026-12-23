@@ -105,7 +105,7 @@ A primeira página contém 10 e 20. Com a chegada do 15, a segunda página por o
 
 ## Confira
 
-Em dev A, use o comando do capítulo 11 para iniciar a API. Em dev B, experimente os limites. Observe como um inteiro que viola a regra passa pelo binder e recebe um erro de validação do endpoint, enquanto `offset=x` é recusado ao converter o parâmetro.
+Se iniciou a API com `dotnet run` em A, encerre o processo com Ctrl+C e use o comando do capítulo 11 para iniciá-lo com o método restaurado. Se está com `./m watch`, salve e aguarde a recompilação. Deixe só um processo atendendo nessa porta. Em dev B, experimente os limites. Observe como um inteiro que viola a regra passa pelo binder e recebe um erro de validação do endpoint, enquanto `offset=x` é recusado ao converter o parâmetro.
 
 ```bash
 # dev B

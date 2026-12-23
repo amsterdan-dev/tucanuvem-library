@@ -124,7 +124,7 @@ def investigar(pasta, etapa):
         print('07: truncamento após 200 detectado, seis octetos íntegros')
     if agora('08'):
         exigir(node('metodos'), 'dois interesses', 'DELETE 204/404, saldo 0')
-        print('08: duplicação por POST, PUT repetido e saldo final conferidos')
+        print('08: endereço do POST, substituição por PUT, repetição e saldo final conferidos')
     if agora('09'):
         exigir(node('contrato'), '302 seguido de 200 HTML recusado', '404 405 406 415 conferidos')
         print('09: tipo e estrutura recusados, contrato recuperado')
@@ -137,7 +137,8 @@ def investigar(pasta, etapa):
         print('11: cache privado, compartilhado, variantes e revalidação')
     if agora('12'):
         saida = cli('versoes')
-        exigir(saida, 'HTTP/1.1 reutilizado e renovado, HTTP/2 com dois pedidos em voo')
+        exigir(saida, 'Pedido isolado recebeu 409',
+               'HTTP/1.1 reutilizado e renovado, HTTP/2 com dois pedidos em voo')
         if saida.count('conexão=') != 7:
             raise ValueError('12: esperava sete observações no Kestrel')
         print('12: conexão renovada, reutilizada e multiplexada')

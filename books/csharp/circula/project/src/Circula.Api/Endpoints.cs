@@ -65,7 +65,7 @@ public static class Endpoints
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["title"] = ["Informe um título válido de 1 a 200 unidades UTF-16."]
+                ["title"] = ["Use de 1 a 200 unidades UTF-16 após aparar espaços e remova caracteres nulos."]
             });
         }
 

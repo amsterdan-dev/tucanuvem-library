@@ -130,4 +130,4 @@ Experimente `-- " 1 "` e depois `-- "1,0"`. Preveja a resposta de cada argumento
 
 No ensaio anterior, separe o resultado da conversão da decisão de aceitar o pedido. O que acontece com zero?
 
-**Resposta comentada.** `" 1 "` vira 1 e `"1,0"` não é um inteiro no formato escolhido. Já `"0"` é um inteiro perfeitamente legível. Com `&&`, o primeiro lado da rejeição é falso e o segundo sequer é avaliado. O programa deixa passar o zero. Com `||`, basta a quantidade ser insuficiente para recusar o pedido.
+**Resposta comentada.** `" 1 "` vira 1 e `"1,0"` não é um inteiro no formato escolhido. Já `"0"` é um inteiro perfeitamente legível. Com `&&`, o primeiro lado da rejeição é falso e o segundo sequer é avaliado. O programa deixa passar o zero. Restaure `||` e compare `0` e `2` com o saldo de um exemplar. Zero viola a exigência de quantidade positiva e a CLI devolve 2. O pedido de dois é válido, mas ultrapassa o saldo e a CLI devolve 1. No capítulo 3, observe quais recusas permitem continuar a fila e quais interrompem a execução.

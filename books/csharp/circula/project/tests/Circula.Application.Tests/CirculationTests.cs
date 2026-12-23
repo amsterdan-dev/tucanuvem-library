@@ -6,18 +6,41 @@ namespace Circula.Application.Tests;
 
 public sealed class CirculationTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now =
+        new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero).AddTicks(12_340);
 
-    [Fact]
-    public async Task InvalidCodeDoesNotReachTheStore()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("leitor 42")]
+    [InlineData("JOSÉ")]
+    [InlineData("1234567890123456789012345678901")]
+    public async Task InvalidCodeDoesNotReachTheStore(string? input)
     {
         var store = new RecordingStore();
         var useCases = new CirculationUseCases(store, new FixedClock());
 
-        var result = await useCases.BorrowAsync(Guid.NewGuid(), "leitor 42", CancellationToken.None);
+        var result = await useCases.BorrowAsync(Guid.NewGuid(), input, CancellationToken.None);
 
         Assert.Equal(BorrowStatus.InvalidMemberCode, result.Status);
+        Assert.Null(result.Receipt);
         Assert.Null(store.Received);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(30)]
+    public async Task LengthIsCheckedAfterTrimming(int length)
+    {
+        var store = new RecordingStore();
+        var useCases = new CirculationUseCases(store, new FixedClock());
+        var code = new string('a', length);
+
+        var result = await useCases.BorrowAsync(Guid.NewGuid(), $" {code} ", CancellationToken.None);
+
+        Assert.Equal(BorrowStatus.Created, result.Status);
+        Assert.Equal(code, store.Received?.MemberCode);
     }
 
     [Fact]
@@ -40,6 +63,20 @@ public sealed class CirculationTests
         Assert.Equal("LEITOR-42", store.Received?.MemberCode);
     }
 
+    [Fact]
+    public async Task ReturnPassesLoanIdAndTimeToTheStore()
+    {
+        var store = new RecordingStore();
+        var useCases = new CirculationUseCases(store, new FixedClock());
+        var loanId = Guid.NewGuid();
+
+        var status = await useCases.ReturnAsync(loanId, CancellationToken.None);
+
+        Assert.Equal(ReturnStatus.Returned, status);
+        Assert.Equal(loanId, store.ReturnedId);
+        Assert.Equal(Now, store.ReturnedAt);
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now.AddTicks(7);
@@ -58,7 +95,14 @@ public sealed class CirculationTests
         public Task<LoanReceipt?> FindAsync(Guid id, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<ReturnStatus> ReturnAsync(Guid id, DateTimeOffset now, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Guid? ReturnedId { get; private set; }
+        public DateTimeOffset? ReturnedAt { get; private set; }
+
+        public Task<ReturnStatus> ReturnAsync(Guid loanId, DateTimeOffset now, CancellationToken ct)
+        {
+            ReturnedId = loanId;
+            ReturnedAt = now;
+            return Task.FromResult(ReturnStatus.Returned);
+        }
     }
 }

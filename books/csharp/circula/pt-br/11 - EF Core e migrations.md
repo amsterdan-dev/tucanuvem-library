@@ -272,7 +272,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U circula -d circula \
   -c 'SELECT id, title FROM books ORDER BY id'
 ```
 
-Compare o ID e o título com o JSON. Reinicie apenas o processo A. Em B, repita `curl -i "$BASE/books/$BOOK_ID"` e confira o `200`. No capítulo 9B, a mesma experiência terminou em `404`. Agora refaça o empréstimo e a devolução do capítulo 9B com o banco em uso.
+Compare o ID e o título com o JSON. Reinicie apenas o processo A. Em B, repita `curl -i "$BASE/books/$BOOK_ID"` e confira o `200`. No capítulo 9B, a mesma experiência terminou em `404`. Mantenha `BASE` e `BOOK_ID` em B. Retome o bloco do capítulo 9B a partir de `LOAN_ID=$(curl ...` e siga até consultar o recibo. Assim você testa o banco com o mesmo exemplar, sem cadastrá-lo de novo.
 
 ### Gere uma segunda migration sem apagar os dados
 

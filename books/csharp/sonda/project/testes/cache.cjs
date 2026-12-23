@@ -5,6 +5,7 @@ const raiz = "http://feira:8080/mural/" + crypto.randomUUID()
 async function ler(perfil, headers = {}) {
     const r = await fetch(raiz + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
     return { status: r.status, tag: r.headers.get("etag"),
+        politica: r.headers.get("cache-control"),
         marca: r.headers.get("x-execucao"), texto: await r.text() }
 }
 
@@ -25,9 +26,16 @@ async function prova() {
         assert.ok(a && c)
         assert.equal(a, b)
         assert.notEqual(b, c)
-        console.log("Chromium reutilizou a resposta privada")
     } finally { await browser.close() }
 
+    const primeira = await ler("local")
+    const outra = await ler("local")
+    assert.equal(primeira.status, 200)
+    assert.equal(outra.status, 200)
+    assert.ok(primeira.politica?.split(",").some(p => p.trim().toLowerCase() === "private"))
+    assert.ok(primeira.marca && outra.marca)
+    assert.notEqual(primeira.marca, outra.marca, "O cache compartilhado reutilizou a resposta privada")
+    console.log("Chromium reutilizou a resposta privada")
     const pt = await ler("publico")
     assert.ok(pt.marca)
     assert.equal((await ler("publico")).marca, pt.marca)
@@ -42,6 +50,13 @@ async function prova() {
     assert.equal(igual.status, 304)
     assert.equal(igual.texto, "")
     assert.equal(igual.tag, inicial.tag)
+    const semPrefixo = inicial.tag.replace(/^W\//, "")
+    assert.notEqual(semPrefixo, inicial.tag)
+    for (const valor of [semPrefixo, '"outra", ' + inicial.tag, "*"]) {
+        const conhecida = await ler("validar", { "If-None-Match": valor })
+        assert.equal(conhecida.status, 304)
+        assert.equal(conhecida.texto, "")
+    }
     const outro = await ler("validar", { ...condicao, "Accept-Language": "en" })
     assert.equal(outro.status, 200)
     assert.equal(outro.texto, "The third bank")
@@ -53,7 +68,7 @@ async function prova() {
     assert.equal(igualEn.status, 304)
     assert.equal(igualEn.texto, "")
     assert.equal(igualEn.tag, outro.tag)
-    assert.equal((await fetch(raiz, { method: "PUT" })).status, 204)
+    assert.equal((await fetch(raiz, { method: "PUT", signal: AbortSignal.timeout(5000) })).status, 204)
     const mudou = await ler("validar", condicao)
     assert.equal(mudou.status, 200)
     assert.notEqual(mudou.tag, inicial.tag)

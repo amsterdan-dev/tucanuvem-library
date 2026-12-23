@@ -133,6 +133,8 @@ Access-Control-Request-Headers: x-balcao
 
 O navegador confere a permissão para a origem, o método e o cabeçalho. Um status de sucesso no OPTIONS sozinho é insuficiente. Abra uma página nova por caso para evitar que uma autorização preliminar recente torne a observação ambígua. Também usaremos URLs distintas.
 
+Além de conferir quais pedidos chegaram, verifique se quem está no quiosque consegue ver a mensagem. Experimente ocultar `#saida` com o atributo `hidden`. Mesmo que o texto esteja correto no HTML, a prova deve acusar `o resultado do quiosque está oculto`. Retire o atributo e repita.
+
 **Arquivo `testes/cors.cjs`**
 
 ```js
@@ -155,7 +157,9 @@ async function prova() {
             await aba.waitForFunction(() =>
                 document.querySelector("#saida").textContent !== "Carregando",
                 null, { timeout: 5000 })
-            const texto = await aba.locator("#saida").innerText()
+            const saida = aba.locator("#saida")
+            assert.equal(await saida.isVisible(), true, "o resultado do quiosque está oculto")
+            const texto = await saida.innerText()
             const r = await fetch("http://feira:8080/trilhas/" + id,
                 { method: "DELETE", signal: AbortSignal.timeout(3000) })
             const pedidos = await r.json()

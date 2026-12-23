@@ -17,7 +17,9 @@ async function prova() {
             await aba.waitForFunction(() =>
                 document.querySelector("#saida").textContent !== "Carregando",
                 null, { timeout: 5000 })
-            const texto = await aba.locator("#saida").innerText()
+            const saida = aba.locator("#saida")
+            assert.equal(await saida.isVisible(), true, "o resultado do quiosque está oculto")
+            const texto = await saida.innerText()
             const r = await fetch("http://feira:8080/trilhas/" + id,
                 { method: "DELETE", signal: AbortSignal.timeout(3000) })
             const pedidos = await r.json()

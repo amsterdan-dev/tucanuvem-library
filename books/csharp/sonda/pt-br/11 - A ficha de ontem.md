@@ -99,6 +99,10 @@ O registro adiciona os serviços e encaixa a consulta ao cache antes das rotas. 
 
 Leia o teste em três partes. No Chromium, consumimos o corpo antes do próximo pedido e fazemos uma terceira consulta forçando recarga. Depois o Node, sem cache HTTP de aplicação configurado, faz pedidos ao mesmo middleware para testar a cópia compartilhada. Por fim, enviamos o validador manualmente. O navegador costuma combinar um 304 com a resposta que já possui e apresentar ao programa uma resposta completa. O cliente de ensaio deixa o 304 visível.
 
+O Chromium também poderia reutilizar uma resposta pública. Para saber se a cópia ficou privada, consulte o mesmo endereço duas vezes pelo Node, fora do cache do navegador. Procure a diretiva `private` e duas marcas distintas. Troque apenas `private` por `public` na rota `local` de `Mural.cs`, recrie a feira e observe qual verificação falha. Restaure a diretiva e recrie a feira antes de continuar.
+
+Uma comparação literal de strings também aceitaria a mesma etiqueta enviada duas vezes. Para distinguir os casos, tente a etiqueta sem `W/`, uma lista que inclua a etiqueta correta e o curinga `*`. A ficha existe, então cada GET deve receber 304 sem corpo. Ao trocar o idioma, volte a enviar apenas a etiqueta portuguesa e espere 200.
+
 **Arquivo `testes/cache.cjs`**
 
 ```js
@@ -109,6 +113,7 @@ const raiz = "http://feira:8080/mural/" + crypto.randomUUID()
 async function ler(perfil, headers = {}) {
     const r = await fetch(raiz + "/" + perfil, { headers, signal: AbortSignal.timeout(5000) })
     return { status: r.status, tag: r.headers.get("etag"),
+        politica: r.headers.get("cache-control"),
         marca: r.headers.get("x-execucao"), texto: await r.text() }
 }
 
@@ -129,9 +134,16 @@ async function prova() {
         assert.ok(a && c)
         assert.equal(a, b)
         assert.notEqual(b, c)
-        console.log("Chromium reutilizou a resposta privada")
     } finally { await browser.close() }
 
+    const primeira = await ler("local")
+    const outra = await ler("local")
+    assert.equal(primeira.status, 200)
+    assert.equal(outra.status, 200)
+    assert.ok(primeira.politica?.split(",").some(p => p.trim().toLowerCase() === "private"))
+    assert.ok(primeira.marca && outra.marca)
+    assert.notEqual(primeira.marca, outra.marca, "O cache compartilhado reutilizou a resposta privada")
+    console.log("Chromium reutilizou a resposta privada")
     const pt = await ler("publico")
     assert.ok(pt.marca)
     assert.equal((await ler("publico")).marca, pt.marca)
@@ -146,6 +158,13 @@ async function prova() {
     assert.equal(igual.status, 304)
     assert.equal(igual.texto, "")
     assert.equal(igual.tag, inicial.tag)
+    const semPrefixo = inicial.tag.replace(/^W\//, "")
+    assert.notEqual(semPrefixo, inicial.tag)
+    for (const valor of [semPrefixo, '"outra", ' + inicial.tag, "*"]) {
+        const conhecida = await ler("validar", { "If-None-Match": valor })
+        assert.equal(conhecida.status, 304)
+        assert.equal(conhecida.texto, "")
+    }
     const outro = await ler("validar", { ...condicao, "Accept-Language": "en" })
     assert.equal(outro.status, 200)
     assert.equal(outro.texto, "The third bank")
@@ -157,7 +176,7 @@ async function prova() {
     assert.equal(igualEn.status, 304)
     assert.equal(igualEn.texto, "")
     assert.equal(igualEn.tag, outro.tag)
-    assert.equal((await fetch(raiz, { method: "PUT" })).status, 204)
+    assert.equal((await fetch(raiz, { method: "PUT", signal: AbortSignal.timeout(5000) })).status, 204)
     const mudou = await ler("validar", condicao)
     assert.equal(mudou.status, 200)
     assert.notEqual(mudou.tag, inicial.tag)
@@ -188,7 +207,8 @@ Espere `Chromium reutilizou a resposta privada`, `Vary separou idiomas, 200 → 
 
 | Comparação | Observação | Conclusão permitida |
 | --- | --- | --- |
-| Navegador, duas leituras normais e uma recarga | Marcas A, A, B | Uma cópia privada atendeu a segunda leitura |
+| Navegador, duas leituras normais e uma recarga | Marcas A, A, B | O navegador reutilizou uma cópia |
+| Node, duas leituras em `/local` | `private` e marcas distintas | O cache compartilhado não serviu a cópia anterior |
 | Node, duas leituras públicas | Mesma marca | O middleware pôde responder sem executar a rota |
 | Consulta em inglês | Outra marca e outro texto | A variante anterior não serviu |
 | Validação sem edição | 304 e corpo vazio | Use a representação anterior |

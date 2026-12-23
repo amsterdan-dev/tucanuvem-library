@@ -66,6 +66,8 @@ done
 echo 'OK — contrato OpenAPI nas duas instâncias.'
 bash scripts/smoke.sh
 bash scripts/smoke.sh
-if SECOND_BASE="$BASE" bash scripts/smoke.sh 2>"$work/guard"; then exit 1; fi
-grep -q 'endereços distintos' "$work/guard"
+for repetido in "$BASE" "$BASE/"; do
+    if SECOND_BASE="$repetido" bash scripts/smoke.sh 2>"$work/guard"; then exit 1; fi
+    grep -q 'endereços distintos' "$work/guard"
+done
 echo 'OK — duas rodadas e recusa de endereço duplicado.'

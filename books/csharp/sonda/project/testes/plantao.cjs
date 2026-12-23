@@ -41,6 +41,15 @@ async function ver(url) {
     } finally { await navegador.close() }
 }
 
+function tipoDe(campo) {
+    return campo?.split(";")[0].trim().toLowerCase()
+}
+
+function recuperada({ texto, trilha }) {
+    return texto === "A terceira margem" && trilha.some(([s, u, t]) =>
+        s === 200 && u === "http://feira:8080/api/livros/42" && tipoDe(t) === "application/json")
+}
+
 function explica(campo, trilha) {
     const origem = "http://feira:8080"
     if (campo === "livro")
@@ -48,13 +57,29 @@ function explica(campo, trilha) {
     if (campo === "rota") {
         const inicio = trilha.findIndex(([s, u]) => s === 302 && u === origem + "/atalho")
         return inicio >= 0 && trilha.slice(inicio + 1).some(([s, u, t]) =>
-            s === 200 && u === origem + "/livros/42" && t?.startsWith("text/html"))
+            s === 200 && u === origem + "/livros/42" && tipoDe(t) === "text/html")
     }
     return campo === "porta" && trilha.some(([s, u]) =>
         s === "bloqueio ou falha" && u === "http://feira:8082/api/livros/42")
 }
 
+async function conferirPorta() {
+    const r = await fetch("http://feira:8082/api/livros/42", {
+        headers: { Origin: "http://feira:8080" },
+        redirect: "error", signal: AbortSignal.timeout(5000)
+    })
+    assert.equal(r.status, 200)
+    assert.equal(tipoDe(r.headers.get("content-type")), "application/json")
+    assert.equal((await r.json()).id, 42)
+    assert.equal(r.headers.get("access-control-allow-origin"), null)
+}
+
 async function prova() {
+    const urlFicha = "http://feira:8080/api/livros/42"
+    const texto = "A terceira margem"
+    assert.equal(recuperada({ texto, trilha: [] }), false)
+    assert.equal(recuperada({ texto, trilha: [[200, urlFicha, "application/jsonp"]] }), false)
+    assert.equal(recuperada({ texto, trilha: [[200, urlFicha, "Application/JSON; charset=utf-8"]] }), true)
     const ruido = [[404, "http://feira:8080/favicon.ico"]]
     assert.equal(explica("livro", ruido), false)
     assert.equal(explica("rota", [[302, "http://feira:8080/atalho"]]), false)
@@ -65,15 +90,14 @@ async function prova() {
             const antes = await ver(url)
             assert.equal(antes.texto, "Sem ficha")
             assert.ok(explica(campo, antes.trilha), campo)
+            if (campo === "porta") await conferirPorta()
             await operar(url + "/" + campos[(i + 1) % 3], "PUT", 204)
             const controle = await ver(url)
             assert.equal(controle.texto, "Sem ficha")
             assert.ok(explica(campo, controle.trilha), campo)
             await operar(url + "/" + campo, "PUT", 204)
             const depois = await ver(url)
-            assert.equal(depois.texto, "A terceira margem")
-            assert.ok(depois.trilha.some(([s, u, t]) =>
-                s === 200 && u === "http://feira:8080/api/livros/42" && t?.startsWith("application/json")))
+            assert.ok(recuperada(depois), "Confira o título, o endereço, o status e o tipo da ficha")
             assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }
@@ -85,7 +109,7 @@ async function main([acao, url, campo]) {
     if (acao === "prova") return prova()
     validar(url)
     if (acao === "ver") {
-        if ((await ver(url)).texto !== "A terceira margem") process.exitCode = 25
+        if (!recuperada(await ver(url))) process.exitCode = 25
     } else if (acao === "ajustar" && campos.includes(campo)) {
         await operar(url + "/" + campo, "PUT", 204)
     } else if (acao === "encerrar") await operar(url, "DELETE", 204)

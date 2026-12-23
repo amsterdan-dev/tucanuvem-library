@@ -180,6 +180,7 @@ O cliente sempre conecta em `feira:8443`. A variação `nome` muda apenas a iden
 
 ```csharp
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
 ```
 
 **Por**
@@ -189,6 +190,8 @@ if (args is ["tls", "nome" or "cadeia" or "ok"])
     return await Canal.Verificar(args[1]);
 
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
 ```
 
 Rode uma linha de cada vez no Bash interativo. Use o retorno imediatamente após cada tentativa.

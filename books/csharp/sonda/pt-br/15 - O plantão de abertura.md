@@ -96,6 +96,10 @@ Atualize também a orientação de uso para quem chama o console com argumentos 
 ```csharp
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
 Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
+Console.Error.WriteLine("     bytes corte | bytes ok");
+Console.Error.WriteLine("     versoes");
+Console.Error.WriteLine("     probe https://feira:8443/api/livros/42 (ou 43)");
 return 2;
 ```
 
@@ -160,6 +164,15 @@ async function ver(url) {
     } finally { await navegador.close() }
 }
 
+function tipoDe(campo) {
+    return campo?.split(";")[0].trim().toLowerCase()
+}
+
+function recuperada({ texto, trilha }) {
+    return texto === "A terceira margem" && trilha.some(([s, u, t]) =>
+        s === 200 && u === "http://feira:8080/api/livros/42" && tipoDe(t) === "application/json")
+}
+
 function explica(campo, trilha) {
     const origem = "http://feira:8080"
     if (campo === "livro")
@@ -167,13 +180,29 @@ function explica(campo, trilha) {
     if (campo === "rota") {
         const inicio = trilha.findIndex(([s, u]) => s === 302 && u === origem + "/atalho")
         return inicio >= 0 && trilha.slice(inicio + 1).some(([s, u, t]) =>
-            s === 200 && u === origem + "/livros/42" && t?.startsWith("text/html"))
+            s === 200 && u === origem + "/livros/42" && tipoDe(t) === "text/html")
     }
     return campo === "porta" && trilha.some(([s, u]) =>
         s === "bloqueio ou falha" && u === "http://feira:8082/api/livros/42")
 }
 
+async function conferirPorta() {
+    const r = await fetch("http://feira:8082/api/livros/42", {
+        headers: { Origin: "http://feira:8080" },
+        redirect: "error", signal: AbortSignal.timeout(5000)
+    })
+    assert.equal(r.status, 200)
+    assert.equal(tipoDe(r.headers.get("content-type")), "application/json")
+    assert.equal((await r.json()).id, 42)
+    assert.equal(r.headers.get("access-control-allow-origin"), null)
+}
+
 async function prova() {
+    const urlFicha = "http://feira:8080/api/livros/42"
+    const texto = "A terceira margem"
+    assert.equal(recuperada({ texto, trilha: [] }), false)
+    assert.equal(recuperada({ texto, trilha: [[200, urlFicha, "application/jsonp"]] }), false)
+    assert.equal(recuperada({ texto, trilha: [[200, urlFicha, "Application/JSON; charset=utf-8"]] }), true)
     const ruido = [[404, "http://feira:8080/favicon.ico"]]
     assert.equal(explica("livro", ruido), false)
     assert.equal(explica("rota", [[302, "http://feira:8080/atalho"]]), false)
@@ -184,15 +213,14 @@ async function prova() {
             const antes = await ver(url)
             assert.equal(antes.texto, "Sem ficha")
             assert.ok(explica(campo, antes.trilha), campo)
+            if (campo === "porta") await conferirPorta()
             await operar(url + "/" + campos[(i + 1) % 3], "PUT", 204)
             const controle = await ver(url)
             assert.equal(controle.texto, "Sem ficha")
             assert.ok(explica(campo, controle.trilha), campo)
             await operar(url + "/" + campo, "PUT", 204)
             const depois = await ver(url)
-            assert.equal(depois.texto, "A terceira margem")
-            assert.ok(depois.trilha.some(([s, u, t]) =>
-                s === 200 && u === "http://feira:8080/api/livros/42" && t?.startsWith("application/json")))
+            assert.ok(recuperada(depois), "Confira o título, o endereço, o status e o tipo da ficha")
             assert.equal(explica(campo, depois.trilha), false)
             console.log("Recuperado:", campo)
         } finally { await operar(url, "DELETE", 204) }
@@ -204,7 +232,7 @@ async function main([acao, url, campo]) {
     if (acao === "prova") return prova()
     validar(url)
     if (acao === "ver") {
-        if ((await ver(url)).texto !== "A terceira margem") process.exitCode = 25
+        if (!recuperada(await ver(url))) process.exitCode = 25
     } else if (acao === "ajustar" && campos.includes(campo)) {
         await operar(url + "/" + campo, "PUT", 204)
     } else if (acao === "encerrar") await operar(url, "DELETE", 204)
@@ -213,13 +241,13 @@ async function main([acao, url, campo]) {
 main(process.argv.slice(2)).catch(e => { console.error(e); process.exitCode = 1 })
 ```
 
-`novo` cria o caso e escreve a URL na saída padrão. `ver` registra a trilha e devolve 25 enquanto a ficha estiver ausente. `ajustar` solicita a mudança de um campo. `encerrar` remove o caso. A prova em lote escolhe os três casos, registra o defeito, aplica uma intervenção que não deveria resolver e só então aplica a intervenção correta. O segundo passo serve para descobrir uma solução que, por engano, simplesmente restaure todas as configurações.
+`novo` cria o caso e escreve a URL na saída padrão. Se o parágrafo estiver visível, `ver` registra a trilha e devolve 25 quando o título estiver incorreto ou faltar a resposta 200 em JSON no endereço esperado. Se o parágrafo estiver oculto, a asserção de visibilidade interrompe a visita antes dessa comparação. Nesse caso, procure `o parágrafo está oculto` e a saída 1. A função `tipoDe` desconsidera parâmetros como `charset`, mas distingue `application/json` de `application/jsonp`. A prova usa os mesmos critérios. `ajustar` solicita a mudança de um campo. `encerrar` remove o caso. A prova em lote escolhe os três casos, registra o defeito, aplica uma intervenção que não deveria resolver e só então aplica a intervenção correta. O segundo passo serve para descobrir uma solução que, por engano, simplesmente restaure todas as configurações.
 
 ## Antes de confiar no teste
 
 Experimente contar qualquer 404 como falha na busca do livro. O primeiro exemplo de `prova` inventa uma visita em que falta apenas o ícone da aba. Se essa visita condenar o endereço do livro, a regra ficou ampla demais. Restaure a condição que exige o caminho do 43.
 
-Nas três investigações, registre **a frase visível e a sequência de pedidos**. A tentativa de controle mexe num campo que já estava correto. Se a tela continuar vazia e a causa mudar, precisamos recomeçar. Por isso `explica` examina também a segunda visita. Na terceira, exigimos que o sinal anterior desapareça, a ficha 42 venha como JSON e o título apareça. No caso da porta, a falha observada pelo navegador ainda precisa da comparação com a resposta fora dele para distinguir as explicações.
+Nas três investigações, registre **a frase visível e a sequência de pedidos**. A tentativa de controle mexe num campo que já estava correto. Se a tela continuar vazia e a causa mudar, precisamos recomeçar. Por isso `explica` examina também a segunda visita. Na terceira, exigimos que o sinal anterior desapareça, a ficha 42 venha como JSON e o título apareça. No caso da porta, o evento de falha também apareceria se a 8082 estivesse fora do ar. A função `conferirPorta` pede a mesma ficha pelo Node com a origem da página. Exigimos 200, JSON, identificador 42 e ausência do cabeçalho de permissão. Assim distinguimos um servidor acessível sem permissão de leitura no navegador de um servidor indisponível.
 
 ## Assuma o plantão
 

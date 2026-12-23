@@ -25,9 +25,20 @@ public sealed class LoanTests
 
         loan.Return(first);
         loan.Return(first.AddHours(1));
+        loan.Return(Start.AddSeconds(-1));
 
         Assert.False(loan.IsActive);
         Assert.Equal(first, loan.ReturnedAt);
+    }
+
+    [Fact]
+    public void ReturnAtBorrowTimeIsAllowed()
+    {
+        var loan = NewLoan();
+
+        loan.Return(Start);
+
+        Assert.Equal(Start, loan.ReturnedAt);
     }
 
     [Fact]

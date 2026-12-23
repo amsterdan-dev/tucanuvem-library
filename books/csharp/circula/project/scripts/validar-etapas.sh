@@ -35,7 +35,15 @@ for chapter in 01 02 02b 03 04 05 06 07 08 09 09b 10 11 12 13 14 15 16 17 18; do
                 status=0
                 dotnet run --no-build --project src/Circula.Cli -- lote-invalido.txt > saida 2> erro || status=$?
                 test "$status" = 2 && test ! -s saida || exit 1
-                grep -F 'Linha 3 inválida' erro ;;
+                grep -F 'Linha 3 inválida' erro
+                printf 'Primeiro\nP\343o\n' > lote.txt
+                status=0
+                dotnet run --no-build --project src/Circula.Cli -- lote.txt > saida 2> erro || status=$?
+                test "$status" = 2 && test ! -s saida || exit 1
+                grep -Fx 'O arquivo contém bytes inválidos para UTF-8.' erro
+                printf 'Primeiro\nPão\n' > lote.txt
+                dotnet run --no-build --project src/Circula.Cli -- lote.txt > saida
+                printf 'Importados: 2\nPrimeiro\nPão\n' | diff - saida ;;
             07|13|18) dotnet test Circula.slnx --no-build ;;
             17) dotnet run --file laboratorio/boxing.cs | grep -F 'Mesmo objeto: False'
                 dotnet run --file laboratorio/csharp14.cs | grep -Fx '[infantil]' ;;

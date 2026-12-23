@@ -95,9 +95,20 @@ public sealed class LoanTests
 
         loan.Return(first);
         loan.Return(first.AddHours(1));
+        loan.Return(Start.AddSeconds(-1));
 
         Assert.False(loan.IsActive);
         Assert.Equal(first, loan.ReturnedAt);
+    }
+
+    [Fact]
+    public void ReturnAtBorrowTimeIsAllowed()
+    {
+        var loan = NewLoan();
+
+        loan.Return(Start);
+
+        Assert.Equal(Start, loan.ReturnedAt);
     }
 
     [Fact]
@@ -128,7 +139,9 @@ public sealed class LoanTests
 dotnet test Circula.slnx
 ```
 
-Você deve observar cinco casos bem-sucedidos, pois os dois valores de `InlineData` contam separadamente. `Fact` define um teste sem parâmetros e `Theory` repete a mesma propriedade com dados variados. O SDK descobre os testes e executa um *runner*. O restore baixa as dependências NuGet, e as referências de projeto fazem o código de produção ser compilado para os testes.
+Compare a devolução no próprio instante da retirada com a de um segundo antes. A primeira encerra o empréstimo. A segunda falha se ele ainda estiver ativo. Agora veja a terceira chamada de `RepeatedReturnKeepsTheFirstTimestamp`. O empréstimo já terminou, por isso até um relógio atrasado deve deixar a primeira data intacta. Em uma cópia, mova a verificação de data para antes da consulta a `ReturnedAt`. Identifique a exceção e restaure a ordem original.
+
+Você deve observar seis casos bem-sucedidos, pois os dois valores de `InlineData` contam separadamente. `Fact` define um teste sem parâmetros e `Theory` repete a mesma propriedade com dados variados. O SDK descobre os testes e executa um *runner*. O restore baixa as dependências NuGet, e as referências de projeto fazem o código de produção ser compilado para os testes.
 
 Leia primeiro o nome do teste que falhou. Depois compare esperado e obtido e identifique se a falha veio de uma asserção ou de uma exceção anterior a ela. A diferença muda onde você vai investigar.
 

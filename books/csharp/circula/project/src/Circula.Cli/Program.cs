@@ -1,3 +1,4 @@
+using System.Text;
 using Circula.Domain.Catalog;
 
 if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
@@ -30,6 +31,11 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
     Console.Error.WriteLine("Importação cancelada.");
     return 130;
 }
+catch (DecoderFallbackException)
+{
+    Console.Error.WriteLine("O arquivo contém bytes inválidos para UTF-8.");
+    return 2;
+}
 catch (InvalidDataException error)
 {
     Console.Error.WriteLine(error.Message);
@@ -54,7 +60,8 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
 {
     var books = new List<Book>();
     int lineNumber = 0;
-    await foreach (var line in File.ReadLinesAsync(path, ct))
+    var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+    await foreach (var line in File.ReadLinesAsync(path, utf8, ct))
     {
         lineNumber++;
         var title = line.Trim();

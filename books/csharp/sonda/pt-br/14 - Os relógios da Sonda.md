@@ -74,7 +74,7 @@ O observador serve a um programa curto, com um destino IPv4 do Compose e uma cha
 
 O evento `ConnectionEstablished` informa o identificador local da conexão criada pelo cliente e o endereço remoto. `RequestHeadersStart` permite relacionar um envio à conexão escolhida. Não espere que esse número coincida com a string do Kestrel no capítulo 12. Cada processo dá nomes aos próprios recursos.
 
-- Um estabelecimento observado com o mesmo identificador do envio é evidência de abertura.
+- Um estabelecimento observado com o mesmo identificador conhecido do envio é evidência de abertura. Dois valores ausentes também seriam iguais em C#. Por isso a comparação exige antes um identificador de envio. Em uma cópia, troque `Campo("connectionId")` por `null` em `Rede.cs`. Espere `Conexão ? indisponível` nas duas visitas, mesmo com HTTP 200. Restaure a leitura do campo.
 - Se os dois envios usam o mesmo identificador conhecido, a segunda operação aproveitou a conexão. O IP exibido na segunda visita vem da observação anterior.
 - Se não encontramos o identificador ou os marcadores de uma fase, não inventamos uma duração. `indisponível` é uma resposta útil.
 
@@ -108,7 +108,7 @@ static class Relatorio
             var marcos = rede.Ler();
             var envio = marcos.LastOrDefault(m => m.Nome == "RequestHeadersStart");
             var abertura = marcos.LastOrDefault(m => m.Nome == "ConnectionEstablished"
-                && m.Id == envio?.Id);
+                && envio?.Id != null && m.Id == envio.Id);
             bool reaproveitou = envio?.Id != null && envio.Id == anterior;
             string? ip = reaproveitou ? ipAnterior : abertura?.Ip;
             Console.WriteLine($"Visita {visita} {alvo} IP={ip ?? "indisponível"}");
@@ -147,6 +147,10 @@ A variável `fim` representa uma leitura de um relógio monotônico, adequado pa
 
 ```csharp
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
+Console.Error.WriteLine("     bytes corte | bytes ok");
+Console.Error.WriteLine("     versoes");
 ```
 
 **Por**
@@ -156,6 +160,11 @@ if (args is ["probe", var alvo])
     return await Relatorio.Medir(alvo);
 
 Console.Error.WriteLine("Uso: pontas | eco tcp | eco curto | eco udp");
+Console.Error.WriteLine("     tcp feira | tcp recusada | tcp silencio | tcp fim | tcp pronta");
+Console.Error.WriteLine("     tls cadeia | tls nome | tls ok");
+Console.Error.WriteLine("     bytes corte | bytes ok");
+Console.Error.WriteLine("     versoes");
+Console.Error.WriteLine("     probe https://feira:8443/api/livros/42 (ou 43)");
 ```
 
 ```bash

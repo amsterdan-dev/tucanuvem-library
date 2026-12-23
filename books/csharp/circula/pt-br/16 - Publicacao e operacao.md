@@ -35,14 +35,14 @@ public sealed class DatabaseReadiness(CirculaDb db) : IHealthCheck
 }
 ```
 
-Em `src/Circula.Api/Program.cs`, acrescente os dois blocos abaixo nos pontos indicados. O primeiro vem antes de `var app = builder.Build();`.
+Em `src/Circula.Api/Program.cs`, acrescente os dois blocos abaixo nos pontos indicados. Insira o primeiro antes de `var app = builder.Build();` e deixe uma linha em branco entre o registro do serviço e a construção da aplicação.
 
 ```csharp
 builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>(
     "database", timeout: TimeSpan.FromSeconds(3));
 ```
 
-O segundo vem imediatamente antes de `app.Run();`.
+Insira o segundo imediatamente antes de `app.Run();`, sem linha em branco entre as rotas e essa chamada.
 
 ```csharp
 app.MapHealthChecks("/health/ready").AllowAnonymous();

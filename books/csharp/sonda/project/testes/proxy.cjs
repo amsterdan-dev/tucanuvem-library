@@ -2,6 +2,7 @@ const { abrir, encaminhar } = require("./borda.cjs")
 const assert = require("node:assert/strict")
 
 async function prova() {
+    const vistos = new Set()
     const borda = await abrir(encaminhar)
     try {
         for (const [modo, status] of Object.entries({
@@ -11,6 +12,8 @@ async function prova() {
             const r = await fetch(borda.url + "/" + rota, { signal: AbortSignal.timeout(6000) })
             const visita = r.headers.get("x-visita")
             assert.ok(visita)
+            assert.equal(vistos.has(visita), false, "X-Visita repetido")
+            vistos.add(visita)
             assert.equal(r.status, status)
             const prova = await fetch("http://feira:8080/passagens/" + visita,
                 { method: "DELETE", signal: AbortSignal.timeout(3000) })

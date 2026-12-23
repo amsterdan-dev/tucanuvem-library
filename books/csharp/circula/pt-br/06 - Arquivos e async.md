@@ -98,6 +98,7 @@ A CLI recebe o caminho pelo argumento, converte cada linha aproveitável num `Bo
 **Arquivo `src/Circula.Cli/Program.cs`**
 
 ```csharp
+using System.Text;
 using Circula.Domain.Catalog;
 
 if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
@@ -130,6 +131,11 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
     Console.Error.WriteLine("Importação cancelada.");
     return 130;
 }
+catch (DecoderFallbackException)
+{
+    Console.Error.WriteLine("O arquivo contém bytes inválidos para UTF-8.");
+    return 2;
+}
 catch (InvalidDataException error)
 {
     Console.Error.WriteLine(error.Message);
@@ -154,7 +160,8 @@ static async Task<IReadOnlyList<Book>> ImportAsync(string path, CancellationToke
 {
     var books = new List<Book>();
     int lineNumber = 0;
-    await foreach (var line in File.ReadLinesAsync(path, ct))
+    var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+    await foreach (var line in File.ReadLinesAsync(path, utf8, ct))
     {
         lineNumber++;
         var title = line.Trim();
@@ -188,6 +195,35 @@ O primeiro comando da aplicação imprime `Importados: 2`. O segundo termina com
 O `catch` de I/O cobre, por exemplo, um arquivo que deixou de existir. O de acesso trata falta de permissão. Os dois registram diagnósticos em `Console.Error`. Se entrar no `catch` ou retornar com sucesso, o `finally` remove o handler do console. Cancelar não reverte gravações que já terminaram. Ao chegarmos na API, vamos propagar o token ao banco e discutir separadamente a garantia de uma transação.
 
 `Task.Run` agenda trabalho na *thread pool*, útil quando há um motivo para deslocar trabalho de CPU. Aqui a API de arquivo já oferece I/O assíncrono. Esperar com `.Result` manteria uma thread presa durante a espera e mudaria a forma como algumas exceções chegam ao chamador. Vamos manter a sequência assíncrona com `await`.
+
+### Quando os bytes mudam o título
+
+No exemplo síncrono, o leitor podia substituir bytes inválidos pelo caractere `�`. Uma bibliotecária que recebesse `P�o` teria de adivinhar o título. Por isso passamos uma [codificação UTF-8 com detecção de erros](https://learn.microsoft.com/en-us/dotnet/api/system.text.utf8encoding.-ctor?view=net-10.0) a [`ReadLinesAsync`](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.readlinesasync?view=net-10.0). O argumento `throwOnInvalidBytes` faz o decodificador lançar `DecoderFallbackException`. Um `�` já presente em texto bem codificado é outro caso. Ele tem uma sequência válida de bytes.
+
+No terminal do container, `\343` escreve um único byte em octal. Ele não forma uma sequência UTF-8 válida com o `o` que vem depois. O que acontece com o primeiro título?
+
+```bash
+# dev
+printf 'Primeiro\nP\343o\n' > lote.txt
+dotnet run --project src/Circula.Cli -- lote.txt
+echo $?
+printf 'Primeiro\nPão\n' > lote.txt
+dotnet run --project src/Circula.Cli -- lote.txt
+```
+
+Na primeira execução, espere o diagnóstico sobre UTF-8, saída 2 e nenhum título. Na segunda, confira os dois títulos, inclusive o `ã` de `Pão`. Só imprimimos depois de ler o lote inteiro.
+
+Há um limite nessa experiência. Alguns arquivos começam com uma marca de ordem dos bytes, a *byte order mark* (BOM). O [leitor de texto do .NET](https://learn.microsoft.com/en-us/dotnet/api/system.io.streamreader.-ctor?view=net-10.0) pode reconhecer essa marca e escolher a codificação indicada por ela. Compare os dois arquivos abaixo.
+
+```bash
+# dev
+printf '\357\273\277Pão\n' > marcado.txt
+dotnet run --project src/Circula.Cli -- marcado.txt
+printf '\377\376A\000B\000\012\000' > marcado.txt
+dotnet run --project src/Circula.Cli -- marcado.txt
+```
+
+O primeiro contém UTF-8 com a marca inicial e imprime `Pão`. O segundo começa com a marca de UTF-16 em ordem *little-endian* e imprime `AB`. A CLI aceita os dois. Ela detecta erros ao decodificar em UTF-8, mas o sucesso da importação, por si só, não comprova que o arquivo chegou nessa codificação.
 
 ### Um caminho com espaços
 

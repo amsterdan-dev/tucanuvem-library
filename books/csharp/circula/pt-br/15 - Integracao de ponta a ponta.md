@@ -144,6 +144,8 @@ set -euo pipefail
 : "${WRITE_TOKEN:?Gere o token librarian antes do teste.}"
 BASE=${BASE:-http://127.0.0.1:5086}
 SECOND_BASE=${SECOND_BASE:-http://127.0.0.1:5087}
+BASE=${BASE%/}
+SECOND_BASE=${SECOND_BASE%/}
 if [[ $BASE == "$SECOND_BASE" ]]; then
     echo 'Use endereços distintos para as duas instâncias.' >&2
     exit 1
@@ -189,6 +191,9 @@ expect 403 "${reader[@]}" "${json[@]}" -d '{"title":"Sem permissão"}' "$BASE/bo
 test "$prior" = "$(catalog "$SECOND_BASE" 0 100)"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"   "}' "$BASE/books"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"title":' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"title":null}' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d '{"title":"A\u0000B"}' "$BASE/books"
+expect 400 "${writer[@]}" "${json[@]}" -d "$(jq -nc '{title: ("📚" * 100 + "A")}')" "$BASE/books"
 
 created=$(curl -sS --max-time 15 -o "$TMP/book.json" -D "$TMP/headers" -w '%{http_code}' \
     "${writer[@]}" "${json[@]}" -d '{"title":"Exemplar do teste"}' "$BASE/books")
@@ -200,7 +205,11 @@ book=$(jq -er '.id' "$TMP/book.json")
 tr -d '\r' < "$TMP/headers" | grep -Fxiq "Location: /books/$book"
 curl -fsS --max-time 15 "${reader[@]}" "$SECOND_BASE/books/$book" |
     jq -e --arg book "$book" '.id == $book and .title == "Exemplar do teste"' > /dev/null
+expect 400 "${reader[@]}" "$BASE/books?limit=0"
 expect 400 "${reader[@]}" "$BASE/books?limit=101"
+expect 400 "${reader[@]}" "$BASE/books?offset=-1"
+expect 200 "${reader[@]}" "$BASE/books?offset=10000"
+expect 400 "${reader[@]}" "$BASE/books?offset=10001"
 expect 400 "${reader[@]}" "$BASE/books?offset=x"
 expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"leitor 42"}' "$BASE/books/$book/loans"
 expect 403 "${reader[@]}" "${json[@]}" -d "$new_loan" "$SECOND_BASE/books/$book/loans"
@@ -208,7 +217,7 @@ expect 400 "${writer[@]}" "${json[@]}" -d '{"memberCode":"LEITOR-42","memberCode
 
 borrow() {
     local instance=$1 label=$2 pedido=$3
-    curl -sS --max-time 15 -o "$TMP/$label.json" -w '%{http_code}\n' \
+    curl -sS --max-time 15 -D "$TMP/$label.headers" -o "$TMP/$label.json" -w '%{http_code}\n' \
         "${writer[@]}" "${json[@]}" -d "$pedido" "$instance/books/$book/loans" > "$TMP/$label.status"
 }
 
@@ -239,6 +248,10 @@ jq -e --arg book "$book" '
     and (.borrowedAt | type == "string") and has("returnedAt") and .returnedAt == null
     and (has("memberCode") | not)' "$TMP/$winner.json" > /dev/null
 old_loan=$(jq -er '.id' "$TMP/$winner.json")
+if ! tr -d '\r' < "$TMP/$winner.headers" | grep -Fxi "Location: /loans/$old_loan" > /dev/null; then
+    echo 'Location deve apontar para o recibo vencedor.' >&2
+    exit 1
+fi
 
 # Mesmo título em outra cópia. As duas retiradas devem poder coexistir.
 other_book=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" \
@@ -269,6 +282,10 @@ receipt() {
 }
 
 test "$(receipt "$SECOND_BASE" "$old_loan" "$book")" = "$(jq -cS . "$TMP/$winner.json")"
+expect 401 "$BASE/loans/$old_loan"
+absent=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+expect 404 "${reader[@]}" "$BASE/loans/$absent"
+expect 404 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$absent/return"
 other_before=$(receipt "$BASE" "$other_loan" "$other_book")
 jq -e '.returnedAt == null' <<<"$other_before" > /dev/null
 
@@ -280,6 +297,10 @@ fi
 expect 204 -X PUT "${writer[@]}" "$SECOND_BASE/loans/$old_loan/return"
 first_return=$(receipt "$BASE" "$old_loan" "$book")
 jq -e '.returnedAt | type == "string"' <<<"$first_return" > /dev/null
+if [[ $(jq -cS 'del(.returnedAt)' <<<"$first_return") != "$(jq -cS 'del(.returnedAt)' "$TMP/$winner.json")" ]]; then
+    echo 'A primeira devolução alterou outros campos do recibo.' >&2
+    exit 1
+fi
 
 new_id=$(curl -fsS --max-time 15 "${writer[@]}" "${json[@]}" -d "$seguinte" "$BASE/books/$book/loans" | jq -er '.id')
 test "$new_id" != "$old_loan"
@@ -345,7 +366,7 @@ O seletor `receipt` confere o número do recibo e o exemplar solicitado. `jq -cS
 Quem chama `smoke.sh`? O próximo script junta as ferramentas que você já usou nos capítulos 7, 11 e 14. Acompanhe as etapas antes de executá-lo.
 
 1. Copiar os fontes e criar dois tokens exclusivos deste container.
-2. Compilar a solução, executar os sete testes e conferir o modelo e o banco novo.
+2. Compilar a solução, executar os 16 testes e conferir o modelo e o banco novo.
 3. Iniciar dois processos com porta `0`. O sistema escolhe portas livres. O script lê os endereços dos logs e aguarda as APIs responderem.
 4. Conferir o documento OpenAPI, executar duas rodadas e provocar um erro de configuração. Se os dois endereços forem iguais, o teste deve parar.
 5. Ao sair, encerrar os processos e remover a cópia. A prontidão será conferida automaticamente quando acrescentarmos `DatabaseReadiness.cs` no próximo capítulo.
@@ -423,8 +444,10 @@ done
 echo 'OK — contrato OpenAPI nas duas instâncias.'
 bash scripts/smoke.sh
 bash scripts/smoke.sh
-if SECOND_BASE="$BASE" bash scripts/smoke.sh 2>"$work/guard"; then exit 1; fi
-grep -q 'endereços distintos' "$work/guard"
+for repetido in "$BASE" "$BASE/"; do
+    if SECOND_BASE="$repetido" bash scripts/smoke.sh 2>"$work/guard"; then exit 1; fi
+    grep -q 'endereços distintos' "$work/guard"
+done
 echo 'OK — duas rodadas e recusa de endereço duplicado.'
 ```
 
@@ -443,13 +466,20 @@ O [código de saída](https://docs.docker.com/reference/cli/docker/compose/up/) 
 | `401` sem token e com token inválido, e `403` como leitor tentando escrever | As chamadas foram recusadas. Compare também o estado antes e depois da tentativa |
 | `400` com título vazio e `404` para ID ausente | O contrato distingue validação de ausência |
 | Conferir `Location`, limites de página e código do leitor | O cadastro indica onde ler o recurso e a API recusa entradas inválidas |
+| Consultar o recibo existente sem token e o ausente com token | O primeiro pedido recebe 401. O segundo e a devolução do empréstimo inexistente recebem 404 |
+| Enviar um título nulo, um com `\u0000` e outro com cem 📚 mais A | Os três recebem 400. Cada emoji ocupa duas unidades UTF-16, portanto o último título tem 201 |
 | Tentar retirar e devolver como leitor, depois consultar o recibo | Após o PUT recusado o recibo continua aberto. O GET omite `memberCode` |
 | Consultar o banco após a repetição e no fim | Os três códigos pertencem aos recibos certos e o total ativo muda de dois para zero |
 | Criar no servidor A e ler no B | Os processos compartilham a base no teste |
 | Receber `201` e `409` para o mesmo exemplar | Um pedido foi aceito e o outro recusado. Confira também o motivo e o estado dos recibos |
+| Comparar o recibo antes e depois da primeira devolução | Ao retirar apenas `returnedAt` dos dois documentos, os dados restantes devem coincidir, inclusive a hora da retirada |
 | Repetir a devolução antiga sem alterar a nova retirada | A operação usa a identidade do empréstimo e mantém o primeiro instante |
 
-Em cada uma das duas chamadas em segundo plano, o shell redireciona o corpo e o código HTTP para arquivos separados. O script usa `wait` para esperar ambas antes de analisar o resultado. Testar a presença dos dois códigos permite que qualquer instância vença. Em seguida, o teste demonstra o efeito da disputa. O exemplar volta a aceitar um empréstimo quando o primeiro é devolvido, e repetir a devolução antiga não interfere com a nova retirada.
+Em cada uma das duas chamadas em segundo plano, o shell guarda os cabeçalhos, o corpo e o código HTTP em arquivos separados. A opção `-D` do curl permite conferir o `Location` do vencedor. Troque, na cópia de ensaio, `/loans/{loan.Id}` por `/loans/{loan.BookId}` em `Endpoints.cs`. A disputa ainda produz 201 e 409, mas quem seguir o endereço receberá o número do exemplar no lugar do recibo. Procure a falha em `Location`, restaure o endereço e repita.
+
+O sufixo `%/` remove a barra final em cada endereço antes da comparação. Testamos tanto a repetição literal quanto a variante com uma barra. Essa comparação simples não identifica dois nomes diferentes para a mesma máquina. Aqui sabemos que há dois processos porque o roteiro iniciou ambos em portas distintas.
+
+Na disputa, o script usa `wait` para esperar ambas antes de analisar o resultado. Testar a presença dos dois códigos permite que qualquer instância vença. Em seguida, o teste demonstra o efeito da disputa. O exemplar volta a aceitar um empréstimo quando o primeiro é devolvido, e repetir a devolução antiga não interfere com a nova retirada.
 
 O teste passa mesmo se, em certa máquina, o escalonador despachar uma requisição imediatamente antes da outra. O roteiro de duas sessões do [capítulo 13](13%20-%20Transacoes%20e%20concorrencia.md) mostra a contenção de forma controlada e compara confirmação e rollback. O script protege o comportamento que o consumidor espera da API.
 

@@ -53,16 +53,16 @@ Na mesma pasta, escolha a forma extensa ou os atalhos. `./m dotnet` preserva a C
 | 5 | `./m tcp feira`, `./m tcp recusada`, `./m tcp silencio`, `./m tcp fim` e `./m tcp pronta` | 0, 10, 12, 13 e 0. A troca de 2A por 2B só no emissor exige 14. |
 | 6 | `./m tls cadeia`, `./m tls nome` e `./m tls ok` | 22 por autoridade desconhecida, 21 por nome incompatível e 0 com `ALPN=h2`. |
 | 7 | `./m bytes corte` e `./m bytes ok` | 23 após um 200 com corpo incompleto e 0 após receber os seis bytes. |
-| 8 | `./m metodos` | 0. Dois interesses com POST, um com PUT repetido, quatro recusas sem perder o aviso, desligamento explícito e saldo zero após a remoção. |
+| 8 | `./m metodos` | 0. Dois interesses com POST, um com PUT repetido, substituição conferida por GET, cinco recusas sem perder o aviso e saldo zero mesmo após tentar alterar o item excluído. |
 | 9 | `./m contrato` | 0. Separa identidade de título ausente ou em branco. Detecta HTML após 302 e 200, verifica 404, 405, 406 e 415 e confirma o JSON esperado. |
 | 10 | `./m proxy` | 0. Em seis visitas, separa dois 404, um corte com 502 e uma espera com 504. Confirma o 200 final. |
-| 11 | `./m cache` | 0. Verifica reuso no Chromium e seleção da variante. Na revalidação, 200 → 304 → 200. A etiqueta portuguesa exige 200 em inglês, a inglesa permite 304. |
-| 12 | `./m versoes` | 0. Sete observações mostram reuso e renovação em HTTP/1.1 e dois pedidos simultâneos na mesma conexão HTTP/2. |
+| 11 | `./m cache` | 0. Confere o reuso no Chromium, duas marcas distintas em `/local` pelo Node e a seleção da variante. Na revalidação, 200 → 304 → 200. A etiqueta portuguesa exige 200 em inglês, a inglesa permite 304. |
+| 12 | `./m versoes` | 0. Espere 409 no pedido isolado. Sete observações mostram reuso e renovação em HTTP/1.1 e dois pedidos simultâneos na mesma conexão HTTP/2. |
 | 13 | `./m cors` | 0. Quatro trilhas associam o que o JavaScript leu aos métodos que chegaram ao serviço. |
 | 14 | `./m probe https://feira:8443/api/livros/42` | 0. Registra duas leituras com a mesma conexão. Trocar 42 por 43 produz HTTP 404 e saída 24. |
-| 15 | `./m plantao prova` | 0. Para cada causa, exige que a correção errada preserve o sintoma e que a certa recupere o título no Chromium. |
+| 15 | `./m plantao prova` | 0. Para cada causa, exige que a correção errada preserve o sintoma e que a certa recupere o título no Chromium e a ficha 42 com status 200 em JSON. |
 
-Para um atendimento individual, execute `turno=$(./m plantao novo)`. Examine `./m plantao ver "$turno"`, que retorna 25 enquanto faltar a ficha. Escolha um único campo entre `livro`, `rota` e `porta` a partir da trilha. Por exemplo, para um identificador incorreto, use `./m plantao ajustar "$turno" livro`. Repita a leitura na mesma URL e confirme o título e o código 0. Encerre com `./m plantao encerrar "$turno"`.
+Para um atendimento individual, execute `turno=$(./m plantao novo)`. Examine `./m plantao ver "$turno"`, que retorna 25 se o texto visível ou a resposta da API ainda não corresponder à ficha. A asserção de parágrafo oculto interrompe o teste com 1. Escolha um único campo entre `livro`, `rota` e `porta` a partir da trilha. Por exemplo, para um identificador incorreto, use `./m plantao ajustar "$turno" livro`. Repita a leitura na mesma URL e confirme o título e o código 0. Encerre com `./m plantao encerrar "$turno"`.
 
 Desligue com `./m down`. A pasta do projeto guarda o código, `bin/`, `obj/` e `.cache/`. A zona alterada vive em `/tmp` do cliente descartável. Cada ensaio DNS parte de um cliente novo. Evite manter a bancada manual enquanto roda a reconstrução se o Docker estiver com poucas redes livres. Se aparecer `all predefined address pools have been fully subnetted`, encerre a sua própria bancada no terminal correspondente antes de repetir. Não apague recursos de outros projetos.
 

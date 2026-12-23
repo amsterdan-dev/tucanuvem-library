@@ -9,6 +9,7 @@ static class Versoes
         new(new SocketsHttpHandler
         {
             UseProxy = false,
+            AllowAutoRedirect = false,
             SslOptions = Canal.Opcoes("feira"),
             PooledConnectionLifetime = renovar ? TimeSpan.Zero : TimeSpan.FromMinutes(2)
         })
@@ -37,10 +38,23 @@ static class Versoes
             return 1;
 
         using var novo = Cliente(HttpVersion.Version11, true);
-        if ((await Ver(novo)).Conexao == (await Ver(novo)).Conexao) return 1;
+        var c = await Ver(novo);
+        var d = await Ver(novo);
+        if (c.Protocolo != "HTTP/1.1" || d.Protocolo != "HTTP/1.1" || c.Conexao == d.Conexao)
+        {
+            Console.Error.WriteLine("Esperava duas conexões distintas em HTTP/1.1");
+            return 1;
+        }
 
         using var dois = Cliente(HttpVersion.Version20);
         var anterior = await Ver(dois);
+        using var isolada = await dois.GetAsync("/transporte?grupo=" + Guid.NewGuid());
+        if (isolada.StatusCode != HttpStatusCode.Conflict)
+        {
+            Console.Error.WriteLine("O grupo com um único pedido deveria terminar em 409");
+            return 1;
+        }
+        Console.WriteLine("Pedido isolado recebeu 409");
         string rota = "/transporte?grupo=" + Guid.NewGuid();
         var par = await Task.WhenAll(Ver(dois, rota), Ver(dois, rota));
         if (par.Any(v => v.Protocolo != "HTTP/2" || v.Conexao != anterior.Conexao)

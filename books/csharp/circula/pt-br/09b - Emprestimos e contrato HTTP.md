@@ -75,7 +75,7 @@ public sealed class CirculationUseCases(ILoanStore store, TimeProvider clock)
 
 ## O que acontece numa retirada
 
-`BorrowAsync` recebe o ID do exemplar e o código enviado pelo cliente. Primeiro valida o código. Depois cria um `Loan` com o relógio injetado e entrega a tentativa ao port. O resultado leva uma decisão legível, como `AlreadyBorrowed`. O handler conhece os status HTTP e converte esse resultado em `409`. A regra de estado pertence ao domínio e a exclusividade da operação precisa ser garantida onde o estado compartilhado é gravado.
+`BorrowAsync` recebe o ID do exemplar e o código enviado pelo cliente. Primeiro valida o código. Depois de aparar as pontas, aceita de 1 a 30 letras ASCII, algarismos ou hífens. Até um hífen sozinho passa nessa regra de formato. Confirmar se o leitor tem cadastro exigiria outra consulta. Depois cria um `Loan` com o relógio injetado e entrega a tentativa ao port. O resultado leva uma decisão legível, como `AlreadyBorrowed`. O handler conhece os status HTTP e converte esse resultado em `409`. A regra de estado pertence ao domínio e a exclusividade da operação precisa ser garantida onde o estado compartilhado é gravado.
 
 O caso de uso obtém a hora pelo `TimeProvider`, que podemos substituir quando precisarmos controlar esse valor em testes. Nas datas de empréstimo, guardamos precisão de microssegundo para obter o mesmo valor na resposta imediata e na leitura pelo PostgreSQL. Um microssegundo tem dez ticks de 100 ns no .NET.
 
@@ -262,7 +262,7 @@ public static class Endpoints
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["title"] = ["Informe um título válido de 1 a 200 unidades UTF-16."]
+                ["title"] = ["Use de 1 a 200 unidades UTF-16 após aparar espaços e remova caracteres nulos."]
             });
         }
 
@@ -377,7 +377,7 @@ As chamadas anteriores aconteceram em sequência. Agora que o exemplar foi devol
 ```bash
 # dev B
 retirar() {
-  curl -sS -o /dev/null -w 'HTTP %{http_code}\n' \
+  curl -sS -D "balcao-$1.headers" -o /dev/null -w 'HTTP %{http_code}\n' \
     -H 'Content-Type: application/json' \
     -d "{\"memberCode\":\"$1\"}" "$BASE/books/$BOOK_ID/loans"
 }
@@ -389,5 +389,18 @@ wait "$pid_a" "$pid_b"
 ```
 
 Espere um `201` e um `409`, em qualquer ordem. Dois conflitos podem indicar que havia uma retirada ativa antes da disputa. Os pedidos partiram em segundo plano, mas o sistema operacional escolhe quando cada um chega ao servidor. Aqui o `lock` cobre a consulta e a inserção no mesmo processo. O que acontece se os balcões falarem com processos diferentes?
+
+Se quiser tentar de novo com o mesmo exemplar, consulte os cabeçalhos salvos no terminal B. Qual dos balcões recebeu `Location`? Copie o caminho `/loans/...` dessa resposta. O antigo `LOAN_ID` pertence à retirada que já terminou.
+
+```bash
+# dev B
+grep -i '^Location:' balcao-A.headers balcao-B.headers
+# Substitua o exemplo pelo caminho completo que acabou de encontrar.
+RECIBO=/loans/COLE-O-ID-AQUI
+curl -i "$BASE$RECIBO"
+curl -i -X PUT "$BASE$RECIBO/return"
+```
+
+Confira se o primeiro pedido mostra o mesmo `bookId` e se o segundo recebe 204. Agora o exemplar está livre para outra disputa.
 
 Pare e suba o processo e repita `curl -i "$BASE/books/$BOOK_ID"`. Espere `404`. O novo processo usa um dicionário vazio. O [capítulo 10](10%20-%20PostgreSQL%20e%20SQL.md) começa justamente com essa diferença entre memória e persistência.

@@ -23,7 +23,7 @@ static class Relatorio
             var marcos = rede.Ler();
             var envio = marcos.LastOrDefault(m => m.Nome == "RequestHeadersStart");
             var abertura = marcos.LastOrDefault(m => m.Nome == "ConnectionEstablished"
-                && m.Id == envio?.Id);
+                && envio?.Id != null && m.Id == envio.Id);
             bool reaproveitou = envio?.Id != null && envio.Id == anterior;
             string? ip = reaproveitou ? ipAnterior : abertura?.Ip;
             Console.WriteLine($"Visita {visita} {alvo} IP={ip ?? "indisponível"}");

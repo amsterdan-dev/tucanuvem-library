@@ -153,7 +153,7 @@ app.MapPost("/books", async Task<IResult> (CreateBook input, CatalogUseCases cat
     {
         return TypedResults.ValidationProblem(new Dictionary<string, string[]>
         {
-            ["title"] = ["Informe um título válido de 1 a 200 unidades UTF-16."]
+            ["title"] = ["Use de 1 a 200 unidades UTF-16 após aparar espaços e remova caracteres nulos."]
         });
     }
 

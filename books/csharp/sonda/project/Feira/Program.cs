@@ -7,6 +7,8 @@ builder.WebHost.ConfigureKestrel(k =>
     k.Listen(System.Net.IPAddress.Any, 8082);
     k.Listen(System.Net.IPAddress.Any, 8443, ponta => ponta.UseHttps(certificado));
 });
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.AllowDuplicateProperties = false);
 builder.Services.AddControllers(o => o.ReturnHttpNotAcceptable = true)
     .AddJsonOptions(o =>
     {

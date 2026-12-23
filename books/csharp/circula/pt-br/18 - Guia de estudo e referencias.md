@@ -8,11 +8,11 @@ Faça uma rodada sem consultar a solução. Se você desligou tudo, comece com `
 | --- | --- |
 | [Instalação e fundamentos](01%20-%20Ferramentas%20e%20primeiro%20programa.md) | Gere o primeiro build, acompanhe as mudanças de saldo e explique por que o código de saída depende da entrada. |
 | [Domínio](04%20-%20Exemplares%20e%20emprestimos.md) | Crie dois exemplares com o mesmo título, empreste um e devolva o mesmo registro duas vezes. |
-| [CLI e testes](07%20-%20Testes%20de%20dominio.md) | Importe títulos de um arquivo e obtenha cinco testes de domínio aprovados. |
+| [CLI e testes](07%20-%20Testes%20de%20dominio.md) | Importe títulos de um arquivo e obtenha seis testes de domínio aprovados. |
 | [Cadastro HTTP](09%20-%20Contrato%20HTTP%20e%20modulos.md) | Crie um exemplar e consulte a URL indicada em `Location`. Explique onde o título foi validado. |
 | [Empréstimos e módulos](09b%20-%20Emprestimos%20e%20contrato%20HTTP.md) | Empreste e devolva por HTTP. Aponte de qual projeto cada decisão depende. |
 | [Banco relacional](11%20-%20EF%20Core%20e%20migrations.md) | Gere as duas migrations com o CLI, suba o banco em branco e aplique as duas. Reinicie o processo Web e recupere o mesmo ID. |
-| [Integração](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) | Obtenha sete testes xUnit aprovados e um `201` e um `409` disputando o mesmo exemplar de duas instâncias. |
+| [Integração](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) | Obtenha 16 testes xUnit aprovados e um `201` e um `409` disputando o mesmo exemplar de duas instâncias. |
 | [Operação](16%20-%20Publicacao%20e%20operacao.md) | Empacote a API, teste a prontidão e confira `401` para uma chamada anônima ao catálogo. |
 
 ## Respostas comentadas aos exercícios
@@ -66,7 +66,7 @@ Uma bibliotecária devolveu o exemplar e perdeu a conexão antes de ver a respos
 ## Retome o trabalho no dia seguinte
 
 1. Saia dos terminais de `dev` com `exit`. Na máquina, use `docker compose down`. Seus arquivos continuam na pasta do editor.
-2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres`. Na máquina, rode `./m test`. Confira os sete testes.
+2. Na mesma pasta, suba a bancada com `docker compose up -d --wait dev postgres`. Na máquina, rode `./m test`. Confira os 16 testes.
 3. Siga a [consulta do catálogo de estudo](15%20-%20Integracao%20de%20ponta%20a%20ponta.md) em dois terminais. Gere em B uma credencial de leitura antes de executar `./m run` em A. Faça o GET em B com o ID anotado antes da pausa. Espere `200` e confira o título. Encerre a API com Ctrl+C em A e remova a credencial com `unset READ_TOKEN` em B.
 
 A API que queremos agora usa o ambiente de desenvolvimento dentro de `dev`. A imagem publicada localmente no capítulo 16 usa outra configuração de emissor. Apontar para ela com o token local pode fazer você investigar um problema de autenticação antes mesmo de consultar o catálogo.

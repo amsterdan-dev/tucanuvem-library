@@ -132,6 +132,8 @@ Neste conjunto fechado, o rompimento da conexão se manifesta como `TypeError` n
 
 ## O teste conta passagens e compara identidades
 
+Cada DELETE consome o registro na origem. Se a borda reutilizar um código, a consulta seguinte poderá encontrar uma visita aparentemente correta. Guarde os códigos num `Set` no cliente. Na cópia de ensaio, substitua a criação de `visita` em `testes/borda.cjs` por um UUID fixo, repita a prova e procure `X-Visita repetido`. Restaure a geração por pedido.
+
 **Arquivo `testes/proxy.cjs`**
 
 ```js
@@ -139,6 +141,7 @@ const { abrir, encaminhar } = require("./borda.cjs")
 const assert = require("node:assert/strict")
 
 async function prova() {
+    const vistos = new Set()
     const borda = await abrir(encaminhar)
     try {
         for (const [modo, status] of Object.entries({
@@ -148,6 +151,8 @@ async function prova() {
             const r = await fetch(borda.url + "/" + rota, { signal: AbortSignal.timeout(6000) })
             const visita = r.headers.get("x-visita")
             assert.ok(visita)
+            assert.equal(vistos.has(visita), false, "X-Visita repetido")
+            vistos.add(visita)
             assert.equal(r.status, status)
             const prova = await fetch("http://feira:8080/passagens/" + visita,
                 { method: "DELETE", signal: AbortSignal.timeout(3000) })

@@ -93,6 +93,22 @@ Lia ativou o aviso ontem. Hoje o aplicativo envia `{}` por engano. Ela pediu par
 
 O dicionário concorrente protege operações individuais em memória. `TryAdd` e uma atribuição posterior não são uma transação. A prova abaixo usa chamadas sequenciais e listas isoladas. Para lidar com edições concorrentes, seria preciso definir uma política, por exemplo comparar a versão lida pelo cliente com uma precondição `If-Match`. Para sobreviver a reinícios, também precisaríamos de persistência. A escolha do método HTTP não fornece nenhuma dessas garantias sozinha.
 
+E se a mesma mensagem trouxer `{"avisar":true,"avisar":false}`? A presença do campo está garantida, mas os dois valores se contradizem. Vamos [recusar nomes repetidos](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0) na leitura do JSON das rotas mínimas. Configure o serviço antes de construir a aplicação. O pedido deve receber 400 e preservar a escolha de Lia.
+
+**Em `Feira/Program.cs`, substitua**
+
+```csharp
+var app = builder.Build();
+```
+
+**Por**
+
+```csharp
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.AllowDuplicateProperties = false);
+var app = builder.Build();
+```
+
 **Em `Feira/Program.cs`, substitua**
 
 ```csharp
@@ -111,6 +127,10 @@ app.Run();
 
 Vamos usar o Node da bancada como cliente. `crypto.randomUUID()` separa cada ensaio. `fetch` aceita método, cabeçalhos e corpo. `JSON.stringify` produz o texto, enquanto `Content-Type` informa ao ASP.NET Core como interpretá-lo. A função `contar` faz uma consulta nova ao servidor. Se o PUT começar a criar uma chave aleatória por chamada, os dois códigos sozinhos podem passar e essa leitura vai acusar a duplicação.
 
+O corpo de `Aviso` só define `avisar`. Nesta edição, o desserializador ignora um campo desconhecido como `livro` nesse PATCH. Ele não muda o livro da inscrição. Para conferir, acrescente `livro: 43` ao pedido de aviso e verifique se a leitura continua mostrando 42.
+
+Dois pedidos iguais também passariam se o servidor ignorasse todas as substituições. Vamos ligar, repetir e desligar o aviso no mesmo endereço. Depois de cada PUT, um GET precisa mostrar o valor solicitado e a lista deve continuar com uma única inscrição. No PATCH, faça a leitura e a contagem dentro do laço. Se apenas a segunda tentativa funcionasse, uma leitura no fim esconderia a falha da primeira. Confira também se `Allow` enumera os seis métodos que a rota aceita. Para enviar a chave repetida no PATCH, passamos o JSON como texto. Um objeto JavaScript já teria perdido um dos valores antes do envio.
+
 **Arquivo `testes/metodos.cjs`**
 
 ```js
@@ -123,7 +143,7 @@ async function enviar(method, caminho, status, corpo) {
     const r = await fetch(base + caminho, {
         method, signal: AbortSignal.timeout(5000),
         headers: corpo ? { "Content-Type": "application/json" } : {},
-        body: JSON.stringify(corpo)
+        body: typeof corpo === "string" ? corpo : JSON.stringify(corpo)
     })
     assert.equal(r.status, status, method)
     return r
@@ -135,24 +155,43 @@ async function prova() {
     await contar(0)
     const a = await enviar("POST", "", 201, dados)
     const b = await enviar("POST", "", 201, dados)
-    assert.notEqual(a.headers.get("location"), b.headers.get("location"))
+    const chaves = []
+    for (const r of [a, b]) {
+        const { chave } = await r.json()
+        assert.ok(chave)
+        assert.equal(r.headers.get("location"), new URL(base).pathname + "/" + chave)
+        assert.deepEqual(await (await enviar("GET", "/" + chave, 200)).json(), dados)
+        chaves.push(chave)
+    }
+    assert.notEqual(chaves[0], chaves[1])
     await contar(2)
     console.log("Reenvio de POST gerou dois interesses")
-    for (const r of [a, b])
-        await enviar("DELETE", "/" + (await r.json()).chave, 204)
+    for (const chave of chaves)
+        await enviar("DELETE", "/" + chave, 204)
     await contar(0)
-    await enviar("PUT", item, 201, dados)
+    const criado = await enviar("PUT", item, 201, dados)
     await enviar("PUT", item, 204, dados)
+    assert.equal(criado.headers.get("location"), new URL(base).pathname + item)
     await contar(1)
-    const opcoes = await enviar("OPTIONS", item, 204)
-    assert.match(opcoes.headers.get("allow"), /PATCH/)
-    assert.equal(await (await enviar("HEAD", item, 200)).text(), "")
-    for (let i = 0; i < 2; i++)
-        await enviar("PATCH", item, 204, { avisar: true })
-    assert.deepEqual(await (await enviar("GET", item, 200)).json(),
-        { livro: 42, avisar: true })
+    assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
     const ligado = { livro: 42, avisar: true }
+    for (const estado of [ligado, ligado, dados]) {
+        await enviar("PUT", item, 204, estado)
+        assert.deepEqual(await (await enviar("GET", item, 200)).json(), estado,
+            "PUT respondeu sem substituir o estado")
+        await contar(1)
+    }
+    const opcoes = await enviar("OPTIONS", item, 204)
+    const metodos = opcoes.headers.get("allow").split(",").map(m => m.trim()).sort()
+    assert.deepEqual(metodos, ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"])
+    assert.equal(await (await enviar("HEAD", item, 200)).text(), "")
+    for (let i = 0; i < 2; i++) {
+        await enviar("PATCH", item, 204, { avisar: true })
+        assert.deepEqual(await (await enviar("GET", item, 200)).json(), ligado)
+        await contar(1)
+    }
     for (const [metodo, caminho, pedido] of [
+        ["PATCH", item, '{"avisar":true,"avisar":false}'],
         ["PATCH", item, {}], ["PATCH", item, { avisar: null }],
         ["PUT", item, { livro: 42 }], ["POST", "", { livro: 42 }]
     ]) {
@@ -164,6 +203,8 @@ async function prova() {
     assert.deepEqual(await (await enviar("GET", item, 200)).json(), dados)
     console.log("Omissão recusada, desligamento confirmado")
     await enviar("DELETE", item, 204)
+    await enviar("GET", item, 404)
+    await enviar("PATCH", item, 404, { avisar: true })
     await enviar("DELETE", item, 404)
     await contar(0)
     console.log("PUT 201/204, PATCH preservou livro, DELETE 204/404, saldo 0")
@@ -184,11 +225,12 @@ A prova preserva a primeira resposta apenas para conferir e remover o que criou.
 | --- | --- | --- |
 | Dois POSTs | 2 | As chaves geradas diferem |
 | Excluir ambas | 0 | Voltamos ao mesmo ponto de partida |
-| Dois PUTs no mesmo caminho | 1 | A chave existe no segundo pedido |
+| Criação e repetição do PUT | 1 | A chave existe no segundo pedido |
+| Substituições por PUT | 1 | O GET confirma a mudança, a repetição e a volta ao valor inicial |
 | Dois PATCHs com `true` | 1 | O segundo valor já era verdadeiro |
-| Quatro pedidos inválidos | 1 | Cada `400` mantém o aviso ligado e a lista com um único item |
+| Cinco pedidos inválidos | 1 | Cada `400` mantém o aviso ligado e a lista com um único item |
 | PATCH com `false` | 1 | O livro continua na lista com o aviso desligado |
-| Dois DELETEs | 0 | A segunda tentativa encontra o item ausente |
+| DELETE, GET, PATCH e novo DELETE | 0 | O item ausente continua ausente, mesmo após o PATCH |
 
 Procure `Reenvio de POST gerou dois interesses` e `DELETE 204/404, saldo 0`. O comando completo termina com zero. O 404 final é esperado. Se o teste cair antes da limpeza, recrie a feira. Isso apaga todas as listas fictícias desta instância.
 
@@ -215,11 +257,13 @@ Procure `Reenvio de POST gerou dois interesses` e `DELETE 204/404, saldo 0`. O c
 
 Na cópia de ensaio, dentro do PUT, substitua `itens.TryAdd(chave, pedido)` por `itens.TryAdd(Guid.NewGuid(), pedido)`. Recrie o servidor e execute `./m metodos`. O segundo PUT agora cria mais um recurso. Espere erro de asserção em PUT, com 201 em vez de 204, saída 1. A primeira divergência interrompe a prova. Restaure a chave do caminho, repita `./m up` e `./m metodos` e confirme o saldo final.
 
+Experimente agora remover apenas `itens[chave] = pedido;`. A segunda chamada ainda responde 204. Qual GET denuncia o erro? Procure a mensagem `PUT respondeu sem substituir o estado` na primeira mudança de falso para verdadeiro. Restaure a atribuição, recrie a feira e repita o ensaio.
+
 Para Lia, salve a identidade da tentativa antes de enviar o pedido e reutilize-a depois da falha. Uma chave nova por clique derruba a solução. Se só o servidor puder decidir a identidade, uma alternativa é associar ao POST uma chave de idempotência, o conteúdo do pedido e um recibo durável. Defina o prazo de retenção e a resposta para quem reutilizar a chave com outros dados.
 
 ## Sua vez de defender a escolha
 
-1. Envie um PUT completo com `avisar: false` logo depois do segundo PATCH com `true`, antes dos pedidos inválidos. Que dado muda? Use uma leitura do item antes de removê-lo.
+1. Depois dos cinco pedidos inválidos, substitua somente o último PATCH por um PUT completo com `livro: 42` e `avisar: false`. Que dado muda? Use uma leitura do item antes de removê-lo.
 2. Uma escola tem duas operações, “definir o limite de faltas para cinco” e “acrescentar uma falta”. Proponha dois contratos que suportem perda da resposta. Descreva o que continua arriscado se dois professores agirem ao mesmo tempo.
 
 ### Depois da tentativa

@@ -16,7 +16,7 @@ docker compose exec dev dotnet test Circula.slnx --no-build
 docker compose exec dev dotnet run --project src/Circula.Cli --no-build -- entrada.txt
 ```
 
-Espere cinco testes de domínio, dois de aplicação e dois títulos. A CLI lê o arquivo em memória. O catálogo persistente recebe dados pela API.
+Espere seis testes de domínio, dez de aplicação e dois títulos. A CLI monta o lote em memória e recusa sequências inválidas ao ler UTF-8 antes de imprimir os títulos. O leitor também reconhece UTF-16 com marca inicial, como mostra o capítulo 6. O catálogo persistente recebe dados pela API.
 
 ## Primeiro o comando, depois o atalho
 
@@ -140,7 +140,7 @@ docker compose -f compose.yaml -f compose.oidc.yaml -f compose.api.yaml down
 
 ## Dois exemplares e três empréstimos
 
-Na [aula 15](../pt-br/15%20-%20Integracao%20de%20ponta%20a%20ponta.md), execute o ensaio de integração acima. As duas rodadas precisam informar `OK — dois exemplares, três recibos e devolução repetida`. A cópia de mesmo título deve ficar disponível para outro empréstimo enquanto a primeira está fora. A devolução atrasada preserva os três recibos, incluindo o horário original. Trocar o exemplar esperado pelo do outro recibo provoca falha mesmo se o GET responder 200. A disputa pode acontecer em sequência. A prova de contenção com duas sessões fica na aula 13. [Fonte do desenho da aula 9B](diagramas/balcoes.mmd).
+Na [aula 15](../pt-br/15%20-%20Integracao%20de%20ponta%20a%20ponta.md), execute o ensaio de integração acima. As duas rodadas precisam informar `OK — dois exemplares, três recibos e devolução repetida`. A cópia de mesmo título deve ficar disponível para outro empréstimo enquanto a primeira está fora. A devolução atrasada preserva os três recibos, incluindo o horário original. Trocar o exemplar esperado pelo do outro recibo provoca falha mesmo se o GET responder 200. O cabeçalho `Location` deve indicar o recibo vencedor. O teste também recusa dois endereços iguais quando um deles termina em barra. A disputa pode acontecer em sequência. A prova de contenção com duas sessões fica na aula 13. [Fonte do desenho da aula 9B](diagramas/balcoes.mmd).
 
 ### Leitura de um pedido ambíguo · revisão de 20/12/2026
 

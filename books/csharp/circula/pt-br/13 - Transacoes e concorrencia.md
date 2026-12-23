@@ -95,7 +95,7 @@ Saia do `psql` antes de voltar a `dev` com `docker compose exec dev bash`. Os pr
 
 `RecordingStore` faz o papel de um espião de teste. Ele guarda o empréstimo que recebeu. Se o código do leitor for inválido, o que você espera encontrar em `Received`? Se for válido, quais espaços devem desaparecer?
 
-O relógio devolve `Now` mais sete ticks, ou 700 nanossegundos. O caso de uso corta a fração menor que um microssegundo antes de chamar o adaptador. Esperamos `Now` tanto na entidade quanto no recibo. Um relógio que já devolvesse um instante redondo deixaria passar a remoção desse ajuste. A garantia de exclusividade continua dependendo do teste com o banco.
+O instante `Now` já contém 1.234 microssegundos além do segundo inteiro. O relógio devolve `Now` mais sete ticks, ou 700 nanossegundos. O caso de uso corta a fração menor que um microssegundo antes de chamar o adaptador. Esperamos `Now` tanto na entidade quanto no recibo. Um relógio que já devolvesse um instante redondo deixaria passar a remoção desse ajuste. A garantia de exclusividade continua dependendo do teste com o banco.
 
 ```bash
 # dev
@@ -116,18 +116,41 @@ namespace Circula.Application.Tests;
 
 public sealed class CirculationTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now =
+        new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero).AddTicks(12_340);
 
-    [Fact]
-    public async Task InvalidCodeDoesNotReachTheStore()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("leitor 42")]
+    [InlineData("JOSÉ")]
+    [InlineData("1234567890123456789012345678901")]
+    public async Task InvalidCodeDoesNotReachTheStore(string? input)
     {
         var store = new RecordingStore();
         var useCases = new CirculationUseCases(store, new FixedClock());
 
-        var result = await useCases.BorrowAsync(Guid.NewGuid(), "leitor 42", CancellationToken.None);
+        var result = await useCases.BorrowAsync(Guid.NewGuid(), input, CancellationToken.None);
 
         Assert.Equal(BorrowStatus.InvalidMemberCode, result.Status);
+        Assert.Null(result.Receipt);
         Assert.Null(store.Received);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(30)]
+    public async Task LengthIsCheckedAfterTrimming(int length)
+    {
+        var store = new RecordingStore();
+        var useCases = new CirculationUseCases(store, new FixedClock());
+        var code = new string('a', length);
+
+        var result = await useCases.BorrowAsync(Guid.NewGuid(), $" {code} ", CancellationToken.None);
+
+        Assert.Equal(BorrowStatus.Created, result.Status);
+        Assert.Equal(code, store.Received?.MemberCode);
     }
 
     [Fact]
@@ -150,6 +173,20 @@ public sealed class CirculationTests
         Assert.Equal("LEITOR-42", store.Received?.MemberCode);
     }
 
+    [Fact]
+    public async Task ReturnPassesLoanIdAndTimeToTheStore()
+    {
+        var store = new RecordingStore();
+        var useCases = new CirculationUseCases(store, new FixedClock());
+        var loanId = Guid.NewGuid();
+
+        var status = await useCases.ReturnAsync(loanId, CancellationToken.None);
+
+        Assert.Equal(ReturnStatus.Returned, status);
+        Assert.Equal(loanId, store.ReturnedId);
+        Assert.Equal(Now, store.ReturnedAt);
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now.AddTicks(7);
@@ -168,8 +205,15 @@ public sealed class CirculationTests
         public Task<LoanReceipt?> FindAsync(Guid id, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<ReturnStatus> ReturnAsync(Guid id, DateTimeOffset now, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Guid? ReturnedId { get; private set; }
+        public DateTimeOffset? ReturnedAt { get; private set; }
+
+        public Task<ReturnStatus> ReturnAsync(Guid loanId, DateTimeOffset now, CancellationToken ct)
+        {
+            ReturnedId = loanId;
+            ReturnedAt = now;
+            return Task.FromResult(ReturnStatus.Returned);
+        }
     }
 }
 ```
@@ -182,7 +226,9 @@ dotnet list src/Circula.Application/Circula.Application.csproj reference
 dotnet list src/Circula.Api/Circula.Api.csproj reference
 ```
 
-Somados aos cinco testes de domínio, devem passar sete casos. O segundo teste de aplicação envia duas retiradas. Se o programa usasse `LEITOR-87` para todos os pedidos, acertaria a primeira comparação e falharia na segunda. Remova o segundo pedido por um instante e observe qual erro poderia passar despercebido. Restaure a verificação. Para conferir se o teste de precisão tem utilidade, troque temporariamente `return utc.AddTicks(-(utc.Ticks % 10));` por `return utc;` em `GetCurrentTime`. Repita o teste e procure os sete ticks a mais. Restaure o ajuste antes de prosseguir.
+Espere seis casos de domínio e dez de aplicação. Cada linha de `InlineData` conta como um caso. Compare os 30 caracteres cercados por espaços com os 31 algarismos. No primeiro pedido, os espaços das pontas saem antes da contagem. No segundo, a retirada precisa parar antes de chegar ao armazenamento. Se trocar `> 30` por `>= 30`, qual teste falha? Volte à condição original e confira o resultado.
+
+O teste de devolução confere se o armazenamento recebeu o identificador do empréstimo e a hora com a mesma precisão da retirada. O teste `BorrowPassesNormalizedCodeAndTimeToTheStore` envia duas retiradas. Se o programa usasse `LEITOR-87` para todos os pedidos, acertaria a primeira comparação e falharia na segunda. Remova o segundo pedido por um instante e observe qual erro poderia passar despercebido. Restaure a verificação. Para conferir se o teste de precisão tem utilidade, troque temporariamente `return utc.AddTicks(-(utc.Ticks % 10));` por `return utc;` em `GetCurrentTime`. Repita o teste e procure os sete ticks a mais. Depois experimente `% 10_000` no lugar de `% 10`. Esse corte em milissegundos perde também 234 microssegundos que o recibo deveria conservar. Restaure o ajuste antes de prosseguir.
 
 Na máquina, `./m test` verifica o comportamento. Para descobrir as dependências de um único projeto, repita a consulta com `./m dotnet list src/Circula.Application/Circula.Application.csproj reference`. Qual saída mudaria se alguém adicionasse ao projeto de aplicação uma referência à infraestrutura sem usá-la em nenhuma classe?
 
