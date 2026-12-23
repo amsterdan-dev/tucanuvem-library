@@ -1,6 +1,6 @@
 # 5. Os cinquenta centavos que sumiram
 
-Dois chamados estão à espera. Em um, a saída veio antes da entrada e o medidor liberou a passagem. No outro, a tela de um protótipo mostrou oito reais para um recibo de 850 centavos. São duas decisões. Escolha uma e conserve a outra na lista.
+Dois chamados estão à espera. Em um, a saída veio antes da entrada e o medidor liberou a passagem. No outro, a tela de um protótipo mostrou oito reais para um recibo de 850 centavos. São duas decisões. Qual você resolveria primeiro? Registre a previsão. Na montagem a seguir começamos pela duração negativa. O teste do visor reaproveita o arquivo já alterado nessa primeira decisão.
 
 ## Vermelho · Gratuito e inválido têm consequências diferentes
 
@@ -73,7 +73,7 @@ A ordem da validação importa. Subtrair a tolerância de `TimeSpan.MinValue` an
 
 ## Vermelho · Reproduza o visor do protótipo
 
-O novo exemplo pede um valor que conserve a quantidade em centavos e exponha uma leitura em reais. Amplie também o teste de duração inválida para incluir o menor número de ticks representável. Vamos escrever o teste do visor e trazer a primeira versão da conversão. Leia a expressão do visor antes de executar e preveja o resultado.
+O novo exemplo pede um valor que conserve a quantidade em centavos e exponha uma leitura em reais. Amplie também o teste de duração inválida para incluir o menor número de ticks representável. Escreva o teste do visor e traga também a primeira versão da conversão antes de executar. Queremos ver a divergência de preço do protótipo. Se `Quote` estiver ausente, o compilador ainda não deixará o teste rodar. Leia a expressão do visor antes de executar e preveja o resultado.
 
 **Em `tests/Checks/MeterTests.cs`, substitua**
 

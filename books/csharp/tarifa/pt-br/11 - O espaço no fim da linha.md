@@ -144,6 +144,8 @@ Calcular a linha antes da cortesia mostraria 850 no papel e 650 no visor. O mesm
 
 ## Refatoração · Um recibo, uma origem
 
+Aplique juntas as duas substituições de `ApiTests.cs` antes de rodar `./m test`. A primeira introduz o parâmetro `expectedLine` e a segunda retira a variável de mesmo nome. Faça o mesmo com as duas de `Program.cs`, para que a chamada a `Receipt.From` e sua definição cheguem juntas. Teste outra vez depois de alterar `LegacyPrinter.cs`.
+
 **Em `tests/Checks/ApiTests.cs`, substitua**
 
 ```csharp
@@ -271,7 +273,7 @@ public static class LegacyPrinter
 ./m test
 ```
 
-Faça uma troca por vez e rode os testes após cada arquivo. A tabela agora deixa visíveis os dois resultados esperados, sem uma segunda implementação parcial do formatador. O método `Receipt.From` produz os dois campos a partir de um só total. No trecho antigo, nomes locais identificam reais e resto. A renomeação do parâmetro é segura para os chamadores posicionais deste projeto. Em uma biblioteca distribuída, procure também quem usa argumentos nomeados antes de mudar um nome público.
+A tabela agora deixa visíveis os dois resultados esperados, sem uma segunda implementação parcial do formatador. O método `Receipt.From` produz os dois campos a partir de um só total. No trecho antigo, nomes locais identificam reais e resto. A renomeação do parâmetro é segura para os chamadores posicionais deste projeto. Em uma biblioteca distribuída, procure também quem usa argumentos nomeados antes de mudar um nome público.
 
 ## Exercício · A faxina perigosa
 
@@ -284,5 +286,11 @@ Retire apenas o branco final da linha gratuita na implementação antiga. Rode `
 Se a impressora exigir uma posição em branco no fim da linha de isenção, comparar as duas linhas depois de chamar `Trim` protegerá o contrato?
 
 **Resposta comentada.** A normalização apaga exatamente a diferença que precisa ser observada. Compare a cadeia inteira. Quando o diagnóstico visual for ambíguo, confira o comprimento e o último caractere. Só remova o espaço depois de negociar e testar uma mudança de formato com o consumidor.
+
+## Desafio para resolver antes de virar a página
+
+A cafeteria mudou o acordo. A partir de R$ 16,00 de valor bruto no recibo, o vale passa a dar R$ 4,00 de desconto. Abaixo disso, continua valendo R$ 2,00. As demais condições permanecem.
+
+Se quiser tentar por conta própria, pare nesta página. Guarde o estado `11f` fora da árvore de trabalho. Escreva um exemplo que falhe, anote o resultado e faça a menor mudança para passar. Procure um segundo exemplo capaz de mostrar se a regra ficou estreita demais. Guarde sua solução em separado. A próxima página começa retomando o enunciado e já mostra uma solução.
 
 **A seguir** · [A última mudança do turno](12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md)

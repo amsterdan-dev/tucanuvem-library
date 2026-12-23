@@ -266,6 +266,7 @@ docker compose exec dev bash
 
 ```bash
 # dev
+set -o pipefail
 curl -fsS http://localhost:5540/pronto | jq .
 entry=$(date -u -d "3 minutes ago" +%FT%TZ)
 curl -fsS -H "Content-Type: application/json" -d "{\"entry\":\"$entry\"}" http://localhost:5540/saidas | jq .
@@ -274,7 +275,7 @@ exit
 
 Em algumas execuções no Linux, `dotnet watch` avisou que não conseguiu ler `staticwebassets.development.json`. Aguarde a mensagem de que a API está escutando. Use `/pronto` para conferir a inicialização e a mudança do nome do serviço, logo abaixo, para conferir a recarga. Se o processo encerrar ou se a resposta não mudar, volte ao terminal A e investigue o primeiro erro de compilação ou de inicialização.
 
-O endereço é local ao container. `-f` faz o cliente falhar diante de um erro HTTP, `-sS` omite o progresso e mantém o diagnóstico. O segundo pedido deve custar zero. Na máquina, você também pode abrir `http://localhost:5540/pronto` no navegador, ajustando a porta se a alterou. Troque temporariamente `"tarifa"` por `"tarifa-teste"` na resposta de prontidão. Aguarde a recarga, confira o valor, desfaça a edição e confira outra vez. Encerre o acompanhamento com Ctrl+C.
+No Bash, `set -o pipefail` faz o comando inteiro sinalizar falha se o `curl` falhar e o `jq` terminar com sucesso sem receber dados. Confira `echo $?` logo após o pedido que estiver investigando. O endereço é local ao container. `-f` faz o cliente falhar diante de um erro HTTP, `-sS` omite o progresso e mantém o diagnóstico. O segundo pedido deve custar zero. Na máquina, você também pode abrir `http://localhost:5540/pronto` no navegador, ajustando a porta se a alterou. Troque temporariamente `"tarifa"` por `"tarifa-teste"` na resposta de prontidão. Aguarde a recarga, confira o valor, desfaça a edição e confira outra vez. Encerre o acompanhamento com Ctrl+C.
 
 ## Guarde o atalho
 
@@ -324,7 +325,7 @@ HELP
 ./m watch
 ```
 
-A opção fixa evita iniciar em uma porta que o Compose não publica. Pare com Ctrl+C. Para investigar uma falha no teste use `./m only ApiTests`, leia a primeira comparação divergente e reproduza a mesma entrada pelo terminal. Lembre que a API executada no terminal usa o relógio real.
+A opção fixa evita iniciar em uma porta que o Compose não publica. Pare com Ctrl+C. Para investigar uma falha no teste use `./m only ApiTests`, leia a primeira comparação divergente e repita o caso com o relógio fixo do teste. No terminal, a API usa a hora real. Uma data copiada do teste pode ficar fora das 744 horas permitidas. Para verificar a comunicação use o exemplo de três minutos atrás. Mesmo um pedido de 41 minutos atrás pode atravessar a meia-noite do pátio e ter preço diferente do caso de meio-dia.
 
 ## Exercício · Desconecte o relógio
 
@@ -338,8 +339,8 @@ A resposta trouxe 850 centavos. Escolha uma segunda duração que demonstre se o
 
 Faça a experiência em `tests/Checks/ApiTests.cs`. No teste da saída de 41 minutos, troque temporariamente `Noon.AddMinutes(-41)` por `Noon.AddMinutes(-40)` e `Assert.Equal(850, body` por `Assert.Equal(600, body`. Mantenha o nome do teste para localizar o resultado. Execute `./m only ApiTests`. Os quatro casos devem passar.
 
-Agora, em `src/Booth/Program.cs`, troque apenas `new { amount.Cents }` por `new { Cents = 850 }` e repita o comando. As entradas inválidas continuam sendo rejeitadas. Qual comparação denuncia o erro? Restaure as três mudanças e confirme os quatro casos antes de continuar.
+Agora, em `src/Booth/Program.cs`, troque apenas `new { amount.Cents }` por `new { Cents = 850 }` e repita o comando. As entradas inválidas continuam sendo rejeitadas. Qual comparação denuncia o erro? Agora troque a constante 850 por 600. O caso de 40 minutos ainda acusa o erro? Restaure só o teste original de 41 minutos e repita. Por fim, reponha `new { amount.Cents }` na aplicação e confirme os quatro casos antes de continuar.
 
-**Resposta comentada.** Fixe o relógio e peça 40 e 41 minutos. A primeira saída ainda custa 600 e a outra custa 850. Mudar o horário do servidor junto com o horário de entrada pode conservar a duração e esconder um valor fixo.
+**Resposta comentada.** Fixe o relógio e peça 40 e 41 minutos. A primeira saída ainda custa 600 e a outra custa 850. Cada uma denuncia uma das respostas fixas e deixa passar a outra. Por isso, numa suíte de regressão vale conservar os dois exemplos, por exemplo como duas entradas de uma teoria. Mudar o horário do servidor junto com o horário de entrada pode conservar a duração e esconder um valor fixo.
 
 **A seguir** · [Dois caminhos para uma cortesia](10%20-%20Dois%20caminhos%20para%20uma%20cortesia.md)

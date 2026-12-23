@@ -17,7 +17,7 @@ export TARIFA_PORT=5540
 ./m dotnet --version
 ./m dotnet restore Tarifa.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 68
+./m test --no-build --minimum-expected-tests 69
 ./m only VoucherTests
 ./m watch
 ```
@@ -33,6 +33,7 @@ docker compose exec dev bash
 
 ```bash
 # dev
+set -o pipefail
 curl -fsS http://localhost:5540/pronto | jq .
 entry=$(date -u -d "3 minutes ago" +%FT%TZ)
 curl -fsS -H "Content-Type: application/json" -d "{\"entry\":\"$entry\",\"voucher\":true}" http://localhost:5540/saidas | jq .
@@ -75,31 +76,32 @@ Espere uma falha em `SegundaFracaoExtra`, com expectativa de 1.100 e resultado 8
 | 4 | 04r → 04g → 04b → 04h → 04f | 11 | Duas fronteiras derrubam a cadeia de condições |
 | 5 | 05r → 05g → 05b → 05f | 14 | Duração negativa e perda dos centavos |
 | 6 | 06r → 06g → 06f | 18 | A quinta fração extra revela o teto |
-| 7 | 07r → 07g → 07b → 07h → 07f | 27 | Duas datas e limite de 31 dias |
+| 7 | 07r → 07g → 07b → 07h → 07e → 07f | 27 | Duas datas e limite de 31 dias |
 | 8 | 08r → 08g | 28 | Uma virada sem esperar a madrugada |
 | 9 | 09r → 09g → 09b → 09h → 09f | 32 | Rota ausente e três recusas |
 | 10 | 10x ↩ 09f → 10r → 10g → 10b → 10h → 10f | 39 | A mesma cortesia começa pelo HTTP ou pelo total |
 | 11 | 11c → 11r → 11g → 11f | 44 | O visor preserva o formato da impressora |
-| 12 | 12r → 12g → 12b → 12h → 12f → 12t → 12u → 12i → 12j → 12k → 12l → 12p | 68 | Desafio, controle de integração e imagem Release |
+| 12 | 12r → 12g → 12b → 12h → 12n → 12f → 12t → 12u → 12i → 12j → 12k → 12l → 12p | 69 | Desafio, controle de integração e imagem Release |
 
-Para tentar o desafio sem ver a solução, recupere `11f` e leia só o enunciado do capítulo 12. Os sufixos `r` e `b` marcam a primeira e a segunda falha planejada. `10x` é uma falha alternativa sobre `09f`. No capítulo 12, também são vermelhas as etapas `12t`, `12i` e `12k`.
+Para tentar o desafio sem ver a solução, recupere `11f` e use o enunciado no fim do capítulo 11. Guarde a solução fora do projeto antes de voltar à montagem guiada. Os sufixos `r` e `b` marcam a primeira e a segunda falha planejada. `10x` é uma falha alternativa sobre `09f`. No capítulo 12, também são vermelhas as etapas `12t`, `12i` e `12k`.
 
 ## Reconstruir e testar o livro
 
-Execute em `project/`. A rotina monta o texto e o projeto somente para leitura e usa uma área de trabalho descartável, sem acesso ao socket Docker. Reserve alguns minutos e espaço para 50 compilações.
+Execute em `project/`. A rotina monta o texto e o projeto somente para leitura e usa uma área de trabalho descartável, sem acesso ao socket Docker. Reserve alguns minutos e espaço para 56 compilações.
 
 ```bash
 # Máquina
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="tarifa-editorial-$$"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="tarifa-editorial-${id:?}"
   trap 'docker compose down --volumes --rmi local' EXIT
   docker compose run --rm --build --no-deps -T \
     -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
 )
 ```
 
-`scripts/etapas.py` lê os marcadores de arquivos, substituições e etapas. A lista de destinos é fechada. A verificação recusa trechos ambíguos e compara os 25 arquivos finais com a referência. Os comandos de terminal e a sondagem temporária do capítulo 11 ficam fora da reconstrução. `scripts/validar.sh` compila cada estado com avisos tratados como erros e exige o total exato sem casos ignorados. Nas 20 etapas vermelhas exige código 2, quantidade de falhas, método e sinal esperado no relatório. As demais 30 devem sair com zero.
+`scripts/etapas.py` lê os marcadores de arquivos, substituições e etapas. A lista de destinos é fechada. A verificação recusa trechos ambíguos e compara os 26 arquivos finais com a referência. Os comandos de terminal e as sondagens temporárias dos capítulos 7 e 11 ficam fora da reconstrução. `scripts/validar.sh` compila cada estado com avisos tratados como erros e exige o total exato sem casos ignorados. Nas 22 etapas vermelhas exige código 2, quantidade de falhas, método e sinal esperado no relatório. As demais 34 devem sair com zero.
 
 ## Verificar os exercícios
 
@@ -109,18 +111,19 @@ Depois de tentar os exercícios, rode a conferência em outro ambiente descartá
 # Máquina em project/
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="tarifa-exercicios-$$"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="tarifa-exercicios-${id:?}"
   trap 'docker compose down --volumes --rmi local' EXIT
   docker compose run --rm --build --no-deps -T \
     -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/exercicios.sh
 )
 ```
 
-O roteiro altera somente arquivos temporários reconstruídos pelo mesmo leitor das etapas. Por exemplo, troca o limite inclusivo por exclusivo, perde a fração na conversão para minutos, desloca o relógio, completa o caminho A da cortesia e retira um único espaço da impressão. Confira também os controles verdes. O exemplo de cinco minutos passa tanto na versão correta quanto na defeituosa do balcão. Esse resultado explica por que o livro escolheu quinze minutos.
+O roteiro altera somente arquivos temporários reconstruídos pelo mesmo leitor das etapas. Antes de limitar o total a 31 tetos, ele repõe o cálculo de `12p` e confere os 17 casos de fronteira de `EdgeTests`. Por exemplo, troca o limite inclusivo por exclusivo, perde a fração na conversão para minutos, desloca o relógio, completa o caminho A da cortesia e retira um único espaço da impressão. Confira também os controles verdes. O exemplo de cinco minutos passa tanto na versão correta quanto na defeituosa do balcão. Esse resultado explica por que o livro escolheu quinze minutos.
 
 ## Imagem e rede
 
-Com a bancada ligada ou parada, use `./m wire`. O comando completo está no capítulo 12. O cliente verifica a prontidão do processo, o recibo gratuito, a faixa de resultados possíveis para 36 horas com vale e o problema HTTP 400. A prova termina com “Imagem verificada pela rede.” e código zero. A rede interna e as imagens locais desse ensaio são removidas ao sair. Se uma interrupção externa impedir a limpeza, identifique o prefixo exato em `docker compose ls` antes de retirar os recursos do ensaio.
+Com a bancada ligada ou parada, use `./m wire`. O comando completo está no capítulo 12. O cliente verifica a prontidão do processo, a resposta 200 nos pedidos válidos, o recibo gratuito, a faixa de resultados possíveis para 36 horas com vale e o problema HTTP 400. A prova termina com “Imagem verificada pela rede.” e código zero. A rede interna e as imagens locais desse ensaio são removidas ao sair. Se uma interrupção externa impedir a limpeza, identifique o prefixo exato em `docker compose ls` antes de retirar os recursos do ensaio.
 
 ## Limites
 
@@ -138,7 +141,7 @@ A bancada foi preparada para Linux amd64 com Docker 29.10.2, Compose 5.8.1, SDK 
 
 ## Duração e datas cobradas
 
-Os 52 exemplos de `12f` chegam a 62 em `12j` e a 68 em `12l` e `12p`. Eles incluem a fronteira da diária, entradas sem deslocamento, precisão de um tick na API e duas permanências de 36 horas com preços diferentes. A [última aula](../pt-br/12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md) confere as duas pontas de uma permanência máxima. O exercício limita artificialmente o total a 31 tetos e pede que a prova da meia-noite passe e a do meio-dia falhe. No ensaio de rede, um prefixo de impressão correto não basta para aprovar a quantia. [Fonte do desenho](diagramas/datas.mmd).
+Os 52 exemplos de `12f` chegam a 63 em `12j` e a 69 em `12l` e `12p`. Eles incluem a fronteira da diária, entradas sem deslocamento, precisão de um tick na API inclusive ao recusar uma entrada futura e duas permanências de 36 horas com preços diferentes. A [última aula](../pt-br/12%20-%20A%20%C3%BAltima%20mudan%C3%A7a%20do%20turno.md) confere as duas pontas de uma permanência máxima. O exercício limita artificialmente o total a 31 tetos e pede que a prova da meia-noite passe e a do meio-dia falhe. No ensaio de rede, um prefixo de impressão correto não basta para aprovar a quantia. [Fonte do desenho](diagramas/datas.mmd).
 
 ### Revisão de 20/12/2026 · formato do bilhete
 

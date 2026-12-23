@@ -19,7 +19,7 @@ Mantenha a lista aberta. Escolher uma linha orienta a próxima decisão. TDD vem
 
 ## Monte a bancada a partir de uma pasta vazia
 
-Abra o editor e o Bash na mesma pasta. Crie os subdiretórios ao salvar os arquivos. Use Docker com Compose para containers Linux. A primeira partida baixa imagens e pacotes. Os comandos de desenvolvimento vão rodar no serviço `dev`. Se mantiver duas cópias ao mesmo tempo, use um nome diferente em cada terminal, por exemplo `export COMPOSE_PROJECT_NAME=tarifa-lia`, e reserve uma porta para cada uma.
+Abra o editor e o Bash na mesma pasta. Crie os subdiretórios ao salvar os arquivos. Use Docker com Compose para containers Linux. A primeira partida baixa imagens e pacotes. Os comandos de desenvolvimento vão rodar no serviço `dev`. Se mantiver duas cópias ao mesmo tempo, reserve um nome de projeto e uma porta para cada pasta. Dentro da mesma pasta, todos os terminais devem usar o mesmo nome e a mesma porta.
 
 **Arquivo `.gitignore`**
 
@@ -92,11 +92,17 @@ volumes:
   perfil:
 ```
 
-A pasta do editor aparece como `/work`. O volume `perfil` conserva o cache entre partidas. A porta que usaremos mais tarde fica no endereço de loopback da máquina. Se estiver ocupada, rode `export TARIFA_PORT=5541` antes de subir. A porta interna continua 5540. Crie o arquivo de identificação apenas na primeira montagem, em uma pasta sem `.env`.
+A pasta do editor aparece como `/work`. O volume `perfil` conserva o cache entre partidas. A porta que usaremos mais tarde fica no endereço de loopback da máquina. A porta interna continua 5540. Crie o arquivo de identificação apenas na primeira montagem, em uma pasta sem `.env`.
 
 ```bash
 # Máquina
-printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+(set -C; printf 'DEV_UID=%s\nDEV_GID=%s\n' "$(id -u)" "$(id -g)" > .env)
+```
+
+Se a porta externa estiver ocupada, acrescente `TARIFA_PORT=5541` ao `.env` antes de subir, se 5541 estiver livre. O Compose fixa o nome `tarifa` no arquivo. Para trabalhar em outra cópia ao mesmo tempo, dê a ela uma porta livre e um nome próprio, por exemplo `COMPOSE_PROJECT_NAME=tarifa-b`, uma variável por linha no `.env` dela. Assim todos os terminais da cópia apontam para a mesma bancada. Evite exportar valores diferentes no shell. Guarde cópias de segurança de arquivos C# fora da pasta compilada para não criar definições duplicadas.
+
+```bash
+# Máquina
 docker compose up -d --build --wait
 docker compose exec dev dotnet --version
 docker compose exec dev bash
@@ -195,7 +201,7 @@ docker compose exec dev dotnet build tests/Checks -warnaserror
 docker compose exec dev dotnet test --project tests/Checks --no-build
 ```
 
-O primeiro comando compila também a biblioteca e trata avisos como erros. O segundo reutiliza a compilação. Procure o nome `DezMinutosAindaSaoGratis`, o esperado 0 e o recebido 600. Um pacote ausente ou uma classe que não compila pede conserto na bancada. Só a comparação que acabou de falhar mostra que o teste é capaz de acusar o problema observado por Lia.
+Confira `echo $?` logo depois do teste. Na bancada, uma comparação que falhou deu 2. Guarde também o nome e a diferença, pois o código sozinho não identifica a causa. O primeiro comando compila também a biblioteca e trata avisos como erros. O segundo reutiliza a compilação. Procure o nome `DezMinutosAindaSaoGratis`, o esperado 0 e o recebido 600. Um pacote ausente ou uma classe que não compila pede conserto na bancada. Só a comparação que acabou de falhar mostra que o teste é capaz de acusar o problema observado por Lia.
 
 ## Verde · A mudança mínima
 
@@ -295,6 +301,10 @@ chmod +x m
 ```
 
 Com `./m shell` você entra em `dev` e usa `dotnet test --project tests/Checks`. Na máquina, o mesmo pedido pode ser feito com `./m dotnet test --project tests/Checks` ou `./m test`. Dentro do container, o SDK roda com o usuário configurado. Se a compilação não conseguir criar `obj`, confira `id` dentro e fora da bancada e os dois valores do `.env`. Depois de corrigi-los, recrie o serviço. Use `./m down` para parar e `./m up` ao retomar. Deixe a bancada ligada durante a leitura.
+
+### Como experimentar sem perder a versão que passou
+
+Quando um exercício pedir uma cópia, duplique a pasta de estudo ao lado da original, com os arquivos de configuração. Na cópia, confira o `.env` e ajuste `COMPOSE_PROJECT_NAME` e `TARIFA_PORT` para valores livres antes de abrir a bancada. Só mudar de pasta não troca o código montado em um serviço que já está rodando. Execute `./m up` na cópia, faça o exercício ali e encerre com `./m down` nessa mesma pasta. Volte à original para continuar. Se o exercício alterar só um arquivo, você também pode guardar o original fora da árvore, experimentar na bancada atual e restaurar o arquivo antes de repetir os testes.
 
 ## Exercício · Um verde fácil demais
 

@@ -210,6 +210,80 @@ O caso negativo já é recusado. Os 31 dias a contar da meia-noite custam 49.600
 ```csharp
         ArgumentOutOfRangeException.ThrowIfGreaterThan(elapsed, TimeSpan.FromDays(31));
         if (elapsed <= Grace) return new(0);
+        var offset = TimeSpan.FromHours(-3);
+        var segments = SplitDays(entry.ToOffset(offset) + Grace, exit);
+        return new(segments.Sum(DayPrice));
+    }
+
+    private static IEnumerable<TimeSpan> SplitDays(DateTimeOffset cursor, DateTimeOffset exit)
+    {
+        while (cursor < exit)
+        {
+            var next = new DateTimeOffset(cursor.Date.AddDays(1), cursor.Offset);
+            var limit = next < exit ? next : exit;
+            yield return limit - cursor;
+            cursor = limit;
+        }
+    }
+
+```
+
+**Etapa `07e` · refatoração**
+
+```bash
+# Máquina
+./m test
+```
+
+Os 27 casos devem continuar verdes. Extraímos a divisão em dias e mantivemos o cálculo da próxima meia-noite. `cursor.Offset` conserva o deslocamento do pátio. Cada `yield return` entrega um intervalo a `Sum`, que aplica `DayPrice` antes de somar.
+
+## Quando mudar a conta também muda uma resposta
+
+A guarita recebe bilhetes atuais. Imagine agora uma biblioteca que precise aceitar até o último dia que o .NET representa. O que ocorre se a saída for `DateTimeOffset.MaxValue`? Como construir a meia-noite seguinte?
+
+Faça uma cópia da pasta no estado `07e`. Como no capítulo 1, separe nome e porta no `.env` da cópia e rode `./m up` nela. Acrescente temporariamente este método **dentro** de `WindowTests` e rode `./m only WindowTests`. Conserve a cópia para repetir a prova depois.
+
+```csharp
+    [Fact]
+    public void UltimaData()
+    {
+        var end = DateTimeOffset.MaxValue;
+        Assert.Equal(600, Meter.Between(end.AddMinutes(-11), end).Cents);
+    }
+```
+
+Onze minutos deixam um minuto pago. Esperamos 600, mas `AddDays(1)` lança `ArgumentOutOfRangeException` antes da comparação de preço. Extrair o método preservou inclusive essa limitação. Para o contrato ampliado, o próximo passo é uma correção de comportamento. Vamos calcular o tempo até a virada sem construir a data seguinte.
+
+No projeto de estudo, que continua com os 27 exemplos do pátio, faça a mudança abaixo. Aplique a mesma alteração na cópia com o teste extra.
+
+**Em `src/Tarifa/Meter.cs`, substitua**
+
+```csharp
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(elapsed, TimeSpan.FromDays(31));
+        if (elapsed <= Grace) return new(0);
+        var offset = TimeSpan.FromHours(-3);
+        var segments = SplitDays(entry.ToOffset(offset) + Grace, exit);
+        return new(segments.Sum(DayPrice));
+    }
+
+    private static IEnumerable<TimeSpan> SplitDays(DateTimeOffset cursor, DateTimeOffset exit)
+    {
+        while (cursor < exit)
+        {
+            var next = new DateTimeOffset(cursor.Date.AddDays(1), cursor.Offset);
+            var limit = next < exit ? next : exit;
+            yield return limit - cursor;
+            cursor = limit;
+        }
+    }
+
+```
+
+**Por**
+
+```csharp
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(elapsed, TimeSpan.FromDays(31));
+        if (elapsed <= Grace) return new(0);
         var segments = SplitDays(entry.ToUniversalTime() + Grace, exit);
         return new(segments.Sum(DayPrice));
     }
@@ -231,14 +305,14 @@ O caso negativo já é recusado. Os 31 dias a contar da meia-noite custam 49.600
 
 ```
 
-**Etapa `07f` · refatoração**
+**Etapa `07f` · cálculo do intervalo até a virada**
 
 ```bash
 # Máquina
 ./m test
 ```
 
-A operação pública pode ser lida como três ações. Valide a janela, desconte uma vez e some as cobranças diárias. `SplitDays` produz uma duração por vez. A aritmética agora calcula o tempo até a virada sem precisar construir a data de amanhã. Isso também evita ultrapassar a data máxima ao tentar obter o dia seguinte. Os testes do pátio protegem os exemplos comerciais. Se quiser estender o contrato até as datas extremas do .NET, caracterize esses limites separadamente.
+Repita `./m only WindowTests` na cópia. O novo exemplo deve retornar 600 sem exceção. Se sua versão da biblioteca prometer suporte até a última data, conserve `UltimaData` na suíte dela. Sem essa prova, a conta antiga passa nos 27 exemplos do pátio. No projeto do curso, a data extrema serve de comparação em separado. Encerre a cópia com `./m down`, volte à pasta original e retome o projeto de estudo com os 27 casos. A operação pública pode ser lida como três ações. Valide a janela, desconte uma vez e some as cobranças diárias. `SplitDays` produz uma duração por vez. A aritmética agora calcula o tempo até a virada sem precisar construir a data de amanhã.
 
 Às 02h UTC são 23h no pátio. A soma de 2 com −3 seria negativa. Acrescentar 24 horas antes de obter o resto da divisão por um dia dá 23. Às 03h UTC o resto é zero e o próximo corte fica a um dia inteiro. O segmento tem sempre duração positiva enquanto o cursor anteceder a saída. Isso garante que o laço avance.
 

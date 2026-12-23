@@ -4,7 +4,7 @@ Nando acabou de voltar da cafeteria com uma mudança.
 
 > A partir de R$ 16,00 de valor bruto no recibo, o vale passa a dar R$ 4,00 de desconto. Abaixo disso continua valendo R$ 2,00. As demais condições permanecem.
 
-**Pare aqui.** Escreva o primeiro exemplo sem olhar a solução e sem editar a implementação. Rode-o. Anote o nome do teste, o esperado, o observado e a decisão que a diferença obriga a tomar. Se ele passar, explique por que o programa antigo já atende àquele caso e escolha outro. Faça a sua tentativa até chegar ao verde. Guarde-a fora do projeto para comparar com o caminho abaixo.
+**Se já resolveu o desafio no fim do capítulo 11**, compare as escolhas com a solução abaixo. Se está começando agora, pare aqui. Antes de começar, guarde o estado `11f` fora da árvore de trabalho. Escreva o primeiro exemplo sem olhar a solução e sem editar a implementação. Rode-o. Anote o nome do teste, o esperado, o observado e a decisão que a diferença obriga a tomar. Se ele passar, explique por que o programa antigo já atende àquele caso e escolha outro. Faça a sua tentativa até chegar ao verde. Guarde-a fora do projeto para comparar com o caminho abaixo.
 
 ---
 
@@ -158,7 +158,14 @@ public readonly record struct Amount(int Cents)
 }
 ```
 
-Aplique a mudança de nomes e rode os 47 casos. A constante do teto e a do desconto hoje valem 1.600. Imagine que a cafeteria mantenha o acordo enquanto o estacionamento aumenta a diária. Dar nomes diferentes às duas decisões evita que mudem juntas por acidente.
+**Etapa `12n` · refatoração**
+
+```bash
+# Máquina
+./m test
+```
+
+Confirme que a mudança de nomes preservou os 47 casos. A constante do teto e a do desconto hoje valem 1.600. Imagine que a cafeteria mantenha o acordo enquanto o estacionamento aumenta a diária. Dar nomes diferentes às duas decisões evita que mudem juntas por acidente.
 
 ## Trinta e um dias cabem em quantas datas?
 
@@ -193,7 +200,7 @@ O teste do capítulo 7 começa e termina à meia-noite. Agora o relógio do viso
     [InlineData(10, true, 0, "L|ISENTO ")]
 ```
 
-**Etapa `12f` · refatoração**
+**Etapa `12f` · controles de integração**
 
 ```bash
 # Máquina
@@ -319,6 +326,7 @@ Conserve o primeiro teste. Acrescente os próximos dentro da mesma classe. Envia
     [Theory]
     [InlineData("2026-12-17T14:50:00Z", 0, "L|ISENTO ")]
     [InlineData("2026-12-17T14:49:59.9999999Z", 600, "P|006,00")]
+    [InlineData("2026-12-17T15:00:00.0000001Z", null, null)]
     [InlineData("2026-11-16T15:00:00Z", 51200, "P|512,00")]
     [InlineData("2026-11-16T14:59:59.9999999Z", null, null)]
     public Task PreservaOTick(string entry, int? cents, string? line) =>
@@ -404,7 +412,11 @@ O `Z` e o deslocamento `+00:00` indicam o mesmo instante. A troca da terminaçã
 ./m test
 ```
 
-Confira os 62 casos. Em `TrintaESeisHoras`, os dois carros ficam exatamente o mesmo tempo. O primeiro sai à meia-noite. O segundo entra e sai um segundo mais tarde. Só o segundo ocupa a terceira data por um segundo. Partindo dos mesmos dois tetos e do mesmo desconto de R$ 4,00, ele paga R$ 34,00 em lugar de R$ 28,00. Essa diferença explica por que pedir 36 horas a `Price` era uma pergunta incompleta.
+Confira os 63 casos. Em `TrintaESeisHoras`, os dois carros ficam exatamente o mesmo tempo. O primeiro sai à meia-noite. O segundo entra e sai um segundo mais tarde. Só o segundo ocupa a terceira data por um segundo. Partindo dos mesmos dois tetos e do mesmo desconto de R$ 4,00, ele paga R$ 34,00 em lugar de R$ 28,00. Essa diferença explica por que pedir 36 horas a `Price` era uma pergunta incompleta.
+
+**Um instante no futuro.** Para uma saída às 15h em UTC, a entrada `15:00:00.0000001Z` é um tick posterior. A duração é negativa. Em uma cópia do projeto, troque só a primeira guarda de `Between` por `ArgumentOutOfRangeException.ThrowIfLessThan((int)elapsed.TotalMinutes, 0);`. Rode `./m only WindowTests` e `./m only EdgeTests`. Qual das duas classes distingue a troca?
+
+**Resposta comentada.** A entrada um minuto no futuro continua recusada. Já a fração negativa de minuto vira zero na conversão para inteiro. A API aceita o bilhete como gratuito. `PreservaOTick` detecta 200 onde exigia 400. Restaure a comparação entre durações e confirme que as duas classes passam.
 
 **Experimento.** Imagine que o sistema de uma cancela só guarde segundos inteiros. Recebeu `14:49:59.9999999Z` e arredondou para cima. O relógio da guarita ficou em `14:50:00Z`. Com a saída às 15h, qual motorista acaba de ganhar uma cortesia?
 
@@ -497,7 +509,7 @@ Os marcadores `\A` e `\z` exigem que a correspondência ocupe o texto inteiro. L
 ./m test
 ```
 
-Confira os 68 casos. A linha com `.0Z` preserva o preço zero. A outra escreve o relógio do pátio e antecipa a entrada em um décimo de segundo. O valor de R$ 6,00 garante que a mudança ainda distingue os dois lados da tolerância. Eliminar toda fração resolveria os três casos vermelhos e quebraria esses controles.
+Confira os 69 casos. A linha com `.0Z` preserva o preço zero. A outra escreve o relógio do pátio e antecipa a entrada em um décimo de segundo. O valor de R$ 6,00 garante que a mudança ainda distingue os dois lados da tolerância. Eliminar toda fração resolveria os três casos vermelhos e quebraria esses controles.
 
 ## Da bancada à imagem de execução
 
@@ -570,8 +582,14 @@ curl -fsS --retry 12 --retry-delay 1 --retry-connrefused --max-time 5 "$base/pro
     jq -e '.service == "tarifa"'
 
 quote() {
-    curl -fsS --max-time 5 -H "Content-Type: application/json" \
-        -d "{\"entry\":\"$1\",\"voucher\":true}" "$base/saidas"
+    local code
+    code=$(curl -sS --max-time 5 -o /tmp/receipt -w '%{http_code}' -H "Content-Type: application/json" \
+        -d "{\"entry\":\"$1\",\"voucher\":true}" "$base/saidas")
+    if [[ $code != 200 ]]; then
+        echo "Saída válida recebeu $code, esperava 200." >&2
+        return 1
+    fi
+    cat /tmp/receipt
 }
 
 quote "$(date -u -d '1 minute ago' +%FT%TZ)" |
@@ -587,11 +605,15 @@ quote "$(date -u -d '36 hours ago' +%FT%TZ)" |
     .line == $receipt[.cents | tostring]'
 
 code=$(curl -sS --max-time 5 -H "Content-Type: application/json" \
-    -o /tmp/problem -w '%{http_code}' -d '{}' "$base/saidas")
-test "$code" = 400
+    -D /tmp/headers -o /tmp/problem -w '%{http_code}' -d '{}' "$base/saidas")
+test "$code" = 400 || { echo "Bilhete sem entrada recebeu $code, esperava 400." >&2; exit 1; }
+grep -Eiq '^Content-Type:[[:blank:]]*application/problem[+]json([;[:space:]]|$)' /tmp/headers ||
+    { echo 'Confira o tipo de conteúdo do problema HTTP.' >&2; exit 1; }
 jq -e '.status == 400' /tmp/problem
 echo "Imagem verificada pela rede."
 ```
+
+Uma resposta 201 também faria `curl -f` terminar com sucesso. O cliente guarda o corpo e compara o status com 200 antes de interpretar a tarifa. Para o bilhete sem entrada, confere o 400, o tipo `application/problem+json` e o campo `status`.
 
 O relógio agora é real. Um minuto cabe na tolerância. Em 36 horas há tempo pago para atingir pelo menos dois tetos e, conforme a hora inicial, ocupar parte de uma terceira data. Se houver três datas, a central é completa e as duas pontas juntas têm quase doze horas pagas. Pelo menos uma ponta atinge o teto. Partimos de 3.200 menos 400 e admitimos ainda uma parcela de 600, 850, 1.100, 1.350 ou 1.600. A rede verifica se o valor e a linha formam um par permitido. Uma resposta constante de R$ 28,00 com a impressão correspondente passaria nessa amostra de 36 horas. O segundo caso de `TrintaESeisHoras`, com o relógio parado, a rejeita. Esta prova depende apenas de os dois containers usarem o mesmo relógio e de os pedidos terminarem em poucos segundos. Usamos `jq -e` para transformar uma comparação falsa em erro do processo.
 
@@ -601,11 +623,17 @@ O atendente poderia ver 3.650 centavos na tela e imprimir `P|034,00`. O valor es
 
 ```bash
 # Máquina
-docker compose -p tarifa-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
-docker compose -p tarifa-ensaio -f compose.rede.yaml down --volumes --rmi local
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="tarifa-ensaio-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+)
 ```
 
-Reserve esse nome para o ensaio. O primeiro comando propaga o código do cliente e para a API ao terminar. Procure “Imagem verificada pela rede.” e saída zero. O segundo retira os recursos desse ensaio, incluindo as imagens locais geradas por ele. A bancada de estudo continua de pé.
+A opção `--exit-code-from client` propaga o resultado do cliente. Ao terminar, o Compose para a API. Confira a saída do bloco com `echo $?` logo em seguida. Espere zero e a mensagem “Imagem verificada pela rede.”. O `trap` remove os recursos desse ensaio, incluindo as imagens locais geradas por ele. A bancada de estudo continua de pé.
 
 **Em `m`, substitua**
 
@@ -622,7 +650,10 @@ Reserve esse nome para o ensaio. O primeiro comando propaga o código do cliente
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Booth run --no-launch-profile -- --urls http://0.0.0.0:5540 ;;
     wire) fixed "$@"
-        lab() { docker compose -p "tarifa-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="tarifa-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     help|-h|--help)
@@ -657,7 +688,7 @@ HELP
 ./m down
 ```
 
-O atalho inclui o identificador do processo no nome do projeto. A função `lab` repete as opções comuns. O `trap` pede a limpeza ao sair, inclusive diante de erro normal do comando. Para retomar, use `./m up` e `./m test`. Se quiser descartar também o cache de estudo, confirme o projeto e execute `docker compose down --volumes` na raiz dele. Isso exigirá novos downloads.
+O atalho gera um identificador aleatório em um container temporário do SDK, sem rede. O nome impresso identifica o ensaio para localizar os recursos se houver uma interrupção. A função `lab` repete as opções comuns. O `trap` pede a limpeza ao sair, inclusive diante de erro normal do comando. Para retomar, use `./m up` e `./m test`. Se quiser descartar também o cache de estudo, confirme o projeto e execute `docker compose down --volumes` na raiz dele. Isso exigirá novos downloads.
 
 ## Confira sua solução
 

@@ -32,7 +32,10 @@ case "$command" in
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Booth run --no-launch-profile -- --urls http://0.0.0.0:5540 ;;
     wire) fixed "$@"
-        lab() { docker compose -p "tarifa-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="tarifa-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     help|-h|--help)

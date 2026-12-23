@@ -5,8 +5,14 @@ curl -fsS --retry 12 --retry-delay 1 --retry-connrefused --max-time 5 "$base/pro
     jq -e '.service == "tarifa"'
 
 quote() {
-    curl -fsS --max-time 5 -H "Content-Type: application/json" \
-        -d "{\"entry\":\"$1\",\"voucher\":true}" "$base/saidas"
+    local code
+    code=$(curl -sS --max-time 5 -o /tmp/receipt -w '%{http_code}' -H "Content-Type: application/json" \
+        -d "{\"entry\":\"$1\",\"voucher\":true}" "$base/saidas")
+    if [[ $code != 200 ]]; then
+        echo "Saída válida recebeu $code, esperava 200." >&2
+        return 1
+    fi
+    cat /tmp/receipt
 }
 
 quote "$(date -u -d '1 minute ago' +%FT%TZ)" |
@@ -22,7 +28,9 @@ quote "$(date -u -d '36 hours ago' +%FT%TZ)" |
     .line == $receipt[.cents | tostring]'
 
 code=$(curl -sS --max-time 5 -H "Content-Type: application/json" \
-    -o /tmp/problem -w '%{http_code}' -d '{}' "$base/saidas")
-test "$code" = 400
+    -D /tmp/headers -o /tmp/problem -w '%{http_code}' -d '{}' "$base/saidas")
+test "$code" = 400 || { echo "Bilhete sem entrada recebeu $code, esperava 400." >&2; exit 1; }
+grep -Eiq '^Content-Type:[[:blank:]]*application/problem[+]json([;[:space:]]|$)' /tmp/headers ||
+    { echo 'Confira o tipo de conteúdo do problema HTTP.' >&2; exit 1; }
 jq -e '.status == 400' /tmp/problem
 echo "Imagem verificada pela rede."

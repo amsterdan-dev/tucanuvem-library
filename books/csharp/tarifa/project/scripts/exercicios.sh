@@ -35,6 +35,26 @@ cd "$temp/05b"
 sed -i -e 's/Quote(TimeSpan.FromMinutes(41))/Quote(TimeSpan.FromMinutes(11))/' -e 's/Assert.Equal(850, price.Cents)/Assert.Equal(600, price.Cents)/' -e 's/8[.]50m/6m/' tests/Checks/MeterTests.cs
 pass MeterTests 14
 
+# A extração mantém a falha na última data. Só a nova conta a resolve.
+cd "$temp/07e"
+sed -i '$d' tests/Checks/WindowTests.cs
+cat >>tests/Checks/WindowTests.cs <<'EOF'
+
+    [Fact]
+    public void UltimaData()
+    {
+        var end = DateTimeOffset.MaxValue;
+        Assert.Equal(600, Meter.Between(end.AddMinutes(-11), end).Cents);
+    }
+}
+EOF
+fail WindowTests UltimaData 'ArgumentOutOfRangeException'
+cp "../07f/$s" "$s"
+pass WindowTests 4
+# A prova de limite continua separada do contrato de datas do pátio.
+cp "../12p/$s" "$s"
+pass WindowTests 4
+
 # Mude o calendário e, em seguida, o instante em que o teste consulta o balcão.
 cd "$temp/07f"
 sed -i 's/TimeSpan.FromHours(-3)/TimeSpan.Zero/' "$s"
@@ -57,8 +77,11 @@ pass ApiTests 4
 cp src/Booth/Program.cs "$temp/booth"
 sed -i 's/new { amount.Cents }/new { Cents = 850 }/' src/Booth/Program.cs
 fail ApiTests SaidaDepoisDeQuarentaEUmMinutos 'Expected: 600'
-cp "$temp/booth" src/Booth/Program.cs
+sed -i 's/new { Cents = 850 }/new { Cents = 600 }/' src/Booth/Program.cs
+pass ApiTests 4
 cp ../09h/tests/Checks/ApiTests.cs tests/Checks/
+fail ApiTests SaidaDepoisDeQuarentaEUmMinutos 'Expected: 850'
+cp "$temp/booth" src/Booth/Program.cs
 pass ApiTests 4
 
 # Siga o caminho A até o fim, conservando o primeiro teste HTTP em vermelho.
@@ -90,10 +113,17 @@ fail ApiTests AceitaCortesia 'L|ISENTO '
 
 # Uma alternativa comum no desafio deixa de fora a igualdade.
 cd "$temp/12p"
+cp "$s" "$temp/meter-12p"
 sed -i 's/Cents >= DoubleVoucherAt/Cents > DoubleVoucherAt/' "$s"
 fail VoucherTests AplicaUmaCortesia 'Expected: 1200'
+cp "$temp/meter-12p" "$s"
+# Truncar os minutos deixa passar uma entrada um tick no futuro.
+sed -i 's/ThrowIfLessThan(elapsed, TimeSpan.Zero)/ThrowIfLessThan((int)elapsed.TotalMinutes, 0)/' "$s"
+pass WindowTests 3
+fail EdgeTests PreservaOTick 'Actual:   OK'
+cp "$temp/meter-12p" "$s"
+pass EdgeTests 17
 # Uma diária por intervalo de 24 horas perderia uma data nas duas pontas.
-cp ../12f/src/Tarifa/Meter.cs "$s"
 sed -i 's/return new(segments.Sum(DayPrice));/return new(Math.Min(31 * DailyCap, segments.Sum(DayPrice)));/' "$s"
 pass WindowTests 3
 fail ApiTests AceitaCortesia 'Expected: 51200'

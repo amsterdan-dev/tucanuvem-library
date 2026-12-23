@@ -65,6 +65,7 @@ verify 07r 24 3 'CalendarTests.CortaNoHorarioDoPatio' 'Expected: 1200'
 verify 07g 24 0
 verify 07b 27 1 'WindowTests.RecusaJanelaForaDoContrato' 'Assert.Throws() Failure'
 verify 07h 27 0
+verify 07e 27 0
 verify 07f 27 0
 verify 08r 28 1 'DeskTests.ReciboMudaDepoisDaVirada' 'Expected: 1200'
 verify 08g 28 0
@@ -87,12 +88,13 @@ verify 12r 45 1 'VoucherTests.AplicaUmaCortesia' 'Expected: 1200'
 verify 12g 45 0
 verify 12b 47 1 'VoucherTests.AplicaUmaCortesia' 'Expected: 2800'
 verify 12h 47 0
+verify 12n 47 0
 verify 12f 52 0
 verify 12t 53 1 'EdgeTests.DuracaoSemDataCabeEmUmDia' 'Assert.Throws() Failure'
 verify 12u 53 0
-verify 12i 62 1 'EdgeTests.ExigeDeslocamento' 'BadRequest'
-verify 12j 62 0
-verify 12k 68 3 'EdgeTests.FormatoDoBilhete' 'Actual:   OK'
-verify 12l 68 0
-verify 12p 68 0
+verify 12i 63 1 'EdgeTests.ExigeDeslocamento' 'BadRequest'
+verify 12j 63 0
+verify 12k 69 3 'EdgeTests.FormatoDoBilhete' 'Actual:   OK'
+verify 12l 69 0
+verify 12p 69 0
 echo "Todas as etapas conferidas."

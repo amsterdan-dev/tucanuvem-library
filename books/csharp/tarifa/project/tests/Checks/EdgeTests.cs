@@ -60,6 +60,7 @@ public class EdgeTests
     [Theory]
     [InlineData("2026-12-17T14:50:00Z", 0, "L|ISENTO ")]
     [InlineData("2026-12-17T14:49:59.9999999Z", 600, "P|006,00")]
+    [InlineData("2026-12-17T15:00:00.0000001Z", null, null)]
     [InlineData("2026-11-16T15:00:00Z", 51200, "P|512,00")]
     [InlineData("2026-11-16T14:59:59.9999999Z", null, null)]
     public Task PreservaOTick(string entry, int? cents, string? line) =>

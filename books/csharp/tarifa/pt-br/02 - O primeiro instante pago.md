@@ -38,7 +38,7 @@ public class MeterTests
 ./m only MeterTests
 ```
 
-Deixe o primeiro caso no arquivo. Um deve continuar verde e o novo deve dizer que esperava 600 e recebeu zero. Se o teste acusar 600 no caso gratuito, verifique se retornou ao estado do início do capítulo anterior. Guarde apenas uma versão de cada método.
+Deixe o primeiro caso no arquivo. Um deve continuar verde e o novo deve dizer que esperava 600 e recebeu zero. Se o teste acusar 600 no caso gratuito, confira se ainda está usando a versão que cobrava sempre 600. Parta do final de `01g`, que devolve zero, e mantenha os dois testes. Guarde apenas uma versão de cada método.
 
 ## Verde · Escolha uma condição que explique os dois resultados
 

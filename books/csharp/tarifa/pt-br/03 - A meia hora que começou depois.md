@@ -144,6 +144,6 @@ Suponha que alguém decida apagar o exemplo de quarenta minutos porque já temos
 
 A equipe está em dúvida entre cobrar blocos iniciados e blocos completos. Consultar o preço exatamente aos sessenta minutos resolve?
 
-**Resposta comentada.** Depois da tolerância e da primeira meia hora, sobram vinte minutos. As duas fórmulas contam um bloco. Aos 41 minutos sobrou apenas um minuto pago além da primeira faixa. Um cálculo já acrescentou a fração e o outro ainda não. Mantenha também o caso exato para impedir que um bloco inteiro conte como dois.
+**Resposta comentada.** Depois da tolerância e da primeira meia hora, sobram vinte minutos. As duas fórmulas contam um bloco. Aos 41 minutos sobrou apenas um minuto pago além da primeira faixa. Um cálculo já acrescentou a fração e o outro ainda não. Anote o caso dos sessenta minutos para o próximo capítulo. Vamos incluí-lo junto com um tick a mais para impedir que um bloco inteiro conte como dois. Por enquanto são sete casos.
 
 **A seguir** · [O terceiro degrau](04%20-%20O%20terceiro%20degrau.md)
