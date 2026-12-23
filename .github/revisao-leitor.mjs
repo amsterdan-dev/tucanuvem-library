@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 // O SHA vem do repositório oficial. A Railway só confirma a implantação.
 export function readerRevision(run = execFileSync) {
   const output = run('git', [
-    'ls-remote', '--exit-code', '--refs', 'https://github.com/caranguejo-mg/tucanuvem.git', 'refs/heads/main',
+    'ls-remote', '--exit-code', '--refs', 'https://github.com/amsterdan-dev/tucanuvem.git', 'refs/heads/main',
   ], {
     encoding:'utf8', timeout:15000, maxBuffer:4096,
     env:{...process.env, GIT_TERMINAL_PROMPT:'0'},

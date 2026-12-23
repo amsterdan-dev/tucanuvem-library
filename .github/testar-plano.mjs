@@ -21,7 +21,7 @@ try {
   }
   const remote = sha => readerRevision((cmd, args) => {
     assert.equal(cmd, 'git')
-    assert.deepEqual(args.slice(-2), ['https://github.com/caranguejo-mg/tucanuvem.git', 'refs/heads/main'])
+    assert.deepEqual(args.slice(-2), ['https://github.com/amsterdan-dev/tucanuvem.git', 'refs/heads/main'])
     return sha + '\trefs/heads/main\n'
   })
   const reader = remote('a'.repeat(40))

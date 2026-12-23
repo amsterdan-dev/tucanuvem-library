@@ -1,6 +1,6 @@
 # Tucanuvem · acervo
 
-Este é o repositório público dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.up.railway.app). O site fica em [`tucanuvem`](https://github.com/caranguejo-mg/tucanuvem). **Para publicar conteúdo, faça o push autorizado na `main` e siga a [entrega no volume](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md).**
+Este é o repositório público dos livros, traduções, capas, imagens, anexos e projetos da [Tucanuvem](https://tucanuvem.up.railway.app). O site fica em [`tucanuvem`](https://github.com/amsterdan-dev/tucanuvem). **Para publicar conteúdo, faça o push autorizado na `main` e siga a [entrega no volume](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/publicacao.md).**
 
 [Adicionar um livro](#adicionar-um-livro) · [Atualizar um livro](#atualizar-um-livro) · [Restaurar um livro](#restaurar-um-livro) · [Validar e publicar](#validar-e-publicar) · [Instruções para agentes](AGENTS.md) · [Teste reversível do MyMeetings](AGENTS.md#8-teste-reversível-do-mymeetings)
 
@@ -18,7 +18,7 @@ A leitura é livre, sem senha. O código do site é público. Os commits, os ane
 
 1. Quando um push na main altera `books/`, [Publicar livros na Railway](.github/workflows/entregar.yml) compara a árvore com a última versão ativa e testa os livros afetados. Uma alteração apenas em documentação externa não dispara esse fluxo.
 2. Um job separado envia as fichas selecionadas e os arquivos novos ou modificados. A busca é recomposta com os trechos alterados. Exclusões saem da estante e da busca. A pasta `project/` fica fora do volume.
-3. O operador verifica o pacote e a versão anterior antes da troca. Confira a [operação e a recuperação](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/operacao.md#quando-publica).
+3. O operador verifica o pacote e a versão anterior antes da troca. Confira a [operação e a recuperação](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/operacao.md#quando-publica).
 
 ## Antes de editar
 
@@ -26,7 +26,7 @@ Ao criar ou atualizar um livro ou seu projeto, siga a [regra de reconstrução i
 
 **Só tem este repositório?** Faça a [conferência local da edição](AGENTS.md#conferência-local-sem-rede). A [validação completa](AGENTS.md#validação-completa) usa a revisão pública do leitor.
 
-**Quer abrir o leitor no computador?** Use as pastas locais `tucanuvem/` para `tucanuvem` e `tucanuvem-library/` para `tucanuvem-library`. Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../tucanuvem ci`. A edição e a validação local dispensam acesso à Railway.
+**Quer abrir o leitor no computador?** Use as pastas locais `tucanuvem/` para `tucanuvem` e `tucanuvem-library/` para `tucanuvem-library`. Mantenha os dois clones lado a lado, siga o [passo a passo do leitor](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/primeiros-passos.md) e abra a estante sem senha. Para instalar as dependências do leitor a partir desta pasta, use `npm --prefix ../tucanuvem ci`. A edição e a validação local dispensam acesso à Railway.
 
 ```text
 pasta-de-trabalho/
@@ -46,7 +46,7 @@ git pull --ff-only origin main
 
 ### 1. Escolha a categoria e crie a pasta
 
-A coleção em produção é [C# e .NET](books/csharp/). O leitor também reconhece Go (`go`), Arquitetura (`architecture`), Infraestrutura (`infrastructure`), IA (`ai`) e Banco de Dados (`databases`). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e aguarde o deploy](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
+A coleção em produção é [C# e .NET](books/csharp/). O leitor também reconhece Go (`go`), Arquitetura (`architecture`), Infraestrutura (`infrastructure`), IA (`ai`) e Banco de Dados (`databases`). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e aguarde o deploy](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
 
 O catálogo encontra os livros pelas pastas e os exibe automaticamente em ordem alfabética pelo título. O índice ignora fichas sem `"access": "public"`. Todas as traduções e todos os recursos aceitos de um livro autorizado ficam disponíveis, mesmo quando não têm links no sumário.
 
@@ -198,7 +198,7 @@ Em ambos os casos, siga para [Validar e publicar](#validar-e-publicar). A restau
    git push origin main
    ```
 
-3. Confira o SHA e o resultado em [Actions](https://github.com/caranguejo-mg/tucanuvem-library/actions/workflows/entregar.yml). Teste a página, a busca e os recursos atualizados.
+3. Confira o SHA e o resultado em [Actions](https://github.com/amsterdan-dev/tucanuvem-library/actions/workflows/entregar.yml). Teste a página, a busca e os recursos atualizados.
 
 ### Quando a publicação é pulada
 
@@ -210,7 +210,7 @@ O `id` identifica o catálogo pelo SHA-256. A preparação deixa o serviço inal
 
 ## Manutenção e privacidade
 
-Mantenha as credenciais e os pacotes operacionais fora do Git. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. A cada execução, o [resolvedor](.github/revisao-leitor.mjs) identifica o commit da main oficial do leitor. A entrega usa esse mesmo SHA nos testes e no envio e exige que a Railway confirme a versão. Se o deploy estiver em andamento, aguarde e repita a entrega. Para consultar o SHA, rode `node .github/revisao-leitor.mjs`.
+Mantenha as credenciais e os pacotes operacionais fora do Git. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. A cada execução, o [resolvedor](.github/revisao-leitor.mjs) identifica o commit da main oficial do leitor. A entrega usa esse mesmo SHA nos testes e no envio e exige que a Railway confirme a versão. Se o deploy estiver em andamento, aguarde e repita a entrega. Para consultar o SHA, rode `node .github/revisao-leitor.mjs`.
 
 ### Planejamento e escrita
 

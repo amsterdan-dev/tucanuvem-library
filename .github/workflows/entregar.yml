@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   validar:
-    if: github.repository == 'caranguejo-mg/tucanuvem-library' && github.ref == 'refs/heads/main'
+    if: github.repository == 'amsterdan-dev/tucanuvem-library' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.plan.outputs.folders != '[]' && !inputs.verify
         with:
-          repository: caranguejo-mg/tucanuvem
+          repository: amsterdan-dev/tucanuvem
           ref: ${{ steps.plan.outputs.reader }}
           path: leitor
           persist-credentials: false
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: caranguejo-mg/tucanuvem
+          repository: amsterdan-dev/tucanuvem
           ref: ${{ env.READER }}
           path: leitor
           persist-credentials: false

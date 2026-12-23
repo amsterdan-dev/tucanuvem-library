@@ -4,9 +4,9 @@
 
 **Marca pública e assinatura editorial.** Use Tucanuvem no leitor e nas edições próprias. Use o prefixo `tucanuvem-` nas skills. Preserve os endereços públicos, os dados dos leitores e as referências históricas de auditorias e entregas anteriores. Consulte o guia de direitos do acervo em `docs/direitos/README.md`.
 
-Você está em **`caranguejo-mg/tucanuvem-library`**, repositório público dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
+Você está em **`amsterdan-dev/tucanuvem-library`**, repositório público dos originais. Trabalhe a partir desta raiz. Este guia e o [README local](README.md) bastam para localizar, editar e revisar o acervo. Os links externos são complementares. Responda no idioma do pedido.
 
-**Regra principal** — um push em `books/` na main dispara a [entrega incremental](.github/workflows/entregar.yml). Só envie conteúdo autorizado. O [workflow de validação completa](.github/workflows/acervo.yml) permanece manual. Preserve a [manutenção semanal](.github/workflows/modernidade.yml) e altere gatilhos apenas com autorização. O leitor e o publicador ficam em [tucanuvem](https://github.com/caranguejo-mg/tucanuvem).
+**Regra principal** — um push em `books/` na main dispara a [entrega incremental](.github/workflows/entregar.yml). Só envie conteúdo autorizado. O [workflow de validação completa](.github/workflows/acervo.yml) permanece manual. Preserve a [manutenção semanal](.github/workflows/modernidade.yml) e altere gatilhos apenas com autorização. O leitor e o publicador ficam em [tucanuvem](https://github.com/amsterdan-dev/tucanuvem).
 
 **Provas em produção.** A [seção 8](#8-teste-reversível-do-mymeetings) registra a instalação privada anterior. Teste o leitor público com a lista e as rotas previstas nas seções de leitura e publicação. Qualquer alteração temporária em produção continua exigindo autorização específica para publicar e restaurar.
 
@@ -100,7 +100,7 @@ tucanuvem-library/
 | Trocar figura ou capa | Use `imagens/` com GIF, PNG, JPG, JPEG ou WebP reais. Comece o nome por letra ou número ASCII e use apenas letras ASCII, números, ponto, hífen ou sublinhado. | Confira o tipo real e abra a imagem. Exemplo de referência, `![Fluxo](imagens/fluxo-01.png)`. |
 | Oferecer download | Em `arquivos/` use nomes como `exemplo-01.tar.gz`, com letras minúsculas ASCII, números e hífens, começando por letra ou número. Revise o pacote com `tar -tvzf` antes de incluí-lo. | Sem caminhos absolutos, travessia por `..`, links perigosos, chaves, `.env`, `.git` ou dados pessoais. Teste o download. |
 | Renomear ou retirar | Confira o escopo e os links de entrada antes. Procure o nome original e o codificado com `git grep -n -F`. Ajuste os links e sumários afetados. | Sem referências quebradas. Remover o link sozinho deixa o arquivo acessível. Preserve favoritos quando possível. |
-| Alterar o site, login ou formato | O código fica no [repositório do leitor](https://github.com/caranguejo-mg/tucanuvem). Não crie uma cópia aqui. Consulte a seção 6 para mudanças nos dois repositórios. | Leitor compatível antes de publicar conteúdo que exija o novo formato. |
+| Alterar o site, login ou formato | O código fica no [repositório do leitor](https://github.com/amsterdan-dev/tucanuvem). Não crie uma cópia aqui. Consulte a seção 6 para mudanças nos dois repositórios. | Leitor compatível antes de publicar conteúdo que exija o novo formato. |
 
 Em `imagens/` e `arquivos/` não use subpastas ou arquivos ocultos. Um pacote é independente de `project/`. Não compacte o projeto inteiro automaticamente.
 
@@ -187,7 +187,7 @@ O [workflow](.github/workflows/acervo.yml) fixa o SHA da main do leitor no iníc
   unset TUCANUVEM_STORAGE TUCANUVEM_VOLUME
   leitor=$(mktemp -d)
   printf 'Leitor temporário em %s\n' "$leitor"
-  gh api "repos/caranguejo-mg/tucanuvem/tarball/$ref" | tar -xz --strip-components=1 -C "$leitor"
+  gh api "repos/amsterdan-dev/tucanuvem/tarball/$ref" | tar -xz --strip-components=1 -C "$leitor"
   cd "$leitor"
   npm ci
   npm run check
@@ -220,7 +220,7 @@ Não execute comandos de limpeza global do Docker. Revise artefatos gerados. Na 
 
 ## 6. Publicação, acessos e recuperação
 
-O [guia de entrega](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve o leitor e o volume da Railway. O acervo original permanece neste Git público.
+O [guia de entrega](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/publicacao.md) descreve o leitor e o volume da Railway. O acervo original permanece neste Git público.
 
 | Ação | Resultado |
 | --- | --- |
@@ -248,4 +248,4 @@ Nunca imprima credenciais, cookies ou arquivos de ambiente. Não coloque chaves 
 
 O [registro histórico de 17/12/2026](https://github.com/caranguejo-mg/tucanuvem-library/blob/b291da8b352b6a2c546c8de0b9be4b76d6423682/AGENTS.md#8-teste-reversível-do-mymeetings) pertence à antiga instalação privada. Os comandos de gravação e restauração daquela instalação foram aposentados.
 
-Hoje, use uma cópia descartável para o ensaio. Em produção, compare a edição ativa com o pacote conferido e verifique o conteúdo publicado sem login. Qualquer teste que altere o volume exige autorização específica para a ida e a restauração e um plano de recuperação pelo [fluxo da Railway](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md#atualizar-e-reverter).
+Hoje, use uma cópia descartável para o ensaio. Em produção, compare a edição ativa com o pacote conferido e verifique o conteúdo publicado sem login. Qualquer teste que altere o volume exige autorização específica para a ida e a restauração e um plano de recuperação pelo [fluxo da Railway](https://github.com/amsterdan-dev/tucanuvem/blob/main/docs/publicacao.md#atualizar-e-reverter).
