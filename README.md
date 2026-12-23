@@ -46,7 +46,7 @@ git pull --ff-only origin main
 
 ### 1. Escolha a categoria e crie a pasta
 
-A coleção em produção é [C# e .NET](books/csharp/). O leitor também reconhece Go (`go`), Arquitetura (`architecture`), Infraestrutura (`infrastructure`), IA (`ai`) e Banco de Dados (`databases`). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e atualize a revisão fixa](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
+A coleção em produção é [C# e .NET](books/csharp/). O leitor também reconhece Go (`go`), Arquitetura (`architecture`), Infraestrutura (`infrastructure`), IA (`ai`) e Banco de Dados (`databases`). Para aceitar uma nova categoria ou outro idioma, [publique o leitor compatível e aguarde o deploy](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/desenvolvimento.md#compatibilidade) antes de incluir o conteúdo.
 
 O catálogo encontra os livros pelas pastas e os exibe automaticamente em ordem alfabética pelo título. O índice ignora fichas sem `"access": "public"`. Todas as traduções e todos os recursos aceitos de um livro autorizado ficam disponíveis, mesmo quando não têm links no sumário.
 
@@ -210,7 +210,7 @@ O `id` identifica o catálogo pelo SHA-256. A preparação deixa o serviço inal
 
 ## Manutenção e privacidade
 
-Mantenha as credenciais e os pacotes operacionais fora do Git. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. Atualize `READER_REVISION` ao adotar uma nova versão do publicador disponível no GitHub.
+Mantenha as credenciais e os pacotes operacionais fora do Git. O GitHub preserva os originais enviados. Para recuperar o volume, reconstrua a edição a partir dos commits aprovados. A [configuração do leitor](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/publicacao.md) descreve as permissões de cada serviço. O [workflow do acervo](.github/workflows/acervo.yml) só valida por solicitação manual. A [manutenção de versões e contratos](docs/metodologia/modernidade/README.md) é semanal e também pode ser acionada manualmente ou por alterações nos arquivos da verificação. A cada execução, o [resolvedor](.github/revisao-leitor.mjs) identifica o commit da main oficial do leitor. A entrega usa esse mesmo SHA nos testes e no envio e exige que a Railway confirme a versão. Se o deploy estiver em andamento, aguarde e repita a entrega. Para consultar o SHA, rode `node .github/revisao-leitor.mjs`.
 
 ### Planejamento e escrita
 

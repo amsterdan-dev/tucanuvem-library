@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { plan } from './planejar.mjs'
+import { readerRevision } from './revisao-leitor.mjs'
 
 const old = process.cwd()
 const temp = mkdtempSync(join(tmpdir(),'acervo-plano-'))
@@ -18,7 +19,18 @@ try {
     git('-c','user.name=Teste','-c','user.email=teste@example.invalid','-c','commit.gpgSign=false','commit','-qm','Teste')
     return git('rev-parse','HEAD')
   }
-  const reader = 'a'.repeat(40)
+  const remote = sha => readerRevision((cmd, args) => {
+    assert.equal(cmd, 'git')
+    assert.deepEqual(args.slice(-2), ['https://github.com/caranguejo-mg/tucanuvem.git', 'refs/heads/main'])
+    return sha + '\trefs/heads/main\n'
+  })
+  const reader = remote('a'.repeat(40))
+  assert.equal(reader, 'a'.repeat(40))
+  for (const value of ['main', 'a'.repeat(7), '0'.repeat(40), 'f'.repeat(40)+'\nreader=outro']) {
+    assert.throws(() => remote(value), /commit válido/)
+  }
+  assert.throws(() => readerRevision(() => { throw new Error('sem rede') }), /sem rede/)
+  assert.throws(() => readerRevision(() => reader + '\trefs/heads/fork\n'), /commit válido/)
   const live = {reader, active:'b'.repeat(64),source:commit('books/csharp/a/book.json')}
   const docs = commit('docs/ajuda.md')
   assert.equal(plan(live,reader,docs).folders,'[]')
@@ -30,7 +42,13 @@ try {
   const moved = commit('docs/outro.md')
   assert.equal(plan({...live,source:next},reader,moved).folders,'["csharp/a","csharp/c"]')
   assert.throws(() => plan({...live,source:null},reader,moved))
-  assert.throws(() => plan(live,'c'.repeat(40),moved))
+  const nextReader = remote('c'.repeat(40))
+  assert.throws(() => plan(live,nextReader,moved), /Railway/)
+  assert.throws(() => plan({...live,reader:nextReader},reader,moved), /Railway/)
+  const updated = plan({...live,reader:nextReader,source:next},nextReader,moved)
+  assert.equal(updated.reader,nextReader)
+  assert.equal(updated.folders,plan({...live,source:next},reader,moved).folders)
+  assert.equal(plan({...live,reader:nextReader,source:moved},nextReader,moved).folders, '[]')
   console.log('Plano incremental conferido')
 } finally {
   process.chdir(old)

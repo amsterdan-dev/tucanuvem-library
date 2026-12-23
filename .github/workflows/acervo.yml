@@ -12,7 +12,6 @@ permissions:
   contents: read
 
 env:
-  READER_REVISION: 0b7fd75148efb991881cec164c7cb0de06963e25
   BIBLIOTECA_DIR: ${{ github.workspace }}/acervo/books
 
 jobs:
@@ -30,6 +29,17 @@ jobs:
           path: acervo
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - name: Fixar a main do leitor para esta validação
+        id: reader
+        working-directory: acervo
+        run: |
+          sha=$(node .github/revisao-leitor.mjs)
+          echo "Leitor $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - id: changes
         working-directory: acervo
         env:
@@ -40,13 +50,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: caranguejo-mg/tucanuvem
-          ref: ${{ env.READER_REVISION }}
+          ref: ${{ steps.reader.outputs.sha }}
           path: leitor
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '26.x'
-          package-manager-cache: false
       - name: Conferir manual, skills, projetos, sumários e capas
         working-directory: acervo
         run: |

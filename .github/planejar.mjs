@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
+import { readerRevision } from './revisao-leitor.mjs'
 
 // Última instalação feita pelo Console. Uma nova instalação manual exige um
 // par confirmado, nunca HEAD^, o commit do push anterior ou uma base estimada.
@@ -11,7 +12,10 @@ export function plan(state, reader, head) {
   const {active, source} = state
   const since = source ?? manual.get(active)
   if (!/^[a-f0-9]{64}$/.test(active) || ![since, head, reader].every(s => /^[a-f0-9]{40}$/.test(s)) ||
-      reader !== state.reader || git('rev-parse','HEAD').trim() !== head) throw new Error('Confira a base e a revisão do leitor')
+      git('rev-parse','HEAD').trim() !== head) throw new Error('Confira a base e a revisão do leitor')
+  if (reader !== state.reader) {
+    throw new Error('A Railway ainda não confirmou a main do leitor. Confira o deploy e repita a entrega após a conclusão.')
+  }
   if (!git('rev-parse','--is-shallow-repository').startsWith('false')) {
     git('fetch','--filter=blob:none','--depth=1','--no-tags','origin',since)
   }
@@ -28,8 +32,8 @@ export function plan(state, reader, head) {
 if (import.meta.main) {
   const live = await fetch('https://tucanuvem.up.railway.app/_acervo', {redirect:'error', signal:AbortSignal.timeout(15000)})
   if (!live.ok) throw new Error('Não foi possível consultar a edição ativa')
-  const pin = readFileSync('.github/workflows/acervo.yml','utf8').match(/^  READER_REVISION: ([a-f0-9]{40})$/m)?.[1]
-  const result = plan(await live.json(), pin, process.env.GITHUB_SHA)
+  const result = plan(await live.json(), readerRevision(), process.env.GITHUB_SHA)
+  console.log('Leitor confirmado no GitHub e na Railway', result.reader)
   for (const [key,value] of Object.entries(result)) appendFileSync(process.env.GITHUB_OUTPUT,key+'='+value+'\n')
   console.log('Livros desde a última ativação',result.folders)
 }

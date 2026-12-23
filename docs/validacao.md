@@ -51,7 +51,7 @@ O [executor](../.github/validar-livro.sh) escolhe a receita, cria um projeto Com
 
 Nos dois estudos de caso, confira também a solução de referência. Entre em `books/csharp/eshop-on-web/project` ou `books/csharp/mymeetings/project`. O README apresenta os comandos completos de Docker e depois `./m test`, `./m web`, `./m dotnet --version` e `./m shell`. A CI preserva as provas de referência em executores hospedados, com ferramentas instaladas pelos jobs. Elas complementam a reconstrução do livro.
 
-O leitor tem sua própria validação de tipos, build, catálogo e testes. Confira o SHA fixado em `READER_REVISION` e siga a [seção 4 do guia](../AGENTS.md#4-validar-mesmo-com-apenas-este-repositório). Uma prova de projeto isolada não valida o catálogo.
+O leitor tem sua própria validação de tipos, build, catálogo e testes. Confira o SHA da main com `node .github/revisao-leitor.mjs` e siga a [seção 4 do guia](../AGENTS.md#4-validar-mesmo-com-apenas-este-repositório). Uma prova de projeto isolada não valida o catálogo.
 
 ## Validação editorial
 
@@ -70,9 +70,9 @@ Use a [matriz de modernidade](metodologia/modernidade/README.md) para conferir s
 O comando `../tucanuvem/m publicar-livros --base PASTA` usa o [seletor](../.github/selecionar-livros.sh) entre a origem do catálogo ativo e a `main`. Conta exclusões e os dois caminhos de uma renomeação. Qualquer arquivo em `books/csharp/<pasta>/` com `project/` entra no cálculo. Sem base comum, testa todos. Em Docker local, os laboratórios rodam em sequência. O [workflow manual](../.github/workflows/acervo.yml) testa todos quando `projects` estiver marcado.
 
 - O [teste do seletor](../.github/testar-selecao.sh) trabalha em um Git temporário. Rode `bash .github/testar-selecao.sh`. Para prever uma comparação **de commits**, execute `bash .github/selecionar-livros.sh HEAD^ HEAD`. Para listar todos, `bash .github/selecionar-livros.sh manual HEAD true`. Esses comandos não disparam o Actions.
-- O resultado separa a loja, o MyMeetings e a matriz dos demais projetos. Trocar só o SHA de 40 caracteres em `READER_REVISION` mantém a validação editorial, os testes do leitor e a preparação local do catálogo. Os projetos continuam selecionados pelos livros alterados no mesmo envio. Outras alterações no workflow, no seletor, no executor ou nas receitas dos estudos de caso selecionam todos os projetos. Uma mudança restrita a este guia não seleciona nenhum. A remoção de um projeto mantendo o livro exige corrigir a perda da referência.
+- O resultado separa a loja, o MyMeetings e a matriz dos demais projetos. A revisão do leitor é resolvida por execução. Um deploy do leitor não dispara laboratórios no acervo. Na preparação local com base, alterações no workflow, no seletor, no executor ou nas receitas dos estudos de caso selecionam todos os projetos. Uma mudança restrita a este guia não seleciona nenhum. A remoção de um projeto mantendo o livro exige corrigir a perda da referência.
 - Cada elemento da [matriz](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations) recebe um executor. A falha de uma prova permite concluir as outras. O pacote local exige sucesso dos laboratórios selecionados. Confira também o [filtro de publicação](../.github/precisa-publicar.sh).
-- O workflow privado é manual e serve apenas para validar. A opção `projects` inclui todos os projetos. O código de `project/` fica fora dos arquivos distribuídos.
+- O workflow `acervo.yml` é manual e serve apenas para validar. A entrega automática usa `entregar.yml`. A opção `projects` inclui todos os projetos. O código de `project/` fica fora dos arquivos distribuídos.
 
 ## Acrescentar um livro
 

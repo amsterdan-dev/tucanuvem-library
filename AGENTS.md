@@ -170,17 +170,17 @@ git diff --cached --check
 
 ### Validação completa
 
-O [workflow](.github/workflows/acervo.yml) define `READER_REVISION`, o commit exato do leitor. A raiz deste repositório não tem `package.json`. Escolha a opção disponível.
+O [workflow](.github/workflows/acervo.yml) fixa o SHA da main do leitor no início de cada execução. Na entrega automática, a Railway precisa confirmar o mesmo SHA. A raiz deste repositório não tem `package.json`. Escolha a opção disponível.
 
 1. **Só o acervo, sem acesso ao leitor.** Faça as verificações locais. Para uma conferência completa, use a revisão pública do leitor indicada no item 3.
-2. **Leitor já clonado ao lado.** Compare `git -C ../tucanuvem rev-parse HEAD` com `READER_REVISION`. Use `../tucanuvem/m validar` e `../tucanuvem/m validar --livro pasta`. Para ensaiar o envio do catálogo, execute `../tucanuvem/m publicar-livros --simular`.
+2. **Leitor já clonado ao lado.** Compare `git -C ../tucanuvem rev-parse HEAD` com o resultado de `node .github/revisao-leitor.mjs`. Use `../tucanuvem/m validar` e `../tucanuvem/m validar --livro pasta`. Para ensaiar o envio do catálogo, execute `../tucanuvem/m publicar-livros --simular`.
 3. **Validação com a revisão fixa, mesmo sem clone vizinho.** Use esta opção também quando o leitor local estiver em outra revisão. Para obter o leitor público, use GitHub CLI autenticado, Node 26 e o bloco abaixo. Confirme primeiro que o SHA fixado e o código a executar são confiáveis. O leitor é extraído em uma pasta temporária privada, sem modificar este repositório.
 
 ```sh
 (
   set -eo pipefail
   umask 077
-  ref=$(awk '$1 == "READER_REVISION:" {print $2}' .github/workflows/acervo.yml)
+  ref=$(node .github/revisao-leitor.mjs)
   printf '%s\n' "$ref" | grep -Eq '^[0-9a-f]{40}$'
   export BIBLIOTECA_DIR="$PWD/books"
   test -d "$BIBLIOTECA_DIR"
@@ -230,7 +230,7 @@ O [guia de entrega](https://github.com/caranguejo-mg/tucanuvem/blob/main/docs/pu
 | **Run workflow** em `acervo.yml` | Só valida. A opção `projects` seleciona todos os projetos. |
 
 Nunca imprima credenciais, cookies ou arquivos de ambiente. Não coloque chaves no Actions ou no leitor. Não grave `active` à mão. Restaure pelo Git, valide as autorizações atuais e gere uma nova entrega.
-- Se mudar o formato, publique primeiro um leitor capaz de ler o catálogo ativo e o novo. Depois atualize `READER_REVISION` no YAML para o SHA completo testado e disponível no GitHub. Valide e acompanhe essa mudança antes de introduzir conteúdo dependente. Correções comuns de livros dispensam mexer no YAML.
+- Se mudar o formato, publique primeiro um leitor capaz de ler o catálogo ativo e o novo. Aguarde o deploy na Railway antes de introduzir conteúdo dependente. A revisão é resolvida automaticamente.
 - Evite entregas locais e manuais em paralelo. Se a base mudou, examine o destino antes de repetir.
 
 ## 7. Entrega e evidências
