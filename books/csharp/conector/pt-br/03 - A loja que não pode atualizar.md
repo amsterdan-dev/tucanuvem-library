@@ -44,7 +44,7 @@ WORKDIR /livro
 
 `FROM` inicia cada ambiente de construção. Com [compilação em várias etapas](https://docs.docker.com/build/building/multi-stage/), `COPY --from` transfere os arquivos necessários entre eles. O [gerador para Go](https://openapi-generator.tech/docs/generators/go/) recebe o documento antigo e produz o pacote `antigo`. `go mod edit` escolhe um nome local, o mesmo do `import` da loja. O outro gerador prepara o painel do capítulo 6. A versão 7.18.0 está fixada para podermos observar a mesma geração. Uma atualização do gerador também exige nova prova dos consumidores.
 
-No terminal de `./m shell`, use `ls /gerados/antigo` e `grep ConsultarFechamento /gerados/antigo/api_default.go`. Volte ao editor e abra `clientes/caixa.go`. Procure onde o documento se tornou uma função e onde aparece a primeira decisão da loja.
+No terminal de `./m shell`, use `ls /gerados/antigo` e `grep ConsultarFechamento /gerados/antigo/api_default.go`. Digite `exit` para sair do contêiner. Retome os comandos Docker no terminal da pasta do projeto. Volte ao editor e abra `clientes/caixa.go`. Procure onde o documento se tornou uma função e onde aparece a primeira decisão da loja.
 
 ```go
 package main
@@ -74,12 +74,12 @@ func main() {
 
 ## Preserve uma testemunha antiga
 
-Altere só a resposta do servidor em `aulas/03.cs` ativando a opção de renomear. Mantenha o documento da loja e o binário do cliente intactos. Se regenerarmos os dois lados a partir do mesmo erro, perderemos a testemunha de como o parceiro instalado se comporta.
+Em `aulas/03.cs` faça o modo `erro` ativar a opção de renomear apenas na resposta do servidor. Mantenha o documento da loja e o binário do cliente intactos. Se regenerarmos os dois lados a partir do mesmo erro, perderemos a testemunha de como o parceiro instalado se comporta.
 
 ```csharp
 static partial class Conector
 {
-    static async Task<(int Codigo, string Saida)> Executar(string comando, string url)
+    static async Task<(int Codigo, string Saida)> Executar(string comando, string url, string? motivo = null)
     {
         var inicio = new ProcessStartInfo(comando)
         {
@@ -91,7 +91,16 @@ static partial class Conector
         var saida = processo.StandardOutput.ReadToEndAsync();
         var detalhes = processo.StandardError.ReadToEndAsync();
         await processo.WaitForExitAsync();
-        if (processo.ExitCode != 0) Console.WriteLine((await detalhes).Split('\n')[0]);
+        string primeira = (await detalhes).Split('\n')[0];
+        if (processo.ExitCode != 0)
+        {
+            // O painel escreve a exceção depois do nome do arquivo.
+            string resumo = comando == "node" && (await detalhes).Contains("Error: extrato inválido")
+                ? "extrato inválido" : primeira;
+            Console.WriteLine($"{comando} ({processo.ExitCode}): {resumo}");
+        }
+        if (motivo != null && (processo.ExitCode == 0 || !primeira.Contains(motivo)))
+            throw new Exception("esperava recusa pelo nome do campo");
         return (processo.ExitCode, (await saida).Trim());
     }
 
@@ -100,14 +109,15 @@ static partial class Conector
         await using var app = Servidor();
         VersaoUm(app, renomear: erro);
         using var http = await Cliente(app);
-        var antigo = await Executar("caixa", app.Urls.Single());
+        var antigo = await Executar("caixa", app.Urls.Single(),
+            erro ? "no value given for required property totalCentavos" : null);
         Console.WriteLine($"Go={antigo}");
         Exigir(antigo == (0, "BRL 790"), "cliente antigo quebrou");
     }
 }
 ```
 
-`ProcessStartInfo` inicia o programa sem passar a URL por um interpretador de comandos. Lemos as duas saídas enquanto ele roda para evitar que um canal cheio impeça a conclusão. O teste exige tanto o código zero quanto o texto `BRL 790`. Quando um processo termina com erro, a primeira linha de diagnóstico ajuda a distinguir resposta incompatível de falha de transporte.
+`ProcessStartInfo` inicia o programa sem passar a URL por um interpretador de comandos. Lemos as duas saídas enquanto ele roda para evitar que um canal cheio impeça a conclusão. O teste exige tanto o código zero quanto o texto `BRL 790`. Em caso de erro mostramos o nome do processo, seu código e a primeira linha de diagnóstico. Para o painel identificamos também a mensagem conhecida de extrato inválido, que pode aparecer depois do nome do arquivo.
 
 ```bash
 docker compose run --rm -T dev bash montar 03 aula
@@ -117,6 +127,8 @@ docker compose run --rm -T dev bash montar 03 erro
 ./m erro 03
 docker compose run --rm -T dev bash validar 03
 ```
+
+Leia a primeira linha do diagnóstico do programa Go. No modo `erro`, procure `no value given for required property totalCentavos`. Perder a conexão também impede a venda, mas não prova que a troca do campo quebrou o cliente. Por isso guardamos o motivo da recusa.
 
 O cliente gerado acusou falta da propriedade obrigatória `totalCentavos`. Ele nem chegou a calcular um total. Um cliente mais tolerante poderia preencher o campo com zero. A forma de quebrar depende tanto do documento quanto da biblioteca que o interpreta.
 

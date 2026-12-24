@@ -1,13 +1,15 @@
 static partial class Conector
 {
-    static async Task<int?> Andamento(int id, string parceiro = "padaria")
+    record Operacao(int Caixa, int Percentual);
+    static async Task<Operacao?> Andamento(int id, string parceiro = "padaria")
     {
         await using var db = await Abrir();
         await using var cmd = new NpgsqlCommand(
-            "SELECT progresso FROM pedidos WHERE id=$1 AND parceiro=$2", db);
+            "SELECT caixa, progresso FROM pedidos WHERE id=$1 AND parceiro=$2", db);
         cmd.Parameters.AddWithValue(id);
         cmd.Parameters.AddWithValue(parceiro);
-        return (int?)await cmd.ExecuteScalarAsync();
+        await using var leitor = await cmd.ExecuteReaderAsync();
+        return await leitor.ReadAsync() ? new Operacao(leitor.GetInt32(0), leitor.GetInt32(1)) : null;
     }
 
     static async Task<bool> Avancar(int id, int progresso, int geracao, bool ignorar = false)
@@ -15,7 +17,8 @@ static partial class Conector
         await using var db = await Abrir();
         const string sql = """
             UPDATE pedidos SET progresso=$2,
-                resultado=CASE WHEN $2=100 THEN $5 ELSE NULL END
+                resultado=CASE WHEN $2=100 THEN $5 ELSE NULL END,
+                corpo_aviso=CASE WHEN $2=100 THEN $6 ELSE NULL END
             WHERE id=$1 AND caixa=7 AND progresso < $2
                 AND $2 IN (50,100) AND (geracao=$3 OR $4)
             """;
@@ -26,6 +29,7 @@ static partial class Conector
         cmd.Parameters.AddWithValue(ignorar);
         cmd.Parameters.AddWithValue(string.Join("\n", Diario.Where(v => v.Confirmada)
             .Select(v => $"{v.Id},{v.Centavos}")));
+        cmd.Parameters.AddWithValue(JsonSerializer.SerializeToUtf8Bytes(new { operacao = id, pronto = true }));
         return await cmd.ExecuteNonQueryAsync() == 1;
     }
 
@@ -42,8 +46,12 @@ static partial class Conector
         });
         app.MapGet("/operacoes/{id:int}", async (int id, HttpResponse resposta) =>
         {
-            int? feito = await Andamento(id);
-            if (feito is null) return Results.NotFound();
+            var pedido = await Andamento(id);
+            if (pedido is null) return Results.NotFound();
+            // O único diário desta bancada é o do caixa 7.
+            if (pedido.Caixa != 7)
+                return Results.Ok(new { percentual = 0, pronto = false, falha = "caixa_indisponivel" });
+            int feito = pedido.Percentual;
             if (feito < 100) resposta.Headers.RetryAfter = "2";
             return Results.Ok(new { percentual = feito, pronto = antecipar || feito == 100 });
         });
@@ -58,9 +66,11 @@ static partial class Conector
         using var http = await Cliente(app);
         http.DefaultRequestHeaders.Add("Idempotency-Key", "manha");
         using var r = await http.PostAsJsonAsync("/exportacoes", new Pedido(7));
+        if (r.StatusCode != HttpStatusCode.Accepted)
+            throw new Exception($"pedido recusado com HTTP {(int)r.StatusCode}");
         var url = r.Headers.Location!;
         int id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
-        if (r.StatusCode != HttpStatusCode.Accepted || url?.OriginalString != $"/operacoes/{id}")
+        if (url?.OriginalString != $"/operacoes/{id}")
             throw new Exception("endereço de acompanhamento");
         foreach (int n in new[] { 0, 50, 100 })
         {
@@ -83,8 +93,21 @@ static partial class Conector
         }
         if (await Avancar(id, 50, 0) || await Andamento(id, "outra") != null)
             throw new Exception("recuo ou exposição");
+        // A linha C do lote foi admitida, mas não existe diário para o caixa 9.
+        int semDiario = (await Guardar("padaria", "C", 9))!.Value;
+        using var ausente = await http.GetAsync($"/operacoes/{semDiario}");
+        if (ausente.StatusCode != HttpStatusCode.OK)
+            throw new Exception($"consulta do caixa 9 recebeu HTTP {(int)ausente.StatusCode}");
+        var fim = await ausente.Content.ReadFromJsonAsync<JsonElement>();
+        using var semArquivo = await http.GetAsync($"/resultados/{semDiario}");
+        if (ausente.Headers.RetryAfter != null ||
+            fim.GetProperty("pronto").GetBoolean() || fim.GetProperty("percentual").GetInt32() != 0 ||
+            fim.GetProperty("falha").GetString() != "caixa_indisponivel" ||
+            semArquivo.StatusCode != HttpStatusCode.NotFound || await Avancar(semDiario, 100, 0))
+            throw new Exception("operação sem diário");
+        Console.WriteLine(fim);
         int alheio = (await Guardar("outra", "manha", 7))!.Value;
-        if (!await Avancar(alheio, 100, 0)) throw new Exception("preparação");
+        if (alheio == id || !await Avancar(alheio, 100, 0)) throw new Exception("preparação");
         foreach (var rota in new[] { "operacoes", "resultados" })
         {
             using var alheia = await http.GetAsync($"/{rota}/{alheio}");

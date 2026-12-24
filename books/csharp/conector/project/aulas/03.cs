@@ -1,6 +1,6 @@
 static partial class Conector
 {
-    static async Task<(int Codigo, string Saida)> Executar(string comando, string url)
+    static async Task<(int Codigo, string Saida)> Executar(string comando, string url, string? motivo = null)
     {
         var inicio = new ProcessStartInfo(comando)
         {
@@ -12,7 +12,16 @@ static partial class Conector
         var saida = processo.StandardOutput.ReadToEndAsync();
         var detalhes = processo.StandardError.ReadToEndAsync();
         await processo.WaitForExitAsync();
-        if (processo.ExitCode != 0) Console.WriteLine((await detalhes).Split('\n')[0]);
+        string primeira = (await detalhes).Split('\n')[0];
+        if (processo.ExitCode != 0)
+        {
+            // O painel escreve a exceção depois do nome do arquivo.
+            string resumo = comando == "node" && (await detalhes).Contains("Error: extrato inválido")
+                ? "extrato inválido" : primeira;
+            Console.WriteLine($"{comando} ({processo.ExitCode}): {resumo}");
+        }
+        if (motivo != null && (processo.ExitCode == 0 || !primeira.Contains(motivo)))
+            throw new Exception("esperava recusa pelo nome do campo");
         return (processo.ExitCode, (await saida).Trim());
     }
 
@@ -21,7 +30,8 @@ static partial class Conector
         await using var app = Servidor();
         VersaoUm(app, renomear: erro);
         using var http = await Cliente(app);
-        var antigo = await Executar("caixa", app.Urls.Single());
+        var antigo = await Executar("caixa", app.Urls.Single(),
+            erro ? "no value given for required property totalCentavos" : null);
         Console.WriteLine($"Go={antigo}");
         Exigir(antigo == (0, "BRL 790"), "cliente antigo quebrou");
     }

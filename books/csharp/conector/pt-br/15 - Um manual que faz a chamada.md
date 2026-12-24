@@ -51,18 +51,37 @@ form.addEventListener("submit", async evento => {
   const botao = form.querySelector("button")
   botao.disabled = true
   try {
-    const doc = await (await fetch("/contratos/" + versao + ".json")).json()
-    const rota = Object.keys(doc.paths).find(p => doc.paths[p].get)
+    const contrato = await fetch("/contratos/" + versao + ".json")
+    if (!contrato.ok) {
+      saida.textContent = "Contrato indisponível. HTTP " + contrato.status
+      return
+    }
+    const doc = await contrato.json()
+    const rotas = Object.entries(doc?.paths ?? {})
+    const consulta = rotas[0]?.[1]?.get
+    if (rotas.length !== 1 || !consulta || typeof consulta !== "object" || Array.isArray(consulta)) {
+      saida.textContent = "Esperava uma única rota com consulta GET no contrato."
+      return
+    }
+    const rota = rotas[0][0]
+    if (!/^\/v[0-9]+\/relatorios\/\{id\}$/.test(rota)) {
+      saida.textContent = "Rota sem o modelo de caixa esperado."
+      return
+    }
     const url = rota.replace("{id}", String(id))
     const r = await fetch(url)
     saida.textContent = "GET " + url + "\nHTTP " + r.status + "\n" + await r.text()
-  } catch {
-    saida.textContent = "Falha de comunicação. Confira a bancada e tente novamente."
+  } catch (erro) {
+    saida.textContent = erro instanceof SyntaxError
+      ? "Contrato com JSON inválido."
+      : "Falha de comunicação. Confira a bancada e tente novamente."
   } finally { botao.disabled = false }
 })
 </script>
 </html>
 ```
+
+Esperamos uma única rota de consulta por documento. Um contrato com POST no lugar de GET e um modelo com o número 7 fixo têm problemas diferentes. O primeiro não oferece a consulta. O segundo devolveria o caixa errado para quem pediu o 8. Validamos o verbo e o espaço reservado `{id}` antes de fazer o pedido. O ensaio em C# consulta os dois números.
 
 O formulário funciona por teclado. Os rótulos identificam os controles e `aria-live` avisa que o resultado mudou. `textContent` exibe os dados como texto. Se a rede falhar, o botão volta a ficar disponível no bloco `finally`. Uma resposta 404 continua sendo uma resposta HTTP e precisa ficar à vista. Em um catálogo maior, selecione a operação por `operationId`. Procurar a primeira consulta só é adequado porque os documentos desta oficina têm uma operação cada um.
 
@@ -88,8 +107,28 @@ static partial class Conector
         });
     }
 
+    static bool FechamentoCorreto(JsonElement dado, string versao)
+    {
+        if (dado.ValueKind != JsonValueKind.Object || !dado.TryGetProperty("id", out var id) ||
+            id.ValueKind != JsonValueKind.Number || !id.TryGetInt32(out int caixa) || caixa != 7)
+            return false;
+        if (versao == "v1")
+            return dado.TryGetProperty("totalCentavos", out var total) &&
+                total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out int valor) && valor == 790;
+        return dado.TryGetProperty("valor", out var dinheiro) && dinheiro.ValueKind == JsonValueKind.Object &&
+            dinheiro.TryGetProperty("moeda", out var moeda) && moeda.ValueKind == JsonValueKind.String &&
+            moeda.GetString() == "BRL" && dinheiro.TryGetProperty("unidadesMenores", out var unidades) &&
+            unidades.ValueKind == JsonValueKind.String && unidades.GetString()!.TrimStart('0') == "790";
+    }
+
     public static async Task Aula15(bool erro, string[] args)
     {
+        // O padrão do contrato v2 também permite zeros à esquerda.
+        using var zeros = JsonDocument.Parse("""
+            {"id":7,"valor":{"moeda":"BRL","unidadesMenores":"0790"}}
+            """);
+        if (!FechamentoCorreto(zeros.RootElement, "v2") || FechamentoCorreto(zeros.RootElement, "v1"))
+            throw new Exception("compatibilidade do exemplo");
         bool abrir = args.Contains("portal");
         await using var app = Servidor(abrir);
         Portal(app, erro);
@@ -99,13 +138,23 @@ static partial class Conector
         foreach (string versao in new[] { "v1", "v2" })
         {
             string link = $"/contratos/{versao}.json";
-            if (!pagina.Contains(link)) throw new Exception("link");
+            if (!pagina.Contains($"href=\"{link}\"")) throw new Exception("link");
             var doc = await http.GetFromJsonAsync<JsonElement>(link);
-            var modelo = doc.GetProperty("paths").EnumerateObject().Single().Name;
+            var rota = doc.GetProperty("paths").EnumerateObject().Single();
+            if (!rota.Value.TryGetProperty("get", out var consulta) || consulta.ValueKind != JsonValueKind.Object)
+                throw new Exception($"{versao} sem consulta GET");
+            var modelo = rota.Name;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(modelo, @"^/v[0-9]+/relatorios/\{id\}$"))
+                throw new Exception("rota sem o modelo de caixa");
             using var r = await http.GetAsync(modelo.Replace("{id}", "7"));
             Console.WriteLine($"{versao}={(int)r.StatusCode}");
-            Exigir(r.IsSuccessStatusCode && (await r.Content.ReadAsStringAsync()).Contains("790"),
+            Exigir(r.StatusCode == HttpStatusCode.OK &&
+                   r.Content.Headers.ContentType?.MediaType == "application/json" &&
+                   FechamentoCorreto(await r.Content.ReadFromJsonAsync<JsonElement>(), versao),
                    "exemplo fora de data");
+            using var outro = await http.GetAsync(modelo.Replace("{id}", "8"));
+            if (outro.StatusCode != HttpStatusCode.NotFound)
+                throw new Exception("caixa ausente no portal");
         }
     }
 }
@@ -120,7 +169,9 @@ docker compose run --rm -T dev bash montar 15 erro
 docker compose run --rm -T dev bash validar 15
 ```
 
-Confira `v1=200` e `v2=200`. Com o documento antigo a primeira chamada recebe 404. Consultar o texto “790” é uma conferência curta do exemplo. Para a decisão financeira da loja continuamos precisando da comparação dos consumidores reais, do significado do número e das posições no arquivo.
+Confira `v1=200` e `v2=200`. Com o documento antigo a primeira chamada recebe 404. Agora imagine o contrato v1 apontando por engano para a rota da v2. A resposta também traria os caracteres “790”. Confira o ID e separe os formatos. A v1 traz `totalCentavos` como inteiro. A v2 exige `valor.moeda` igual a `BRL` e `valor.unidadesMenores` como texto decimal. O contrato permite zeros à esquerda. Para estes 790 centavos, `"0790"` e `"790"` têm o mesmo valor. O cliente TypeScript faz a leitura com `BigInt`. Para a decisão financeira da loja continuamos precisando da comparação dos consumidores reais, do significado do número e das posições no arquivo.
+
+O teste em C# confere o endereço no atributo `href` e faz as consultas diretamente. Para avaliar a execução do JavaScript e o uso pelo teclado, precisamos abrir a página.
 
 ## Abra a loja no navegador
 

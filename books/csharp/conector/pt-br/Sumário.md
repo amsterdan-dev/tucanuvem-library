@@ -29,14 +29,14 @@ Começaremos escrevendo o acordo que as lojas vão receber. Depois usaremos os p
 
 ## II · Clientes que mudam em tempos diferentes
 
-5. [Dois fechamentos no mesmo instante](05%20-%20Dois%20fechamentos%20no%20mesmo%20instante.md)
+5. [Duas vendas no mesmo instante](05%20-%20Dois%20fechamentos%20no%20mesmo%20instante.md)
 6. [Cada parceiro no seu ritmo](06%20-%20Cada%20parceiro%20no%20seu%20ritmo.md)
 7. [O último dia da versão antiga](07%20-%20O%20%C3%BAltimo%20dia%20da%20vers%C3%A3o%20antiga.md)
 
 ## III · Pedidos que continuam depois da resposta
 
 8. [Quem pode repetir o pedido](08%20-%20Quem%20pode%20repetir%20o%20pedido.md)
-9. [Um lote com uma linha recusada](09%20-%20Um%20lote%20com%20uma%20linha%20recusada.md)
+9. [Um lote com duas recusas](09%20-%20Um%20lote%20com%20uma%20linha%20recusada.md)
 10. [Um pedido que leva minutos](10%20-%20Um%20pedido%20que%20leva%20minutos.md)
 11. [O trabalhador que não voltou](11%20-%20O%20trabalhador%20que%20n%C3%A3o%20voltou.md)
 

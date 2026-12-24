@@ -128,7 +128,7 @@ docker compose run --rm -T dev bash validar 13
 
 A primeira entrega é aceita e `ctx.Abort()` interrompe a conexão depois de `Aplicar` confirmar. A prova só aceita o erro de transporte se já viu a primeira visita. Em seguida lê o banco por outra conexão. Essa leitura de investigação pertence ao laboratório. O remetente real não pode consultar as tabelas da outra empresa.
 
-Espere `visitas=2` nos dois modos. O defeito deixa `(eventos, alertas)=(1, 2)`. Na recuperação, a loja vê o segundo envio, reconhece os bytes e responde 204 sem novo efeito. A terceira chamada de teste tem o mesmo identificador e um corpo incompatível assinado legitimamente. Ela recebe 409 antes de incrementar o contador de visitas aceitas.
+Conte três tentativas e duas entregas aceitas. Espere `visitas=2` nos dois modos. O defeito deixa `(eventos, alertas)=(1, 2)`. Na recuperação, a loja vê o segundo envio, reconhece os bytes e responde 204 sem novo efeito. A terceira chamada de teste tem o mesmo identificador e um corpo incompatível assinado legitimamente. Ela recebe 409 antes de incrementar o contador de visitas aceitas.
 
 ## Calcule o custo de insistir
 

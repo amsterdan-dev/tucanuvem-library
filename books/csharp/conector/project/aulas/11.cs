@@ -10,7 +10,7 @@ static partial class Conector
     {
         const string sql = """
             UPDATE pedidos SET geracao=geracao+1, ate=$2::timestamptz + interval '30 seconds'
-            WHERE id=$1 AND progresso < 100 AND (ate IS NULL OR ate <= $2)
+            WHERE id=$1 AND caixa=7 AND progresso < 100 AND (ate IS NULL OR ate <= $2)
             RETURNING geracao
             """;
         await using var cmd = new NpgsqlCommand(sql, db);
@@ -36,10 +36,13 @@ static partial class Conector
         if (b != a + 1) throw new Exception("salto de geração");
         bool atrasado = await Avancar(id, 100, a, erro);
         Console.WriteLine($"antigo={a} novo={b} aceitouAntigo={atrasado}");
-        Exigir(!atrasado && await Andamento(id) == 50, "trabalhador vencido");
-        if (!await Avancar(id, 100, b) || await Andamento(id) != 100)
+        Exigir(!atrasado && (await Andamento(id))?.Percentual == 50, "trabalhador vencido");
+        if (!await Avancar(id, 100, b) || (await Andamento(id))?.Percentual != 100)
             throw new Exception("sucessor");
 
+        int semDiario = (await Guardar("padaria", "C", 9))!.Value;
+        if (await Assumir(semDiario, inicio) != null)
+            throw new Exception("concessão sem diário");
         int semSucessor = (await Guardar("padaria", "B", 7))!.Value;
         int unico = (await Assumir(semSucessor, inicio))!.Value;
         // O mesmo relógio da aula já chegou a 12h00min30s, mas ninguém assumiu B.

@@ -18,6 +18,7 @@ static partial class Conector
                 progresso int NOT NULL DEFAULT 0, geracao int NOT NULL DEFAULT 0,
                 ate timestamptz, UNIQUE(parceiro,chave));
             ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS resultado text;
+            ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS corpo_aviso bytea;
             ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS avisado boolean NOT NULL DEFAULT false;
             TRUNCATE pedidos RESTART IDENTITY
             """;
@@ -69,6 +70,10 @@ static partial class Conector
         if (a.StatusCode != HttpStatusCode.Accepted || b.StatusCode != HttpStatusCode.Accepted ||
             a.Headers.Location is null || a.Headers.Location != b.Headers.Location)
             throw new Exception("repetição");
+        int id = (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        int repetido = (await b.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        if (id != repetido || a.Headers.Location.OriginalString != $"/operacoes/{id}")
+            throw new Exception("identificadores divergentes");
         using var outro = await http.PostAsJsonAsync("/exportacoes", new Pedido(8));
         Console.WriteLine($"recibo={a.Headers.Location} conflito={(int)outro.StatusCode}");
         Exigir(outro.StatusCode == HttpStatusCode.Conflict, "chave ambígua");

@@ -13,9 +13,13 @@ Escolha uma chave para a intenção de exportar. A mesma intenção mantém a ch
 | Padaria | turno7 | 8 | Recusar o conflito |
 | Outra loja | turno7 | 7 | Intenção independente |
 
+Vamos conferir as três primeiras linhas por HTTP nesta aula. O endereço em `Location` é um recibo. A rota que permite consultá-lo só entra na aula 10 com `Acompanhar`. Lá também conferimos a última regra da tabela com a chave `manha` e dois parceiros. Mesmo com o mesmo caixa e a mesma chave, as lojas recebem números diferentes.
+
 Nosso exemplo identifica a padaria no servidor. O contrato completo precisaria extrair a loja de uma identidade já verificada. Deixar o chamador escolher livremente o parceiro destruiria a separação que a chave composta pretende oferecer.
 
 ## Faça o banco arbitrar a chegada
+
+No terminal da pasta do projeto, rode `echo "$COMPOSE_PROJECT_NAME"` e compare com o nome anotado na aula 1. Confira os serviços dessa bancada com `docker compose ps`. Se o nome estiver vazio ou diferente, volte à configuração da aula 1 antes de gravar. Todas as cópias chamam o banco de `relatorios`.
 
 Confira o destino da ligação antes de executar. As aulas de gravação usam o PostgreSQL descartável do Compose. `Preparar` esvazia a tabela do ensaio e reinicia a numeração. Não use esse procedimento em uma base compartilhada com outras pessoas.
 
@@ -50,6 +54,7 @@ static partial class Conector
                 progresso int NOT NULL DEFAULT 0, geracao int NOT NULL DEFAULT 0,
                 ate timestamptz, UNIQUE(parceiro,chave));
             ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS resultado text;
+            ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS corpo_aviso bytea;
             ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS avisado boolean NOT NULL DEFAULT false;
             TRUNCATE pedidos RESTART IDENTITY
             """;
@@ -101,12 +106,18 @@ static partial class Conector
         if (a.StatusCode != HttpStatusCode.Accepted || b.StatusCode != HttpStatusCode.Accepted ||
             a.Headers.Location is null || a.Headers.Location != b.Headers.Location)
             throw new Exception("repetição");
+        int id = (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        int repetido = (await b.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        if (id != repetido || a.Headers.Location.OriginalString != $"/operacoes/{id}")
+            throw new Exception("identificadores divergentes");
         using var outro = await http.PostAsJsonAsync("/exportacoes", new Pedido(8));
         Console.WriteLine($"recibo={a.Headers.Location} conflito={(int)outro.StatusCode}");
         Exigir(outro.StatusCode == HttpStatusCode.Conflict, "chave ambígua");
     }
 }
 ```
+
+Para observar o banco, use o percurso com `./m` abaixo, uma linha por vez. O código 42 da execução defeituosa é esperado. Leia o resultado do primeiro `SELECT` antes de recuperar o comportamento.
 
 Em [INSERT com ON CONFLICT](https://www.postgresql.org/docs/18/sql-insert.html), a tentativa concorrente encontra o mesmo par. A atualização só é permitida se o caixa combinado for o mesmo. `RETURNING` devolve o identificador da linha inserida ou atualizada. Se a condição impedir a atualização, a consulta não devolve identificador. É o conflito 409. Atualizar a chave para o próprio valor simplifica obter o identificador, mas ainda custa escrita e pode acionar gatilhos. Com repetição frequente, compare com um caminho que leia o registro existente e trate disputas explicitamente.
 
@@ -116,10 +127,13 @@ docker compose run --rm -T dev bash montar 08 erro
 
 ./m aula 08
 ./m erro 08
+./m sql -c 'SELECT id, parceiro, chave, caixa FROM pedidos'
+./m aula 08
+./m sql -c 'SELECT id, parceiro, chave, caixa FROM pedidos'
 docker compose run --rm -T dev bash validar 08
 ```
 
-As duas primeiras requisições são disparadas antes de esperar o conjunto. Ambas precisam receber 202 com o mesmo endereço. A terceira muda o caixa e conserva a chave. No defeito ela recebe 202 e o recibo alheio. Confira no banco com `./m sql -c 'SELECT id, parceiro, chave, caixa FROM pedidos'`. Uma única linha pode ocultar uma resposta errada à terceira chamada.
+As duas primeiras requisições são disparadas antes de esperar o conjunto. Ambas precisam receber 202 com o mesmo endereço e o mesmo número no corpo. O número também precisa encerrar o caminho indicado em `Location`. A terceira muda o caixa e conserva a chave. No defeito ela recebe 202 e o recibo alheio. Logo após `./m erro 08` e de novo após `./m aula 08`, compare o código da terceira chamada com a linha preservada no banco. Espere 202 no defeito e 409 na recuperação. Cada rodada limpa e repõe os dados. A ordem das duas requisições concorrentes pode variar. Compare o número do recibo com o da linha da mesma rodada, sem exigir que comece em 1. Uma única linha pode ocultar uma resposta errada à terceira chamada.
 
 ## Qual igualdade prometemos
 
@@ -131,4 +145,4 @@ Aqui a intenção só depende do caixa. Se amanhã ela incluir intervalo, format
 
 ---
 
-[O último dia da versão antiga](07%20-%20O%20%C3%BAltimo%20dia%20da%20vers%C3%A3o%20antiga.md) · [Sumário](Sum%C3%A1rio.md) · [Um lote com uma linha recusada](09%20-%20Um%20lote%20com%20uma%20linha%20recusada.md)
+[O último dia da versão antiga](07%20-%20O%20%C3%BAltimo%20dia%20da%20vers%C3%A3o%20antiga.md) · [Sumário](Sum%C3%A1rio.md) · [Um lote com duas recusas](09%20-%20Um%20lote%20com%20uma%20linha%20recusada.md)

@@ -22,17 +22,19 @@ Cada etapa usa a anterior. O modo de erro altera uma hipótese e o modo de aula 
 | 10 | Progresso e endereço de consulta antes do resultado | Relatar sucesso cedo. Inspecionar o estado persistido | Transcodificação |
 | 11 | Recuperar o trabalho após abandonar uma concessão | Processo atrasado grava no lugar do sucessor. Conferir a geração | Impressão |
 | 12 | Autenticar um aviso com hora e corpo | Um byte trocado precisa ser detectado antes do efeito | Notificação escolar |
-| 13 | Responder após gravar o recebimento | Um segundo envio duplica o crédito. Unificar registro e efeito | Entregas |
+| 13 | Responder após gravar o recebimento | Um segundo envio duplica o alerta. Unificar registro e efeito | Entregas |
 | 14 | Controlar a taxa por parceiro | Um cliente barulhento bloqueia o vizinho. Particionar | Buscas caras |
 | 15 | Publicar um portal que usa o contrato | O link antigo chama uma versão inválida. Testar a chamada | Documentação interna |
 | 16 | Repetir a entrega durante a mudança | Uma resposta perdida mascara dois efeitos. Comparar os dois caixas e o banco | Bilhetagem |
 
 ## Reconstrução e material
 
-Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script privado compara os arquivos e todos os blocos C# com o que o estudante recebe. Também confronta os trechos integrais do contrato, Dockerfile, clientes e portal. O laboratório usa imagens públicas, dados sintéticos, autenticação simulada e PostgreSQL em rede interna de confiança. A preparação limpa apenas as tabelas descartáveis deste exercício. O portal não recebe acesso ao banco. Não conecte o laboratório a serviços reais.
+Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. Mantenha o mesmo terminal e anote o nome de projeto exibido. Para retomar, exporte o nome anotado. Gere outro para uma cópia nova. Duas cópias com o mesmo nome compartilham o banco que as aulas reinicializam. O script de validação compara os arquivos e todos os blocos C# com o que o estudante recebe. Também confronta os trechos integrais do contrato, Dockerfile, clientes e portal. O laboratório usa imagens públicas, dados sintéticos, autenticação simulada e PostgreSQL em rede interna de confiança. A preparação limpa apenas as tabelas descartáveis deste exercício. O portal não recebe acesso ao banco. Não conecte o laboratório a serviços reais.
 
 ```bash
-export COMPOSE_PROJECT_NAME=conector_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="conector-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db
 docker compose run --rm -T dev bash montar 01 aula

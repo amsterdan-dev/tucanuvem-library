@@ -31,6 +31,8 @@ static partial class Conector
         using var limite = await Cliente(grande);
         var leitura = await Executar("node", grande.Urls.Single());
         Console.WriteLine($"extra={leitura}");
+        if (leitura.Codigo != 0 || (erro && leitura.Saida != "BRL 9007199254740992"))
+            throw new Exception("resposta inesperada no teste de precisão");
         Exigir(leitura == (0, "BRL 9007199254740993"), "precisão perdida");
     }
 }

@@ -320,13 +320,30 @@ form.addEventListener("submit", async evento => {
   const botao = form.querySelector("button")
   botao.disabled = true
   try {
-    const doc = await (await fetch("/contratos/" + versao + ".json")).json()
-    const rota = Object.keys(doc.paths).find(p => doc.paths[p].get)
+    const contrato = await fetch("/contratos/" + versao + ".json")
+    if (!contrato.ok) {
+      saida.textContent = "Contrato indisponível. HTTP " + contrato.status
+      return
+    }
+    const doc = await contrato.json()
+    const rotas = Object.entries(doc?.paths ?? {})
+    const consulta = rotas[0]?.[1]?.get
+    if (rotas.length !== 1 || !consulta || typeof consulta !== "object" || Array.isArray(consulta)) {
+      saida.textContent = "Esperava uma única rota com consulta GET no contrato."
+      return
+    }
+    const rota = rotas[0][0]
+    if (!/^\/v[0-9]+\/relatorios\/\{id\}$/.test(rota)) {
+      saida.textContent = "Rota sem o modelo de caixa esperado."
+      return
+    }
     const url = rota.replace("{id}", String(id))
     const r = await fetch(url)
     saida.textContent = "GET " + url + "\nHTTP " + r.status + "\n" + await r.text()
-  } catch {
-    saida.textContent = "Falha de comunicação. Confira a bancada e tente novamente."
+  } catch (erro) {
+    saida.textContent = erro instanceof SyntaxError
+      ? "Contrato com JSON inválido."
+      : "Falha de comunicação. Confira a bancada e tente novamente."
   } finally { botao.disabled = false }
 })
 </script>
@@ -555,7 +572,12 @@ provar(){
   echo "RECUPERADA $n"
 }
 if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+else
+  for n in {01..16}; do
+    [[ -f "aulas/$n.cs" ]] || { echo "Falta aulas/$n.cs" >&2; exit 1; }
+  done
+  for n in {01..16}; do provar "$n"; done
+fi
 ```
 
 ## O atalho e sua licença
@@ -632,7 +654,7 @@ Ainda na pasta do projeto, confira se o Compose consegue ler a configuração. I
 docker compose config --quiet
 ```
 
-Volte ao [capítulo 1](01%20-%20Que%20valor%20a%20loja%20prometeu.md) no bloco que começa com `export COMPOSE_PROJECT_NAME`. Ignore instruções para extrair outra cópia. Onde a aula pedir que abra um arquivo ainda ausente, crie-o com o bloco daquele capítulo. Tente primeiro com a regra no papel e use o bloco completo para conferir. Depois da construção, com os serviços prontos e `aulas/01.cs` salvo, execute a prova abaixo.
+Volte ao [capítulo 1](01%20-%20Que%20valor%20a%20loja%20prometeu.md) no bloco que começa com `sufixo=`. Ignore instruções para extrair outra cópia. Onde a aula pedir que abra um arquivo ainda ausente, crie-o com o bloco daquele capítulo. Tente primeiro com a regra no papel e use o bloco completo para conferir. Depois da construção, com os serviços prontos e `aulas/01.cs` salvo, execute a prova abaixo.
 
 ```bash
 docker compose run --rm -T dev bash validar 01

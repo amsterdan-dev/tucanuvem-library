@@ -1,4 +1,4 @@
-# 9. Um lote com uma linha recusada
+# 9. Um lote com duas recusas
 
 A rede enviou quatro pedidos juntos. A equipe de suporte vê um grande “200” no painel. O segundo caixa recebeu seu arquivo? A resposta depende do que o programa prometeu fazer com o conjunto.
 
@@ -15,7 +15,7 @@ Antes de ler `aulas/09.cs`, faça os quatro pedidos passarem pela tabela do cap�
 | 2 | A | 8 | Chave já usada com outro caixa |
 | 3 | C | 9 | Trabalho aceito |
 
-O exercício testa a admissão de caixas de 1 a 99. Só temos dados para construir o relatório 7. O aceite do pedido 9 registra a intenção. Uma operação real também precisaria de um estado final de ausência de dados. Na aula seguinte vamos processar o caso 7 até o arquivo.
+O exercício testa a admissão de caixas de 1 a 99. Só temos dados para construir o relatório 7. O aceite do pedido 9 registra a intenção. Preveja como a loja pode distinguir esse caso de uma operação ainda em andamento. Na aula seguinte vamos processar o caso 7 até o arquivo e encerrar a consulta do 9 indicando que faltam os dados.
 
 ## Preserve o lugar inclusive de quem saiu
 

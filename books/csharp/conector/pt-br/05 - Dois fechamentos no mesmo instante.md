@@ -1,4 +1,4 @@
-# 5. Dois fechamentos no mesmo instante
+# 5. Duas vendas no mesmo instante
 
 O caixa precisa listar as três vendas confirmadas. A tela só comporta duas por vez. Na primeira página surgem os papéis 1 e 3. A segunda está vazia. Onde foi parar o papel 4?
 
@@ -59,7 +59,7 @@ static partial class Conector
             return Results.Ok(new Pagina([], null));
         });
         using var http = await Cliente(app);
-        async Task<List<int>> Percorrer(string? url)
+        async Task<List<int>> Percorrer(string? url, List<Pagina>? paginas = null)
         {
             using var prazo = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var vistas = new HashSet<string>(StringComparer.Ordinal);
@@ -72,6 +72,7 @@ static partial class Conector
                     throw new InvalidDataException("continuação fora do contrato");
                 if (vistas.Count > Diario.Length + 1) throw new InvalidDataException("páginas demais");
                 var pagina = (await http.GetFromJsonAsync<Pagina>(url, prazo.Token))!;
+                paginas?.Add(pagina);
                 resultado.AddRange(pagina.Itens);
                 url = pagina.Proxima;
                 if (resultado.Count > Diario.Length) throw new InvalidDataException("itens demais");
@@ -93,9 +94,18 @@ static partial class Conector
         }
         if (!(await Percorrer("/v1/vendas?limite=50&confirmada=false")).SequenceEqual([2]))
             throw new Exception("filtro");
-        var ids = await Percorrer("/v1/vendas?limite=2&confirmada=true");
+        List<Pagina> paginas = [];
+        var ids = await Percorrer("/v1/vendas?limite=2&confirmada=true", paginas);
         Console.WriteLine($"vendas={string.Join(',', ids)}");
         Exigir(ids.SequenceEqual([1, 3, 4]), "empate perdido");
+        if (paginas.Count != 2 || !paginas[0].Itens.SequenceEqual([1, 3]) || paginas[0].Proxima is null ||
+            !paginas[1].Itens.SequenceEqual([4]) || paginas[1].Proxima != null)
+            throw new Exception("limite ou continuação");
+        var link = new Uri(http.BaseAddress!, paginas[0].Proxima!);
+        var consultaSeguinte = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(link.Query);
+        if (consultaSeguinte["limite"] != "2" ||
+            !string.Equals(consultaSeguinte["confirmada"], "true", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("consulta mudou de limite ou filtro");
     }
 }
 ```
@@ -116,6 +126,10 @@ A versão que deixa apenas o minuto avançar imprime `vendas=1,3`. A outra produ
 ## Como sair de uma página vazia
 
 O servidor devolve zero vendas e aponta de novo para a mesma página. Quantas chamadas seriam necessárias para o total de vendas ultrapassar quatro? Nenhuma soma de zeros chega lá. Na rota de ensaio `/ciclo`, guardamos o endereço lido e recusamos a segunda visita. O prazo cobre o percurso inteiro, inclusive respostas que mudem de endereço a cada vez. A continuação deste exemplo vem de um servidor local sob nosso controle.
+
+Imagine receber `1,3,4` de uma vez. A lista final estaria certa e a tela ainda teria uma venda a mais do que cabe. Guardamos as páginas dessa consulta para exigir duas respostas. A primeira contém 1 e 3 e aponta para a próxima. A segunda contém só 4 e encerra a lista.
+
+E se a continuação trouxer `limite=50`? Neste diário só resta a venda 4, por isso o resultado visível não muda. Leia no endereço o limite e o filtro com `ParseQuery` para comparar os parâmetros sem depender da posição em que apareceram.
 
 Agora peça só as vendas pendentes, com o limite máximo de 50. O diário deve devolver a venda 2. Se o filtro fosse sempre verdadeiro, a primeira consulta às vendas confirmadas poderia parecer perfeita. Confira também a recusa de 51 e do par incompleto de minuto e identificador.
 

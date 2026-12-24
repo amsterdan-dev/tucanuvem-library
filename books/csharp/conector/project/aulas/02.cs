@@ -25,7 +25,7 @@ static partial class Conector
         VersaoUm(app, inventar: erro);
         using var http = await Cliente(app);
         var certo = await http.GetFromJsonAsync<JsonElement>("/v1/relatorios/7");
-        if (certo.GetProperty("totalCentavos").GetInt32() != 790) throw new Exception("caixa");
+        if (certo.GetProperty("id").GetInt32() != 7 || certo.GetProperty("totalCentavos").GetInt32() != 790) throw new Exception("caixa");
         using var falta = await http.GetAsync("/v1/relatorios/8");
         Console.WriteLine($"caixa={certo} ausente={(int)falta.StatusCode}");
         Exigir(falta.StatusCode == HttpStatusCode.NotFound &&

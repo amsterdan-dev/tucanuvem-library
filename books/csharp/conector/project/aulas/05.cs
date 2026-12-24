@@ -36,7 +36,7 @@ static partial class Conector
             return Results.Ok(new Pagina([], null));
         });
         using var http = await Cliente(app);
-        async Task<List<int>> Percorrer(string? url)
+        async Task<List<int>> Percorrer(string? url, List<Pagina>? paginas = null)
         {
             using var prazo = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var vistas = new HashSet<string>(StringComparer.Ordinal);
@@ -49,6 +49,7 @@ static partial class Conector
                     throw new InvalidDataException("continuação fora do contrato");
                 if (vistas.Count > Diario.Length + 1) throw new InvalidDataException("páginas demais");
                 var pagina = (await http.GetFromJsonAsync<Pagina>(url, prazo.Token))!;
+                paginas?.Add(pagina);
                 resultado.AddRange(pagina.Itens);
                 url = pagina.Proxima;
                 if (resultado.Count > Diario.Length) throw new InvalidDataException("itens demais");
@@ -70,8 +71,17 @@ static partial class Conector
         }
         if (!(await Percorrer("/v1/vendas?limite=50&confirmada=false")).SequenceEqual([2]))
             throw new Exception("filtro");
-        var ids = await Percorrer("/v1/vendas?limite=2&confirmada=true");
+        List<Pagina> paginas = [];
+        var ids = await Percorrer("/v1/vendas?limite=2&confirmada=true", paginas);
         Console.WriteLine($"vendas={string.Join(',', ids)}");
         Exigir(ids.SequenceEqual([1, 3, 4]), "empate perdido");
+        if (paginas.Count != 2 || !paginas[0].Itens.SequenceEqual([1, 3]) || paginas[0].Proxima is null ||
+            !paginas[1].Itens.SequenceEqual([4]) || paginas[1].Proxima != null)
+            throw new Exception("limite ou continuação");
+        var link = new Uri(http.BaseAddress!, paginas[0].Proxima!);
+        var consultaSeguinte = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(link.Query);
+        if (consultaSeguinte["limite"] != "2" ||
+            !string.Equals(consultaSeguinte["confirmada"], "true", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("consulta mudou de limite ou filtro");
     }
 }

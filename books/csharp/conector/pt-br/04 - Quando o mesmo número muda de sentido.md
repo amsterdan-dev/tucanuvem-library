@@ -51,7 +51,7 @@ Na execução defeituosa aparece `estrutura aceita · cliente=BRL 1090`. O leito
 
 ## Responda ao pedido comercial
 
-Se houver demanda para ver os dois números, mantenha o significado do antigo e proponha outra medida com nome e descrição próprios, por exemplo `pendenteCentavos`. Escreva testes para a passagem de uma venda de pendente para confirmada. O que deve aumentar? O que deve cair? É válido somar os dois números se houver parcelas estornadas?
+Se houver demanda para ver os dois números, mantenha o significado do antigo e proponha outra medida com nome e descrição próprios, por exemplo `pendenteCentavos`. Onde publicar essa medida? Lembre o teste com `loja` da oficina anterior. O cliente instalado rejeita até um campo adicional. Mantenha o corpo da v1 intacto e ofereça a medida em outra representação, com documento próprio e adesão explícita. Escreva testes para a passagem de uma venda de pendente para confirmada. O que deve aumentar? O que deve cair? É válido somar os dois números se houver parcelas estornadas?
 
 A [orientação de desenho de APIs](https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design) ajuda a discutir quando preservar uma representação e quando versionar. No nosso exemplo, mudar o significado sem aviso custaria à loja uma conciliação incorreta. Manter dois campos custa explicar a relação entre eles, inclusive as regras de estorno que ainda não modelamos.
 
@@ -63,4 +63,4 @@ Uma entrega continua prometida em cinco dias. Ontem eram cinco dias úteis. A pa
 
 ---
 
-[A loja que não pode atualizar](03%20-%20A%20loja%20que%20n%C3%A3o%20pode%20atualizar.md) · [Sumário](Sum%C3%A1rio.md) · [Dois fechamentos no mesmo instante](05%20-%20Dois%20fechamentos%20no%20mesmo%20instante.md)
+[A loja que não pode atualizar](03%20-%20A%20loja%20que%20n%C3%A3o%20pode%20atualizar.md) · [Sumário](Sum%C3%A1rio.md) · [Duas vendas no mesmo instante](05%20-%20Dois%20fechamentos%20no%20mesmo%20instante.md)

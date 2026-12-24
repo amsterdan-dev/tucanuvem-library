@@ -31,13 +31,15 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   tar xzf conector.tar.gz
 ```
 
-Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação. Anote o nome que aparece no fim do bloco e continue nesse terminal. Para retomar em outro Bash, exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Gere outro para uma pasta nova, pois cópias com o mesmo nome compartilham as tabelas que os exercícios esvaziam.
 
 ```bash
-export COMPOSE_PROJECT_NAME=conector_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="conector-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 ```
 
-O Docker obtém a imagem se necessário. A extração roda sem rede. `-v` mostra a pasta atual como `/estudo` dentro do contêiner. `-w` é o ponto de partida e `--user` permite editar o resultado com o usuário do terminal. Guarde para consulta outra cópia do pacote, se o baixou. No percurso manual, use os exemplos completos da página para conferir seu trabalho. Na sua cópia de trabalho, use o editor para escrever primeiro o documento a seguir. A cada aula, tente construir o método pedido em `aulas/NN.cs` antes de comparar com a solução.
+O Docker obtém a imagem se necessário. A extração roda sem rede. `-v` mostra a pasta atual como `/estudo` dentro do contêiner. `-w` é o ponto de partida e `--user` permite editar o resultado com o usuário do terminal. Guarde para consulta outra cópia do pacote, se o baixou. No percurso manual, use os exemplos completos da página para conferir seu trabalho. Se já salvou `contratos/v1.json` e `m` na Montagem A, confira os dois blocos desta aula sem sobrescrevê-los. Vamos entender as escolhas de cada arquivo. A cada aula, tente construir o método pedido em `aulas/NN.cs` antes de comparar com a solução.
 
 ## Do papel a um documento que programas leem
 
@@ -198,7 +200,7 @@ docker compose run --rm -T dev dotnet --list-sdks
 docker compose run --rm dev bash
 ```
 
-Dentro do terminal, rode `DESTINO=/tmp/meu bash montar 01 preparar`. Entre com `cd /tmp/meu` e use `dotnet run --no-build -c Release -- aula`. Veja também `dotnet build --help`. Saia com `exit`. O atalho seguinte para entrar é `./m shell`. Edite arquivos permanentes na pasta original. Para parar a bancada sem perder o banco use `docker compose down` ou `./m down`. Ao reabrir o terminal, repita a definição de `COMPOSE_PROJECT_NAME`.
+Dentro do terminal, rode `DESTINO=/tmp/meu bash montar 01 preparar`. Entre com `cd /tmp/meu` e use `dotnet run --no-build -c Release -- aula`. Veja também `dotnet build --help`. Saia com `exit`. O atalho seguinte para entrar é `./m shell`. Edite arquivos permanentes na pasta original. Para parar a bancada sem perder o banco use `docker compose down` ou `./m down`. Ao reabrir o terminal, exporte `COMPOSE_PROJECT_NAME` com o nome anotado para reencontrar o mesmo banco.
 
 ## Uma unidade que custa caro
 

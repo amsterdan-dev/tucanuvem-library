@@ -87,6 +87,8 @@ static partial class Conector
         using var limite = await Cliente(grande);
         var leitura = await Executar("node", grande.Urls.Single());
         Console.WriteLine($"extra={leitura}");
+        if (leitura.Codigo != 0 || (erro && leitura.Saida != "BRL 9007199254740992"))
+            throw new Exception("resposta inesperada no teste de precisão");
         Exigir(leitura == (0, "BRL 9007199254740993"), "precisão perdida");
     }
 }
@@ -101,7 +103,9 @@ docker compose run --rm -T dev bash montar 06 erro
 docker compose run --rm -T dev bash validar 06
 ```
 
-O valor 9.007.199.254.740.993 virou 9.007.199.254.740.992 no defeito. As duas respostas continham apenas dígitos. A conferência do valor detectou o centavo perdido. Na primeira aplicação, os dois programas continuaram imprimindo `BRL 790` em ambas as execuções. A proteção do antigo e a capacidade adicional do novo exigem exemplos diferentes.
+Para testar o diagnóstico em uma cópia, troque `valor.ToString(CultureInfo.InvariantCulture)` por `valor` na montagem da resposta v2. Execute `./m aula 06`. O painel recusa o número no lugar do texto e o processo termina com erro. Procure `extrato inválido`. Restaure a conversão, repita `./m aula 06` e só então compare com `./m erro 06`.
+
+O valor 9.007.199.254.740.993 virou 9.007.199.254.740.992 no defeito. As duas respostas continham apenas dígitos. Antes de atribuir a perda à conversão, confirme que o processo terminou com código zero e imprimiu exatamente o valor vizinho. Se o cliente sequer conseguiu consultar a API, a prova de arredondamento ainda não aconteceu. Na primeira aplicação, os dois programas continuaram imprimindo `BRL 790` em ambas as execuções. A proteção do antigo e a capacidade adicional do novo exigem exemplos diferentes.
 
 ## O custo de manter dois caminhos
 
@@ -113,4 +117,4 @@ As duas consultas do laboratório calculam o mesmo total com expressões próxim
 
 ---
 
-[Dois fechamentos no mesmo instante](05%20-%20Dois%20fechamentos%20no%20mesmo%20instante.md) · [Sumário](Sum%C3%A1rio.md) · [O último dia da versão antiga](07%20-%20O%20%C3%BAltimo%20dia%20da%20vers%C3%A3o%20antiga.md)
+[Duas vendas no mesmo instante](05%20-%20Dois%20fechamentos%20no%20mesmo%20instante.md) · [Sumário](Sum%C3%A1rio.md) · [O último dia da versão antiga](07%20-%20O%20%C3%BAltimo%20dia%20da%20vers%C3%A3o%20antiga.md)
