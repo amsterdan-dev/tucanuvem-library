@@ -53,6 +53,8 @@ docker compose run --rm -T dev bash validar 11
 
 A soma na janela deve ser 30 e os valores precisam estar em 13 e 17. Verificar somente a soma permitiria que a correção nunca ocorresse. Verificar somente o fim aprovaria a atualização que atravessou um estado indevido.
 
+A leitura é feita depois do script no caminho correto. Duas escritas concluídas antes da mesma leitura também passariam na comparação final. O que impede outro cliente de entrar entre as duas alterações é a execução das duas chamadas dentro do script no Redis. Para revisar essa garantia, confira também onde as duas escritas ocorrem.
+
 O cenário errado constrói a intercalação diretamente. Ele não afirma que toda execução com pipeline mostrará 31. Basta a ausência de uma garantia que impeça essa observação. Tampouco prometemos uma única transmissão de rede medida. Para avaliar o custo real, registre duração, tamanho dos lotes e tempo de fila sob a carga prevista.
 
 ## O que as chaves têm entre chaves

@@ -47,6 +47,10 @@ static partial class Placar
         var nova = (await Diario())[^1];
         if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]) != 1)
             throw new Exception("atualização recusada");
+        long validade = (long)await db.ExecuteAsync("PTTL", k);
+        if (validade is <= 0 or > 60000) throw new Exception("perfil sem prazo válido");
+        await db.ExecuteAsync("PEXPIRE", k, 20000);
+        long limite = (long)await db.ExecuteAsync("PEXPIRETIME", k);
         if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, 99]) != 0)
             throw new Exception("reescreveu a mesma versão");
         if (erro) await db.HashSetAsync(k, "total", lenta.Total);
@@ -56,6 +60,20 @@ static partial class Placar
         Console.WriteLine($"após o atraso={total}");
         long versao = (long)await db.HashGetAsync(k, "v");
         Exigir(versao == 4 && total == 14, "versão antiga");
+
+        if (limite <= 0 || limite != (long)await db.ExecuteAsync("PEXPIRETIME", k))
+            throw new Exception("prazo alterado na recusa");
+
+        await db.ExecuteAsync("PEXPIRE", k, 0);
+        long aceita = (long)await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]);
+        long semMemoria = (long)await db.HashGetAsync(k, "v");
+        int voltou = (int)await db.HashGetAsync(k, "total");
+        Console.WriteLine($"após vencer={semMemoria}/{voltou}");
+        if (aceita != 1 || semMemoria != 3 || voltou != 12)
+            throw new Exception("perda do marcador");
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]) != 1 ||
+            (long)await db.HashGetAsync(k, "v") != 4 || (int)await db.HashGetAsync(k, "total") != 14)
+            throw new Exception("perfil não recuperado");
 
         RedisKey prova = "{areia}:versao:limite";
         await db.KeyDeleteAsync(prova);
@@ -95,9 +113,9 @@ docker compose run --rm -T dev bash validar 08
 
 A consulta lenta conserva uma cópia do registro da versão 3. Depois de gravar a versão 4, fazemos a antiga tentar preencher o mesmo perfil. `após o atraso=14` confirma que a mais recente prevaleceu. A contraprova muda apenas o total. O hash agora pode anunciar versão 4 enquanto guarda os pontos da versão 3. Uma conferência limitada à versão também seria enganada.
 
-A sequência de escritas é 3, 4, 3. Repare no primeiro passo. Um script que só aceitasse preencher uma chave vazia pareceria correto se começássemos pela versão 4. Aqui exigimos que o perfil passe da 3 para a 4 e só então recuse a antiga. O par final é versão 4 e total 14. Manter apenas o número da versão também não basta.
+Antes de forçar o vencimento, o caminho correto faz quatro tentativas de escrita na chave de Lago. O script aceita 3 com 12 e 4 com 14. Recusa 4 com 99 e, por último, 3 com 12. Repare no primeiro passo. Um script que só aceitasse preencher uma chave vazia pareceria correto se começássemos pela versão 4. Aqui exigimos que o perfil passe da 3 para a 4 e só então recuse a antiga. Nesse ponto o par é versão 4 e total 14. Manter apenas o número da versão também não basta.
 
-Experimente uma cópia da versão 4 com total 99. Ainda que ela chegue antes do aviso atrasado da 3, o placar deve permanecer em 14. Troque temporariamente `>=` por `>` no script. A comparação das versões 3 e 4 continua protegida, mas agora duas cópias da 4 podem discordar. Restaure a condição.
+Localize a tentativa já escrita com a versão 4 e total 99. Ainda que ela chegue antes do aviso atrasado da 3, o placar deve permanecer em 14. Troque temporariamente `>=` por `>` no script. Execute `./m aula 08`. A comparação das versões 3 e 4 continua protegida, mas agora duas cópias da 4 podem discordar. Procure a exceção `reescreveu a mesma versão`. Neste experimento alteramos a implementação. A exceção escapa do tratamento de `Prova`, por isso não espere o marcador `FALHA` do modo `erro`. Restaure `>=` e repita `./m aula 08` antes da próxima experiência.
 
 ## Duas versões que viraram o mesmo número
 
@@ -111,7 +129,9 @@ Repita `./m aula 08`. Na chave separada de ensaio, procure `versão exata=900719
 
 ## O que acontece depois de sessenta segundos?
 
-Imagine que a versão 4 expire antes da chegada da consulta lenta. A chave sumiu. O script não encontra nenhum número para comparar e aceita a versão 3. Esse é o limite preciso do desenho. Se a aplicação proíbe retrocessos mesmo depois de perder a chave, compare com uma versão mínima durável, use chaves por geração ou consulte a autoridade antes de servir uma resposta sensível.
+Ao gravar a versão 4, o programa verifica em `PTTL` um prazo positivo de até 60 mil milissegundos. Na bancada, encurtamos esse prazo para vinte segundos. O programa compara internamente os instantes de `PEXPIRETIME` antes e depois das tentativas recusadas. Uma rejeição não deve renovar o prazo. Conclua essa parte sem pausas, como na aula anterior.
+
+Depois das quatro tentativas iniciais, o programa força o vencimento com `PEXPIRE` zero e faz mais duas escritas. Na quinta tentativa reenvia a versão 3. Procure `após vencer=3/12`. O script aceita o registro porque perdeu a versão que usava para comparar. Na sexta reaplicamos a versão 4 e conferimos os 14 pontos. O teste reproduz a perda do marcador sem esperar um minuto. Esse é o limite preciso do desenho. Se a aplicação proíbe retrocessos mesmo depois de perder a chave, compare com uma versão mínima durável, use chaves por geração ou consulte a autoridade antes de servir uma resposta sensível.
 
 Outra opção seria preencher todos os números com zeros até a mesma largura e mudar o contrato de todos os escritores ao mesmo tempo. Aqui preservamos o decimal sem preenchimento já enviado pela aplicação. Mantenha scripts curtos. A mesma propriedade que evita intercalação também faz outras solicitações esperarem.
 

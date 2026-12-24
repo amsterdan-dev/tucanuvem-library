@@ -32,6 +32,10 @@ static partial class Placar
         var nova = (await Diario())[^1];
         if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]) != 1)
             throw new Exception("atualização recusada");
+        long validade = (long)await db.ExecuteAsync("PTTL", k);
+        if (validade is <= 0 or > 60000) throw new Exception("perfil sem prazo válido");
+        await db.ExecuteAsync("PEXPIRE", k, 20000);
+        long limite = (long)await db.ExecuteAsync("PEXPIRETIME", k);
         if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, 99]) != 0)
             throw new Exception("reescreveu a mesma versão");
         if (erro) await db.HashSetAsync(k, "total", lenta.Total);
@@ -41,6 +45,20 @@ static partial class Placar
         Console.WriteLine($"após o atraso={total}");
         long versao = (long)await db.HashGetAsync(k, "v");
         Exigir(versao == 4 && total == 14, "versão antiga");
+
+        if (limite <= 0 || limite != (long)await db.ExecuteAsync("PEXPIRETIME", k))
+            throw new Exception("prazo alterado na recusa");
+
+        await db.ExecuteAsync("PEXPIRE", k, 0);
+        long aceita = (long)await db.ScriptEvaluateAsync(Atualize, [k], [lenta.Versao, lenta.Total]);
+        long semMemoria = (long)await db.HashGetAsync(k, "v");
+        int voltou = (int)await db.HashGetAsync(k, "total");
+        Console.WriteLine($"após vencer={semMemoria}/{voltou}");
+        if (aceita != 1 || semMemoria != 3 || voltou != 12)
+            throw new Exception("perda do marcador");
+        if ((long)await db.ScriptEvaluateAsync(Atualize, [k], [nova.Versao, nova.Total]) != 1 ||
+            (long)await db.HashGetAsync(k, "v") != 4 || (int)await db.HashGetAsync(k, "total") != 14)
+            throw new Exception("perfil não recuperado");
 
         RedisKey prova = "{areia}:versao:limite";
         await db.KeyDeleteAsync(prova);

@@ -53,7 +53,8 @@ static partial class Placar
         const string chave = "{areia}:geral";
         await Montar(db, chave, Esperado, erro);
         var itens = await Quadro(db, chave, erro);
-        long? indice = await db.SortedSetRankAsync(chave, "duna");
+        long? indice = await db.SortedSetRankAsync(chave, "duna",
+            erro ? Order.Descending : Order.Ascending);
         Console.WriteLine($"ordem={string.Join(",", itens.Select(x => x.Equipe))} índice={indice}");
         Exigir(itens.SequenceEqual(Esperado) && indice == 1, "ordem invertida");
     }
@@ -69,7 +70,7 @@ docker compose run --rm -T dev bash montar 03 erro
 docker compose run --rm -T dev bash validar 03
 ```
 
-O índice da Duna é 1, embora o índice do Caju seja 0. Os dois ocupam o lugar 1. O [comando ZRANK](https://redis.io/docs/latest/commands/zrank/) retorna uma posição física com base zero. Somar um não resolve um empate. Veja os valores efetivamente armazenados.
+Considere a última execução correta. O índice da Duna é 1, embora o índice do Caju seja 0. Na execução defeituosa a ordem decrescente põe Duna antes de Caju e o índice de Duna passa a 0. Consulte o índice na mesma direção que usou para ler a lista. Os dois ocupam o lugar 1. O [comando ZRANK](https://redis.io/docs/latest/commands/zrank/) retorna uma posição física com base zero. Somar um não resolve um empate. Veja os valores efetivamente armazenados.
 
 ```bash
 docker compose exec -T redis sh -c 'REDISCLI_AUTH="$(cat /chave/local)" redis-cli ZRANGE "{areia}:geral" 0 -1 WITHSCORES'

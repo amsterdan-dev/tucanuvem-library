@@ -30,7 +30,8 @@ static partial class Placar
         const string chave = "{areia}:geral";
         await Montar(db, chave, Esperado, erro);
         var itens = await Quadro(db, chave, erro);
-        long? indice = await db.SortedSetRankAsync(chave, "duna");
+        long? indice = await db.SortedSetRankAsync(chave, "duna",
+            erro ? Order.Descending : Order.Ascending);
         Console.WriteLine($"ordem={string.Join(",", itens.Select(x => x.Equipe))} índice={indice}");
         Exigir(itens.SequenceEqual(Esperado) && indice == 1, "ordem invertida");
     }

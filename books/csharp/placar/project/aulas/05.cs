@@ -34,6 +34,11 @@ static partial class Placar
     static async Task<Lance[]> Diario(long apos = 0)
     {
         await using var db = await Abrir();
+        return await LerDiario(db, apos);
+    }
+
+    static async Task<Lance[]> LerDiario(NpgsqlConnection db, long apos)
+    {
         await using var cmd = Comando(db,
             "SELECT versao,equipe,total FROM diario WHERE versao>$1 ORDER BY versao", apos);
         await using var r = await cmd.ExecuteReaderAsync();

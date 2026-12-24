@@ -6,7 +6,7 @@ O Redis voltou e a equipe precisa publicar uma nova classificação. Um fiscal s
 
 ## Dê um nome de trabalho à nova lista
 
-Vamos guardar a lista pública em `{final}:ao-vivo` e preparar a substituta em `{final}:rascunho`. Imagine duas folhas sobre a mesa. Uma delas continua visível. Na outra, a equipe trabalha até conferir o conjunto. Só então troca a folha da frente.
+Vamos guardar a lista pública em `{final}:ao-vivo` e preparar a substituta em `{final}:rascunho`. Imagine duas folhas sobre a mesa. Uma delas continua visível. Na outra, a equipe conclui as três escritas. Troca a folha da frente e só então confere a lista publicada. Se uma equipe fosse omitida, perceberíamos tarde demais. A aula 14 verifica também a quantidade de equipes antes de publicar.
 
 Em `aulas/13.cs` a primeira classificação tem Caju e Duna empatadas em 18 e Lago em 12. A nova traz Lago com 20. Depois de escrever somente Lago, faça uma consulta pelo nome público. Essa leitura precisa observar a classificação antiga inteira.
 

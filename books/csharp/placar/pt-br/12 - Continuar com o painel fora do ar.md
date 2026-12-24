@@ -72,14 +72,18 @@ static partial class Placar
                 consulta.Headers.GetValues("X-Fonte").Single() != fonte ||
                 !(await consulta.Content.ReadFromJsonAsync<Linha[]>())!.SequenceEqual(Esperado))
                 throw new Exception("origem ou dados");
+            Console.WriteLine($"X-Fonte={fonte}");
         }
         await Conferir("mesa");
         await Montar(db, chave, Esperado);
         await Conferir("painel");
         using var r = await http.GetAsync("/geral");
         Console.WriteLine($"HTTP={(int)r.StatusCode}");
+        if (erro && r.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new Exception($"esperava a falha HTTP 503 e recebi {(int)r.StatusCode}");
         Exigir(r.StatusCode == HttpStatusCode.OK && r.Headers.GetValues("X-Fonte").Single() == "mesa" &&
             (await r.Content.ReadFromJsonAsync<Linha[]>())!.SequenceEqual(Esperado), "indisponibilidade total");
+        Console.WriteLine("X-Fonte=" + r.Headers.GetValues("X-Fonte").Single());
     }
 }
 ```
@@ -95,11 +99,13 @@ docker compose run --rm -T dev bash validar 12
 
 A resposta correta tem status 200, cabeçalho `X-Fonte` com valor `mesa` e o conjunto exato das três linhas. No defeito, a mesma falha vira 503. Isso não torna 503 uma escolha universalmente ruim. Neste cenário a fonte está disponível e combinamos que o serviço manterá a leitura.
 
+Mantenha o Redis da bancada ligado para o preparo. A falha de conexão é simulada dentro da consulta. O modo `erro` chega a calcular a resposta pela mesa e depois devolve 503 em vez de entregá-la. Exigimos esse número antes de aceitar a falha prevista. Uma exceção que produzisse 500 também deixaria o usuário sem placar, mas indicaria outro defeito.
+
 O caminho de erro captura especificamente a indisponibilidade da conexão. Um erro na consulta ou uma classificação impossível deve aparecer na investigação. A criação do multiplexador dentro da rota facilita provocar uma tentativa inicial controlada. Não leve esse ciclo de vida à API de produção. Uma conexão mantida pela aplicação pode ficar indisponível depois de iniciada e produzir também falhas por tempo excedido.
 
 ## O painel abriu e não havia lista
 
-A mesma classificação aparece em três situações. Sem conexão, a mesa responde. Com conexão e chave ausente, a mesa também responde. Com a lista montada, deve responder o painel. Ler só os pontos deixaria passar uma solução que sempre consulta o banco. Confirme a origem no cabeçalho `X-Fonte`. A opção `queda` pertence ao ensaio local e escolhe o caminho de leitura.
+A mesma classificação aparece em três situações. Sem conexão, a mesa responde. Com conexão e chave ausente, a mesa também responde. Com a lista montada, deve responder o painel. Ler só os pontos deixaria passar uma solução que sempre consulta o banco. O cliente confere o cabeçalho `X-Fonte`. Na execução correta procure, em ordem, `X-Fonte=mesa`, `X-Fonte=painel`, `HTTP=200` e `X-Fonte=mesa`. Na defeituosa a última requisição termina em `HTTP=503`. A opção `queda` pertence ao ensaio local e escolhe o caminho de leitura.
 
 Esta competição começa com três equipes. Por isso podemos interpretar uma lista vazia como uma cópia ausente. Em torneios que aceitam zero inscritas, registre separadamente se a publicação terminou. O controle trata falha de conexão. Há outros motivos para uma consulta falhar, como demora, formato inválido e erro na mesa.
 

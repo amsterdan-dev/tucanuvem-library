@@ -18,14 +18,16 @@ static partial class Placar
             pausou.SetResult();
             return retomar.Task.WaitAsync(TimeSpan.FromSeconds(20));
         }, erro);
-        await pausou.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await EsperarSinal(pausou.Task, volta, TimeSpan.FromSeconds(10));
         bool disponivel;
         try
         {
             var leitura = await Consultar(() => Quadro(outro, Ativa));
             var mesa = leitura.Linhas;
-            await Task.WhenAll(LanceNovo("f4", "lago", 8), LanceNovo("f4", "lago", 8));
-            await LanceNovo("f5", "lago", -2);
+            Console.WriteLine($"chave ausente, fonte={leitura.Fonte}");
+            var recibos = await Task.WhenAll(LanceNovo("f4", "lago", 8), LanceNovo("f4", "lago", 8));
+            long ajuste = await LanceNovo("f5", "lago", -2);
+            if (recibos is not [4, 4] || ajuste != 5) throw new Exception("recibos da final");
             disponivel = leitura.Fonte == "mesa" && mesa.SequenceEqual(Esperado) && (await Oficial()).All(x => x.Pontos == 18);
         }
         finally { retomar.TrySetResult(); }

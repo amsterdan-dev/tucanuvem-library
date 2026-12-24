@@ -18,7 +18,8 @@ static partial class Placar
                          : await db.SortedSetRangeByScoreAsync(chave, double.NegativeInfinity, ultima);
         var melhores = await db.SortedSetLengthAsync(chave, double.NegativeInfinity, ultima, Exclude.Stop);
         Console.WriteLine($"registros={nomes.Length} posição do empate={melhores + 1}");
-        Exigir(nomes.Length == 9 && nomes[0] == "sol" && !nomes.Contains((RedisValue)"lua")
+        var esperadas = oito.Select(l => l.Equipe).Prepend("sol");
+        Exigir(nomes.Select(x => x.ToString()).SequenceEqual(esperadas)
                && melhores == 1, "corte no empate");
     }
 }

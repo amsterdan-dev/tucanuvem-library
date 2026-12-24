@@ -14,7 +14,7 @@ Há outra decisão importante. A mesa guarda os resultados no PostgreSQL. O tel�
 
 ## Prepare a mesa de trabalho
 
-Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Dois%20atletas%20no%20mesmo%20segundo.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Dois%20atletas%20no%20mesmo%20segundo.md). Ao voltar, mantenha a pasta que criou e comece no bloco que começa com `sufixo=`. O download e a extração a seguir são a alternativa pronta.
 
 Guarde o [pacote de Placar](arquivos/placar.tar.gz) como `placar.tar.gz` em uma pasta vazia. Abra um terminal Bash nesse diretório. Se estiver no Windows, use o Bash do WSL com a integração do Docker habilitada. Separe um editor de texto e Docker com Compose. O SDK e os serviços ficarão nos contêineres. Para construir a bancada pela primeira vez, tenha acesso à internet.
 
@@ -26,17 +26,19 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   tar xzf placar.tar.gz
 ```
 
-Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação. Anote o nome impresso e continue no mesmo terminal. Ele separa o diário e os dados do Redis das demais bancadas.
 
 ```bash
-export COMPOSE_PROJECT_NAME=placar_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="placar-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db redis
 docker compose ps
 docker compose run --rm -T dev dotnet --version
 ```
 
-O Docker baixa a imagem antes da extração. `--network none` deixa o processo de extração sem rede. `--user` mantém os arquivos editáveis pelo seu usuário. `-v` mostra a pasta ao contêiner e `-w` escolhe onde começar. Se escolheu o pacote, extraia uma segunda cópia para consulta e volte à de estudo. Se montou à mão, use o bloco C# de cada aula como referência e crie o arquivo quando a aula pedir que o abra. Tente resolver o exercício antes de consultar a resposta. Repita a definição de `COMPOSE_PROJECT_NAME` quando abrir outro terminal. Use um nome diferente para cada instalação simultânea.
+O Docker baixa a imagem antes da extração. `--network none` deixa o processo de extração sem rede. `--user` mantém os arquivos editáveis pelo seu usuário. `-v` mostra a pasta ao contêiner e `-w` escolhe onde começar. Se escolheu o pacote, extraia uma segunda cópia para consulta e volte à de estudo. Se montou à mão, use o bloco C# de cada aula como referência e crie o arquivo quando a aula pedir que o abra. Tente resolver o exercício antes de consultar a resposta. Para retomar em outro Bash, exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Gere outro nome só para uma instalação nova. Se encerrou com `./m down`, entre na pasta, exporte o nome anotado e execute `./m up` e `docker compose ps`. Espere `db` e `redis` ficarem saudáveis antes de usar `exec`.
 
 A imagem `dev` traz o SDK 10.0.405. O `Dockerfile` restaura as dependências pelas versões do arquivo de trava. `--wait` espera os serviços com teste de saúde ficarem prontos. Se houver falha, confira `docker compose ps` e o serviço indicado. O código de estudo fica montado para leitura em `/livro`. A compilação acontece em uma pasta temporária.
 
@@ -44,7 +46,7 @@ A rede interna conecta `db` e `redis` aos exercícios. O Redis da bancada é des
 
 ## Comece pela decisão
 
-Abra `aulas/01.cs`. Escreva as três linhas esperadas com base no regulamento e mantenha essa referência independente do cálculo. Compare a posição pela ordem da lista com a posição calculada pela quantidade de adversários à frente.
+Abra `aulas/01.cs`. Escreva as três linhas esperadas com base no regulamento e mantenha essa referência independente do cálculo. Receba as inscrições na ordem Duna, Lago e Caju. Ordene por pontos decrescentes e, dentro de cada empate, por identificador crescente. Compare a posição pela ordem da lista com a posição calculada pela quantidade de adversários à frente.
 
 ```csharp
 static partial class Placar
@@ -56,9 +58,12 @@ static partial class Placar
 
     public static Task Aula01(bool erro, string[] args)
     {
-        var placar = Esperado.Select((x, i) => x with {
-            Lugar = erro ? i + 1 : 1 + Esperado.Count(y => y.Pontos > x.Pontos)
-        }).ToArray();
+        (string Equipe, int Pontos)[] inscricoes = [("duna", 18), ("lago", 12), ("caju", 18)];
+        var ordem = inscricoes.OrderByDescending(x => x.Pontos)
+                              .ThenBy(x => x.Equipe, StringComparer.Ordinal);
+        var placar = ordem.Select((x, i) => new Linha(x.Equipe, x.Pontos,
+            erro ? i + 1 : 1 + inscricoes.Count(y => y.Pontos > x.Pontos))).ToArray();
+        Console.WriteLine(string.Join(",", placar.Select(l => l.Equipe)));
         Console.WriteLine(string.Join(",", placar.Select(l => l.Lugar)));
         Exigir(placar.SequenceEqual(Esperado), "desempate inventado");
         return Task.CompletedTask;
@@ -72,13 +77,15 @@ docker compose run --rm -T dev bash montar 01 aula
 docker compose run --rm -T dev bash validar 01
 ```
 
+As duas execuções imprimem `caju,duna,lago`. O segundo critério, `ThenBy`, compara os identificadores sem depender do idioma da máquina. Apague mentalmente esse critério. Duna continuaria empatada em pontos, mas apareceria primeiro por ter chegado antes. `SequenceEqual` também compara os nomes.
+
 A execução defeituosa produz `1,2,3`. A correta deve mostrar `1,1,3`. A solução conta os adversários de novo para cada linha. Para três equipes, o benefício é conseguir ler a própria regra no código. Com muitas equipes, repetir a varredura para cada uma fica caro. No capítulo 3 faremos uma única passagem pelo resultado ordenado.
 
-Em `montar`, veja como são reunidos `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite manter o trabalho anterior na mesma classe. `Entrada.txt` fornece o modelo do programa que chama a aula. `Exigir` acusa um compromisso quebrado com código 42. `validar` exige sucesso, falha pelo motivo previsto e recuperação. Um erro de compilação não satisfaz o teste. Edite um arquivo por vez e guarde os números de dois dígitos.
+Em `montar`, veja como são reunidos `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite manter o trabalho anterior na mesma classe. `Entrada.txt` fornece o modelo do programa que chama a aula. `Exigir` acusa um compromisso quebrado com código 42. `validar` exige sucesso, falha pelo motivo previsto e recuperação. Um erro de compilação não satisfaz o teste. Escolha os comandos completos ou seus atalhos. O modo `erro` só vale para aquela execução. As alterações que ele faz nos dados podem continuar depois que o comando termina. Antes de inspecionar o resultado correto, execute outra vez o modo `aula` ou conclua a sequência de validação. Use `validar` com o número da aula para fazer as três passagens de uma vez. Reserve a forma sem número para o fim da montagem, pois ela exige os 15 arquivos. Edite um arquivo por vez e guarde os números de dois dígitos.
 
 ## Encurte os comandos sem perder a CLI
 
-`run` cria uma execução e `--rm` recolhe o contêiner no fim. `-T` dispensa o terminal interativo. Reúna essa parte no arquivo `m` e use o primeiro argumento para escolher a tarefa. Compare com a solução incluída no pacote. Conheceremos os comandos específicos quando precisarmos deles.
+`run` cria uma execução e `--rm` recolhe o contêiner no fim. `-T` dispensa o terminal interativo. Se fez a montagem, releia o arquivo `m` que criou. Na instalação pronta, abra o mesmo arquivo. Compare com o bloco abaixo e localize o primeiro argumento que escolhe a tarefa. Conheceremos os comandos específicos quando precisarmos deles.
 
 ```bash
 #!/usr/bin/env bash
@@ -112,7 +119,17 @@ docker compose run --rm -T dev dotnet --list-sdks
 docker compose run --rm dev bash
 ```
 
-No terminal do contêiner experimente `DESTINO=/tmp/primeiro bash montar 01 preparar`, `cd /tmp/primeiro` e `dotnet run --no-build -c Release -- aula`. Explore `dotnet build --help`. Saia com `exit` e volte quando quiser com `./m shell`. O conteúdo de `/tmp` se perde ao sair. Para uma alteração permanente use o editor na pasta de estudo. Ao encerrar a sessão, `docker compose down` ou `./m down` preserva os volumes nomeados.
+No terminal do contêiner, a partir de `/livro`, reserve uma pasta vazia só para essa compilação.
+
+```bash
+pasta=$(mktemp -d)
+DESTINO="$pasta" bash montar 01 preparar
+cd "$pasta"
+dotnet run --no-build -c Release -- aula
+cd /livro
+```
+
+Ao repetir o bloco, crie outra pasta. Se `montar` avisar que há arquivos, preserve a compilação anterior e recomece com `mktemp`. Explore `dotnet build --help`. Saia com `exit` e volte quando quiser com `./m shell`. O conteúdo de `/tmp` se perde ao sair. Para uma alteração permanente use o editor na pasta de estudo. Ao encerrar a sessão, `docker compose down` ou `./m down` preserva os volumes nomeados.
 
 ## Um regulamento diferente
 

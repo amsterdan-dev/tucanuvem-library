@@ -55,13 +55,17 @@ static partial class Placar
                 consulta.Headers.GetValues("X-Fonte").Single() != fonte ||
                 !(await consulta.Content.ReadFromJsonAsync<Linha[]>())!.SequenceEqual(Esperado))
                 throw new Exception("origem ou dados");
+            Console.WriteLine($"X-Fonte={fonte}");
         }
         await Conferir("mesa");
         await Montar(db, chave, Esperado);
         await Conferir("painel");
         using var r = await http.GetAsync("/geral");
         Console.WriteLine($"HTTP={(int)r.StatusCode}");
+        if (erro && r.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new Exception($"esperava a falha HTTP 503 e recebi {(int)r.StatusCode}");
         Exigir(r.StatusCode == HttpStatusCode.OK && r.Headers.GetValues("X-Fonte").Single() == "mesa" &&
             (await r.Content.ReadFromJsonAsync<Linha[]>())!.SequenceEqual(Esperado), "indisponibilidade total");
+        Console.WriteLine("X-Fonte=" + r.Headers.GetValues("X-Fonte").Single());
     }
 }

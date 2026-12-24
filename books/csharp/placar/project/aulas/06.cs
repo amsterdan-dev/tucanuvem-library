@@ -23,5 +23,12 @@ static partial class Placar
         int novo = await Pontos();
         Console.WriteLine($"fonte={leituras} valores={a},{b},{novo}");
         Exigir(leituras == 2 && a == 12 && b == 12 && novo == 13, "leitura vencida");
+        await LanceNovo("zerar", "lago", -13);
+        await db.KeyDeleteAsync(k);
+        int antes = leituras;
+        int zero = await Pontos(), repetido = await Pontos();
+        Console.WriteLine($"zero={zero},{repetido} leituras adicionais={leituras - antes}");
+        if (zero != 0 || repetido != 0 || leituras != antes + 1)
+            throw new Exception("zero tratado como ausência");
     }
 }

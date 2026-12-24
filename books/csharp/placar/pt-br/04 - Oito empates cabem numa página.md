@@ -31,7 +31,8 @@ static partial class Placar
                          : await db.SortedSetRangeByScoreAsync(chave, double.NegativeInfinity, ultima);
         var melhores = await db.SortedSetLengthAsync(chave, double.NegativeInfinity, ultima, Exclude.Stop);
         Console.WriteLine($"registros={nomes.Length} posição do empate={melhores + 1}");
-        Exigir(nomes.Length == 9 && nomes[0] == "sol" && !nomes.Contains((RedisValue)"lua")
+        var esperadas = oito.Select(l => l.Equipe).Prepend("sol");
+        Exigir(nomes.Select(x => x.ToString()).SequenceEqual(esperadas)
                && melhores == 1, "corte no empate");
     }
 }
@@ -46,7 +47,9 @@ docker compose run --rm -T dev bash montar 04 erro
 docker compose run --rm -T dev bash validar 04
 ```
 
-A prova pede `registros=9 posição do empate=2`. A versão com três registros ainda calcula corretamente a posição. É a lista de premiados que fica incompleta. Compare a segunda consulta com o corte inicial de índices 0 a 0. Aquele corte pede um nome e a posição 1. Se quiser testar só ele na consulta principal, ajuste também a expectativa de nove para um e a de posição dois para um. Reponha o corte de 0 a 2 e os dois valores antes de provocar a falha. Como só Sol tem 21 pontos, a inclusão dos empatados não deve acrescentar nomes.
+A prova pede `registros=9 posição do empate=2` e confere Sol seguido de `t1` a `t8`. Oito é o número de equipes empatadas nesta rodada. A consulta inclui todas as equipes que alcançam a pontuação de corte. A versão com três registros ainda calcula corretamente a posição. É a lista de premiados que fica incompleta. Compare a segunda consulta com o corte inicial de índices 0 a 0. Aquele corte pede um nome e a posição 1. Como só Sol tem 21 pontos, incluir todos os empatados não acrescenta nomes.
+
+Para experimentar esse corte em uma cópia, mude a consulta de `inicio` para os índices 0 e 0, escreva `string[] esperadas = ["sol"];` no lugar da declaração de `esperadas` e exija `melhores == 0`. Ninguém supera Sol, por isso a posição impressa é 1. Rode apenas `./m aula 04`. Espere `registros=1 posição do empate=1`. Nesse caso até o corte defeituoso acerta. Restaure as três linhas antes de rodar `docker compose run --rm -T dev bash validar 04`.
 
 ## O que acontece entre as duas consultas?
 

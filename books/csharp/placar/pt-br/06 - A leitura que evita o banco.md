@@ -36,6 +36,13 @@ static partial class Placar
         int novo = await Pontos();
         Console.WriteLine($"fonte={leituras} valores={a},{b},{novo}");
         Exigir(leituras == 2 && a == 12 && b == 12 && novo == 13, "leitura vencida");
+        await LanceNovo("zerar", "lago", -13);
+        await db.KeyDeleteAsync(k);
+        int antes = leituras;
+        int zero = await Pontos(), repetido = await Pontos();
+        Console.WriteLine($"zero={zero},{repetido} leituras adicionais={leituras - antes}");
+        if (zero != 0 || repetido != 0 || leituras != antes + 1)
+            throw new Exception("zero tratado como ausência");
     }
 }
 ```
@@ -50,6 +57,8 @@ docker compose run --rm -T dev bash validar 06
 ```
 
 Compare `fonte=2 valores=12,12,13` com `fonte=1 valores=12,12,12`. O caso errado usa menos banco e responde uma informação vencida. Uma métrica de acertos de cache isolada premiaria o defeito.
+
+No fim da execução correta, uma retirada de 13 deixa Lago com zero. Invalide a chave e faça duas consultas. Procure `zero=0,0 leituras adicionais=1`. Só a primeira vai à mesa. Se considerarmos o zero uma ausência, a segunda também vai ao diário. A execução com o defeito anterior para antes deste ensaio.
 
 ## Mude a ordem e procure a janela
 

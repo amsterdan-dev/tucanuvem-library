@@ -250,7 +250,7 @@ catch (Prova e)
 
 ## O programa que escolhe o programa
 
-Crie a pasta `aulas`. No [capítulo 1](01%20-%20O%20segundo%20lugar%20que%20n%C3%A3o%20existe.md), escreva o bloco C# inteiro em `aulas/01.cs`. Em cada aula seguinte, faça o mesmo com o número correspondente, até `aulas/15.cs`. Conserve as etapas anteriores. Ao pedir 02, o laço copia 01 e 02, e a troca de `ETAPA` por `02` cria o `Program.cs` temporário. Isso impede que a solução da aula 03 conserte a 02 por acidente.
+Crie a pasta `aulas`. Termine primeiro esta montagem até “A primeira prova”. Na volta ao [capítulo 1](01%20-%20O%20segundo%20lugar%20que%20n%C3%A3o%20existe.md), escreva o bloco C# inteiro em `aulas/01.cs`. Em cada aula seguinte, faça o mesmo com o número correspondente, até `aulas/15.cs`. Conserve as etapas anteriores. Ao pedir 02, o laço copia 01 e 02, e a troca de `ETAPA` por `02` cria o `Program.cs` temporário. Isso impede que a solução da aula 03 conserte a 02 por acidente. O programa escolhe uma pasta temporária vazia. Se você indicar `DESTINO`, ele confere que a pasta está vazia antes de copiar. Um `02.cs` esquecido ali entraria até na compilação da 01.
 
 ### Arquivo `montar`
 
@@ -258,13 +258,16 @@ Crie a pasta `aulas`. No [capítulo 1](01%20-%20O%20segundo%20lugar%20que%20n%C3
 #!/usr/bin/env bash
 set -euo pipefail
 n=${1:?etapa}; modo=${2:?modo};shift 2
-[[ "$n" =~ ^[0-9]{2}$ && -f "aulas/$n.cs" ]] || exit 2
+[[ $n =~ ^(0[1-9]|1[0-5])$ ]] || { echo "Escolha uma aula de 01 a 15" >&2; exit 2; }
 [[ $modo == aula || $modo == erro || $modo == preparar ]] || exit 2
 destino=${DESTINO:-$(mktemp -d)}
-mkdir -p "$destino"
+mkdir -p -- "$destino"
+conteudo=$(ls -A -- "$destino")
+[[ -z "$conteudo" ]] || { echo "Escolha uma pasta vazia para DESTINO" >&2; exit 2; }
 cp Placar.csproj packages.lock.json Base.cs "$destino"
 for ((i=1;i<=10#$n;i++));do
   printf -v f '%02d' "$i"
+  [[ -s "aulas/$f.cs" ]] || { echo "Falta aulas/$f.cs ou o arquivo está vazio" >&2; exit 2; }
   cp "aulas/$f.cs" "$destino/"
 done
 sed "s/ETAPA/$n/g" Entrada.txt > "$destino/Program.cs"
@@ -320,7 +323,12 @@ provar(){
   echo "RECUPERADA $n"
 }
 if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+else
+  for n in {01..15}; do
+    [[ -s "aulas/$n.cs" ]] || { echo "Falta aulas/$n.cs" >&2; exit 1; }
+  done
+  for n in {01..15}; do provar "$n"; done
+fi
 ```
 
 ## O atalho e sua licença
@@ -397,7 +405,7 @@ Ainda na pasta do projeto, confira se o Compose consegue ler a configuração. I
 docker compose config --quiet
 ```
 
-Volte ao [capítulo 1](01%20-%20O%20segundo%20lugar%20que%20n%C3%A3o%20existe.md) no bloco que começa com `export COMPOSE_PROJECT_NAME`. Ignore instruções para extrair outra cópia. Onde a aula pedir que abra um arquivo ainda ausente, crie-o com o bloco daquele capítulo. Tente primeiro com a regra no papel e use o bloco completo para conferir. Depois da construção, com os serviços prontos e `aulas/01.cs` salvo, execute a prova abaixo.
+Volte ao [capítulo 1](01%20-%20O%20segundo%20lugar%20que%20n%C3%A3o%20existe.md) no bloco que começa com `sufixo=`. Ignore instruções para extrair outra cópia. Onde a aula pedir que abra um arquivo ainda ausente, crie-o com o bloco daquele capítulo. Tente primeiro com a regra no papel e use o bloco completo para conferir. Depois da construção, com os serviços prontos e `aulas/01.cs` salvo, execute a prova abaixo.
 
 ```bash
 docker compose run --rm -T dev bash validar 01

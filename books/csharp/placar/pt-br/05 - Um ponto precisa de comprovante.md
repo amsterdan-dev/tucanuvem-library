@@ -12,6 +12,10 @@ Guardar a variação e o total repete informação de propósito. A variação p
 
 ## Coloque duas tentativas na mesma janela
 
+Quando precisar guardar uma observação, anote-a antes de iniciar as aulas 5, 6, 8, 10, 12, 14 e 15. Cada uma chama `Preparar` logo no começo e recria os dados do torneio. Isso também ocorre a cada passagem da validação.
+
+Antes de gravar, rode `echo "$COMPOSE_PROJECT_NAME"` e compare com a anotação da aula 1. Confira `db` e `redis` em `docker compose ps`. Se a bancada não for a sua, volte ao terminal correto.
+
 Em `aulas/05.cs`, `Preparar` cria o diário e limpa só os lançamentos de treinamento. `LanceNovo` adquire o [bloqueio consultivo do PostgreSQL](https://www.postgresql.org/docs/18/explicit-locking.html) de número 19. Todos os escritores deste pequeno torneio obedecem ao mesmo acordo. É uma escolha deliberada de simplicidade para garantir uma ordem de confirmação entre participantes.
 
 ```csharp
@@ -51,6 +55,11 @@ static partial class Placar
     static async Task<Lance[]> Diario(long apos = 0)
     {
         await using var db = await Abrir();
+        return await LerDiario(db, apos);
+    }
+
+    static async Task<Lance[]> LerDiario(NpgsqlConnection db, long apos)
+    {
         await using var cmd = Comando(db,
             "SELECT versao,equipe,total FROM diario WHERE versao>$1 ORDER BY versao", apos);
         await using var r = await cmd.ExecuteReaderAsync();
@@ -95,9 +104,13 @@ docker compose exec -T db psql -U postgres -d pontos -v ON_ERROR_STOP=1 -c 'SELE
 ./m sql -c 'SELECT versao,recibo,equipe,delta,total FROM diario ORDER BY versao'
 ```
 
-Pegue o recibo `f4` e troque só a equipe. Depois restaure a equipe e troque só a quantidade de pontos. Nos dois casos queremos uma recusa por conflito (`23505`). Devolver a versão antiga para qualquer papel marcado `f4` esconderia que a intenção mudou. No terceiro ensaio o recibo é novo. Retirar 19 de quem tem 18 viola o limite de pontos (`23514`). A cada recusa comparamos a versão, a equipe e o total de cada linha. A consulta acima permite conferir também os recibos e as variações. Se você repetir `f4` com uma retirada de 19, esse pedido viola duas regras ao mesmo tempo. Para identificar o motivo da recusa, deixe apenas uma condição inválida em cada tentativa.
+Acompanhe as três chamadas de `Recusar` no caminho correto, mantendo os envios de `Task.WhenAll` intactos. A primeira troca só a equipe do recibo `f4`. A segunda conserva a equipe e troca só a quantidade de pontos. Nos dois casos queremos uma recusa por conflito (`23505`). Devolver a versão antiga para qualquer papel marcado `f4` esconderia que a intenção mudou. No terceiro ensaio o recibo é novo. Retirar 19 de quem tem 18 viola o limite de pontos (`23514`). A cada recusa comparamos a versão, a equipe e o total de cada linha. A consulta acima permite conferir também os recibos e as variações. Se você repetir `f4` com uma retirada de 19, esse pedido viola duas regras ao mesmo tempo. Para identificar o motivo da recusa, deixe apenas uma condição inválida em cada tentativa.
 
 Uma tentativa recusada pode consumir um número da sequência do PostgreSQL. Exigimos que o diário permaneça igual, sem prometer que a próxima versão será contígua.
+
+As duas tarefas de `Task.WhenAll` podem se sobrepor ou uma delas pode terminar antes da outra. O exercício verifica o resultado da repetição nos dois casos. Ele não mede o tempo de espera pela trava.
+
+Observe a divisão entre `Diario` e `LerDiario`. O primeiro cuida da abertura e do fechamento da conexão. O segundo recebe uma conexão que já está aberta e lê os lançamentos a partir do corte. Na aula 14 vamos usar essa separação para terminar uma publicação mesmo com outros pedidos na fila.
 
 ## Por que o bloqueio vem antes da versão?
 

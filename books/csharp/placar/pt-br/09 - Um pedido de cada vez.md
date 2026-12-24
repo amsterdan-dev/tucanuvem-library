@@ -24,10 +24,17 @@ static partial class Placar
         const string k = "{areia}:preparo";
         await um.KeyDeleteAsync(k);
         string x = Guid.NewGuid().ToString("N"), y = Guid.NewGuid().ToString("N");
+        async Task ConferirPrazo()
+        {
+            long restante = (long)await um.ExecuteAsync("PTTL", k);
+            if (restante is <= 0 or > 30000) throw new Exception("reserva sem prazo válido");
+        }
         var primeira = await um.ExecuteAsync("SET", k, x, "NX", "PX", 30000);
+        await ConferirPrazo();
         var recusada = await dois.ExecuteAsync("SET", k, y, "NX", "PX", 30000);
         await um.ExecuteAsync("PEXPIRE", k, 0);
         var segunda = await dois.ExecuteAsync("SET", k, y, "NX", "PX", 30000);
+        await ConferirPrazo();
         const string liberar = """
             if redis.call('GET', KEYS[1]) == ARGV[1] then
                 return redis.call('DEL', KEYS[1])
@@ -38,7 +45,12 @@ static partial class Placar
         else await um.ScriptEvaluateAsync(liberar, [k], [x]);
         bool preservou = await dois.StringGetAsync(k) == y;
         long removidas = (long)await dois.ScriptEvaluateAsync(liberar, [k], [y]);
-        var terceira = await um.ExecuteAsync("SET", k, x, "NX", "PX", 30000);
+        string z = Guid.NewGuid().ToString("N");
+        var terceira = await um.ExecuteAsync("SET", k, z, "NX", "PX", 30000);
+        await ConferirPrazo();
+        long repetida = (long)await um.ScriptEvaluateAsync(liberar, [k], [x]);
+        if (repetida != 0 || await um.StringGetAsync(k) != z)
+            throw new Exception("uma liberação antiga apagou a nova reserva");
         Console.WriteLine($"concorrente esperou={recusada.IsNull} nova dona={preservou}");
         Exigir(!primeira.IsNull && recusada.IsNull && !segunda.IsNull && preservou &&
                removidas == 1 && !terceira.IsNull, "chave da vizinha");
@@ -55,11 +67,13 @@ docker compose run --rm -T dev bash montar 09 erro
 docker compose run --rm -T dev bash validar 09
 ```
 
+Cada reserva aceita precisa ter prazo. `ConferirPrazo` pede ao Redis os milissegundos restantes com `PTTL`. A função exige internamente um número positivo até 30.000. A saída mostra os dois resultados de posse. Não medimos a duração exata da reserva. Forçar a remoção com `PEXPIRE` zero apagaria até uma reserva sem vencimento. Só essa remoção não provaria que um processo que caiu deixará de ocupar a chave.
+
 `concorrente esperou=True` significa que a primeira aquisição de B foi negada. O exercício controla manualmente o instante da tentativa seguinte. Em uma aplicação, os leitores podem esperar um intervalo curto e consultar o resultado outra vez. Evite laços de espera sem prazo. Uma opção adicional é servir uma cópia anterior identificada como tal quando o produto permitir.
 
 A contraprova usa uma remoção incondicional. Ela retira o trabalho que B acabou de adquirir. Conferir a marca em C# e depois remover em outra chamada preservaria uma janela para o mesmo defeito. O script mantém as duas operações juntas. Veja a [discussão de propriedade e liberação de chaves no Redis](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/).
 
-Uma rotina que nunca apaga nada também protegeria a reserva de B contra A. Peça à própria B que libere a chave. Uma remoção e uma nova aquisição por A demonstram o caminho permitido.
+Uma rotina que nunca apaga nada também protegeria a reserva de B contra A. Peça à própria B que libere a chave. Quando A volta, recebe outra marca, `z`. Repita a liberação da primeira reserva de A com `x`. O script deve devolver zero e a chave ainda precisa guardar `z`. Reutilizar `x` permitiria a uma mensagem atrasada apagar a terceira reserva, mesmo com a comparação e a remoção no mesmo script.
 
 ## Limite a ambição dessa reserva
 

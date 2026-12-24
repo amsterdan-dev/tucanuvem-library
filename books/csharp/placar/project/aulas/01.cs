@@ -7,9 +7,12 @@ static partial class Placar
 
     public static Task Aula01(bool erro, string[] args)
     {
-        var placar = Esperado.Select((x, i) => x with {
-            Lugar = erro ? i + 1 : 1 + Esperado.Count(y => y.Pontos > x.Pontos)
-        }).ToArray();
+        (string Equipe, int Pontos)[] inscricoes = [("duna", 18), ("lago", 12), ("caju", 18)];
+        var ordem = inscricoes.OrderByDescending(x => x.Pontos)
+                              .ThenBy(x => x.Equipe, StringComparer.Ordinal);
+        var placar = ordem.Select((x, i) => new Linha(x.Equipe, x.Pontos,
+            erro ? i + 1 : 1 + inscricoes.Count(y => y.Pontos > x.Pontos))).ToArray();
+        Console.WriteLine(string.Join(",", placar.Select(l => l.Equipe)));
         Console.WriteLine(string.Join(",", placar.Select(l => l.Lugar)));
         Exigir(placar.SequenceEqual(Esperado), "desempate inventado");
         return Task.CompletedTask;
