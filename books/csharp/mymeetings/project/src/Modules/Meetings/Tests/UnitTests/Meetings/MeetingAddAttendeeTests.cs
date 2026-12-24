@@ -104,7 +104,8 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.UnitTests.Meetings
             var meetingTestData = CreateMeetingTestData(new MeetingTestDataOptions
             {
                 CreatorId = creatorId,
-                AttendeesLimit = 5
+                AttendeesLimit = 5,
+                GuestsLimit = 3
             });
             var newMemberId = new MemberId(Guid.NewGuid());
             meetingTestData.MeetingGroup.JoinToGroupMember(newMemberId);
@@ -121,12 +122,40 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.UnitTests.Meetings
         }
 
         [Test]
+        public void GuestCountOutsideTheAllowedRangeDoesNotChangeAttendance()
+        {
+            var data = CreateMeetingTestData(new MeetingTestDataOptions { GuestsLimit = 0 });
+            var member = new MemberId(Guid.NewGuid());
+            data.MeetingGroup.JoinToGroupMember(member);
+            AssertBrokenRule<MeetingGuestsNumberCannotBeNegativeRule>(() =>
+                data.Meeting.AddAttendee(data.MeetingGroup, member, -1));
+            AssertBrokenRule<MeetingGuestsNumberIsAboveLimitRule>(() =>
+                data.Meeting.AddAttendee(data.MeetingGroup, member, 1));
+            data.Meeting.AddAttendee(data.MeetingGroup, member, 0);
+        }
+
+        [Test]
+        public void APartyCannotOverflowTheRemainingCapacity()
+        {
+            var data = CreateMeetingTestData(new MeetingTestDataOptions
+            {
+                AttendeesLimit = int.MaxValue,
+                GuestsLimit = int.MaxValue - 1
+            });
+            var member = new MemberId(Guid.NewGuid());
+            data.MeetingGroup.JoinToGroupMember(member);
+            AssertBrokenRule<MeetingAttendeesNumberIsAboveLimitRule>(() =>
+                data.Meeting.AddAttendee(data.MeetingGroup, member, int.MaxValue - 1));
+        }
+
+        [Test]
         public void AddAttendee_WhenAllConditionsAllowsNewAttendee_IsSuccessful()
         {
             var creatorId = new MemberId(Guid.NewGuid());
             var meetingTestData = CreateMeetingTestData(new MeetingTestDataOptions
             {
-                CreatorId = creatorId
+                CreatorId = creatorId,
+                GuestsLimit = 3
             });
             var newMemberId = new MemberId(Guid.NewGuid());
             meetingTestData.MeetingGroup.JoinToGroupMember(newMemberId);

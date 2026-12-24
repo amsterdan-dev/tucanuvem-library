@@ -22,6 +22,8 @@ No modelo de Kamil Grzybek, `Meeting.AddAttendee` verifica participação, limit
 
 ## 1. Defina as regras e o contrato HTTP
 
+Quantas vagas ficam livres logo depois de criar um encontro de três lugares? Na referência modernizada, um único anfitrião já ocupa um deles. Se o limite individual permitir um convidado, o próximo participante pode ocupar os dois restantes ao trazê-lo. Com limite de convidados igual a zero, só pode reservar o próprio lugar. No Encontros, organizar e inscrever-se são decisões separadas. A agenda começa com três lugares livres, e a primeira inscrição consome um.
+
 `capacity` é o máximo de inscrições do encontro. O domínio aceita inteiros positivos, e o PostgreSQL exige a mesma condição com `CHECK (capacity > 0)`. O valor padrão é 20 para pedidos de agendamento que omitem o campo. A migration aplica esse mesmo valor aos encontros do capítulo 12. A agenda retorna `capacity` e `availableSeats`, calculado pela diferença entre a capacidade e o número de inscrições gravadas. A hora de início encerra novas inscrições, mesmo que ainda existam vagas livres.
 
 A pessoa envia `PUT /api/meetings/meetingGroups/{groupId}/meetings/{meetingId}/registrations/me`. O recurso `me` representa a inscrição da conta da sessão. A API usa essa identidade e exige o token antiforgery para a escrita. A chave primária `(meeting_id, member_id)` garante uma inscrição por pessoa em cada encontro. A chave estrangeira aponta para o encontro dentro de Meetings. UserAccess autentica a conta. Meetings grava o ID recebido da sessão e usa os próprios dados para decidir a vaga. [Restrições no PostgreSQL 18](https://www.postgresql.org/docs/18/ddl-constraints.html)
@@ -103,9 +105,13 @@ query_db() {
 BANCO="$(docker compose ps -q postgres)"
 ENCONTROS_ANTES="$(query_db -c 'SELECT id, group_id, organizer_id, starts_at, ends_at FROM meetings.meetings ORDER BY id;')"
 HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test -n "$BANCO"
-test -n "$ENCONTROS_ANTES"
-test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 6
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  test -n "$ENCONTROS_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 6
+)
 ```
 
 Baixe o [anexo incremental do capítulo 13](arquivos/mymeetings-capitulo-13-inscricoes.tar.gz) ao lado de `MyMeetings.slnx`. Ele contém a migration `007_create_meeting_registrations.sql`, a política de inscrição, a entrada HTTP, a transação e os testes. O utilitário `scripts/meeting_registration_support.py` mantém o bloqueio de laboratório até que as duas requisições estejam esperando no PostgreSQL. O mesmo utilitário será usado para disputar a vaga com um cancelamento no capítulo 14. Aplique a etapa e observe que o encontro anterior ganha capacidade sem mudar seu ID ou seus horários.
@@ -116,14 +122,18 @@ Baixe o [anexo incremental do capítulo 13](arquivos/mymeetings-capitulo-13-insc
 
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT id, group_id, organizer_id, starts_at, ends_at FROM meetings.meetings ORDER BY id;')" = "$ENCONTROS_ANTES"
-test "$(query_db -c 'SELECT count(*) FROM meetings.meetings WHERE capacity <> 20;')" = 0
-test "$(query_db -c 'SELECT count(*) FROM meetings.meeting_registrations;')" = 0
 HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 6)" = "$HISTORICO_ANTES"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 7
-printf '%s\n' "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(query_db -c 'SELECT id, group_id, organizer_id, starts_at, ends_at FROM meetings.meetings ORDER BY id;')" = "$ENCONTROS_ANTES"
+  test "$(query_db -c 'SELECT count(*) FROM meetings.meetings WHERE capacity <> 20;')" = 0
+  test "$(query_db -c 'SELECT count(*) FROM meetings.meeting_registrations;')" = 0
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 6)" = "$HISTORICO_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 7
+  printf '%s\n' "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 2 · Dispute a última vaga
@@ -134,7 +144,11 @@ O roteiro confirma duas contas pelo Mailpit, publica um grupo e organiza um enco
 ./m lab scripts/check-meeting-registrations.py
 query_db -c 'SELECT m.title, m.capacity, count(r.member_id) AS inscricoes FROM meetings.meetings AS m LEFT JOIN meetings.meeting_registrations AS r ON r.meeting_id = m.id GROUP BY m.id ORDER BY m.title;'
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+)
 ```
 
 Qualquer uma das duas contas pode vencer. Espere um `201`, um `409` e exatamente uma inscrição no banco, vinculada à conta que recebeu `201`. A agenda deve mostrar zero vagas. O roteiro repete a chamada da pessoa inscrita e exige `200` com o mesmo registro, enquanto a outra continua recebendo `409`.

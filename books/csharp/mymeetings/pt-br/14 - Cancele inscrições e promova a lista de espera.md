@@ -22,13 +22,17 @@ No projeto do autor, `AddNotAttendee` registra a decisão de não comparecer e p
 
 ## 1. Modele a fila como um estado próprio
 
+Antes de simular uma desistência, anote o que representa a linha da sua consulta. A agenda deste livro mostra os encontros do grupo. Mesmo depois que Lia desiste, o encontro continua na agenda e outra pessoa pode ocupar a vaga. Na referência modernizada, a agenda pessoal mostra presenças ativas. Ao confirmar, desistir e confirmar de novo, a pessoa deve ver uma ocorrência, depois nenhuma e por fim uma só. A reunião continua existindo nos três momentos.
+
+O papel de anfitrião também muda a previsão. Na referência, se Lia é a única anfitriã, a tentativa de sair deve falhar e a fila fica como estava. Se duas pessoas tentam renunciar ao mesmo tempo, a segunda decisão precisa levar a primeira em conta. Qual é o ponto comum com a última vaga do capítulo 13? Nos dois casos a decisão depende de um conjunto de pessoas e a reunião fornece a linha que os dois pedidos podem bloquear.
+
 `meeting_registrations` guarda quem tem uma vaga. `meeting_waitlist` guarda quem está esperando. Entrar na espera é um pedido explícito depois que a inscrição direta falha por lotação. `MeetingWaitlistRules` aceita uma nova entrada se o encontro estiver lotado e ainda não tiver começado. Uma conta inscrita recebe `409` ao pedir lugar na fila. Uma conta que já está esperando recebe `200` e conserva a entrada original.
 
 A migration adiciona uma chave primária `(meeting_id, member_id)` para controlar a identidade da entrada. Para a ordem, o PostgreSQL atribui um `queue_order` crescente quando faz o `INSERT`. O adaptador insere com a linha do encontro bloqueada. A ordem reflete a admissão à fila no banco. Dois cliques simultâneos podem chegar quase juntos e a ordem depende de qual transação obtém o bloqueio primeiro. `joined_at` serve para exibir o instante de entrada. A posição exibida conta quantas entradas do encontro têm uma ordem menor ou igual à da conta. Pode haver intervalos nos números gerados pela sequência. O `COUNT` faz a próxima pessoa aparecer na posição 1 mesmo depois de remover a primeira. [Colunas de identidade no PostgreSQL 18](https://www.postgresql.org/docs/18/ddl-identity-columns.html) · [Ordenação e `LIMIT` no PostgreSQL 18](https://www.postgresql.org/docs/18/sql-select.html#SQL-ORDERBY)
 
 | Operação | O que a conta recebe |
 | --- | --- |
-| `PUT .../waitlist/me` | `201` ao entrar, `200` ao repetir e `409` quando há vaga, a conta já está inscrita ou o prazo acabou |
+| `PUT .../waitlist/me` | `200` ao repetir uma entrada existente, mesmo no instante de início. Para uma nova entrada, `201` ao entrar ou `409` quando há vaga, a conta já está inscrita ou o prazo acabou |
 | `GET .../participation/me` | `200` com `registered`, `waiting` ou `none`. Em `waiting`, inclui a posição atual. |
 | `DELETE .../registrations/me` | `204` quando cancela a própria inscrição ou quando a conta já está sem inscrição. Uma inscrição existente em um encontro que já começou recebe `409`. |
 
@@ -109,9 +113,13 @@ query_db() {
 BANCO="$(docker compose ps -q postgres)"
 INSCRICOES_ANTES="$(query_db -c 'SELECT meeting_id, member_id, registered_at FROM meetings.meeting_registrations ORDER BY meeting_id, member_id;')"
 HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test -n "$BANCO"
-test -n "$INSCRICOES_ANTES"
-test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 7
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  test -n "$INSCRICOES_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 7
+)
 ```
 
 Baixe o [anexo incremental do capítulo 14](arquivos/mymeetings-capitulo-14-lista-de-espera.tar.gz) ao lado de `MyMeetings.slnx`. O anexo acrescenta a migration `008_create_meeting_waitlist.sql`, as regras de entrada e cancelamento, a consulta e a promoção no adaptador PostgreSQL. Aplique a etapa no mesmo banco. A lista de espera começa vazia.
@@ -122,13 +130,17 @@ Baixe o [anexo incremental do capítulo 14](arquivos/mymeetings-capitulo-14-list
 
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT meeting_id, member_id, registered_at FROM meetings.meeting_registrations ORDER BY meeting_id, member_id;')" = "$INSCRICOES_ANTES"
-test "$(query_db -c 'SELECT count(*) FROM meetings.meeting_waitlist;')" = 0
 HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 7)" = "$HISTORICO_ANTES"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 8
-printf '%s\n' "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(query_db -c 'SELECT meeting_id, member_id, registered_at FROM meetings.meeting_registrations ORDER BY meeting_id, member_id;')" = "$INSCRICOES_ANTES"
+  test "$(query_db -c 'SELECT count(*) FROM meetings.meeting_waitlist;')" = 0
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 7)" = "$HISTORICO_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 8
+  printf '%s\n' "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 2 · Faça a vaga passar para a pessoa certa
@@ -140,7 +152,11 @@ Na disputa final, o ensaio segura a linha do encontro até o PostgreSQL mostrar 
 ```bash
 ./m lab scripts/check-meeting-waitlist.py
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+)
 ```
 
 Os dois cancelamentos recebem `204`, e a inscrição concorrente recebe `409`. A consulta individual e o banco devem mostrar a primeira pessoa como inscrita e a segunda na posição 1. Depois a primeira cancela e a segunda passa para inscrita. Quando a segunda cancela, a fila já está vazia. A vaga então volta a aparecer na agenda e pode ser ocupada por inscrição direta.

@@ -1,6 +1,6 @@
 # 18. Formalize o contrato HTTP com OpenAPI
 
-Ao enviar a proposta, o site mostra o número que Lia vai guardar. Quem escreve a página descobre que o campo mudou de nome. Como perceber a mudança antes de entregar uma página sem o número?
+Ao receber uma proposta, a API devolve o identificador do pedido. O código que liga a página à API precisa ler esse campo. Se ele mudar de nome, como descobrir a quebra antes de entregar o site?
 
 ## Mapa do capítulo
 
@@ -72,15 +72,15 @@ Em OpenAPI, os itens dentro desse objeto são requisitos simultâneos. Objetos d
 
 Para enviar a proposta depois de entrar, o cliente conserva os cookies e busca um token antiforgery para a sessão atual. Em uma interface web de mesma origem, o navegador envia os cookies e o código usa o token do corpo da resposta para montar o header. O cookie de sessão é `HttpOnly`. Em uma chamada SSR, o servidor web precisa encaminhar os cookies na requisição e repassar `Set-Cookie` na resposta quando a API emitir ou apagar a sessão. O contrato descreve `Set-Cookie`. O transporte no cliente será implementado na sequência.
 
-Quando não existe sessão, a rota autenticada devolve `401`. Uma conta comum autenticada recebe `403` na aprovação, pois a política exige permissão de moderação. Uma escrita que passa pela autenticação e falha na validação antiforgery recebe `400`. O exercício faz essas três tentativas com sessões distintas. O documento descreve as exigências. Os filtros e as políticas continuam aplicando as regras em execução.
+Quando não existe sessão, a rota autenticada devolve `401`. Uma conta comum autenticada recebe `403` na aprovação, pois a política exige permissão de moderação. Uma escrita que passa pela autenticação e falha na validação antiforgery recebe `400`. Separe os dois casos de `400` no exercício. O cadastro sem a proteção antiforgery é recusado antes do login. O envio de proposta sem cidade usa proteção válida e falha na validação dos dados. Para conferir o `400` de uma operação autenticada sem essa proteção, veja o `PATCH` da conta moderadora em `scripts/check-identity-release.py` no capítulo 10. O documento descreve as exigências. Os filtros e as políticas continuam aplicando as regras em execução.
 
 ## Duas diferenças no papel, uma quebra na tela
 
-Escolha o retorno da criação da proposta. Escreva como a tela lê o número hoje, `resposta.id`. Numa cópia, altere só a descrição da operação. Exporte de novo o documento. A comparação textual pode acusar diferença mesmo que aquela expressão ainda leia o mesmo número.
+Escolha o retorno da criação da proposta. Chame o corpo da resposta de `resposta` e escreva a leitura do identificador, `resposta.id`. Faça a previsão agora. Para testar, espere até extrair o anexo no exercício 1 e concluir a comparação original. Numa cópia, altere só a descrição da operação. Recompile a API com a configuração de OpenAPI ativa e rode `./m lab scripts/export-openapi.py --check`. A comparação textual pode acusar diferença mesmo que aquela expressão ainda leia o mesmo número.
 
-Volte ao original. Desta vez imagine receber `{"proposalId":"…"}` no lugar de `{"id":"…"}`. Mantenha a expressão antiga. Onde ela encontraria `id`? Confira o nome no JSON real, depois no esquema da resposta, depois no tipo gerado. Se atualizar só a documentação, o tipo poderá prometer um campo que o servidor não envia.
+Volte à pasta original. Se usou o mesmo projeto Compose nas duas pastas, mantenha `COMPOSE_FILE=compose.yaml:compose.openapi.yaml` no terminal e recrie a API com `docker compose up -d --build api`. Confirme a igualdade com `./m lab scripts/export-openapi.py --check` antes de seguir. Desta vez imagine receber `{"proposalId":"…"}` no lugar de `{"id":"…"}`. Mantenha a expressão antiga. Onde ela encontraria `id`? Confira o nome no JSON real, depois no esquema da resposta. Complete a conferência no tipo gerado após o exercício 1 do capítulo 19. Se atualizar só a documentação, o tipo poderá prometer um campo que o servidor não envia.
 
-A comparação com o arquivo guardado detecta uma mudança. Para saber quem ela afeta, precisamos da chamada que usa aquele campo. No próximo capítulo você vai encontrar essa leitura no servidor da interface.
+A comparação com o arquivo guardado detecta uma mudança. Para saber quem ela afeta, precisamos da chamada que usa aquele campo. No capítulo 19, confira `response.data.id` em `submitProposal` no arquivo `apps/web/src/api/functions.ts`. Os cartões da página exibem o nome e a situação do pedido.
 
 ## 3. Gere o documento a partir da API que vai rodar
 
@@ -114,8 +114,12 @@ query_db() {
 
 BANCO="$(docker compose ps -q postgres)"
 HISTORICO="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test -n "$BANCO"
-test "$(printf '%s\n' "$HISTORICO" | wc -l | tr -d '[:space:]')" = 11
+(
+  set -e
+  trap 'echo "Confira o banco, o histórico e o contrato HTTP." >&2' ERR
+  test -n "$BANCO"
+  test "$(printf '%s\n' "$HISTORICO" | wc -l | tr -d '[:space:]')" = 11
+)
 ```
 
 Baixe o [anexo incremental do capítulo 18](arquivos/mymeetings-capitulo-18-contrato-openapi.tar.gz) ao lado de `MyMeetings.slnx`. Ele contém os metadados, o Compose de exportação, o JSON versionado e os scripts de verificação. Aplique os arquivos e compare o documento gerado pela API com a cópia do anexo.
@@ -126,9 +130,13 @@ Baixe o [anexo incremental do capítulo 18](arquivos/mymeetings-capitulo-18-cont
 
 export COMPOSE_FILE=compose.yaml:compose.openapi.yaml
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO"
-./m lab scripts/export-openapi.py --check
+(
+  set -e
+  trap 'echo "Confira o banco, o histórico e o contrato HTTP." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO"
+  ./m lab scripts/export-openapi.py --check
+)
 ```
 
 Depois de uma alteração intencional na API, `./m lab scripts/export-openapi.py` atualiza o JSON do contrato. Leia o diff e rode `--check` de novo. Nesta etapa o arquivo já vem no anexo para você comparar a saída do seu build.
@@ -148,8 +156,12 @@ docker compose up -d --no-deps --force-recreate api
 BASE_URL="http://$(docker compose port api 8080)"
 ./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 6 "$BASE_URL/health/ready"
 printf '\n'
-test "$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/openapi/v1.json")" = 404
-test "$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/meetingGroups")" = 401
+(
+  set -e
+  trap 'echo "Confira o banco, o histórico e o contrato HTTP." >&2' ERR
+  test "$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/openapi/v1.json")" = 404
+  test "$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/meetingGroups")" = 401
+)
 ```
 
 A primeira recriação muda o processo e pode mudar a porta. O JSON continua equivalente. A segunda volta ao Compose base. O documento deixa de ser servido, e o catálogo ainda exige sessão.

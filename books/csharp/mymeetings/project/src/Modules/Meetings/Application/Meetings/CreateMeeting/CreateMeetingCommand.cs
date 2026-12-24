@@ -37,7 +37,7 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Application.Meetings.CreateMee
             RSVPTermEndDate = rsvpTermEndDate;
             EventFeeValue = eventFeeValue;
             EventFeeCurrency = eventFeeCurrency;
-            HostMemberIds = hostMemberIds;
+            HostMemberIds = hostMemberIds ?? [];
         }
 
         public Guid MeetingGroupId { get; }

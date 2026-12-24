@@ -20,8 +20,8 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings.Rules
             _guestsNumber = guestsNumber;
         }
 
-        public bool IsBroken() => this._attendeesLimit.HasValue &&
-                                  this._attendeesLimit.Value < _allActiveAttendeesWithGuestsNumber + 1 + _guestsNumber;
+        public bool IsBroken() => (long)_allActiveAttendeesWithGuestsNumber + 1 + _guestsNumber >
+                                  (_attendeesLimit ?? int.MaxValue);
 
         public string Message => "Meeting attendees number is above limit";
     }

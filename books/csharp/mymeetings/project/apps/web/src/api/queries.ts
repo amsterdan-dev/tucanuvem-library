@@ -44,7 +44,9 @@ export const loadGroup = createServerFn({ method: 'GET' })
   .validator((id: string) => id)
   .handler(async ({ data }) => {
     try {
-      return (await getMeetingGroup(data, requestOptions())).data
+      const response = await getMeetingGroup(data, requestOptions())
+      if (response.status !== 200) throw new ApiError(response.status)
+      return response.data
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null
       throw error
@@ -52,7 +54,11 @@ export const loadGroup = createServerFn({ method: 'GET' })
   })
 
 export const loadCountries = createServerFn({ method: 'GET' })
-  .handler(async () => (await getCountries(undefined, requestOptions())).data)
+  .handler(async () => {
+    const response = await getCountries(undefined, requestOptions())
+    if (response.status !== 200) throw new ApiError(response.status)
+    return response.data
+  })
 
 export const loadMyProposals = createServerFn({ method: 'GET' })
   .handler(async () => (await getMyProposals(requestOptions())).data)

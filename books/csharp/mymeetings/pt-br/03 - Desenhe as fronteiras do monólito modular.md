@@ -100,16 +100,28 @@ docker compose up -d --build
 docker compose ps -a
 
 SERVICOS="$(docker compose config --services | LC_ALL=C sort)"
-test "$SERVICOS" = "$(printf 'api\nmigrator\npostgres\n')"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$SERVICOS" = "$(printf 'api\nmigrator\npostgres\n')"
+)
 
 MIGRADOR="$(docker compose ps -aq migrator)"
-test -n "$MIGRADOR"
-test "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$MIGRADOR")" = exited:0
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test -n "$MIGRADOR"
+  test "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$MIGRADOR")" = exited:0
+)
 
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
-printf '%s\n' "$SERVICOS" "$PRONTA"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+  printf '%s\n' "$SERVICOS" "$PRONTA"
+)
 ```
 
 Você deve encontrar `api`, `migrator`, `postgres` e a resposta `Healthy`. A API e o banco correspondem a duas caixas da figura 3. O `migrator` faz parte da operação do ambiente. Meetings e Administration pertencem à caixa da API, mesmo que futuramente tenham seus próprios assemblies e schemas.

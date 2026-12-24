@@ -31,9 +31,10 @@ namespace CompanyName.MyMeetings.IntegrationTests.CreateMeetingGroup
         [Test]
         public async Task CreateMeetingGroupScenario_WhenProposalIsAccepted()
         {
+            var name = new string('A', 255);
             var meetingGroupId = await MeetingsModule.ExecuteCommandAsync(
                 new ProposeMeetingGroupCommand(
-                    "Name",
+                    name,
                     "Description",
                     "Location",
                     "PL"));
@@ -47,7 +48,7 @@ namespace CompanyName.MyMeetings.IntegrationTests.CreateMeetingGroup
             await AssertEventually(
                 new GetCreatedMeetingGroupFromMeetingsProbe(meetingGroupId, MeetingsModule),
                 15000);
-            await AssertEventually(new GroupEmailProbe(ConnectionString, Recipient, "Name created"), 15000);
+            await AssertEventually(new GroupEmailProbe(ConnectionString, Recipient, name + " created"), 15000);
         }
 
         [Test]

@@ -76,6 +76,8 @@ bash scripts/test-staging.sh
 
 O ensaio usa Bash e Docker com Compose. Ele cria dois projetos descartáveis, constrói `v1` e `v2` e valida o login, a proposta e a aprovação no Chromium pelo domínio HTTPS. Depois de gerar o dump, grava uma segunda proposta no banco de origem. Confere os IDs das imagens durante o deploy e o rollback e verifica que a sessão original continua válida. No banco de destino, confere o novo login e o catálogo restaurado. O ensaio recusa um segundo restore em um banco já preenchido e remove seus próprios containers e volumes ao terminar.
 
+No roteiro automático, `choose_project` prepara a configuração do banco antes de qualquer criação de container. A inicialização e o migrador leem a mesma configuração. A comparação dos identificadores e estados das propostas complementa os cartões verificados pelo Chromium.
+
 ## Exercício 2 · Faça manualmente a troca de versão
 
 Abra um terminal novo na raiz de `mymeetings-livro`. A pasta `.local/staging` guarda a senha de PostgreSQL gerada para o ambiente, o certificado público da CA e os arquivos do smoke test. As ações de linha de comando mantêm o estágio ativo enquanto você o inspeciona.
@@ -87,22 +89,36 @@ bash scripts/staging.sh deploy v1
 ./m curl --noproxy '*' --cacert .local/staging/root.crt \
   --resolve mymeetings.localhost:5444:127.0.0.1 \
   --fail --silent --show-error https://mymeetings.localhost:5444/health/ready
+```
 
+Para explorar de forma interativa, confie na CA do staging em um perfil de navegador de laboratório e abra [MyMeetings no staging](https://mymeetings.localhost:5444/entrar). A caixa do [Mailpit local](http://127.0.0.1:8060/) recebe os códigos de confirmação. Use o primeiro deploy para criar uma conta e uma proposta. Antes de mudar de versão, anote o estado que aparece em **Minhas propostas**. Guarde essa proposta como P.
+
+```bash
 bash scripts/staging.sh build v2
 bash scripts/staging.sh deploy v2
+```
+
+Confira se sua sessão ainda mostra P. Volte à versão anterior.
+
+```bash
 bash scripts/staging.sh rollback v1
 ```
 
-Para explorar de forma interativa, confie na CA do staging em um perfil de navegador de laboratório e abra [MyMeetings no staging](https://mymeetings.localhost:5444/entrar). A caixa do [Mailpit local](http://127.0.0.1:8060/) recebe os códigos de confirmação. Use o primeiro deploy para criar uma conta e uma proposta. Antes de mudar de versão, anote o estado que aparece em **Minhas propostas** e confira o que continua disponível depois de voltar a `v1`.
+Verifique se P continua disponível depois de voltar a `v1`.
 
 ## Exercício 3 · Restaure o banco em outro projeto
 
-Com o staging de origem rodando, faça o dump. Depois dele, envie outra proposta no ambiente de origem. Anote o nome das duas propostas para distinguir o que ocorreu antes e depois da exportação. A restauração usa um projeto diferente e pode rodar ao lado do original.
+Com o staging de origem rodando, faça o dump. Use um caminho novo se já houver uma cópia com esse nome. Repita o mesmo caminho no comando de restauração. A restauração usa um projeto diferente e pode rodar ao lado do original.
 
 ```bash
 bash scripts/staging.sh backup .local/staging/mymeetings.dump
+```
 
+Após o backup, envie outra proposta Q na origem com nome diferente. Confirme que P e Q aparecem antes de iniciar o destino. Escolha um projeto novo e uma pasta de estado própria para o destino. O comando de restauração exige um banco vazio.
+
+```bash
 (
+  set -e
   export COMPOSE_PROJECT_NAME=mymeetings-livro-staging-restore
   export MYMEETINGS_STAGING_STATE_DIR=.local/staging/restore
   export MYMEETINGS_STAGING_HTTPS_PORT=5445
@@ -113,7 +129,18 @@ bash scripts/staging.sh backup .local/staging/mymeetings.dump
 )
 ```
 
-Abra [o staging restaurado](https://mymeetings.localhost:5445/entrar) com a CA pública de `.local/staging/restore/root.crt` em um perfil separado do navegador. Entre com a conta criada antes do dump e compare **Minhas propostas** com o ambiente original. A proposta que existia na hora da exportação deve aparecer nos dois. A que veio depois deve aparecer somente na origem. Ao terminar, `bash scripts/staging.sh down` encerra os containers do projeto selecionado e conserva os volumes. Para encerrar a restauração, use o mesmo nome de projeto e as mesmas variáveis do bloco acima.
+Abra [o staging restaurado](https://mymeetings.localhost:5445/entrar) com a CA pública de `.local/staging/restore/root.crt` em um perfil separado do navegador. Entre com a conta criada antes do dump e compare **Minhas propostas** com o ambiente original. A proposta que existia na hora da exportação deve aparecer nos dois. A que veio depois deve aparecer somente na origem. Ao terminar, encerre primeiro o destino dentro dos parênteses. O último comando encerra a origem. Os dois conjuntos de volumes ficam preservados.
+
+```bash
+(
+  export COMPOSE_PROJECT_NAME=mymeetings-livro-staging-restore
+  export MYMEETINGS_STAGING_STATE_DIR=.local/staging/restore
+  export MYMEETINGS_STAGING_HTTPS_PORT=5445
+  export MYMEETINGS_STAGING_MAIL_PORT=8061
+  bash scripts/staging.sh down
+)
+bash scripts/staging.sh down
+```
 
 ## Qual volta preserva as duas propostas?
 

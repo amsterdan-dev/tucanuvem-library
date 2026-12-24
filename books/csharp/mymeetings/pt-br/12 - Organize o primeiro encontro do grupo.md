@@ -63,6 +63,8 @@ O handler chama `clock.GetUtcNow()` e entrega o valor ao agregado. Os testes uni
 
 ## 3. Persista o encontro e consulte a agenda
 
+Faça uma previsão antes de salvar. Se Lia agendar das 19h às 21h em Recife, em que dia termina o encontro em UTC? Com o deslocamento de três horas para trás em relação a UTC, a agenda deve guardar 22h do mesmo dia e 0h do dia seguinte. Confira também a diferença de duas horas. Se o código usar o início duas vezes, até uma consulta que encontrou o título certo vai descrever a duração errada. Na referência modernizada, o teste verifica o fim após a criação e outra vez após a edição. No Encontros desta aula, confira o intervalo gravado após recriar a API.
+
 O encontro recebe identidade própria e referencia o grupo. A migration `006_create_meetings.sql` acrescenta `meetings.meetings`. A chave estrangeira exige um grupo existente, e `CHECK (ends_at > starts_at)` defende a ordem do intervalo inclusive numa escrita direta no banco. A validação de futuro fica no comando de agendamento. Com o tempo, todos os encontros válidos terminam no passado. [Restrições no PostgreSQL 18](https://www.postgresql.org/docs/18/ddl-constraints.html)
 
 Nesta etapa a autoria do grupo é fixa. A consulta que carrega o grupo decide a permissão e um único `INSERT` persiste o encontro. Quando houver mudanças nos organizadores, a escrita e a verificação da permissão precisarão lidar com a possibilidade de uma revogação concorrente. O fluxo deste capítulo permanece em Meetings e devolve `201` assim que o `INSERT` termina. A aprovação que originou o grupo continua chegando por outbox e inbox, entre módulos.
@@ -102,10 +104,14 @@ query_db() {
 
 BANCO="$(docker compose ps -q postgres)"
 GRUPOS_ANTES="$(query_db -c 'SELECT id, proposal_id, created_by FROM meetings.meetinggroups ORDER BY id;')"
-test -n "$BANCO"
-test -n "$GRUPOS_ANTES"
 HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 5
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  test -n "$GRUPOS_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 5
+)
 ```
 
 Baixe o [anexo incremental do capítulo 12](arquivos/mymeetings-capitulo-12-encontros.tar.gz) ao lado de `MyMeetings.slnx`. O anexo acrescenta `Meeting`, `MeetingTerm`, o caso de uso de agendamento, o adaptador PostgreSQL, as entradas HTTP e os testes. Aplique os arquivos e acompanhe a passagem de cinco para seis migrations no mesmo banco.
@@ -116,13 +122,17 @@ Baixe o [anexo incremental do capítulo 12](arquivos/mymeetings-capitulo-12-enco
 
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT id, proposal_id, created_by FROM meetings.meetinggroups ORDER BY id;')" = "$GRUPOS_ANTES"
 HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 5)" = "$HISTORICO_ANTES"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 6
-test "$(query_db -c 'SELECT count(*) FROM meetings.meetings;')" = 0
-printf '%s\n' "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(query_db -c 'SELECT id, proposal_id, created_by FROM meetings.meetinggroups ORDER BY id;')" = "$GRUPOS_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 5)" = "$HISTORICO_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 6
+  test "$(query_db -c 'SELECT count(*) FROM meetings.meetings;')" = 0
+  printf '%s\n' "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 2 · Organize e consulte o encontro com contas diferentes
@@ -133,7 +143,11 @@ O roteiro cria dois grupos aprovados e usa contas confirmadas pelo Mailpit. A ou
 ./m lab scripts/check-meeting-schedule.py
 query_db -c 'SELECT title, starts_at, ends_at FROM meetings.meetings ORDER BY starts_at, id;'
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 3 · Teste as fronteiras do intervalo

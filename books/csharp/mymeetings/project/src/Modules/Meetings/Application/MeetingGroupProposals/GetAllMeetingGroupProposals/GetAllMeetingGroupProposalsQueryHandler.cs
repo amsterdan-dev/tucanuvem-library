@@ -35,7 +35,7 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Application.MeetingGroupPropos
                            meetinggroupproposal.proposaldate AS {nameof(MeetingGroupProposalDto.ProposalDate)},
                            meetinggroupproposal.statuscode AS {nameof(MeetingGroupProposalDto.StatusCode)}
                        FROM meetings.v_meetinggroupproposals AS meetinggroupproposal
-                       ORDER BY meetinggroupproposal.name
+                       ORDER BY meetinggroupproposal.name, meetinggroupproposal.id
                        """;
 
             sql = PagedQueryHelper.AppendPageStatement(sql);

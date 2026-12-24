@@ -2,7 +2,7 @@
 
 namespace CompanyName.MyMeetings.Modules.Meetings.Application.Meetings.SetMeetingHostRole
 {
-    public class SetMeetingHostRoleCommand : CommandBase
+    public class SetMeetingHostRoleCommand : CommandBase, IMeetingCapacityCommand
     {
         public Guid MemberId { get; }
 

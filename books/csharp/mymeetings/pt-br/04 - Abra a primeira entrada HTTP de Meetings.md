@@ -230,13 +230,21 @@ docker compose up -d --build
 
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+)
 
 CORPO="$(./m curl -fsS "$PROPOSTAS")"
 RESULTADO="$(./m curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$PROPOSTAS")"
-test "$CORPO" = '[]'
-[[ "$RESULTADO" == "200 application/json"* ]]
-printf '%s\n%s\n' "$RESULTADO" "$CORPO"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$CORPO" = '[]'
+  [[ "$RESULTADO" == "200 application/json"* ]]
+  printf '%s\n%s\n' "$RESULTADO" "$CORPO"
+)
 ```
 
 O resultado esperado é HTTP 200, conteúdo JSON e `[]`. Qual trecho responde pela lista e qual responde pelo status? A fachada devolve os dados, e o controller escolhe `Ok`.
@@ -247,9 +255,13 @@ O resultado esperado é HTTP 200, conteúdo JSON e `[]`. Qual trecho responde pe
 ROTA_AUSENTE="$(./m curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/meetings/rota-ausente")"
 METODO_AUSENTE="$(./m curl -sS -o /dev/null -w '%{http_code}' -X POST "$PROPOSTAS")"
 
-test "$ROTA_AUSENTE" = 404
-test "$METODO_AUSENTE" = 405
-printf 'Rota ausente %s\nMétodo ausente %s\n' "$ROTA_AUSENTE" "$METODO_AUSENTE"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$ROTA_AUSENTE" = 404
+  test "$METODO_AUSENTE" = 405
+  printf 'Rota ausente %s\nMétodo ausente %s\n' "$ROTA_AUSENTE" "$METODO_AUSENTE"
+)
 ```
 
 O `404` diz que aquele endereço não está mapeado. O `405` diz que a rota de propostas existe e, nesta etapa, aceita GET. A experiência ajuda a localizar um erro antes de investigar a lógica de Meetings.
@@ -261,6 +273,7 @@ Na raiz da solução, faça o teste em uma cópia temporária, com outro projeto
 ```bash
 (
   set -euo pipefail
+  trap 'echo "Confira a ativação do controller." >&2' ERR
   umask 077
 
   LAB="$(mktemp -d)"
@@ -303,7 +316,11 @@ Na raiz da solução, faça o teste em uma cópia temporária, com outro projeto
   printf 'Falha de ativação confirmada com HTTP %s\n' "$STATUS"
 )
 
-test "$(./m curl -fsS "$PROPOSTAS")" = '[]'
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$(./m curl -fsS "$PROPOSTAS")" = '[]'
+)
 ```
 
 O processo da cópia continua respondendo ao teste de vida. A rota de Meetings retorna `500` porque o ASP.NET Core a encontrou e falhou ao criar o controller. O log identifica o contrato `IMeetingsModule` como a dependência que não pôde ser resolvida. O último teste volta à API do exercício 1 e confirma que a configuração válida ainda responde com a lista vazia.

@@ -34,7 +34,7 @@ Os processos da API e da interface executam como usuários sem privilégios. Os 
 
 ## 2. Siga uma alteração da interface até a aba aberta
 
-Abra a página **Entrar** e deixe a aba visível. Ao salvar uma alteração no componente, o Compose aplica a regra `sync`, que copia o arquivo para o container web. O Vite percebe a mudança, transforma o módulo e avisa o cliente pelo WebSocket de desenvolvimento. A atualização de um componente Solid pode acontecer na mesma aba sem carregar o documento novamente. Se uma mudança exigir recarregar a página, o Vite pode seguir esse caminho. [Hot Module Replacement no Vite](https://vite.dev/guide/features.html#hot-module-replacement)
+Imagine a página **Entrar** aberta com o Watch ativo. Você vai abrir a aba depois de iniciar o ambiente no exercício 1. Ao salvar uma alteração no componente, o Compose aplica a regra `sync`, que copia o arquivo para o container web. O Vite percebe a mudança, transforma o módulo e avisa o cliente pelo WebSocket de desenvolvimento. A atualização de um componente Solid pode acontecer na mesma aba sem carregar o documento novamente. Se uma mudança exigir recarregar a página, o Vite pode seguir esse caminho. [Hot Module Replacement no Vite](https://vite.dev/guide/features.html#hot-module-replacement)
 
 ```yaml
 - action: sync
@@ -77,7 +77,7 @@ Mantenha o terminal aberto para ver os logs. Com as portas padrão, abra [MyMeet
 
 Em `apps/web/src/routes/entrar.tsx`, altere o texto do título `<h1>Entrar</h1>` e salve no Zed. Observe se a mudança aparece na aba aberta. Antes de devolver o texto original, compare o momento em que o Compose sincroniza a alteração com a atualização que o Vite envia ao navegador.
 
-Depois, abra `src/MyMeetings.Api/Modules/UserAccess/SessionsController.cs`. Troque temporariamente o corpo de `Csrf` pelo seguinte trecho. Faça a chamada em outro terminal para observar somente o header de teste.
+Depois, abra `src/MyMeetings.Api/Modules/UserAccess/SessionsController.cs`. Substitua temporariamente a declaração completa de `Csrf`, da assinatura até o ponto e vírgula da expressão, pelo trecho abaixo. Mantenha os atributos acima do método. Faça a chamada em outro terminal para observar somente o header de teste.
 
 ```csharp
 public ActionResult<CsrfTokenResponse> Csrf()

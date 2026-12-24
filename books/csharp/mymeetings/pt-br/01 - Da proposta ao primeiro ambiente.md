@@ -437,14 +437,21 @@ query_db -c 'SHOW server_version;'
 query_db -c "SELECT schema_name FROM information_schema.schemata
              WHERE schema_name IN ('app', 'meetings', 'administration')
              ORDER BY schema_name;"
-test "$(query_db -Atc 'SELECT count(*) FROM app.migrationsjournal;')" = 1
 
 ANTES="$(query_db -Atc 'SELECT scriptname, applied FROM app.migrationsjournal;')"
 docker compose run --rm --no-deps migrator
 DEPOIS="$(query_db -Atc 'SELECT scriptname, applied FROM app.migrationsjournal;')"
-test "$ANTES" = "$DEPOIS"
-printf '%s\n' "$DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$ANTES"
+  test "$(query_db -Atc 'SELECT count(*) FROM app.migrationsjournal;')" = 1
+  test "$ANTES" = "$DEPOIS"
+  printf '%s\n' "$DEPOIS"
+)
 ```
+
+Os parênteses abrem outro Bash para a conferência. Nele, `set -e` interrompe a sequência na primeira comparação que falha e `trap` mostra uma pista. Cole os blocos um de cada vez. Se aparecer um erro, pare, reveja as consultas e corrija a causa antes de avançar. As variáveis definidas fora dos parênteses ficam disponíveis no seu terminal.
 
 Espere PostgreSQL `18.7`, três schemas e uma linha para `001_create_module_schemas.sql`, com a data original de aplicação. Pense em outro desenvolvedor que já tem a migration `001` registrada no ambiente dele. Qual arquivo você criaria para acrescentar a tabela de propostas? A próxima migration, `002`, descreve o avanço que o DbUp ainda precisa aplicar.
 
@@ -461,15 +468,21 @@ Mesmo duas respostas positivas deixariam a pergunta de Rui em aberto. Por enquan
 Este teste interrompe o PostgreSQL local e o reinicia no fim. Rode-o no ambiente de exercício.
 
 ```bash
-docker compose stop postgres
+(
+  set -e
+  trap 'echo "Resposta inesperada. Confira os dois estados de saúde." >&2' ERR
+  trap 'docker compose start postgres >/dev/null' EXIT
+  docker compose stop postgres
 
-test "$(./m curl -fsS "$BASE_URL/health/live")" = Healthy
-test "$(./m curl -sS -o /dev/null -w '%{http_code}' --max-time 8 "$BASE_URL/health/ready")" = 503
+  test "$(./m curl -fsS "$BASE_URL/health/live")" = Healthy
+  test "$(./m curl -sS -o /dev/null -w '%{http_code}' --max-time 8 "$BASE_URL/health/ready")" = 503
 
-docker compose start postgres
-./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/ready"
-printf '\n'
-test "$(query_db -Atc 'SELECT scriptname, applied FROM app.migrationsjournal;')" = "$DEPOIS"
+  docker compose start postgres
+  trap - EXIT
+  ./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 "$BASE_URL/health/ready"
+  printf '\n'
+  test "$(query_db -Atc 'SELECT scriptname, applied FROM app.migrationsjournal;')" = "$DEPOIS"
+)
 ```
 
 Durante a falha, o processo HTTP continua disponível e a prontidão indica que o banco está indisponível. Depois da recuperação, o journal contém a linha original. Na proposta de Lia, haverá uma pergunta parecida. Se Meetings gravou a proposta e a moderação está indisponível, qual estado o sistema pode informar ao membro? Registre sua resposta e indique no quadro da figura 1 qual fato já ocorreu.

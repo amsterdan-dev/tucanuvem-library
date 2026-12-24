@@ -1,5 +1,6 @@
 ﻿using CompanyName.MyMeetings.API.Configuration.Authorization;
 using CompanyName.MyMeetings.BuildingBlocks.Application.Observability;
+using CompanyName.MyMeetings.BuildingBlocks.Application.Queries;
 using CompanyName.MyMeetings.Modules.Meetings.Application.Contracts;
 using CompanyName.MyMeetings.Modules.Meetings.Application.MeetingGroupProposals.GetAllMeetingGroupProposals;
 using CompanyName.MyMeetings.Modules.Meetings.Application.MeetingGroupProposals.GetMeetingGroupProposal;
@@ -34,8 +35,14 @@ namespace CompanyName.MyMeetings.API.Modules.Meetings.MeetingGroupProposals
         [HttpGet("all")]
         [HasPermission(MeetingsPermissions.GetMeetingGroupProposals)]
         [ProducesResponseType(typeof(List<MeetingGroupProposalDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAllMeetingGroupProposals(int? page, int? perPage)
         {
+            if (!PagedQueryHelper.IsValidPage(page, perPage))
+            {
+                return BadRequest();
+            }
+
             var meetingGroupProposals = await _meetingsModule.ExecuteQueryAsync(
                 new GetAllMeetingGroupProposalsQuery(page, perPage));
 

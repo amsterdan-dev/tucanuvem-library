@@ -57,7 +57,7 @@ Imagine que a cobrança 41 seja de Lia e esteja confirmada. A 52 é de Rui e con
 
 Antes de reconstruir, guarde para cada linha o identificador, a conta, o grupo e o estado. Ordene pelo identificador. Em outra consulta conte os fatos que deram origem à lista. Compare as mesmas duas coisas depois da reconstrução. Se só a ordem de retorno mudou, a ordenação elimina esse ruído. Se alguém pagou outra vez, o histórico mudou.
 
-Abra `scripts/check-subscription-projection.py` e procure `snapshot`. A comparação das linhas serve para detectar a troca. A contagem separada protege contra a criação de novos fatos durante uma leitura do passado. Num serviço recebendo pagamentos ao mesmo tempo, teríamos ainda de fixar até qual evento comparar. Aqui a bancada é isolada.
+Depois de extrair o anexo no exercício 1, abra `scripts/check-subscription-projection.py` e procure `snapshot`. Até lá, conserve os arquivos do capítulo 15 para criar os dados da experiência. A comparação das linhas serve para detectar a troca. A contagem separada protege contra a criação de novos fatos durante uma leitura do passado. Num serviço recebendo pagamentos ao mesmo tempo, teríamos ainda de fixar até qual evento comparar. Aqui a bancada é isolada.
 
 ## 3. Reconstrua sem repetir o pagamento
 
@@ -78,7 +78,7 @@ Esse desenho segura novas gravações durante o rebuild inteiro. Ele cabe no vol
 
 ## Exercício 1 · Preencha a projeção a partir do capítulo 15
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 15. Execute os quatro blocos no mesmo Bash com Docker com Compose. O primeiro bloco cria um ambiente descartável e roda o roteiro anterior. Ele deixa uma cobrança paga e outra pendente no banco.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 15. Execute os quatro blocos no mesmo Bash com Docker com Compose. O primeiro bloco cria um ambiente descartável e roda o roteiro anterior. Ele deixa uma cobrança paga e outra pendente no banco. Use o histórico para prever quais IDs, grupos, titulares, situações e versões a migration deve gerar. Neste ponto, cada cobrança tem a abertura na versão 1 e só o pagamento acrescenta a versão 2.
 
 ```bash
 COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-cap16-$(./m hex 5)" || exit 1
@@ -98,12 +98,25 @@ query_db() {
   ' psql "$@"
 }
 
+ESPERADO="$(query_db -c "
+  SELECT charge_id, payload ->> 'GroupId', payload ->> 'PayerId',
+         CASE WHEN ultima = 2 THEN 'paid' ELSE 'pending' END, ultima
+  FROM (
+    SELECT charge_id, payload, version, max(version) OVER (PARTITION BY charge_id) AS ultima
+    FROM payments.subscription_events
+  ) AS fatos
+  WHERE version = 1 ORDER BY charge_id;")"
 BANCO="$(docker compose ps -q postgres)"
 EVENTOS_ANTES="$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')"
 HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test -n "$BANCO"
-test -n "$EVENTOS_ANTES"
-test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 9
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  test -n "$EVENTOS_ANTES"
+  test -n "$ESPERADO"
+  test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 9
+)
 ```
 
 Baixe o [anexo incremental do capítulo 16](arquivos/mymeetings-capitulo-16-projecao-de-cobrancas.tar.gz) ao lado de `MyMeetings.slnx`. O anexo introduz a projeção e passa a servir as consultas pela nova tabela. A migration lê o histórico já existente para preenchê-la antes de subir a nova versão da API.
@@ -114,14 +127,20 @@ Baixe o [anexo incremental do capítulo 16](arquivos/mymeetings-capitulo-16-proj
 
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')" = "$EVENTOS_ANTES"
-test "$(query_db -c "SELECT count(*) FROM payments.subscription_charge_projection WHERE status = 'paid' AND last_version = 2;")" = 1
-test "$(query_db -c "SELECT count(*) FROM payments.subscription_charge_projection WHERE status = 'pending' AND last_version = 1;")" = 1
 HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 9)" = "$HISTORICO_ANTES"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 10
-printf '%s\n' "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(query_db -c 'SELECT charge_id, group_id, payer_id, status, last_version
+    FROM payments.subscription_charge_projection ORDER BY charge_id;')" = "$ESPERADO"
+  test "$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')" = "$EVENTOS_ANTES"
+  test "$(query_db -c "SELECT count(*) FROM payments.subscription_charge_projection WHERE status = 'paid' AND last_version = 2;")" = 1
+  test "$(query_db -c "SELECT count(*) FROM payments.subscription_charge_projection WHERE status = 'pending' AND last_version = 1;")" = 1
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 9)" = "$HISTORICO_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 10
+  printf '%s\n' "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 2 · Prove rollback e reconstrução do zero
@@ -132,10 +151,16 @@ O roteiro cria duas cobranças de um titular e outra de uma conta diferente. Pri
 ./m lab scripts/check-subscription-projection.py
 query_db -c 'SELECT status, last_version, count(*) FROM payments.subscription_charge_projection GROUP BY status, last_version ORDER BY status;'
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+)
 ```
 
-O teste inicia duas reconstruções. As duas devem se alternar pelo bloqueio e recuperar o mesmo número de linhas. Ele compara as respostas HTTP e as linhas de banco antes e depois, incluindo o histórico de eventos, os recibos, a outbox e a ativação em Meetings. O comando que o roteiro usa para reconstruir é `docker compose exec -T api dotnet MyMeetings.Api.dll rebuild-subscription-charges`. Em operação, execute-o com a projeção existente para que a troca inteira aconteça em um commit.
+O script Python envia um único pedido `rebuild-pair` ao Bash. Em `scripts/lab.sh`, procure os dois processos em segundo plano e os dois `wait`. O canal só recebe a resposta depois que ambos terminam.
+
+Como provar que houve disputa? Uma sessão do teste segura a projeção em modo `SHARE`, adiando o primeiro `DELETE`. A primeira reconstrução já conseguiu o bloqueio dos eventos. A segunda precisa esperar. Em `pg_locks`, `1|1` indica um bloqueio concedido e um em espera no modo esperado para os eventos. A sessão do teste fecha, a primeira reconstrução conclui e a segunda pode avançar. Confira a mesma quantidade recuperada nas duas saídas. O teste compara as respostas HTTP e as linhas de banco antes e depois, incluindo o histórico de eventos, os recibos, a outbox e a ativação em Meetings. O comando que o roteiro usa para reconstruir é `docker compose exec -T api dotnet MyMeetings.Api.dll rebuild-subscription-charges`. Em operação, execute-o com a projeção existente para que a troca inteira aconteça em um commit.
 
 ## Exercício 3 · Rode as suítes em Release
 

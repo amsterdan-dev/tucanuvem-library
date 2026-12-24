@@ -1868,6 +1868,23 @@ A decisão pode já ter chegado a Meetings e Payments quando o processo para ant
 
 O [teste entre módulos](src/Tests/IntegrationTests/CreateMeetingGroup/CreateMeetingGroupTests.cs) reabre as saídas depois que o primeiro grupo aparece e exige que o segundo seja publicado. A preparação do teste cadastra a criadora do grupo para que o comando de aviso encontre a destinatária. A prova também confere os dois assuntos e a conta destinatária em `app.emails`. A prova web repete o envio da aprovação com os demais módulos ativos. Uma segunda tentativa de **aprovar** uma proposta ainda recebe 409. Uma nova tentativa de **entregar** a mesma decisão tem de concluir o envio anterior.
 
+#### Agenda, lotação e responsabilidades
+
+O MyMeetings de referência tem reuniões, convidados e anfitriões. A aplicação Encontros das aulas usa um recorte próprio. Para acompanhar estas provas da referência, rode `./m test` e consulte os [testes de lotação](src/Modules/Meetings/Tests/IntegrationTests/Meetings/MeetingCapacityTests.cs).
+
+- Confira início e fim após criar e editar a reunião. O teste de edição troca o intervalo de nove dias por uma sessão de 90 minutos.
+- Na agenda pessoal, acompanhe uma confirmação, uma desistência e outra confirmação. Espere uma ocorrência, depois nenhuma e por fim uma. A migração `0010` preserva o histórico e mostra na agenda só as presenças ativas.
+- O limite de convidados é por participante. Zero impede trazer acompanhantes. O próprio participante também ocupa uma vaga. Cada anfitrião deve ser membro ativo do grupo ao criar o encontro e ocupa uma vaga, mesmo se o pedido repetir seu identificador.
+- Com dois anfitriões, tente mudar os dois para participantes comuns ao mesmo tempo. Os comandos usam o mesmo bloqueio da disputa pela vaga. Só uma mudança é aceita. A saída do último anfitrião deve falhar antes de alterar a fila ou gerar eventos.
+
+#### Antes de publicar um grupo
+
+Use `./m api` na referência. Quando uma proposta existe e o grupo ainda não foi criado, o detalhe do grupo responde 404. Depois da aprovação e do processamento em Meetings, o mesmo identificador leva ao grupo com resposta 200.
+
+A proposta admite até 255 caracteres no nome, 200 na descrição, 50 na cidade e três no código do país. Na migração `0009`, o assunto do aviso passa a comportar o nome inteiro e o sufixo de criação. O teste entre módulos confere o texto completo no banco da bancada.
+
+A lista de países e a lista geral de propostas aceitam `?page=1&perPage=2`. Sem parâmetros, a aplicação recebe a lista completa. Com apenas `perPage`, recebe a primeira página. Tamanho ou número não positivo, página sem tamanho e deslocamento maior que o intervalo de 32 bits recebem 400. A consulta de países ordena por código. Nas propostas, o identificador desempata nomes iguais.
+
 #### Testar com dados descartáveis
 
 Na pasta deste README, abra um terminal Bash. Isole a prova de backend com um nome único e uma chave temporária. O banco fica em memória, sem portas publicadas. O SDK recebe a origem para leitura e compila uma cópia descartável.

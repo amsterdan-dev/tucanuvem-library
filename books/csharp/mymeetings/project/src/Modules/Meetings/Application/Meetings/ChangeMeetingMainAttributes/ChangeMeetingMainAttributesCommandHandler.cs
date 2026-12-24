@@ -21,7 +21,7 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Application.Meetings.ChangeMee
 
             meeting.ChangeMainAttributes(
                 request.Title,
-                MeetingTerm.CreateNewBetweenDates(request.TermStartDate, request.TermStartDate),
+                MeetingTerm.CreateNewBetweenDates(request.TermStartDate, request.TermEndDate),
                 request.Description,
                 MeetingLocation.CreateNew(request.MeetingLocationName, request.MeetingLocationAddress, request.MeetingLocationPostalCode, request.MeetingLocationCity),
                 MeetingLimits.Create(request.AttendeesLimit, request.GuestsLimit),

@@ -414,11 +414,19 @@ export BASE_URL="http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}"
 docker compose up -d --build
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+)
 
 PROPOSTAS="$(./m curl -fsS "$BASE_URL/api/meetings/meetingGroupProposals")"
-test "$PROPOSTAS" = '[]'
-printf '%s\n' "$PRONTA" "$PROPOSTAS"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PROPOSTAS" = '[]'
+  printf '%s\n' "$PRONTA" "$PROPOSTAS"
+)
 ```
 
 O resultado esperado é `Healthy` e `[]`. O agregado tem comportamento próprio e será usado quando o caso de uso de criação entrar em Application. Ao terminar, encerre o ambiente com `docker compose down`. No [próximo capítulo](06%20-%20Separe%20escrita%20e%20leitura%20com%20CQRS.md) a fachada vai separar o comando que recebe a proposta da consulta que a lista.

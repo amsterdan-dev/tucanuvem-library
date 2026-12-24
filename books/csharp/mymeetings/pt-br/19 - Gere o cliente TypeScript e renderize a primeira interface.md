@@ -86,12 +86,14 @@ export MYMEETINGS_SUBSCRIPTION_WORKER_MODE=all
 
 docker compose build web-tools
 GERADO="$(mktemp)"
-docker compose run --rm --no-deps web-tools sh -ec \
+docker compose run -T --rm --no-deps web-tools sh -ec \
   'npm run generate:client >&2; cat src/api/generated.ts' > "$GERADO"
 cmp apps/web/src/api/generated.ts "$GERADO"
 ```
 
-Se `cmp` termina sem saída, o cliente que o gerador acabou de produzir tem os mesmos bytes do cliente no anexo. Ao atualizar intencionalmente o contrato, regenere e revise esse arquivo antes de adaptar os consumidores. O alvo `web` roda a mesma comparação durante a compilação.
+Se `cmp` termina sem saída, o cliente que o gerador acabou de produzir tem os mesmos bytes do cliente no anexo. Para o exercício normal, mantenha o arquivo que veio com a aula.
+
+Se você mudou o contrato de propósito, primeiro exporte o JSON na etapa do capítulo 18 em que `compose.openapi.yaml` está ativo. Use `./m lab scripts/export-openapi.py` sem `--check` e revise a mudança do JSON. Depois repita a construção de `web-tools` e a geração acima. A compilação da imagem precisa ler o novo contrato. Um `cmp` diferente é esperado se a mudança atingiu o cliente. Nunca copie a saída de uma geração que falhou. Com a geração concluída, confira `diff -u apps/web/src/api/generated.ts "$GERADO"`. Somente se as diferenças forem as esperadas, aplique `cp "$GERADO" apps/web/src/api/generated.ts` antes de adaptar os consumidores. A redireção escreve no computador, pois o contêiner que gerou o código é descartável. O alvo `web` roda a mesma comparação durante a compilação.
 
 ## Siga o caminho de uma leitura
 

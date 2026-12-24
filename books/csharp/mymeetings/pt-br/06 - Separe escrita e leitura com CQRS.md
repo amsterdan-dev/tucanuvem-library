@@ -340,7 +340,11 @@ docker compose up -d --no-deps --force-recreate api
 export BASE_URL="http://$(docker compose port api 8080)"
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+)
 
 docker run --rm -i --network host -e BASE_URL python:3.13-slim python - <<'PY'
 import json
@@ -421,11 +425,19 @@ export BASE_URL="http://$(docker compose port api 8080)"
 
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+)
 
 LISTA="$(./m curl -fsS "$BASE_URL/api/meetings/meetingGroupProposals")"
-test "$LISTA" = '[]'
-printf '%s\n' "$LISTA"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$LISTA" = '[]'
+  printf '%s\n' "$LISTA"
+)
 ```
 
 O PostgreSQL continua disponível e a API volta a informar `Healthy`. A lista fica vazia porque as propostas estavam no processo anterior. Se substituirmos o armazenamento por uma implementação persistente, o teste esperado para esse ponto muda. As mesmas propostas precisarão aparecer depois do reinício com os IDs originais.

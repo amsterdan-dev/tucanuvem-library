@@ -23,13 +23,10 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.MeetingGroups.Rules
 
         public bool IsBroken()
         {
-            var memberIds = _members.Select(x => x.MemberId).ToList();
-            if (!_hostsMembersIds.Any() && !memberIds.Contains(_creatorId))
-            {
-                return true;
-            }
-
-            return _hostsMembersIds.Any() && _hostsMembersIds.Except(memberIds).Any();
+            bool IsActiveMember(MemberId id) => _members.Any(member => member.IsMember(id));
+            return _hostsMembersIds.Count == 0
+                ? !IsActiveMember(_creatorId)
+                : _hostsMembersIds.Any(id => !IsActiveMember(id));
         }
 
         public string Message => "Meeting host must be a meeting group member";

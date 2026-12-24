@@ -34,6 +34,8 @@ Quem recebe o pedido pode guardá-lo. Quem faz a moderação pode aprová-lo. Qu
 
 Nosso ponto de partida é o [MyMeetings de Kamil Grzybek](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/README.md#2-domain). O **Encontros** é a reconstrução das aulas. Você a monta do zero e encontra `MyMeetings` nos nomes dos arquivos. A referência modernizada segue a estrutura do repositório do autor. As duas aplicações permitem estudar a mesma decisão, mas têm tabelas, rotas e testes próprios. Use os anexos desta edição para acompanhar os capítulos.
 
+**Antes de abrir o terminal.** Reserve uma pasta vazia para a aplicação das aulas. Se também tiver a referência modernizada, mantenha as pastas separadas. Na referência, `./m test` verifica a solução com vários módulos e `./m api` acompanha a proposta até o grupo. Na pasta do livro, construa o atalho do capítulo 1 e acrescente as tarefas indicadas ao longo das aulas. O capítulo 22 reúne a suíte em Release e mostra como conferir a persistência no PostgreSQL.
+
 Quando Lia quiser entrar no site, vamos distinguir confirmar o cadastro de iniciar a sessão. Quando quiser marcar um encontro, vamos descobrir como um pagamento já confirmado pode ainda não ter liberado a agenda. Cada etapa deixa uma pista que permite localizar a espera.
 
 ## Roteiro da reconstrução
@@ -81,6 +83,8 @@ Os diagramas de Event Storming e C4 e os registros de decisão de Kamil Grzybek 
 
 Comece em uma pasta vazia. O capítulo 1 cria `mymeetings-livro` e os capítulos 4 a 7 constroem o código pela primeira vez com os arquivos mostrados no texto. Os capítulos 2 e 3 usam o ambiente inicial para praticar as decisões. A partir do capítulo 8, baixe e extraia cada anexo na mesma pasta, na ordem do sumário. As migrations e os exercícios de cada etapa dependem dos arquivos anteriores.
 
+Para repetir uma aula antiga, use outra pasta e o ponto de retomada anterior a ela. Aplique em ordem todos os incrementos que faltam e as mudanças do atalho `m`. Sobrepor o pacote da aula 21 à solução da 26, por exemplo, pode desfazer parte do trabalho das aulas seguintes. Preserve a pasta que já funciona.
+
 Cada capítulo reúne mapa, decisões de arquitetura e exercícios com um resultado esperado. Quando o exercício pedir outro projeto Compose, mantenha a pasta de código e use o novo nome de projeto para isolar o banco e os containers. Use `./m` para repetir os comandos depois de conhecer a forma completa. O script cresce junto com a solução.
 
 ## Volte ao estudo sem refazer os capítulos anteriores
@@ -93,7 +97,7 @@ Se já tem o projeto, guarde as suas alterações. Para estudar uma etapa isolad
 | Pela cobrança | [Após o 14](arquivos/encontros-retomada-14.tar.gz) | No início do 15, rode a disputa pela última vaga antes da mudança |
 | Pela interface em desenvolvimento | [Após o 20](arquivos/encontros-retomada-20.tar.gz) | O 21 acrescenta a atualização ao salvar |
 
-Salve o pacote escolhido na pasta vazia. Ajuste o nome na primeira linha. O primeiro comando Docker mostra os arquivos. O segundo os extrai com o seu usuário. O último cria a configuração local. Contas, decisões, chaves e volumes de outra pessoa não acompanham o código.
+Salve o pacote escolhido na pasta vazia. Ajuste o nome na primeira linha. O primeiro comando Docker mostra os arquivos. O segundo os extrai com o seu usuário. Em seguida, `./m setup` cria a configuração local e `./m dotnet --version` mostra a versão do SDK. Contas, decisões, chaves e volumes de outra pessoa não acompanham o código.
 
 ```bash
 pacote=encontros-retomada-07.tar.gz

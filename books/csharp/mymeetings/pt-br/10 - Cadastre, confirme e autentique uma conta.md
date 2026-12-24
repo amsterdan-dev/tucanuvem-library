@@ -49,8 +49,12 @@ query_db() {
 
 ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
 BANCO="$(docker compose ps -q postgres)"
-test -n "$BANCO"
-printf '%s\n' "$ANTIGA"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  printf '%s\n' "$ANTIGA"
+)
 ```
 
 Baixe o [anexo incremental do capítulo 10](arquivos/mymeetings-capitulo-10-identidade.tar.gz), salve-o ao lado de `MyMeetings.slnx` e aplique os arquivos.
@@ -60,13 +64,16 @@ Baixe o [anexo incremental do capítulo 10](arquivos/mymeetings-capitulo-10-iden
 ./m tar -xzf mymeetings-capitulo-10-identidade.tar.gz
 
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-
 DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$DEPOIS" | head -n 3)" = "$ANTES"
-test "$(printf '%s\n' "$DEPOIS" | wc -l | tr -d '[:space:]')" = 4
-test "$(query_db -c "SELECT count(*) FROM meetings.meetinggroupproposals WHERE id = '$ANTIGA'::uuid;")" = 1
-printf '%s\n' "$DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(printf '%s\n' "$DEPOIS" | head -n 3)" = "$ANTES"
+  test "$(printf '%s\n' "$DEPOIS" | wc -l | tr -d '[:space:]')" = 4
+  test "$(query_db -c "SELECT count(*) FROM meetings.meetinggroupproposals WHERE id = '$ANTIGA'::uuid;")" = 1
+  printf '%s\n' "$DEPOIS"
+)
 ```
 
 A migration `004_create_users_identity.sql` cria o schema `users` e as tabelas do Identity. Ela preserva a proposta de demonstração e as três linhas do histórico anterior. O autor dessa proposta continua sendo o membro fixo da etapa anterior. A lista de uma conta criada agora só mostra propostas com o ID dela.
@@ -152,7 +159,11 @@ Nos logs, procure o ambiente `Production` e os eventos de confirmação dos coma
 ```bash
 query_db -c "SELECT table_name FROM information_schema.tables WHERE table_schema = 'users' ORDER BY table_name;"
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+)
 
 docker run --rm \
   --mount "type=bind,source=$PWD,target=/referencia,readonly" \

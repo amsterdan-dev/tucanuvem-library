@@ -41,9 +41,15 @@ query_db() {
 }
 
 ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$ANTES" | wc -l | tr -d '[:space:]')" = 2
-printf '%s\n' "$ANTES"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(printf '%s\n' "$ANTES" | wc -l | tr -d '[:space:]')" = 2
+  printf '%s\n' "$ANTES"
+)
 ```
+
+Se a comparação falhar, pare e confira se está usando o projeto Compose deste exercício. Os parênteses limitam a interrupção à conferência. Nos próximos capítulos mantenha o mesmo terminal até terminar cada ensaio. Antes de encerrar, anote o nome com `echo "$COMPOSE_PROJECT_NAME"`. Cada novo sufixo separa os volumes. `docker compose down` preserva o banco se você quiser retomá-lo com o nome anotado.
 
 Baixe o [anexo incremental do capítulo 9](arquivos/mymeetings-capitulo-09-postgresql.tar.gz). Salve-o ao lado de `MyMeetings.slnx` e extraia na mesma pasta.
 
@@ -54,9 +60,13 @@ Baixe o [anexo incremental do capítulo 9](arquivos/mymeetings-capitulo-09-postg
 docker compose up -d --build
 
 DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$DEPOIS" | head -n 2)" = "$ANTES"
-test "$(printf '%s\n' "$DEPOIS" | wc -l | tr -d '[:space:]')" = 3
-printf '%s\n' "$DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(printf '%s\n' "$DEPOIS" | head -n 2)" = "$ANTES"
+  test "$(printf '%s\n' "$DEPOIS" | wc -l | tr -d '[:space:]')" = 3
+  printf '%s\n' "$DEPOIS"
+)
 ```
 
 O DbUp aplica `003_approve_proposals.sql`. A migration acrescenta o código da decisão, o autor e o horário à tabela de moderação. Também cria a outbox de aprovação em Administration e a inbox correspondente em Meetings. O histórico das duas primeiras migrations continua com as datas originais.
@@ -155,7 +165,11 @@ O script usa o modo `before-approval-ack` para parar o worker depois de aplicar 
 
 ```bash
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+)
 
 docker run --rm \
   --mount "type=bind,source=$PWD,target=/referencia,readonly" \

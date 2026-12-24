@@ -38,12 +38,13 @@ namespace CompanyName.MyMeetings.Modules.Meetings.IntegrationTests.Meetings
                     meetingGroup.Id,
                     SystemClock.Now.AddMonths(1)));
 
+            var start = DateTime.UtcNow.AddDays(1);
             var meetingId = await meetingsModule.ExecuteCommandAsync(
                 new CreateMeetingCommand(
                     meetingGroup.Id,
                     "Some meeting",
-                    DateTime.UtcNow.AddDays(1),
-                    DateTime.UtcNow.AddDays(10),
+                    start,
+                    start.AddDays(9),
                     "Some very nice meeting.",
                     "UK",
                     "Baker street",

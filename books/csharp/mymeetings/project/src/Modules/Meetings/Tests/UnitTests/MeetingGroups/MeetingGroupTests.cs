@@ -15,6 +15,34 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.UnitTests.MeetingGroups
     public class MeetingGroupTests : TestBase
     {
         [Test]
+        public void OnlyDistinctActiveHostsOccupyPlacesWithinCapacity()
+        {
+            var creator = new MemberId(Guid.NewGuid());
+            var other = new MemberId(Guid.NewGuid());
+            var group = CreateMeetingGroup(creator);
+            group.SetExpirationDate(DateTime.UtcNow.AddDays(1));
+            group.JoinToGroupMember(other);
+
+            Meeting WithHosts(params MemberId[] hosts) => group.CreateMeeting(
+                "title",
+                MeetingTerm.CreateNewBetweenDates(DateTime.UtcNow.AddDays(2), DateTime.UtcNow.AddDays(3)),
+                "description",
+                MeetingLocation.CreateNew("Name", "Address", "PostalCode", "City"),
+                1,
+                0,
+                Term.NoTerm,
+                MoneyValue.Undefined,
+                hosts.ToList(),
+                creator);
+
+            AssertBrokenRule<MeetingHostsMustFitAttendeesLimitRule>(() => WithHosts(creator, other));
+            var meeting = WithHosts(other, other);
+            AssertPublishedDomainEvents<MeetingAttendeeAddedDomainEvent>(meeting).Should().ContainSingle();
+            group.LeaveGroup(other);
+            AssertBrokenRule<MeetingHostMustBeAMeetingGroupMemberRule>(() => WithHosts(other));
+        }
+
+        [Test]
         public void EditGeneralAttributes_IsSuccessful()
         {
             var meetingGroup = CreateMeetingGroup();

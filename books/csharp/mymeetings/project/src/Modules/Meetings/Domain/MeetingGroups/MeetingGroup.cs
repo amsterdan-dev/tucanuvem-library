@@ -101,7 +101,9 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.MeetingGroups
         {
             this.CheckRule(new MeetingCanBeOrganizedOnlyByPayedGroupRule(_paymentDateTo));
 
+            hostsMembersIds = hostsMembersIds.Distinct().ToList();
             this.CheckRule(new MeetingHostMustBeAMeetingGroupMemberRule(creatorId, hostsMembersIds, _members));
+            this.CheckRule(new MeetingHostsMustFitAttendeesLimitRule(hostsMembersIds.Count, attendeesLimit));
 
             return Meeting.CreateNew(
                 this.Id,

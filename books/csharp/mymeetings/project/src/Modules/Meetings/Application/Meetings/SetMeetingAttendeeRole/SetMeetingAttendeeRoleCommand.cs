@@ -2,7 +2,7 @@
 
 namespace CompanyName.MyMeetings.Modules.Meetings.Application.Meetings.SetMeetingAttendeeRole
 {
-    public class SetMeetingAttendeeRoleCommand : CommandBase
+    public class SetMeetingAttendeeRoleCommand : CommandBase, IMeetingCapacityCommand
     {
         public Guid MemberId { get; }
 

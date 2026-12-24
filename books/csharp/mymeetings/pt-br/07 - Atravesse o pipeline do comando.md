@@ -515,7 +515,11 @@ export BASE_URL="http://$(docker compose port api 8080)"
 
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+)
 
 ID=$(docker run --rm -i --network host -e BASE_URL python:3.13-slim python - <<'PY'
 import json

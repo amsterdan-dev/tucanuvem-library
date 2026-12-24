@@ -170,10 +170,62 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.UnitTests.Meetings
                 CreatorId = creatorId
             });
 
+            DomainEventsTestHelper.ClearAllDomainEvents(meetingTestData.Meeting);
             AssertBrokenRule<MeetingMustHaveAtLeastOneHostRule>(() =>
             {
                 meetingTestData.Meeting.SetAttendeeRole(meetingTestData.MeetingGroup, creatorId, creatorId);
             });
+            Assert.That(DomainEventsTestHelper.GetAllDomainEvents(meetingTestData.Meeting), Is.Empty);
+            AssertBrokenRule<MeetingMustHaveAtLeastOneHostRule>(() =>
+                meetingTestData.Meeting.SetAttendeeRole(meetingTestData.MeetingGroup, creatorId, creatorId));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LastHostCannotLeave_AndNobodyIsPromoted(bool remove)
+        {
+            var host = new MemberId(Guid.NewGuid());
+            var waiting = new MemberId(Guid.NewGuid());
+            var data = CreateMeetingTestData(new MeetingTestDataOptions { CreatorId = host, AttendeesLimit = 1 });
+            data.MeetingGroup.JoinToGroupMember(waiting);
+            data.Meeting.SignUpMemberToWaitlist(data.MeetingGroup, waiting);
+            DomainEventsTestHelper.ClearAllDomainEvents(data.Meeting);
+
+            AssertBrokenRule<MeetingMustHaveAtLeastOneHostRule>(() =>
+            {
+                if (remove)
+                {
+                    data.Meeting.RemoveAttendee(host, host, "Unable to attend");
+                }
+                else
+                {
+                    data.Meeting.AddNotAttendee(host);
+                }
+            });
+
+            Assert.That(DomainEventsTestHelper.GetAllDomainEvents(data.Meeting), Is.Empty);
+            AssertBrokenRule<MeetingMustHaveAtLeastOneHostRule>(() => data.Meeting.AddNotAttendee(host));
+            data.Meeting.SignOffMemberFromWaitlist(waiting);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OneOfTwoHostsCanLeave_AndTheOtherMustStay(bool remove)
+        {
+            var host = new MemberId(Guid.NewGuid());
+            var other = new MemberId(Guid.NewGuid());
+            var data = CreateMeetingTestData(new MeetingTestDataOptions { CreatorId = host, Attendees = [other] });
+            data.Meeting.SetHostRole(data.MeetingGroup, host, other);
+            if (remove)
+            {
+                data.Meeting.RemoveAttendee(host, other, "Unable to attend");
+            }
+            else
+            {
+                data.Meeting.AddNotAttendee(host);
+            }
+
+            AssertBrokenRule<MeetingMustHaveAtLeastOneHostRule>(() => data.Meeting.AddNotAttendee(other));
         }
     }
 }

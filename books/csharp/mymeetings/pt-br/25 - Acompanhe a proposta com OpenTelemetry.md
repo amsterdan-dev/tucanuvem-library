@@ -96,15 +96,17 @@ O script usa Bash e Docker com Compose. Ele prepara um banco novo, cadastra e co
 
 ## A busca vazia não encerra a investigação
 
-Comece pelo ID de Lia. Procure a proposta no banco do ensaio e confirme o intervalo de tempo selecionado no painel. Se ela chegou à pauta e ainda não há decisão, a demora pode ser humana. Se há decisão, anote o ID do aviso de aprovação e procure esse mesmo ID nas duas pontas da entrega.
+Para fazer esta investigação, use o ambiente que ficará aberto no exercício 2. Anote os IDs novos da execução de `./m lab scripts/check-observability.py`. A primeira bancada já foi encerrada. Procure a proposta pelo novo ID no banco em execução e confirme o intervalo de tempo selecionado no painel. Se ela chegou à pauta e ainda não há decisão, a demora pode ser humana. Se há decisão, anote o ID do aviso de aprovação e procure esse mesmo ID nas duas pontas da entrega.
 
-Uma entrada recebida com saída pendente é possível. Relembre a parada antes da confirmação. Se a entrada já foi aplicada, procure o grupo por `proposal_id` e faça uma consulta nova na interface. Se ele existe e o painel ainda não mostra o rastro, verifique o envio ao coletor, a janela da consulta e o tempo até a indexação. Criar outra proposta só acrescentaria um novo ID à investigação.
+Uma entrada recebida com saída pendente é possível. Relembre a parada antes da confirmação. Se a entrada já foi aplicada, procure o grupo por `proposal_id`. Este ambiente sobe a API sem a interface do site. Confira a leitura autenticada do catálogo em `catalog()` no arquivo `scripts/check-observability.py`. Para investigar o que aparece na página de Lia, seria preciso abrir a interface ligada à mesma API. Se ele existe e o painel ainda não mostra o rastro, verifique o envio ao coletor, a janela da consulta e o tempo até a indexação. Criar outra proposta só acrescentaria um novo ID à investigação.
 
 Anote a primeira etapa que você consegue provar e a próxima que ainda precisa conferir. Uma resposta útil para Lia seria “a moderação aprovou o pedido e já encontramos o grupo no catálogo. Vamos conferir por que sua página ainda mostra o estado anterior”. Só use essa resposta se tiver verificado as duas partes.
 
 ![Depois de buscar o pedido pelo ID, procure uma decisão. Se ela existe, siga o aviso até Meetings. Se falta, confira a pauta e a chegada do pedido.](imagens/percurso-25.png)
 
 *Encontros · Tucanuvem. A busca vazia não encerra a investigação*
+
+Em `scripts/check-observability.py`, localize `ensure_ascii=False`. Se o nome sintético contém “Laboratório”, o JSON padrão pode escrever o “ó” como `\u00f3`. A busca pelo nome literal passaria mesmo que ele estivesse presente. A comparação preserva o acento para conferir os dois rastros observados. A conclusão vale para esses registros e para os dados procurados.
 
 ## Exercício 2 · Deixe o painel aberto e siga a proposta
 

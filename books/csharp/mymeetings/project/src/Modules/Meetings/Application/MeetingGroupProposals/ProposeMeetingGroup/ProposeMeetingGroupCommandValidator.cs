@@ -9,6 +9,10 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Application.MeetingGroupPropos
             this.RuleFor(x => x.Name).NotEmpty().WithMessage("Meeting group name cannot be empty");
             this.RuleFor(x => x.LocationCity).NotEmpty().WithMessage("Meeting group city cannot be empty");
             this.RuleFor(x => x.LocationCountryCode).NotEmpty().WithMessage("Meeting country code cannot be empty");
+            this.RuleFor(x => x.Name).MaximumLength(255);
+            this.RuleFor(x => x.Description).MaximumLength(200);
+            this.RuleFor(x => x.LocationCity).MaximumLength(50);
+            this.RuleFor(x => x.LocationCountryCode).MaximumLength(3);
         }
     }
 }

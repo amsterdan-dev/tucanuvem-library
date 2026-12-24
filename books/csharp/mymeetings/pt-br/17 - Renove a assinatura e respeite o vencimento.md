@@ -68,7 +68,7 @@ Considere o mesmo fuso em todas as linhas. Antes de consultar o código, marque 
 
 No limite exato, “fim anterior” e “agora” têm o mesmo valor. Olhar apenas a nova data não revela se o período antigo ainda valia. Teste também `IsActive` um instante antes e no limite, antes de registrar a renovação.
 
-Repita o mesmo identificador de renovação enquanto a cobrança está pendente e depois tente um identificador novo. O primeiro recupera o pedido. O segundo tenta abrir outra cobrança e encontra a pendência. Ao terminar, retire `compose.subscription-clock.yaml` de `COMPOSE_FILE`, execute `unset MYMEETINGS_BUSINESS_CLOCK_OFFSET_DAYS` e recrie a API com `docker compose up -d --no-deps --force-recreate api`. O relógio volta ao normal. Os fatos já gravados mantêm as datas do ensaio.
+Repita o mesmo identificador de renovação enquanto a cobrança está pendente e depois tente um identificador novo. O primeiro recupera o pedido. O segundo tenta abrir outra cobrança e encontra a pendência. Mantenha o relógio de estudo configurado até concluir o exercício 2.
 
 ## 3. Faça o vencimento aparecer em Meetings
 
@@ -104,10 +104,14 @@ BANCO="$(docker compose ps -q postgres)"
 EVENTOS_ANTES="$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')"
 COBRANCAS_ANTES="$(query_db -c 'SELECT charge_id, status, valid_until FROM payments.subscription_charge_projection ORDER BY charge_id;')"
 HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test -n "$BANCO"
-test -n "$EVENTOS_ANTES"
-test -n "$COBRANCAS_ANTES"
-test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 10
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  test -n "$EVENTOS_ANTES"
+  test -n "$COBRANCAS_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 10
+)
 ```
 
 Baixe o [anexo incremental do capítulo 17](arquivos/mymeetings-capitulo-17-renovacoes.tar.gz) ao lado de `MyMeetings.slnx`. Ele introduz o comando de renovação, a migration `011_allow_subscription_renewals.sql`, a nova rota e o relógio do laboratório. Aplique os arquivos e confirme que os mesmos eventos e as mesmas cobranças continuam no banco.
@@ -120,30 +124,46 @@ export COMPOSE_FILE=compose.yaml:compose.subscription-clock.yaml
 export MYMEETINGS_BUSINESS_CLOCK_OFFSET_DAYS=0
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')" = "$EVENTOS_ANTES"
-test "$(query_db -c 'SELECT charge_id, status, valid_until FROM payments.subscription_charge_projection ORDER BY charge_id;')" = "$COBRANCAS_ANTES"
-test "$(query_db -c 'SELECT count(*) FROM payments.subscription_charge_projection WHERE is_renewal;')" = 0
 HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 10)" = "$HISTORICO_ANTES"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 11
-printf '%s\n' "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(query_db -c 'SELECT charge_id, version, kind, payload FROM payments.subscription_events ORDER BY charge_id, version;')" = "$EVENTOS_ANTES"
+  test "$(query_db -c 'SELECT charge_id, status, valid_until FROM payments.subscription_charge_projection ORDER BY charge_id;')" = "$COBRANCAS_ANTES"
+  test "$(query_db -c 'SELECT count(*) FROM payments.subscription_charge_projection WHERE is_renewal;')" = 0
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 10)" = "$HISTORICO_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 11
+  printf '%s\n' "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 2 · Antecipe, deixe vencer e reative
 
-O roteiro confirma a cobrança inicial, agenda um encontro e cria uma renovação antecipada. Ele verifica que outro UUID é recusado enquanto essa cobrança está pendente. A confirmação preserva os dias restantes e acrescenta 30 dias ao prazo vigente. Em seguida o teste recria a API com o relógio adiantado. A agenda anterior ainda abre, mas um novo agendamento recebe `409`, inclusive enquanto a renovação tardia está pendente. O roteiro dispara duas requisições concorrentes com UUIDs diferentes e confere que apenas uma abriu a cobrança. A confirmação inaugura um novo período de 30 dias e, após a entrega, o novo agendamento recebe `201`.
+O roteiro confirma a cobrança inicial, agenda um encontro e cria uma renovação antecipada. Ele verifica que outro UUID é recusado enquanto essa cobrança está pendente. A confirmação preserva os dias restantes e acrescenta 30 dias ao prazo vigente. Em seguida o teste recria a API com o relógio adiantado. A agenda anterior ainda abre, mas um novo agendamento recebe `409`, inclusive enquanto a renovação tardia está pendente. Uma barreira libera os dois clientes para enviarem pedidos com UUIDs diferentes. Confira as respostas `201` e `409`. Elas comprovam que apenas um abriu a cobrança. Para observar o momento em que uma transação espera por outra, precisamos olhar os bloqueios no banco, como fizemos na aula 16. A barreira por si só sincroniza a partida dos clientes. A confirmação inaugura um novo período de 30 dias e, após a entrega, o novo agendamento recebe `201`.
 
 ```bash
 ./m lab scripts/check-subscription-renewals.py
 query_db -c 'SELECT group_id, is_renewal, status, valid_until FROM payments.subscription_charge_projection ORDER BY group_id, charged_at;'
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+)
 ```
 
 O roteiro reconstrói a projeção ao final. Para o grupo em teste, devem permanecer três registros pagos, seis eventos de cobrança e três recibos de ativação. Compare os três prazos. O primeiro nasce na compra. O segundo se soma ao primeiro. O terceiro começa após a pausa, no dia em que o pagamento tardio foi confirmado.
 
 ## Exercício 3 · Teste os limites de vigência em Release
+
+Com a prova de renovação concluída, volte ao relógio normal antes de experimentar a API por conta própria. Os fatos já gravados mantêm as datas do ensaio.
+
+```bash
+export COMPOSE_FILE=compose.yaml
+unset MYMEETINGS_BUSINESS_CLOCK_OFFSET_DAYS
+docker compose up -d --no-deps --force-recreate api
+```
 
 Os testes fixam instantes antes, no ponto exato e depois do vencimento. O exercício Docker verifica o efeito do relógio sobre a API e o PostgreSQL.
 

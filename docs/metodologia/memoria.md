@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(21/34) Encontros · C · revisão local.** O [parecer de Encontros](auditoria-mymeetings-projeto-livro.md) registra as correções, a reconstrução independente de *Monólito modular com DDD em C#* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(20/34) Razão · C · revisão local.** O [parecer de Razão](auditoria-razao-projeto-livro.md) registra as correções, a reconstrução independente de *Processamento financeiro e consistência de dados* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(19/34) Ingressos · C · revisão local.** O [parecer de Ingressos](auditoria-ingressos-projeto-livro.md) registra as correções, a reconstrução independente de *CQRS e Event Sourcing com C# e PostgreSQL* e os limites das provas. Sem envio ao GitHub ou à Railway.

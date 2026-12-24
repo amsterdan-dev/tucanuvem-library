@@ -28,12 +28,17 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Application.MeetingGroups.GetM
                                 FROM meetings.v_meetinggroups AS meetinggroup
                                 WHERE meetinggroup.id = @MeetingGroupId
                                 """;
-            var meetingGroup = await connection.QuerySingleAsync<MeetingGroupDetailsDto>(
+            var meetingGroup = await connection.QuerySingleOrDefaultAsync<MeetingGroupDetailsDto>(
                 sql,
                 new
                 {
                     query.MeetingGroupId
                 });
+
+            if (meetingGroup is null)
+            {
+                return null;
+            }
 
             meetingGroup.MembersCount = await GetMembersCount(query.MeetingGroupId, connection);
 

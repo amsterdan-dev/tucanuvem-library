@@ -91,7 +91,11 @@ export BASE_URL="http://127.0.0.1:${MYMEETINGS_HTTP_PORT:-5084}"
 docker compose up -d --build
 PRONTA="$(./m curl -fsS --retry 12 --retry-all-errors --retry-delay 1 \
   --max-time 5 "$BASE_URL/health/ready")"
-test "$PRONTA" = Healthy
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$PRONTA" = Healthy
+)
 
 query_db() {
   docker compose exec -T postgres sh -ec '
@@ -105,7 +109,11 @@ FRONTEIRAS="$(query_db -Atc "
   WHERE schema_name IN ('meetings', 'administration');")"
 
 printf '%s\n' "$FRONTEIRAS"
-test "$FRONTEIRAS" = 'administration, meetings'
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$FRONTEIRAS" = 'administration, meetings'
+)
 ```
 
 A resposta `Healthy` e os dois nomes demonstram que o host alcança um banco com os schemas preparados. Para provar quem tem o direito de alterar uma proposta ainda precisamos do código, dos contratos e dos testes de arquitetura. Guarde a função `query_db` no mesmo terminal para o exercício seguinte.
@@ -158,7 +166,11 @@ ESPERADO="$(cat <<'TXT'
 TXT
 )"
 printf 'Ponto|Avaliação foi aberta|Aprovada em Administration|Aplicada em Meetings|Grupo criado|Rejeitada\n%s\n' "$RESULTADO"
-test "$RESULTADO" = "$ESPERADO"
+(
+  set -e
+  trap 'echo "Confira o resultado e a etapa anterior." >&2' ERR
+  test "$RESULTADO" = "$ESPERADO"
+)
 ```
 
 A avaliação aparece na pauta antes da decisão. A coluna da aprovação fica verdadeira quando Administration grava sua decisão. A coluna do grupo só muda quando Meetings cria o grupo. A rejeição de Rui fica no caso de Rui, porque a junção usa a identidade da proposta. Experimente antecipar o passo de `grupo_criado` de `5` para `3` e rode o bloco outra vez. A coluna do grupo fica verdadeira cedo demais, e a última comparação falha. Restaure o passo original. As verificações do fluxo de ponta a ponta vão transformar essas expectativas em operações reais do aplicativo.

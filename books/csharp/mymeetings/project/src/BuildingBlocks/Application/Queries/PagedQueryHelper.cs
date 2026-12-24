@@ -6,6 +6,16 @@
 
         public const string Next = "Next";
 
+        public static bool IsValidPage(int? page, int? perPage)
+        {
+            if (page is < 1 || perPage is < 1 || (page.HasValue && !perPage.HasValue))
+            {
+                return false;
+            }
+
+            return (long)((page ?? 1) - 1) * (perPage ?? 0) <= int.MaxValue;
+        }
+
         public static PageData GetPageData(IPagedQuery query)
         {
             int offset;

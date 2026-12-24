@@ -109,6 +109,9 @@ assert {
     '0005_fix_meetings_views_and_defaults.sql',
     '0006_restore_comment_like_count_in_view.sql',
     '0007_trace_context.sql',
+    '0008_filter_active_meeting_attendees.sql',
+    '0009_email_subject.sql',
+    '0010_active_member_meetings.sql',
 }.issubset(applied_migrations)
 anon.expect('GET', '/api/userAccess/emails', status=404)
 buyer.expect('POST', session + '/login', status=400, data={'login': member, 'password': password}, csrf=False)
@@ -138,6 +141,14 @@ anon.expect('GET', '/api/userAccess/authenticatedUser', status=401)
 buyer.expect('GET', '/api/userAccess/authenticatedUser')
 countries = json.loads(buyer.expect('GET', '/api/meetings/countries'))
 assert any(country['code'] == 'PL' for country in countries)
+assert len(countries) >= 2
+for page in (1, 2):
+    subset = json.loads(buyer.expect('GET', f'/api/meetings/countries?page={page}&perPage=1'))
+    assert subset == countries[page - 1:page]
+for args in ('perPage=0', 'page=-1&perPage=2', 'page=2', 'page=2147483647&perPage=2'):
+    buyer.expect('GET', f'/api/meetings/countries?{args}', status=400)
+    buyer.expect('GET', f'/api/meetings/MeetingGroupProposals/all?{args}', status=400)
+note('páginas de países e limites conferidos')
 note('países da migration consultados pela API')
 buyer.expect('GET', '/api/userAccess/emails', status=404)
 member_hash = sql(f"SELECT password FROM users.Users WHERE Id = '{registration_id}';")
@@ -154,6 +165,10 @@ if not old_admin_hash.startswith('AQAAAA'):
     assert admin_hash != old_admin_hash
 admin.expect('GET', '/api/userAccess/emails', status=404)
 note('caixa de e-mails fora da API', anonimo=404, membro=404, administrador=404)
+for field, length in [('name', 256), ('description', 201), ('locationCity', 51), ('locationCountryCode', 4)]:
+    payload = {'name': 'Teste', 'description': 'Limites', 'locationCity': 'Recife', 'locationCountryCode': 'BR'}
+    payload[field] = 'A' * length
+    buyer.expect('POST', proposal_route, data=payload, status=400)
 buyer.expect('POST', proposal_route, data={
     'name': group_name, 'description': 'Proposta de laboratório para validar os módulos originais.',
     'locationCity': 'Varsóvia', 'locationCountryCode': 'PL',
@@ -175,6 +190,10 @@ buyer.expect('PATCH', approval, status=403)
 unchanged = lookup(administration_route, admin, lambda item: item['id'] == proposal_id)
 assert unchanged['statusCode'] == 'ToVerify' and unchanged['decisionCode'] == for_review['decisionCode']
 assert not lookup('/api/meetings/MeetingGroups/all', buyer, lambda item: item['id'] == proposal_id)
+buyer.expect('GET', f'/api/meetings/MeetingGroups/{proposal_id}', status=404)
+note('grupo ainda não publicado', http=404)
+first = json.loads(buyer.expect('GET', proposal_route + '/all?page=1&perPage=1'))
+assert len(first) == 1
 note('aprovação recusada sem alterar a proposta', anonimo=401, membro=403, status=unchanged['statusCode'])
 admin.expect('PATCH', approval, status=400, csrf=False)
 assert lookup(administration_route, admin, lambda item: item['id'] == proposal_id)['statusCode'] == 'ToVerify'

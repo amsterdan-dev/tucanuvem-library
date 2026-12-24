@@ -43,11 +43,11 @@ No laboratório, o Mailpit recebe o e-mail dentro do Docker. Ele mostra o identi
 
 ## A página antiga e a entrega em trânsito
 
-Use duas sessões independentes. Duas abas comuns podem compartilhar cookies. Anote o ID do pedido na sessão de Lia e confirme esse mesmo ID na pauta de Bia. Depois da aprovação, deixe a página de Lia aberta e faça uma consulta nova em vez de apertar o botão de aprovar de novo.
+Use duas sessões independentes. Duas abas comuns podem compartilhar cookies. Os cartões exibem nome e situação. Crie uma proposta com nome distinto na sessão de Lia. Quando o pedido chegar à pauta de Bia, confira no banco do exercício 1 se os dois registros têm o mesmo ID. Depois da aprovação, deixe a página de Lia aberta e faça uma consulta nova em vez de apertar o botão de aprovar de novo.
 
 Se a resposta nova já traz o grupo, o texto antigo ficou para trás. Se a decisão está gravada e o retorno à área de encontros ainda está pendente, atualizar a página várias vezes não entrega o aviso. Procure o ID da aprovação na saída e na entrada do capítulo 11.
 
-A entrega costuma ser rápida. Você pode perder esse intervalo mesmo com as duas janelas à vista. Para estudá-lo de propósito, volte ao ambiente descartável do capítulo 9 e use a pausa antes da confirmação. Uma parada depois do recebimento ainda permite encontrar o efeito aplicado. Leia a etapa em que o ensaio parou antes de interpretar a tela.
+A entrega costuma ser rápida. Você pode perder esse intervalo mesmo com as duas janelas à vista. Se as duas consultas já concordarem, registre esse resultado. Para distinguir aplicação e confirmação, leia `before-approval-ack` em `scripts/check-approval-release.py` do capítulo 9. Ali Meetings já registra `Accepted` quando a confirmação ainda está pendente. É uma prova de reentrega. O intervalo anterior à aplicação pode passar sem aparecer na tela.
 
 ## 2. Use a sessão para navegar e a política para autorizar
 
@@ -92,6 +92,18 @@ printf '%s\n' "$MODERATOR_PASSWORD" |
 ```
 
 O comando de operador prepara a conta de moderação no banco descartável. A senha segue pela entrada padrão. No exercício, as variáveis são passadas apenas ao container do navegador e servem para entrar pela interface. Use contas distintas para observar que a autorização depende da sessão que fez a chamada.
+
+Para a conferência manual com duas sessões, use o terminal em que definiu `COMPOSE_PROJECT_NAME`. Depois de enviar a proposta, procure a linha com o nome escolhido. `LEFT JOIN` deixa visível a linha de Meetings mesmo enquanto a pauta aguarda a entrega.
+
+```bash
+docker compose exec -T postgres psql -X -U mymeetings -d mymeetings -c '
+  SELECT p.name, p.id AS pedido, a.id AS pauta, p.status_code, a.status_code
+  FROM meetings.meetinggroupproposals AS p
+  LEFT JOIN administration.meetinggroupproposals AS a ON a.id = p.id
+  ORDER BY p.proposed_at;'
+```
+
+Se a coluna `pauta` estiver vazia, aguarde a entrega e consulte de novo. Repita a leitura depois da aprovação para acompanhar a volta da decisão.
 
 ## Exercício 2 · Teste o fluxo no Chromium
 

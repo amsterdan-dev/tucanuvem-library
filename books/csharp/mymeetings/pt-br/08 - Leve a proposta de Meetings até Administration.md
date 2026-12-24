@@ -186,7 +186,11 @@ Espere uma linha com o ID da proposta, o ID da mensagem, `t`, `t` e `ToVerify`. 
 
 ```bash
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$DEPOIS"
+)
 
 docker run --rm \
   --mount "type=bind,source=$PWD,target=/referencia,readonly" \

@@ -92,7 +92,7 @@ Assert.That(await receiver.ApplyAsync(decision, Cancellation), Is.True);
 Assert.That(await receiver.ApplyAsync(decision, Cancellation), Is.False);
 ```
 
-O primeiro resultado diz que a decisão mudou o estado. O segundo diz que o recibo já existia. O restante da prova conta um grupo para a proposta e um recibo para o par de IDs. Se você criasse outra mensagem, a chave seria diferente e o teste responderia a outra pergunta.
+O primeiro resultado diz que a decisão mudou o estado. Ao repetir a mesma mensagem, o segundo resultado é compatível com o recibo já gravado. A inbox exige unicidade tanto para a mensagem quanto para a proposta. Como `ON CONFLICT DO NOTHING` ignora qualquer um desses conflitos, só esse resultado não identifica qual chave evitou a nova gravação. O restante da prova conta um grupo para a proposta e um recibo para o par de IDs. Se você criasse outra mensagem, a chave seria diferente e o teste responderia a outra pergunta.
 
 Em uma cópia descartável, retire só aquela cláusula e execute `bash scripts/test-release.sh`. Localize o nome do teste e a violação. Restaure a linha e repita. Agora são dez testes de PostgreSQL. Essa chamada direta ainda não prova que o remetente marcou a saída como concluída. Para isso repetimos o percurso com o programa rodando, como nos capítulos 9 e 11. Na referência também exigimos que uma segunda proposta avance.
 

@@ -28,6 +28,20 @@ export interface CompanyNameMyMeetingsModulesMeetingsApplicationCountriesCountry
   name?: string | null;
 }
 
+export interface MicrosoftAspNetCoreMvcProblemDetails {
+  /** @nullable */
+  type?: string | null;
+  /** @nullable */
+  title?: string | null;
+  /** @nullable */
+  status?: number | null;
+  /** @nullable */
+  detail?: string | null;
+  /** @nullable */
+  instance?: string | null;
+  [key: string]: unknown;
+}
+
 export interface CompanyNameMyMeetingsModulesMeetingsApplicationMeetingGroupProposalsGetMeetingGroupProposalMeetingGroupProposalDto {
   id?: string;
   /** @nullable */
@@ -114,20 +128,6 @@ export interface CompanyNameMyMeetingsAPIModulesUserAccessLoginRequest {
   login?: string | null;
   /** @nullable */
   password?: string | null;
-}
-
-export interface MicrosoftAspNetCoreMvcProblemDetails {
-  /** @nullable */
-  type?: string | null;
-  /** @nullable */
-  title?: string | null;
-  /** @nullable */
-  status?: number | null;
-  /** @nullable */
-  detail?: string | null;
-  /** @nullable */
-  instance?: string | null;
-  [key: string]: unknown;
 }
 
 export interface CompanyNameMyMeetingsAPIModulesUserAccessRegisterNewUserRequest {
@@ -277,12 +277,29 @@ export type getCountriesResponse200TextJson = {
   status: 200
 }
 
+export type getCountriesResponse400TextPlain = {
+  data: MicrosoftAspNetCoreMvcProblemDetails
+  status: 400
+}
+
+export type getCountriesResponse400ApplicationJson = {
+  data: MicrosoftAspNetCoreMvcProblemDetails
+  status: 400
+}
+
+export type getCountriesResponse400TextJson = {
+  data: MicrosoftAspNetCoreMvcProblemDetails
+  status: 400
+}
+
 export type getCountriesResponseSuccess = (getCountriesResponse200TextPlain | getCountriesResponse200ApplicationJson | getCountriesResponse200TextJson) & {
   headers: Headers;
 };
-;
+export type getCountriesResponseError = (getCountriesResponse400TextPlain | getCountriesResponse400ApplicationJson | getCountriesResponse400TextJson) & {
+  headers: Headers;
+};
 
-export type getCountriesResponse = (getCountriesResponseSuccess)
+export type getCountriesResponse = (getCountriesResponseSuccess | getCountriesResponseError)
 
 export const getGetCountriesUrl = (params?: GetCountriesParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -477,12 +494,29 @@ export type getMeetingGroupResponse200TextJson = {
   status: 200
 }
 
+export type getMeetingGroupResponse404TextPlain = {
+  data: MicrosoftAspNetCoreMvcProblemDetails
+  status: 404
+}
+
+export type getMeetingGroupResponse404ApplicationJson = {
+  data: MicrosoftAspNetCoreMvcProblemDetails
+  status: 404
+}
+
+export type getMeetingGroupResponse404TextJson = {
+  data: MicrosoftAspNetCoreMvcProblemDetails
+  status: 404
+}
+
 export type getMeetingGroupResponseSuccess = (getMeetingGroupResponse200TextPlain | getMeetingGroupResponse200ApplicationJson | getMeetingGroupResponse200TextJson) & {
   headers: Headers;
 };
-;
+export type getMeetingGroupResponseError = (getMeetingGroupResponse404TextPlain | getMeetingGroupResponse404ApplicationJson | getMeetingGroupResponse404TextJson) & {
+  headers: Headers;
+};
 
-export type getMeetingGroupResponse = (getMeetingGroupResponseSuccess)
+export type getMeetingGroupResponse = (getMeetingGroupResponseSuccess | getMeetingGroupResponseError)
 
 export const getGetMeetingGroupUrl = (meetingGroupId: string,) => {
 

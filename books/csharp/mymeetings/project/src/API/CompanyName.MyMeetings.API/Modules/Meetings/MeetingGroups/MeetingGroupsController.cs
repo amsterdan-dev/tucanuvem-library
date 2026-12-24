@@ -35,12 +35,13 @@ namespace CompanyName.MyMeetings.API.Modules.Meetings.MeetingGroups
         [HttpGet("{meetingGroupId:guid}", Name = "getMeetingGroup")]
         [HasPermission(MeetingsPermissions.GetMeetingGroupDetails)]
         [ProducesResponseType(typeof(MeetingGroupDetailsDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetMeetingGroupDetails(Guid meetingGroupId)
         {
             var meetingGroupDetails = await _meetingsModule.ExecuteQueryAsync(
                 new GetMeetingGroupDetailsQuery(meetingGroupId));
 
-            return Ok(meetingGroupDetails);
+            return meetingGroupDetails is null ? NotFound() : Ok(meetingGroupDetails);
         }
 
         [HttpGet("all", Name = "getMeetingGroups")]

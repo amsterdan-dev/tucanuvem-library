@@ -22,6 +22,8 @@ Procure no quadro o pedido de compra de uma assinatura, a confirmação do pagam
 
 ## Três perguntas para abrir o anexo
 
+Primeiro use estas perguntas para prever os resultados no papel. Deixe a pasta com os arquivos do capítulo 14 até preparar os dados no exercício 1. Depois de aplicar o anexo, acompanhe os três passos em `scripts/check-subscription-payments.py` durante o exercício 2.
+
 Comece com duas colunas na sua ficha. À esquerda anote o que Lia já pagou. À direita, até quando o grupo pode agendar. Se você usar uma coluna só, não vai conseguir representar a situação que abriu o capítulo.
 
 1. **Existe uma cobrança?** Faça o primeiro pedido e anote o identificador da cobrança. Repita para o mesmo grupo. Compare o `201` inicial ao `200` da repetição e confira o ID. Ainda falta a confirmação do pagamento.
@@ -76,7 +78,7 @@ Um resultado `paid` em Payments pode coexistir por alguns instantes com `active:
 
 ## Exercício 1 · Preserve a agenda e as inscrições anteriores
 
-Continue na pasta `mymeetings-livro` com os arquivos do capítulo 14. Use os quatro blocos no mesmo terminal Bash, com Docker com Compose. O nome inclui o prefixo que os roteiros verificam. O primeiro bloco sobe um projeto Compose descartável na etapa anterior e cria uma inscrição confirmada para comparar depois da migration.
+Continue na pasta `mymeetings-livro` com os arquivos do capítulo 14. Use os quatro blocos no mesmo terminal Bash, com Docker com Compose. O nome inclui o prefixo que os roteiros verificam. O primeiro bloco sobe um projeto Compose descartável na etapa anterior e cria uma inscrição confirmada para comparar depois da migration. Para deixar também um encontro sem inscrições, o `INSERT` prepara uma segunda linha de teste diretamente no banco descartável. O dia diferente a separa do encontro original. Confira a agenda inteira por ID, inclusive horários e título.
 
 ```bash
 COMPOSE_PROJECT_NAME="mymeetings-cap10-ensaio-cap11-cap12-cap13-cap14-cap15-$(./m hex 5)" || exit 1
@@ -96,12 +98,30 @@ query_db() {
   ' psql "$@"
 }
 
+query_db -c "
+  INSERT INTO meetings.meetings
+    (id, group_id, organizer_id, title, starts_at, ends_at, capacity)
+  SELECT gen_random_uuid(), group_id, organizer_id, 'Encontro sem inscrições',
+         starts_at + interval '1 day', ends_at + interval '1 day', capacity
+  FROM meetings.meetings ORDER BY id LIMIT 1;"
+agenda() {
+  query_db -c 'SELECT id, group_id, organizer_id, title, starts_at, ends_at, capacity
+               FROM meetings.meetings ORDER BY id;'
+}
+AGENDA_ANTES="$(agenda)"
 BANCO="$(docker compose ps -q postgres)"
 INSCRICOES_ANTES="$(query_db -c 'SELECT meeting_id, member_id, registered_at FROM meetings.meeting_registrations ORDER BY meeting_id, member_id;')"
 HISTORICO_ANTES="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test -n "$BANCO"
-test -n "$INSCRICOES_ANTES"
-test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 8
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test -n "$BANCO"
+  test -n "$INSCRICOES_ANTES"
+  test -n "$AGENDA_ANTES"
+  test "$(query_db -c 'SELECT count(*) FROM meetings.meetings m
+    WHERE NOT EXISTS (SELECT 1 FROM meetings.meeting_registrations r WHERE r.meeting_id = m.id);')" = 1
+  test "$(printf '%s\n' "$HISTORICO_ANTES" | wc -l | tr -d '[:space:]')" = 8
+)
 ```
 
 Antes de extrair, anote o que deveria mudar na agenda de um grupo ao pedir a primeira cobrança, sem pagá-la. Separe a existência da dívida da permissão de agendar.
@@ -114,13 +134,18 @@ Baixe o [anexo incremental do capítulo 15](arquivos/mymeetings-capitulo-15-assi
 
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
-test "$(query_db -c 'SELECT meeting_id, member_id, registered_at FROM meetings.meeting_registrations ORDER BY meeting_id, member_id;')" = "$INSCRICOES_ANTES"
-test "$(query_db -c 'SELECT count(*) FROM payments.subscription_events;')" = 0
 HISTORICO_DEPOIS="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 8)" = "$HISTORICO_ANTES"
-test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 9
-printf '%s\n' "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(agenda)" = "$AGENDA_ANTES"
+  test "$(query_db -c 'SELECT meeting_id, member_id, registered_at FROM meetings.meeting_registrations ORDER BY meeting_id, member_id;')" = "$INSCRICOES_ANTES"
+  test "$(query_db -c 'SELECT count(*) FROM payments.subscription_events;')" = 0
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | head -n 8)" = "$HISTORICO_ANTES"
+  test "$(printf '%s\n' "$HISTORICO_DEPOIS" | wc -l | tr -d '[:space:]')" = 9
+  printf '%s\n' "$HISTORICO_DEPOIS"
+)
 ```
 
 ## Exercício 2 · Observe a diferença entre pago e ativo
@@ -131,7 +156,11 @@ O roteiro usa contas confirmadas pelo Mailpit. Ele aprova dois grupos, cria cobr
 ./m lab scripts/check-subscription-payments.py
 query_db -c 'SELECT charge_id, version, kind FROM payments.subscription_events ORDER BY charge_id, version;'
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_DEPOIS"
+)
 ```
 
 A primeira entrega grava o prazo em Meetings, libera o agendamento e deixa a outbox pendente no modo `before-ack`. Com a API recriada no modo normal, a segunda entrega retorna `False` no log e confirma a outbox. O roteiro exige um recibo, a mesma validade e apenas dois eventos no stream pago. A outra cobrança continua pendente e o segundo grupo continua sem assinatura ativa.

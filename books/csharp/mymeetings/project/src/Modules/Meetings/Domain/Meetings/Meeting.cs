@@ -163,6 +163,8 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings
 
             this.CheckRule(new MemberCannotBeAnAttendeeOfMeetingMoreThanOnceRule(attendeeId, _attendees));
 
+            this.CheckRule(new MeetingGuestsNumberCannotBeNegativeRule(guestsNumber));
+
             this.CheckRule(new MeetingGuestsNumberIsAboveLimitRule(_meetingLimits.GuestsLimit, guestsNumber));
 
             this.CheckRule(new MeetingAttendeesNumberIsAboveLimitRule(_meetingLimits.AttendeesLimit, this.GetAllActiveAttendeesWithGuestsNumber(), guestsNumber));
@@ -186,6 +188,7 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings
 
             this.CheckRule(new MemberCannotBeNotAttendeeTwiceRule(_notAttendees, memberId));
 
+            this.CheckRemainingHosts(memberId);
             _notAttendees.Add(MeetingNotAttendee.CreateNew(this.Id, memberId));
 
             this.GetActiveMemberOnWaitlist(memberId)?.SignOff();
@@ -260,11 +263,8 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings
 
             var attendee = this.GetActiveAttendee(newOrganizerId);
 
+            this.CheckRemainingHosts(newOrganizerId);
             attendee.SetAsAttendee();
-
-            var meetingHostNumber = _attendees.Count(x => x.IsActiveHost());
-
-            this.CheckRule(new MeetingMustHaveAtLeastOneHostRule(meetingHostNumber));
         }
 
         public MeetingGroupId GetMeetingGroupId() => _meetingGroupId;
@@ -290,6 +290,7 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings
 
             var attendee = this.GetActiveAttendee(attendeeId);
 
+            this.CheckRemainingHosts(attendeeId);
             attendee.Remove(removingPersonId, reason);
             this.PromoteNextWaitlistMember();
         }
@@ -312,6 +313,12 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.Meetings
         public MeetingCommentingConfiguration CreateCommentingConfiguration()
         {
             return MeetingCommentingConfiguration.Create(this.Id);
+        }
+
+        private void CheckRemainingHosts(MemberId departingMember)
+        {
+            var remaining = _attendees.Count(x => x.IsActiveHost() && x.AttendeeId != departingMember);
+            this.CheckRule(new MeetingMustHaveAtLeastOneHostRule(remaining));
         }
 
         private void PromoteNextWaitlistMember()

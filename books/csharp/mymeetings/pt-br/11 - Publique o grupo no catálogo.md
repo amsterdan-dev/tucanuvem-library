@@ -30,7 +30,7 @@ No projeto original, a construção do grupo usa o mesmo valor de UUID da propos
 
 Dobre uma folha em quatro. Anote o ID da proposta P, o ID do aviso de aprovação M, o ID do grupo G e o ID da conta de Lia. Na decisão, anote à parte quem aprovou. A pessoa que moderou não se tornou dona do grupo.
 
-Siga M até `meetings.approval_inbox_messages`. Confira o valor de `proposal_id`. Use P para encontrar G em `meetings.meetinggroups` e procure o ID de Lia em `created_by`. Repita a entrega e refaça o caminho. G precisa ser o mesmo. Se apagar G e publicar outro grupo com o mesmo nome, a quantidade continuará igual e a ficha revelará a troca.
+Por enquanto, desenhe o caminho no papel. Só depois de aplicar a migration `005` no exercício 1, siga M até `meetings.approval_inbox_messages`. Confira o valor de `proposal_id`. Use P para encontrar G em `meetings.meetinggroups` e procure o ID de Lia em `created_by`. Repita a entrega e refaça o caminho. G precisa ser o mesmo. Se apagar G e publicar outro grupo com o mesmo nome, a quantidade continuará igual e a ficha revelará a troca.
 
 Guarde essa ficha para o capítulo 22. O teste de banco vai entregar duas vezes o mesmo objeto de aprovação e conferir a ligação entre a proposta e o recibo.
 
@@ -55,6 +55,8 @@ return true;
 Repare no alcance da transação. Inbox, estado da proposta e grupo são dados de Meetings. A confirmação da outbox é uma operação posterior de Administration. Esse intervalo explica por que fazemos o teste interrompendo o worker depois do primeiro commit. Idempotência aqui significa que processar a entrega novamente preserva o efeito visível e a identidade do grupo.
 
 ## 3. Leia o catálogo pela fachada
+
+Lia já recebeu o aceite e Rui ainda não vê o grupo. Que identificador cada um deve procurar? Na referência modernizada, a consulta de detalhe usa o próprio identificador da proposta. O roteiro `./m api` acompanha a passagem de `404` a `200` nesse endereço. Aqui, consulte a lista com uma sessão ativa e procure a ligação entre o grupo G e a proposta P no banco. Se guardar apenas P e procurar um grupo cujo `id` seja P, você pode anunciar uma falha mesmo depois da publicação.
 
 `GET /api/meetings/meetingGroups` exige uma sessão e devolve `id`, `name`, `description`, `city` e `countryCode`. O controller chama `IMeetingsModule.GetMeetingGroupsAsync`. O leitor usa SQL no schema de Meetings e devolve `MeetingGroupDto`. Essa consulta serve a todos os membros autenticados. A consulta de propostas do capítulo anterior continua filtrando pelo autor da sessão. Uma rota responde “quais grupos posso encontrar?”. A outra responde “como andam as minhas propostas?”. O catálogo começa com uma lista ordenada por nome e ID. A ordenação torna o resultado previsível mesmo quando dois grupos têm o mesmo nome.
 
@@ -83,7 +85,11 @@ PROPOSTA_ANTIGA="$(query_db -c "SELECT id FROM meetings.meetinggroupproposals WH
 docker run --rm -i --network none python:3.13-slim python -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$PROPOSTA_ANTIGA"
 BANCO="$(docker compose ps -q postgres)"
 HISTORICO_ANTERIOR="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_ANTERIOR" | wc -l | tr -d '[:space:]')" = 4
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(printf '%s\n' "$HISTORICO_ANTERIOR" | wc -l | tr -d '[:space:]')" = 4
+)
 ```
 
 Baixe o [anexo incremental do capítulo 11](arquivos/mymeetings-capitulo-11-catalogo.tar.gz) para a pasta de `MyMeetings.slnx`. A migration `005_create_meeting_groups.sql` cria a tabela e preenche o catálogo com as propostas que já estavam em `Accepted`. Ela usa a data do recibo em Meetings e conserva a autoria. Assim, quem seguiu os capítulos em ordem vê o mesmo resultado de quem aplica as cinco migrations em um banco novo e aprova uma proposta em seguida. Pare a API da etapa anterior antes da migration para pausar o worker durante o preenchimento do catálogo.
@@ -94,19 +100,22 @@ Baixe o [anexo incremental do capítulo 11](arquivos/mymeetings-capitulo-11-cata
 
 docker compose stop api
 docker compose up -d --build
-test "$(docker compose ps -q postgres)" = "$BANCO"
 HISTORICO_ATUAL="$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')"
-test "$(printf '%s\n' "$HISTORICO_ATUAL" | head -n 4)" = "$HISTORICO_ANTERIOR"
-test "$(printf '%s\n' "$HISTORICO_ATUAL" | wc -l | tr -d '[:space:]')" = 5
-
 GRUPO_ANTIGO="$(query_db -c "
   SELECT g.id FROM meetings.meetinggroups AS g
   JOIN meetings.meetinggroupproposals AS p ON p.id = g.proposal_id
   JOIN meetings.approval_inbox_messages AS i ON i.proposal_id = p.id
   WHERE p.id = '$PROPOSTA_ANTIGA'::uuid AND p.status_code = 'Accepted'
     AND g.created_by = p.proposed_by AND g.approved_at = i.decided_at;")"
-docker run --rm -i --network none python:3.13-slim python -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$GRUPO_ANTIGO"
-printf 'Proposta anterior %s → grupo %s\n' "$PROPOSTA_ANTIGA" "$GRUPO_ANTIGO"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(docker compose ps -q postgres)" = "$BANCO"
+  test "$(printf '%s\n' "$HISTORICO_ATUAL" | head -n 4)" = "$HISTORICO_ANTERIOR"
+  test "$(printf '%s\n' "$HISTORICO_ATUAL" | wc -l | tr -d '[:space:]')" = 5
+  docker run --rm -i --network none python:3.13-slim python -c 'import sys; from uuid import UUID; UUID(sys.argv[1])' "$GRUPO_ANTIGO"
+  printf 'Proposta anterior %s → grupo %s\n' "$PROPOSTA_ANTIGA" "$GRUPO_ANTIGO"
+)
 ```
 
 ## Exercício 2 · Entregue a mesma aprovação duas vezes
@@ -119,15 +128,19 @@ O roteiro recria apenas a API com o worker em modo `all`. Como `published_at` ai
 ./m lab scripts/check-meeting-group-catalog.py
 
 docker compose run --rm --no-deps migrator
-test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_ATUAL"
-test "$(query_db -c "SELECT id FROM meetings.meetinggroups WHERE proposal_id = '$PROPOSTA_ANTIGA'::uuid;")" = "$GRUPO_ANTIGO"
+(
+  set -e
+  trap 'echo "Confira o banco e o histórico de migrações." >&2' ERR
+  test "$(query_db -c 'SELECT scriptname, applied FROM app.migrationsjournal ORDER BY scriptname;')" = "$HISTORICO_ATUAL"
+  test "$(query_db -c "SELECT id FROM meetings.meetinggroups WHERE proposal_id = '$PROPOSTA_ANTIGA'::uuid;")" = "$GRUPO_ANTIGO"
+)
 ```
 
 Os logs do ensaio mostram uma mensagem aplicada e depois aquela mesma mensagem confirmada sem alteração no catálogo. Compare isso com clicar duas vezes em aprovar. No capítulo 9 vimos que Administration aceita a decisão uma vez. Aqui a decisão já foi aceita e é o transporte que repete a entrega a Meetings.
 
 ## Exercício 3 · Rode os testes do domínio e da infraestrutura
 
-Os novos testes do domínio exercitam a criação a partir de uma proposta aprovada e a recusa quando ela ainda está em avaliação. Os testes de infraestrutura existentes continuam verificando a ligação do comando e seus decorators. Use o SDK no Docker para executar as duas suítes em Release.
+Os novos testes do domínio exercitam a criação a partir de uma proposta aprovada e a recusa quando ela ainda está em avaliação. Os três testes de infraestrutura montam o decorator de unidade de trabalho com um handler de teste. Confira quando ele confirma a gravação. Para examinar o registro no Autofac e a ordem dos outros decorators, volte à composição do capítulo 7. O fluxo HTTP exercita a cadeia montada. Use o SDK no Docker para executar as duas suítes em Release.
 
 ```bash
 docker run --rm \

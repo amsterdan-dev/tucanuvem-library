@@ -36,11 +36,13 @@ namespace CompanyName.MyMeetings.Modules.Meetings.Domain.UnitTests.Meetings
                 CreatorId = creatorId
             });
 
-            meetingTestData.Meeting.AddNotAttendee(creatorId);
+            var member = new MemberId(Guid.NewGuid());
+            meetingTestData.MeetingGroup.JoinToGroupMember(member);
+            meetingTestData.Meeting.AddNotAttendee(member);
 
             AssertBrokenRule<MemberCannotBeNotAttendeeTwiceRule>(() =>
             {
-                meetingTestData.Meeting.AddNotAttendee(creatorId);
+                meetingTestData.Meeting.AddNotAttendee(member);
             });
         }
 

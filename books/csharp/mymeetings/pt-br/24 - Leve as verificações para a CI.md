@@ -29,7 +29,7 @@ Siga a seta entre os jobs da figura. O segundo dependia do resultado do primeiro
 
 O primeiro job usa o laboratório do [capítulo 22](22%20-%20Teste%20as%20fronteiras%20com%20PostgreSQL%20em%20Release.md). O segundo reutiliza a sequência do [capítulo 23](23%20-%20Verifique%20o%20OpenAPI%20e%20o%20fluxo%20no%20Chromium.md). Nesse segundo roteiro, a comparação de OpenAPI acontece antes de subir a interface. Se o cliente gerado divergir, também paramos antes de executar o Playwright. Esse encadeamento permite investigar a primeira evidência que falhou, mesmo quando um erro de contrato também impediria uma etapa posterior.
 
-Em `.github/workflows/mymeetings-ci.yml`, procure este trecho do job `web`.
+Leia o trecho do job `web` abaixo. Depois de extrair o anexo no exercício 1, localize-o em `.github/workflows/mymeetings-ci.yml`.
 
 ```yaml
 web:
@@ -51,7 +51,7 @@ O workflow dispara em pull requests cujo destino é `main`, em pushes para `main
 
 ## Separe um plano inválido de uma execução que falhou
 
-Numa cópia, troque o valor de `needs` por um nome de job inexistente. Guarde a indicação do analisador do workflow. A falha está em montar a sequência. Ainda não existe resultado para um teste de domínio.
+Primeiro preveja o resultado. Depois da extração e da primeira análise com o comando do exercício 2, troque numa cópia o valor de `needs` por um nome de job inexistente e repita a análise. Guarde a indicação do analisador do workflow. A falha está em montar a sequência. Ainda não existe resultado para um teste de domínio.
 
 Restaure o nome. Faça a mudança de dependência do capítulo 22 e rode o script de Release. Desta vez localize o nome do teste de arquitetura e a referência recusada. O programa de testes precisou iniciar para produzir essa pista. As duas falhas podem impedir o navegador de abrir. Só uma chegou a executar código da aplicação.
 
