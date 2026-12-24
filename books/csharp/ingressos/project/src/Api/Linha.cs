@@ -18,6 +18,7 @@ public record Linha(int Versao, Guid Operacao, string Tipo, int Formato, string 
 
     public Fato Ler()
     {
+        if (Operacao == Guid.Empty) throw new InvalidDataException("Operação ausente");
         var corpo = Formato switch
         {
             1 when Tipo == "reservada" =>

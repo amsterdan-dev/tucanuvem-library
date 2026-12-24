@@ -9,7 +9,11 @@ public record Mapa(int Versao, int[] Livres);
 public sealed class Bilheteria(Banco banco)
 {
     public async Task<Mapa> Ver(Guid id, CancellationToken ct)
-        => Consulta.Montar(await banco.Listar(id, ct));
+    {
+        var fatos = await banco.Listar(id, ct);
+        Escrita.Repor(fatos);
+        return Consulta.Montar(fatos);
+    }
 
     public async Task<Recibo?> Executar(Guid id, Pedido pedido, CancellationToken ct)
     {

@@ -5,6 +5,28 @@ using Xunit;
 public class ContratoTests
 {
     [Fact]
+    public async Task CancelamentoComCampoDoEvento()
+    {
+        await using var app = new Ensaio();
+        using var http = app.CreateClient();
+        await using var fonte = Banco.Abrir("provas");
+        var banco = new Banco(fonte);
+        var ct = TestContext.Current.CancellationToken;
+        var sessao = Guid.NewGuid();
+        var op = Guid.NewGuid();
+        var alvo = Guid.NewGuid();
+        var rota = $"/sessoes/{sessao}/comandos";
+        var engano = new { operacao = op, lugar = 3, esperada = 0, cancelada = alvo };
+        using var duvida = await http.PostAsJsonAsync(rota, engano, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, duvida.StatusCode);
+        Assert.Empty(await banco.Listar(sessao, ct));
+
+        using var correto = await http.PostAsJsonAsync(rota, new Pedido(op, 3, 0, alvo), ct);
+        Assert.Equal(HttpStatusCode.Conflict, correto.StatusCode);
+        Assert.Empty(await banco.Listar(sessao, ct));
+    }
+
+    [Fact]
     public async Task LugarDuplicadoNaoReserva()
     {
         await using var app = new Ensaio();

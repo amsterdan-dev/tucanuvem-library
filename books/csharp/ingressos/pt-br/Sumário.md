@@ -21,7 +21,8 @@ Comece em uma pasta vazia com editor de texto, Bash e Docker com Compose para co
 - **Arquivo** indica um arquivo novo. Crie as subpastas pelo editor. **Em …, substitua** indica o trecho exato que sai e **Por** mostra o que entra. Aplique os pares de cima para baixo.
 - **Máquina** indica o Bash na raiz do projeto. **dev** indica o terminal dentro da bancada. A e B são terminais simultâneos. Os comandos aparecem por extenso antes dos atalhos. Para explorar a CLI, use `./m dotnet`.
 - Execute os testes ao fim de cada etapa. Experimente a falha sugerida, observe a mensagem, restaure o trecho e volte à suíte completa. Os totais são cumulativos.
-- Ao concluir uma etapa, salve em outra pasta o código, os testes, os comandos e os scripts SQL daquela aula. Deixe o `.env` na bancada. Se precisar refazer uma venda, escolha uma sessão nova. Recuperar os arquivos da aula anterior preserva as vendas já gravadas no volume do PostgreSQL.
+- Ao concluir uma etapa, guarde em outra pasta o código, os testes, os comandos e os scripts SQL daquela aula. Mantenha o `.env` original apenas na bancada que o gerou. Para refazer uma venda ali, escolha uma sessão nova. Trocar arquivos de código por si só preserva as vendas no volume do PostgreSQL.
+- Para revisitar uma aula, abra a cópia em pasta separada, sem copiar o `.env` ou os volumes. As aulas 1 a 4 montam a pasta inteira em `dev`. A partir da aula 5, a bancada guarda dados de acesso ao banco. Se quiser voltar à aula 4, por exemplo, escolha um nome de projeto e uma porta livres e use `export COMPOSE_PROJECT_NAME=ingressos-revisao04 INGRESSOS_PORT=5604` em cada terminal novo. Na cópia, execute `./m up`, `./m test` e, ao terminar, `./m down`. Feche esses terminais. Retome o estudo principal na pasta e nos terminais originais.
 - A sala tem quatro lugares e cada sessão nasce vazia. Use dados fictícios. O projeto estuda consistência e recuperação. Pagamento, autenticação, autorização de clientes e operação contínua de um trabalhador de projeção ficam fora do exercício. Mantenha a bancada local.
 
 ## Parte I · A promessa da bilheteria
@@ -46,5 +47,5 @@ Comece em uma pasta vazia com editor de texto, Bash e Docker com Compose para co
 ## Parte IV · Investigação e recuperação
 
 - [11. Quatro cadeiras livres e duas vendas](11%20-%20Quatro%20cadeiras%20livres%20e%20duas%20vendas.md) · Consulte uma versão histórica e encontre o pico de ocupação. **42 testes.**
-- [12. A versão bate e o mapa está errado](12%20-%20A%20vers%C3%A3o%20bate%20e%20o%20mapa%20est%C3%A1%20errado.md) · Corrija uma projeção danificada e teste a reversão de uma falha. **46 testes.**
-- [13. A estreia em três servidores](13%20-%20A%20estreia%20em%20tr%C3%AAs%20servidores.md) · Dispute uma cadeira e restaure o histórico em outro banco. **50 testes.**
+- [12. A versão bate e o mapa está errado](12%20-%20A%20vers%C3%A3o%20bate%20e%20o%20mapa%20est%C3%A1%20errado.md) · Corrija uma projeção danificada e teste a reversão de uma falha. **47 testes.**
+- [13. A estreia em três servidores](13%20-%20A%20estreia%20em%20tr%C3%AAs%20servidores.md) · Dispute uma cadeira e restaure o histórico em outro banco. **52 testes.**

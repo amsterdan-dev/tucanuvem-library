@@ -10,6 +10,8 @@ Na linha com versão 7, formato 1 e assento 3, o 7 ordena fatos de uma sessão, 
 
 O envelope guarda a operação, a posição, o tipo e a revisão do corpo. Escolhemos nomes estáveis para os tipos, `reservada` e `liberada`. Mudar o namespace de uma classe em C# não muda os nomes persistidos.
 
+Um identificador só de zeros também cabe no tipo `Guid`. Na bilheteria, ele não identifica uma operação. Confira esse dado do envelope ao ler qualquer formato. A aula 12 vai mostrar por que essa regra precisa valer mesmo para quem só atualiza os lugares livres.
+
 **Arquivo `src/Api/Linha.cs`**
 
 ```csharp
@@ -33,6 +35,7 @@ public record Linha(int Versao, Guid Operacao, string Tipo, int Formato, string 
 
     public Fato Ler()
     {
+        if (Operacao == Guid.Empty) throw new InvalidDataException("Operação ausente");
         var corpo = Formato switch
         {
             1 when Tipo == "reservada" =>

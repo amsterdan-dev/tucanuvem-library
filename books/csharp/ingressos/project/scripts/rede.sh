@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME="ingressos-rede-$$"
 chave() {
     docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid
 }
+rede=$(chave)
+export COMPOSE_PROJECT_NAME="ingressos-rede-${rede:?}"
+echo "Ensaio $COMPOSE_PROJECT_NAME"
 BANCO_CHAVE=$(chave)
 ADMIN_CHAVE=$(chave)
 export BANCO_CHAVE ADMIN_CHAVE
@@ -74,13 +76,16 @@ banco pg_dump -U aluno -Fc -t eventos ingressos |
 banco createdb -U aluno restauro
 banco pg_restore -U aluno -e -d restauro /tmp/eventos.dump
 sql restauro < db/leitura.sql
-test "$antes" = "$(assinatura restauro)"
+depois=$(assinatura restauro)
+test "$antes" = "$depois"
 lab up -d --build c
 esperar c
 url="http://c:8080/sessoes/$id"
 sonda curl -fsS "$url" | sonda jq -e '.versao==0'
 sonda curl -fsS -X POST "$url/reconstruir" | sonda jq -e '.versao==3 and .livres==[1,2,4]'
 sonda curl -fsS "$url/versoes/3" | sonda jq -e '.reservas==2 and .cancelamentos==1 and .pico==1'
-test "$antes" = "$(assinatura restauro)"
-test "$antes" = "$(assinatura ingressos)"
+depois=$(assinatura restauro)
+test "$antes" = "$depois"
+depois=$(assinatura ingressos)
+test "$antes" = "$depois"
 echo 'Três eventos idênticos nos dois bancos e mapa refeito'

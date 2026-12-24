@@ -1,0 +1,17 @@
+# Complemento de compose.yaml para conferir ou extrair as etapas.
+services:
+  dev:
+    volumes:
+      - ../pt-br:/pt-br:ro
+      - ./src:/work/src:ro
+      - ./tests:/work/tests:ro
+      - ./scripts:/work/scripts:ro
+      - ./dev:/work/dev:ro
+      - ./db:/work/db:ro
+      - ./Dockerfile:/work/Dockerfile:ro
+      - ./compose.yaml:/work/compose.yaml:ro
+      - ./compose.rede.yaml:/work/compose.rede.yaml:ro
+      - ./m:/work/m:ro
+      - ./.gitattributes:/work/.gitattributes:ro
+      - ./.gitignore:/work/.gitignore:ro
+      - ./.dockerignore:/work/.dockerignore:ro

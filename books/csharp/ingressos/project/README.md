@@ -14,11 +14,11 @@ export COMPOSE_PROJECT_NAME=ingressos-estudo INGRESSOS_PORT=5600
 ./m dotnet --version
 ./m dotnet restore Ingressos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 50
+./m test --no-build --minimum-expected-tests 52
 ./m watch
 ```
 
-Espere o SDK 10.0.405, 50 casos e o anúncio da porta de escuta. O serviço `dev` monta `src` e `tests` para edição e os dois arquivos da raiz usados pelo SDK para leitura. O `.env` permanece fora de `/work`. `perfil` guarda os pacotes e `dados` guarda o cluster PostgreSQL com os bancos `ingressos` e `provas`. A API usa `caixa`. Os testes usam o segundo banco e identificadores novos. Os testes que fabricam lacunas não devem rodar com dados reais. A validação editorial mais abaixo ainda separa o cluster, as chaves, os volumes e a rede da bancada de estudo.
+Espere o SDK 10.0.405, 52 casos e o anúncio da porta de escuta. O serviço `dev` monta `src` e `tests` para edição e os dois arquivos da raiz usados pelo SDK para leitura. O `.env` permanece fora de `/work`. `perfil` guarda os pacotes e `dados` guarda o cluster PostgreSQL com os bancos `ingressos` e `provas`. A API usa `caixa`. Os testes usam o segundo banco e identificadores novos. Os testes que fabricam lacunas não devem rodar com dados reais. A validação editorial mais abaixo ainda separa o cluster, as chaves, os volumes e a rede da bancada de estudo.
 
 ```bash
 # Máquina B
@@ -64,21 +64,25 @@ Pare o servidor com Ctrl+C antes de recompilar. `./m down` conserva os volumes d
 
 ## Começar no fim de uma etapa
 
-Com a bancada preparada, extraia o capítulo desejado. Use dois dígitos de 01 a 13. Para fazer o capítulo 8, comece pelo resultado do 7.
+Com a bancada preparada, execute o bloco inteiro no Bash. Escolha um nome livre para a nova bancada e uma porta disponível. Extraia o capítulo desejado. Em `etapa`, use dois dígitos de 01 a 13. Para fazer o capítulo 8, comece pelo resultado do 7.
 
 ```bash
 # Máquina, em project
-docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 07
 (
-    cd etapas/07
-    export COMPOSE_PROJECT_NAME=ingressos-retomada07 INGRESSOS_PORT=5602
+    set -eu
+    etapa=07
+    mkdir -p etapas
+    docker compose -f compose.yaml -f compose.prova.yaml run --rm --no-deps -T \
+        -v ./etapas:/work/etapas dev bash scripts/validar.sh "$etapa"
+    cd "etapas/$etapa"
+    export COMPOSE_PROJECT_NAME="ingressos-retomada$etapa" INGRESSOS_PORT=5602
     ./m up
-    ./m only RepeticaoTests
-    ./m down
+    trap './m down' EXIT
+    ./m test
 )
 ```
 
-A segunda tentativa de extrair o mesmo número para uma pasta existente deve falhar. Preserve seu exercício usando outro diretório. O material extraído tem seu próprio `m` e precisa das variáveis de retomada em todos os terminais. Até a etapa 4 não há banco. A preparação da projeção aparece na 8. O ensaio de rede aparece na 13.
+O arquivo `compose.prova.yaml` acrescenta os arquivos de conferência e monta `src` e `tests` para leitura durante a extração. O extrator lê a referência completa para comparar a última etapa mesmo ao pedir a 07. Só a saída em `etapas/` precisa persistir. O arquivo local de chaves permanece fora da montagem. Se a extração ou a entrada na pasta falhar, o bloco termina antes de chamar o atalho. O comando `./m test` roda os casos que já existem nessa etapa. A partir da 07, use também `./m only RepeticaoTests` antes de sair do bloco para isolar as quatro provas de repetição. A segunda tentativa de extrair o mesmo número para uma pasta existente deve falhar. Preserve seu exercício usando outro diretório. O material extraído tem seu próprio `m` e precisa das variáveis de retomada em todos os terminais. Até a etapa 4 não há banco. A preparação da projeção aparece na 8. O ensaio de rede aparece na 13.
 
 ## Mapa de provas
 
@@ -97,29 +101,33 @@ Use `./m only Classe` na etapa indicada, com o nome que antecede o ponto. Cada d
 | 9 | 35 | O sufixo começa depois da posição do mapa. | `MarcadorTests.SoDepois` | Reincluir o último fato |
 | 10 | 38 | A versão mínima inclui a igualdade. | `ReciboTests.Aguarda` | Exigir versão superior |
 | 11 | 42 | O pico de ocupação sobrevive aos cancelamentos. | `TempoTests.MesmoMapaOutraSessaoDeVendas` | Guardar só o saldo final |
-| 12 | 46 | Uma recuperação inválida reverte a linha inicial. | `ReparoTests.DesfazPrimeiraLinha` | Pular a verificação de identidade |
-| 13 | 50 | Zero precisa ser informado mesmo para uma sessão nova. | `ContratoTests.CamposObrigatorios` | Aceitar a omissão da versão esperada |
+| 12 | 47 | Uma recuperação inválida reverte a linha inicial. | `ReparoTests.DesfazPrimeiraLinha` | Pular a verificação de identidade |
+| 13 | 52 | Zero precisa ser informado mesmo para uma sessão nova. | `ContratoTests.CamposObrigatorios` | Aceitar a omissão da versão esperada |
+
+Na etapa 12, `ReparoTests.ReservaSemOperacao` exige que avanço e reconstrução rejeitem a mesma reserva sem identificador e preservem o mapa anterior. Na 13, `ContratoTests.CancelamentoComCampoDoEvento` envia o nome de campo da linha persistida em vez do campo de comando. A API deve rejeitar o corpo com 400, sem criar uma reserva. Com o nome correto, a tentativa de cancelar uma reserva inexistente recebe 409. A conferência retira essas validações e a verificação de identidade na leitura direta em cópias separadas. O caso `DesfazPrimeiraLinha` também recusa o cancelamento de uma reserva alheia em `Bilheteria.Ver`.
 
 ## Conferência editorial completa
 
-A partir de `project/`, reserve alguns minutos. O script lê somente os blocos de arquivo e as substituições previstas no manifesto de `scripts/etapas.py`. Verifica se o estado final é idêntico ao código ensinado. A suíte exige as contagens exatas de cada etapa. Para aceitar uma falha intencional, exige o código de saída 2, o teste certo e o sinal de asserção esperado. Os comandos dos terminais são demonstrações independentes.
+A partir de `project/`, reserve alguns minutos. O script lê somente os blocos de arquivo e as substituições previstas no manifesto de `scripts/etapas.py`. Verifica se o estado final é idêntico ao código ensinado. A suíte compara as contagens anunciadas no sumário com a lista de cada etapa e exige esses totais nos testes. Na aula 11, a sequência alternada distingue o pico de ocupação do número de reservas, mesmo quando a versão e a disponibilidade finais são iguais. Para aceitar uma falha intencional, exige o código de saída 2, o teste certo e o sinal de asserção esperado. Os comandos dos terminais são demonstrações independentes.
 
 ```bash
 # Máquina
 (
     set -eu
-    export COMPOSE_PROJECT_NAME="ingressos-editorial-$$"
+    id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+    export COMPOSE_PROJECT_NAME="ingressos-editorial-${id:?}"
+    echo "Ensaio $COMPOSE_PROJECT_NAME"
     BANCO_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
     ADMIN_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
     export BANCO_CHAVE ADMIN_CHAVE
-    # Use uma cópia limpa e sem .env. A validação editorial monta a árvore inteira.
+    # Use uma cópia limpa e sem .env. Use dados fictícios gerados para esta prova.
     test ! -e .env || exit 1
     trap 'docker compose down --volumes --rmi local' EXIT
     docker compose up -d --wait db
     for nome in ingressos provas; do
         docker compose exec -T db psql -v ON_ERROR_STOP=1 -U aluno -d "$nome" < db/leitura.sql
     done
-    docker compose run --rm --build --no-deps -T -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
+    docker compose -f compose.yaml -f compose.prova.yaml run --rm --build --no-deps -T dev bash scripts/validar.sh
 )
 ```
 

@@ -35,6 +35,24 @@ public class ReparoTests
     }
 
     [Fact]
+    public async Task ReservaSemOperacao()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fonte = Banco.Abrir("provas");
+        var banco = new Banco(fonte);
+        var painel = new Projetor(fonte, banco);
+        Assert.True(await banco.Adicionar(id, new(1, Guid.NewGuid(), 3, null), ct));
+        await painel.Avancar(id, ct);
+
+        Assert.True(await banco.Adicionar(id, new(2, Guid.Empty, 1, null), ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => painel.Avancar(id, ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => painel.Avancar(id, ct, refazer: true));
+        var salvo = await painel.Ler(id, ct);
+        Assert.Equal(1, salvo.Versao);
+        Assert.Equal([1, 2, 4], salvo.Livres);
+    }
+
+    [Fact]
     public async Task DesfazPrimeiraLinha()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -44,6 +62,7 @@ public class ReparoTests
         await banco.Adicionar(id, new(1, Guid.NewGuid(), 1, null), ct);
         var indevida = new Fato(2, Guid.NewGuid(), 1, Guid.NewGuid());
         await banco.Adicionar(id, indevida, ct);
+        await Assert.ThrowsAsync<InvalidDataException>(() => new Bilheteria(banco).Ver(id, ct));
         var segundaVia = new Pedido(indevida.Operacao, 1, 1, indevida.Cancelada);
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             new Bilheteria(banco).Executar(id, segundaVia, ct));

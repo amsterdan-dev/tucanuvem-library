@@ -116,7 +116,7 @@ app.MapPost("/sessoes/{id:guid}/comandos",
 
 Em `Development` e `Laboratorio` podemos apertar os dois botões. No perfil `Production` as duas rotas ficam fora da aplicação. Em um serviço publicado seria preciso prover uma rotina de projeção, autenticar e autorizar operações administrativas, registrar quem as iniciou e limitar sua concorrência. Mudar o nome do ambiente não é controle de acesso.
 
-## Três provas de recuperação
+## Quatro provas de recuperação
 
 **Arquivo `tests/Checks/ReparoTests.cs`**
 
@@ -158,6 +158,24 @@ public class ReparoTests
     }
 
     [Fact]
+    public async Task ReservaSemOperacao()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fonte = Banco.Abrir("provas");
+        var banco = new Banco(fonte);
+        var painel = new Projetor(fonte, banco);
+        Assert.True(await banco.Adicionar(id, new(1, Guid.NewGuid(), 3, null), ct));
+        await painel.Avancar(id, ct);
+
+        Assert.True(await banco.Adicionar(id, new(2, Guid.Empty, 1, null), ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => painel.Avancar(id, ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => painel.Avancar(id, ct, refazer: true));
+        var salvo = await painel.Ler(id, ct);
+        Assert.Equal(1, salvo.Versao);
+        Assert.Equal([1, 2, 4], salvo.Livres);
+    }
+
+    [Fact]
     public async Task DesfazPrimeiraLinha()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -167,6 +185,7 @@ public class ReparoTests
         await banco.Adicionar(id, new(1, Guid.NewGuid(), 1, null), ct);
         var indevida = new Fato(2, Guid.NewGuid(), 1, Guid.NewGuid());
         await banco.Adicionar(id, indevida, ct);
+        await Assert.ThrowsAsync<InvalidDataException>(() => new Bilheteria(banco).Ver(id, ct));
         var segundaVia = new Pedido(indevida.Operacao, 1, 1, indevida.Cancelada);
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             new Bilheteria(banco).Executar(id, segundaVia, ct));
@@ -221,17 +240,20 @@ public class ReparoTests
 ./m test
 ```
 
-Com 46 aprovações, confira o que cada prova estabelece.
+Com 47 aprovações, confira o que cada prova estabelece.
 
 1. Corrompemos só uma linha derivada. O avanço incremental preserva o erro. A reconstrução corrige os lugares e o fato original continua sozinho e idêntico.
-2. Gravamos no banco de provas uma liberação do lugar certo para a reserva errada. Um mapa baseado em disponibilidade aceitaria a transição. A verificação de posse lança uma exceção. Até a primeira linha criada para bloquear a sessão desaparece com a reversão.
-3. Ao hospedar a aplicação no perfil de produção, os dois caminhos administrativos devolvem 404. Uma venda funciona, mas o pedido do mapa com `minima=1` volta com 409. O teste então atua como um projetor externo, avança o mapa pelo código da aplicação e volta a consultá-lo. Agora só os lugares 2, 3 e 4 estão livres.
+2. Inserimos na sequência uma reserva com o identificador de operação vazio. A leitura de `Linha` recusa esse dado antes que o avanço incremental publique o lugar como ocupado. Refazer o mapa também falha. A versão 1 com a cadeira 3 ocupada continua disponível.
+3. Gravamos no banco de provas uma liberação do lugar certo para a reserva errada. Um mapa baseado em disponibilidade aceitaria a transição. A leitura direta por `Bilheteria.Ver`, a segunda via, o avanço e a reconstrução recusam o cancelamento. Até a primeira linha criada para bloquear a sessão desaparece com a reversão.
+4. Ao hospedar a aplicação no perfil de produção, os dois caminhos administrativos devolvem 404. Uma venda funciona, mas o pedido do mapa com `minima=1` volta com 409. O teste então atua como um projetor externo, avança o mapa pelo código da aplicação e volta a consultá-lo. Agora só os lugares 2, 3 e 4 estão livres.
 
 **Quem mantém o mapa atualizado?** O perfil de produção deste projeto fecha os botões de manutenção e não inicia um processo de projeção. Sem alguém executando `Avancar`, a leitura pode permanecer atrasada indefinidamente. Antes de atender vendas reais, a equipe precisa operar esse processo, acompanhar a diferença de versões por sessão e definir como retomar depois de falhas. Manter as rotas administrativas fechadas é só uma parte dessa decisão.
 
 **Experimente.** Troque apenas `if (refazer) Escrita.Repor(fila);` por `if (refazer) { }`, conservando o `else if` do avanço comum. `DesfazPrimeiraLinha` denuncia o falso sucesso. Reponha a verificação.
 
-Tente separar as duas avarias. Quando falta um número no array de lugares livres, os fatos continuam íntegros e podemos substituir a cópia. Quando a liberação aponta para outra compra, são os próprios fatos que contam uma história impossível. Nesse caso até a segunda via deve parar. Os dois defeitos foram inseridos diretamente em `provas`, fora do fluxo normal de vendas.
+Faça mais duas experiências, sempre uma por vez em cópia de estudo. Retire de `Bilheteria.Ver` apenas a chamada a `Escrita.Repor`. A leitura direta aceita a liberação de outra compra e `DesfazPrimeiraLinha` falha. Restaure a linha. Agora retire de `Linha.Ler` apenas a recusa de `Guid.Empty` em `Operacao`. Com uma fila só de reservas, o avanço não consulta o modelo de escrita e `ReservaSemOperacao` denuncia o erro. Restaure a condição e confirme o filtro de reparo.
+
+Tente separar os tipos de avaria. Quando falta um número no array de lugares livres, os fatos continuam íntegros e podemos substituir a cópia. Quando a liberação aponta para outra compra, são os próprios fatos que contam uma história impossível. Nesse caso até a segunda via deve parar. Os defeitos foram inseridos diretamente em `provas`, fora do fluxo normal de vendas.
 
 ## O limite da recuperação
 

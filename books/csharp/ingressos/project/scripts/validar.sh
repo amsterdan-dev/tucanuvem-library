@@ -25,7 +25,17 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 7 12 18 22 26 30 32 35 38 42 46 50)
+counts=(0 4 7 12 18 22 26 30 32 35 38 42 47 52)
+python3 - "${counts[@]:1}" <<'PYTHON'
+from pathlib import Path
+import re
+import sys
+
+texto = Path("/pt-br/Sumário.md").read_text(encoding="utf-8")
+totais = re.findall(r"\*\*(\d+) testes\.\*\*", texto)
+if totais != sys.argv[1:]:
+    raise SystemExit(f"Confira os totais do sumário. Encontrados {totais}, esperados {sys.argv[1:]}")
+PYTHON
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -79,18 +89,33 @@ for key in {01..13}; do
             sed -i 's/mapa.Versao < v/mapa.Versao <= v/' src/Api/Program.cs
             negative ReciboTests.Aguarda 'Expected: OK' ;;
         11)
+            cp src/Api/Balanco.cs "$work/balanco.cs"
             sed -i 's/Math.Max(pico, reservas - cancelamentos)/reservas - cancelamentos/' src/Api/Balanco.cs
+            negative TempoTests.MesmoMapaOutraSessaoDeVendas 'Assert.Equal() Failure'
+            cp "$work/balanco.cs" src/Api/Balanco.cs
+            sed -i 's/Math.Max(pico, reservas - cancelamentos)/reservas/' src/Api/Balanco.cs
             negative TempoTests.MesmoMapaOutraSessaoDeVendas 'Assert.Equal() Failure' ;;
         12)
+            cp src/Api/Bilheteria.cs "$work/direta.cs"
+            sed -i '/^        Escrita.Repor(fatos);$/d' src/Api/Bilheteria.cs
+            negative ReparoTests.DesfazPrimeiraLinha 'Assert.Throws() Failure'
+            cp "$work/direta.cs" src/Api/Bilheteria.cs
+            cp src/Api/Projetor.cs "$work/reparo.cs"
             sed -i 's/if (refazer) Escrita.Repor(fila);/if (refazer) { }/' src/Api/Projetor.cs
-            negative ReparoTests.DesfazPrimeiraLinha 'Assert.Throws() Failure' ;;
+            negative ReparoTests.DesfazPrimeiraLinha 'Assert.Throws() Failure'
+            cp "$work/reparo.cs" src/Api/Projetor.cs
+            sed -i '/if (Operacao == Guid.Empty) throw/d' src/Api/Linha.cs
+            negative ReparoTests.ReservaSemOperacao 'Assert.Throws() Failure' ;;
         13)
             cp src/Api/Program.cs "$work/api.cs"
             sed -i 's/AllowDuplicateProperties = false/AllowDuplicateProperties = true/' src/Api/Program.cs
             negative ContratoTests.LugarDuplicadoNaoReserva 'Expected: BadRequest'
             cp "$work/api.cs" src/Api/Program.cs
             sed -i 's/RespectRequiredConstructorParameters = true/RespectRequiredConstructorParameters = false/' src/Api/Program.cs
-            negative ContratoTests.CamposObrigatorios 'Expected: BadRequest' ;;
+            negative ContratoTests.CamposObrigatorios 'Expected: BadRequest'
+            cp "$work/api.cs" src/Api/Program.cs
+            sed -i '/o.SerializerOptions.UnmappedMemberHandling =/d' src/Api/Program.cs
+            negative ContratoTests.CancelamentoComCampoDoEvento 'Expected: BadRequest' ;;
     esac
 done
 echo 'Treze etapas reconstruídas com defeitos detectados em todas elas.'

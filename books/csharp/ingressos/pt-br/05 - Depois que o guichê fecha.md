@@ -6,6 +6,16 @@ Vamos guardar um evento por linha no PostgreSQL. A versão é local à sessão. 
 
 ## Quem tem permissão de gravar
 
+Ainda com a configuração do capítulo 4, encerre `watch` com Ctrl+C se ele estiver ativo. Saia do terminal `dev` com `exit` se o abriu. Na máquina, desmonte a bancada antes de acrescentar as chaves ao arquivo local. O contêiner anterior ainda enxerga a pasta inteira até ser removido.
+
+```bash
+# Máquina, na raiz do projeto
+docker compose down
+docker compose ps -aq
+```
+
+A segunda linha deve terminar sem listar nenhum contêiner desse projeto. Se aparecer um identificador, confira a pasta e o nome do projeto antes de prosseguir. A opção padrão conserva o volume do perfil.
+
 **Arquivo `db/inicio.sql`**
 
 ```sql
@@ -260,7 +270,11 @@ public record Mapa(int Versao, int[] Livres);
 public sealed class Bilheteria(Banco banco)
 {
     public async Task<Mapa> Ver(Guid id, CancellationToken ct)
-        => Consulta.Montar(await banco.Listar(id, ct));
+    {
+        var fatos = await banco.Listar(id, ct);
+        Escrita.Repor(fatos);
+        return Consulta.Montar(fatos);
+    }
 
     public async Task<Recibo?> Executar(Guid id, Pedido pedido, CancellationToken ct)
     {
@@ -272,6 +286,8 @@ public sealed class Bilheteria(Banco banco)
     }
 }
 ```
+
+Em `Ver`, leia uma vez e examine a mesma lista de duas maneiras. Primeiro, `Escrita.Repor` confere quem pode liberar cada lugar. Depois, `Consulta.Montar` calcula a disponibilidade. Se a cadeira estiver ocupada e a liberação apontar para outra compra, olhar apenas o conjunto de livres faria uma venda indevida parecer possível.
 
 **Em `src/Api/Program.cs`, substitua**
 

@@ -30,6 +30,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.RespectRequiredConstructorParameters = true;
     o.SerializerOptions.AllowDuplicateProperties = false;
+    o.SerializerOptions.UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;
 });
 builder.Services.AddSingleton(_ => Banco.Abrir(builder.Configuration["Dados"] ?? "ingressos"));
 builder.Services.AddSingleton<Banco>();
@@ -44,6 +45,28 @@ using Xunit;
 
 public class ContratoTests
 {
+    [Fact]
+    public async Task CancelamentoComCampoDoEvento()
+    {
+        await using var app = new Ensaio();
+        using var http = app.CreateClient();
+        await using var fonte = Banco.Abrir("provas");
+        var banco = new Banco(fonte);
+        var ct = TestContext.Current.CancellationToken;
+        var sessao = Guid.NewGuid();
+        var op = Guid.NewGuid();
+        var alvo = Guid.NewGuid();
+        var rota = $"/sessoes/{sessao}/comandos";
+        var engano = new { operacao = op, lugar = 3, esperada = 0, cancelada = alvo };
+        using var duvida = await http.PostAsJsonAsync(rota, engano, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, duvida.StatusCode);
+        Assert.Empty(await banco.Listar(sessao, ct));
+
+        using var correto = await http.PostAsJsonAsync(rota, new Pedido(op, 3, 0, alvo), ct);
+        Assert.Equal(HttpStatusCode.Conflict, correto.StatusCode);
+        Assert.Empty(await banco.Listar(sessao, ct));
+    }
+
     [Fact]
     public async Task LugarDuplicadoNaoReserva()
     {
@@ -88,12 +111,16 @@ public class ContratoTests
 # Máquina
 ./m build -warnaserror
 ./m only ContratoTests
-./m test --no-build --minimum-expected-tests 50
+./m test --no-build --minimum-expected-tests 52
 ```
 
 Os três campos obrigatórios precisam aparecer. `Cancelar` tem valor padrão e continua opcional. Desative temporariamente `RespectRequiredConstructorParameters` em `Program.cs` e repita `./m only ContratoTests`. A omissão da versão em `CamposObrigatorios` revela o problema. Restaure a opção.
 
-Agora troque apenas `AllowDuplicateProperties` para `true` e repita o filtro. `LugarDuplicadoNaoReserva` deve receber 200 onde esperava 400. Volte para `false`, compile e confirme as 50 aprovações. Com a proteção restaurada, o histórico permanece vazio até a correção e só então contém o fato da cadeira 2 na versão 1. A regra trata a ambiguidade dentro do documento. Dois documentos válidos com a mesma operação e escolhas diferentes continuam dependendo da comparação com o fato anterior.
+Agora troque apenas `AllowDuplicateProperties` para `true` e repita o filtro. `LugarDuplicadoNaoReserva` deve receber 200 onde esperava 400. Volte para `false`, compile e confirme as 52 aprovações. Com a proteção restaurada, o histórico permanece vazio até a correção e só então contém o fato da cadeira 2 na versão 1. A regra trata a ambiguidade dentro do documento. Dois documentos válidos com a mesma operação e escolhas diferentes continuam dependendo da comparação com o fato anterior.
+
+**E se o cliente usar o vocabulário do histórico?** No evento, `cancelada` identifica a compra liberada. No pedido, o campo que solicita a liberação é `cancelar`. Se o servidor ignorasse o campo desconhecido, sobraria um pedido de reserva. Em uma sala vazia o guichê venderia o lugar que alguém tentou liberar.
+
+Retire temporariamente só a atribuição de `UnmappedMemberHandling` e rode `./m only ContratoTests`. Em `CancelamentoComCampoDoEvento`, espere 200 onde deveria aparecer 400. Restaure a linha e repita. Agora o campo desconhecido gera 400 sem gravar. Com `cancelar` escrito corretamente, o servidor consegue ler o pedido e devolve 409 porque a compra ainda não existe. A sessão continua sem eventos. Recusar campos extras exige coordenar novos nomes com quem usa a API. Esta escolha vale para o contrato HTTP deste laboratório.
 
 ## O processo que atende de verdade
 
@@ -188,10 +215,12 @@ Antes de copiar o roteiro, anote o resultado esperado de cada fase.
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME="ingressos-rede-$$"
 chave() {
     docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid
 }
+rede=$(chave)
+export COMPOSE_PROJECT_NAME="ingressos-rede-${rede:?}"
+echo "Ensaio $COMPOSE_PROJECT_NAME"
 BANCO_CHAVE=$(chave)
 ADMIN_CHAVE=$(chave)
 export BANCO_CHAVE ADMIN_CHAVE
@@ -261,15 +290,18 @@ banco pg_dump -U aluno -Fc -t eventos ingressos |
 banco createdb -U aluno restauro
 banco pg_restore -U aluno -e -d restauro /tmp/eventos.dump
 sql restauro < db/leitura.sql
-test "$antes" = "$(assinatura restauro)"
+depois=$(assinatura restauro)
+test "$antes" = "$depois"
 lab up -d --build c
 esperar c
 url="http://c:8080/sessoes/$id"
 sonda curl -fsS "$url" | sonda jq -e '.versao==0'
 sonda curl -fsS -X POST "$url/reconstruir" | sonda jq -e '.versao==3 and .livres==[1,2,4]'
 sonda curl -fsS "$url/versoes/3" | sonda jq -e '.reservas==2 and .cancelamentos==1 and .pico==1'
-test "$antes" = "$(assinatura restauro)"
-test "$antes" = "$(assinatura ingressos)"
+depois=$(assinatura restauro)
+test "$antes" = "$depois"
+depois=$(assinatura ingressos)
+test "$antes" = "$depois"
 echo 'Três eventos idênticos nos dois bancos e mapa refeito'
 ```
 

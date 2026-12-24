@@ -63,6 +63,8 @@ Reconstruímos `Esperada` subtraindo um da versão do fato. Isso só funciona pe
 
 O número da operação vale dentro de uma sessão. Experimente reutilizá-lo amanhã. A sessão de hoje já vendeu os lugares 3 e 4. Na sessão de amanhã, o mesmo número pede o lugar 1. Os dois recibos dessa operação podem dizer versão 1. Para saber a qual compra cada um se refere, guarde também a sessão. As duas listas de lugares livres permitem conferir se uma venda interferiu na outra.
 
+Uma segunda via pressupõe eventos que conseguimos ler. `Banco.Listar` decodifica todas as linhas da sessão antes de procurar a operação. Mesmo uma linha posterior com formato desconhecido ou identificador vazio interrompe essa leitura. Quando a lista é legível, `Repor` confere as regras de negócio até a versão do recibo pedido.
+
 **Arquivo `tests/Checks/RepeticaoTests.cs`**
 
 ```csharp

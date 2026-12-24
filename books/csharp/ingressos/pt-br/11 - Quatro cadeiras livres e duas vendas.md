@@ -1,16 +1,16 @@
 # 11. Quatro cadeiras livres e duas vendas
 
-Lia chega depois da sessão e encontra as quatro cadeiras livres. “Então ninguém reservou?” Uma foto do mapa não permite responder. Faça o experimento com duas histórias.
+Lia chega depois da sessão. O mapa indica a versão 4 e mostra as quatro cadeiras livres. “Em algum momento duas pessoas tiveram reserva ao mesmo tempo?” Compare estas duas sessões, uma linha de cada vez. Cubra as colunas de ocupação e calcule os dois saldos.
 
-| Posição | Primeira história | Segunda história | Ocupação na segunda |
-| --- | --- | --- | --- |
-| 0 | Sala vazia | Sala vazia | 0 |
-| 1 | | Reservar 2 | 1 |
-| 2 | | Reservar 3 | 2 |
-| 3 | | Liberar 2 | 1 |
-| 4 | | Liberar 3 | 0 |
+| Posição | Primeira história | Ocupação | Segunda história | Ocupação |
+| --- | --- | --- | --- | --- |
+| 0 | Sala vazia | 0 | Sala vazia | 0 |
+| 1 | Reservar 2 | 1 | Reservar 2 | 1 |
+| 2 | Liberar 2 | 0 | Reservar 3 | 2 |
+| 3 | Reservar 3 | 1 | Liberar 2 | 1 |
+| 4 | Liberar 3 | 0 | Liberar 3 | 0 |
 
-No fim, ambas oferecem os mesmos lugares. Na segunda, duas reservas foram desfeitas. A maior ocupação simultânea foi 2. Nada aqui diz quantas pessoas compareceram. Para responder a essa pergunta precisaríamos registrar a entrada.
+Nas duas histórias o mapa final é idêntico, inclusive a versão. Neste modelo, cada fato ocupa ou libera uma cadeira. Foram quatro mudanças e o saldo voltou a zero. Por isso conseguimos deduzir duas reservas e duas liberações. Mas o maior saldo depende da ordem. A primeira sessão chegou a uma reserva ativa, a segunda chegou a duas. Para saber quantas pessoas compareceram, precisaríamos registrar a entrada.
 
 ## Defina onde parar
 
@@ -104,7 +104,13 @@ app.Run();
 
 ```
 
-Versão negativa é um pedido inválido. Zero representa a origem até para uma sessão sem eventos, seguindo a convenção do primeiro capítulo. Pedir uma posição que ainda não existe devolve 404. Uma sequência inconsistente exige investigação. Evite transformar corrupção de dados em uma resposta tranquila de “não encontrei”.
+Versão negativa é um pedido inválido. Zero representa a origem até para uma sessão sem eventos, seguindo a convenção do primeiro capítulo. Se o trecho lido passa na validação e termina antes da posição pedida, a API devolve 404. Esse código sozinho não atesta a integridade do histórico.
+
+**Até onde vai a conferência?** Retome o caso `Salto` da aula 9. Enquanto existem apenas os fatos 1 e 3, tente prever o que as consultas até 2 e até 3 conseguem enxergar.
+
+- Até 2, o filtro SQL devolve apenas o fato 1. O trecho é contínuo, mas termina na versão 1. A resposta é 404, igual à de uma sessão que ainda só chegou à primeira venda.
+- Até 3, a lista contém 1 e 3. Agora `Escrita.Repor` detecta o salto e lança `InvalidDataException`. Pedir até 4 também revela o salto, pois a validação ocorre antes de comparar as versões.
+- Depois que o teste repõe o fato 2 no banco de provas, o corte até 2 volta a apresentar os lugares 3 e 4 livres. Para investigar uma lacuna real, examine a sequência completa antes de decidir como recuperar a fonte.
 
 ## Consulte sem mover o projetor
 
@@ -139,6 +145,19 @@ public class TempoTests
         var fim = await http.GetFromJsonAsync<Balanco>(url + "/versoes/4", ct);
         Assert.Equal([1, 2, 3, 4], fim!.Mapa.Livres);
         Assert.Equal((2, 2, 2), (fim.Reservas, fim.Cancelamentos, fim.Pico));
+        Assert.Equal(4, fim.Mapa.Versao);
+
+        var outra = $"/sessoes/{Guid.NewGuid()}";
+        Pedido[] alternados = [new(a, 2, 0), new(Guid.NewGuid(), 2, 1, a),
+            new(b, 3, 2), new(Guid.NewGuid(), 3, 3, b)];
+        foreach (var p in alternados)
+            (await http.PostAsJsonAsync(outra + "/comandos", p, ct)).EnsureSuccessStatusCode();
+
+        var alternado = await http.GetFromJsonAsync<Balanco>(outra + "/versoes/4", ct);
+        Assert.Equal(fim.Mapa.Versao, alternado!.Mapa.Versao);
+        Assert.Equal(fim.Mapa.Livres, alternado.Mapa.Livres);
+        Assert.Equal((2, 2, 1), (alternado.Reservas, alternado.Cancelamentos, alternado.Pico));
+
         Assert.Equal(0, (await http.GetFromJsonAsync<Mapa>(url, ct))!.Versao);
     }
 
@@ -162,9 +181,11 @@ public class TempoTests
 ./m test
 ```
 
-São 42 casos. `MesmoMapaOutraSessaoDeVendas` verifica o corte intermediário e o balanço final. O GET comum continua na versão 0. A consulta histórica não adiantou a projeção.
+São 42 casos. Em `MesmoMapaOutraSessaoDeVendas`, `pedidos` reproduz a segunda história da tabela e `alternados`, a primeira. Os identificadores de compra podem se repetir porque mudamos a sessão. Confira a posição 2 da segunda história e depois os dois cortes na posição 4. As versões e os lugares livres no fim são iguais e os picos são 2 e 1. O GET comum continua na versão 0. A consulta histórica não adiantou a projeção.
 
 **Experimente.** Substitua `Math.Max(pico, reservas - cancelamentos)` apenas por `reservas - cancelamentos`. O saldo final segue correto e o pico cai de 2 para 0. Volte ao cálculo do máximo.
+
+Agora substitua o mesmo cálculo de `Math.Max` apenas por `reservas`. A sessão com duas reservas antes das liberações ainda produz o pico certo por coincidência. A alternada denuncia o erro ao receber 2 onde esperava 1. Restaure o cálculo e repita `./m only TempoTests`.
 
 Se Lia pedir esse relatório milhares de vezes por minuto, avalie outra projeção com contadores incrementais. Para investigações ocasionais, o custo de reler uma sessão pode ser mais atraente que manter outra tabela sempre atualizada. Meça o comprimento dos fluxos e a frequência das leituras antes de escolher.
 

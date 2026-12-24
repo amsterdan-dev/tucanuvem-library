@@ -26,6 +26,19 @@ public class TempoTests
         var fim = await http.GetFromJsonAsync<Balanco>(url + "/versoes/4", ct);
         Assert.Equal([1, 2, 3, 4], fim!.Mapa.Livres);
         Assert.Equal((2, 2, 2), (fim.Reservas, fim.Cancelamentos, fim.Pico));
+        Assert.Equal(4, fim.Mapa.Versao);
+
+        var outra = $"/sessoes/{Guid.NewGuid()}";
+        Pedido[] alternados = [new(a, 2, 0), new(Guid.NewGuid(), 2, 1, a),
+            new(b, 3, 2), new(Guid.NewGuid(), 3, 3, b)];
+        foreach (var p in alternados)
+            (await http.PostAsJsonAsync(outra + "/comandos", p, ct)).EnsureSuccessStatusCode();
+
+        var alternado = await http.GetFromJsonAsync<Balanco>(outra + "/versoes/4", ct);
+        Assert.Equal(fim.Mapa.Versao, alternado!.Mapa.Versao);
+        Assert.Equal(fim.Mapa.Livres, alternado.Mapa.Livres);
+        Assert.Equal((2, 2, 1), (alternado.Reservas, alternado.Cancelamentos, alternado.Pico));
+
         Assert.Equal(0, (await http.GetFromJsonAsync<Mapa>(url, ct))!.Versao);
     }
 

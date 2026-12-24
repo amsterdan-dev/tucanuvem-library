@@ -3,6 +3,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.RespectRequiredConstructorParameters = true;
     o.SerializerOptions.AllowDuplicateProperties = false;
+    o.SerializerOptions.UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;
 });
 builder.Services.AddSingleton(_ => Banco.Abrir(builder.Configuration["Dados"] ?? "ingressos"));
 builder.Services.AddSingleton<Banco>();
