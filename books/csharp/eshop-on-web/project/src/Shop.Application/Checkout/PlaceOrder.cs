@@ -2,7 +2,7 @@ using Shop.Domain.Ordering;
 
 namespace Shop.Application.Checkout;
 
-public sealed record CheckoutLine(int ProductId, int Quantity, decimal UnitPrice);
+public sealed record CheckoutLine(int ProductId, int Quantity, decimal UnitPrice, string? Name = null);
 public sealed record CheckoutInput(Guid RequestId, string? Recipient, string? Street, string? City, string? PostalCode,
     CheckoutLine[] ConfirmedItems);
 public sealed record CheckoutSummaryLine(int ProductId, string Name, decimal UnitPrice, int Quantity);
@@ -73,9 +73,15 @@ public sealed class PlaceOrder(ICheckoutStore store, TimeProvider clock)
         return order;
     }
 
-    private static bool Matches(CheckoutLine[] confirmed, IEnumerable<OrderLine> actual) =>
-        confirmed.SequenceEqual(actual.OrderBy(line => line.ProductId)
-            .Select(line => new CheckoutLine(line.ProductId, line.Quantity, line.UnitPrice)));
+    private static bool Matches(CheckoutLine[] confirmed, IEnumerable<OrderLine> actual)
+    {
+        var ordered = actual.OrderBy(line => line.ProductId).ToArray();
+        // Older clients sent only the product ID, quantity and unit price.
+        return confirmed.Length == ordered.Length && confirmed.Zip(ordered).All(pair =>
+            pair.First.ProductId == pair.Second.ProductId && pair.First.Quantity == pair.Second.Quantity &&
+            pair.First.UnitPrice == pair.Second.UnitPrice &&
+            (pair.First.Name is null || pair.First.Name == pair.Second.Name));
+    }
 
     private static CheckoutRejected SummaryChanged(IReadOnlyList<OrderLine> items) =>
         new(CheckoutIssue.SummaryChanged, "O resumo mudou. Confira os itens e o total antes de confirmar novamente.",

@@ -61,6 +61,8 @@ O bloqueio permite que duas chamadas com a mesma chave do mesmo comprador se enc
 
 A rota de entrega envia as linhas de `summary()` junto do endereço. `shopFetch` inclui o corpo JSON em `ShopHttpError.data`, para a página interpretar a resposta tipada `CheckoutConflict`. Se o `409` trouxer `summary`, a página troca o resumo exibido, encerra aquela tentativa e oferece **Confirmar resumo e criar pedido**. O endereço continua no formulário. Ao clicar, Ana envia uma chave nova e os valores que acabou de conferir. Um erro de rede tem outra consequência. A página conserva a chave, pois a primeira requisição pode ter chegado ao commit.
 
+Por que enviar também `name`? Imagine que o administrador mudou “Caneca azul” para “Caneca verde”, mantendo o código e o preço. O total continua igual. A pessoa precisa ver o novo nome e confirmar de novo. Teste com o comprador e o administrador em perfis de navegador separados para manter as duas sessões.
+
 ## Exercícios
 
 ### 1. Passe da entrega ao detalhe do pedido

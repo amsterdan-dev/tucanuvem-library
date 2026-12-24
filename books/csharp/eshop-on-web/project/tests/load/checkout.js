@@ -92,7 +92,7 @@ export default function ({ emails, product }) {
   const order = requireOk(mutation('POST', '/api/orders', {
     requestId: crypto.randomUUID(), recipient: 'Comprador de teste',
     street: 'Rua Teste, 1', city: 'São Paulo', postalCode: '01200-000',
-    confirmedItems: summary.items.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
+    confirmedItems: summary.items.map(({ productId, quantity, unitPrice, name }) => ({ productId, quantity, unitPrice, name })),
   }, 'checkout', 'load'), 'pedido criado')
   if (!check(order, {
     'pedido novo do comprador': (x) => typeof x.id === 'string' && x.id.length > 0 && !created.has(x.id),

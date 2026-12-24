@@ -16,7 +16,7 @@ Um teste pode verificar que o checkout chama `Commit` no momento certo usando um
 | --- | --- | --- |
 | O caso de uso deixa de concluir quando uma linha falha? | xUnit e uma implementação controlada de `ICheckoutStore` | A sequência de reservas para na falha, a transação é descartada e `Commit` não é chamado. |
 | A aplicação passou a depender de HTTP, de EF Core ou da API? | xUnit e referências dos assemblies | O teste acusa a dependência externa às camadas centrais. |
-| O resumo ficou desatualizado antes da compra? | PostgreSQL e chamadas HTTP de teste | O preço, a quantidade ou o produto alterado volta no resumo e o estoque fica como estava até a confirmação. |
+| O resumo ficou desatualizado antes da compra? | PostgreSQL e chamadas HTTP de teste | O nome, o preço, a quantidade ou o produto alterado volta no resumo e o estoque fica como estava até a confirmação. |
 | Estado e outbox fazem rollback juntos? | `WebApplicationFactory`, EF Core e PostgreSQL real | Uma falha na inserção deixa o pedido pendente e sem mensagem. A próxima tentativa salva os dois. |
 | Dois dispatchers podem enviar simultaneamente após uma falha? | PostgreSQL real e `IShopMailer` de teste | Um só adquire a mensagem. A tentativa repete o mesmo `Message-ID`. |
 | A cliente consegue completar a compra? | Chromium, storefront, API, PostgreSQL e Mailpit | Cadastro confirmado, carrinho, pedido pago e recibo chegam pelos caminhos reais. |
@@ -42,7 +42,7 @@ await using var scope = app.Services.CreateAsyncScope();
 await scope.ServiceProvider.GetRequiredService<ShopDb>().Database.MigrateAsync();
 ```
 
-O ambiente `Testing` permite rodar o sandbox e desliga as passagens automáticas dos workers na fixture. Assim os cenários podem avançar a data da linha de teste, chamar a varredura diretamente e saber qual execução causou o resultado. As migrations são as mesmas do livro. As contas e produtos são preparados por teste, enquanto a base da vitrine no Compose fica disponível para os casos de navegador.
+O ambiente `Testing` permite rodar o sandbox. Em `StoreFixture`, `Notifications:RunWorker` e `Reservations:RunWorker` desativam as passagens automáticas dos workers. Assim os cenários podem avançar a data da linha de teste, chamar a varredura diretamente e saber qual execução causou o resultado. As migrations são as mesmas do livro. As contas e produtos são preparados por teste, enquanto a base da vitrine no Compose fica disponível para os casos de navegador.
 
 No teste de rollback da outbox, uma constraint temporária impede novas escritas em `order_notices` apenas no banco descartável. O checkout já criou a reserva. O `POST` de pagamento falha na gravação, e uma nova leitura confirma o estado `AwaitingPayment` sem linha de outbox para aquele pedido. Após retirar a constraint, a repetição conclui e persiste `Paid` com uma única mensagem. Esse teste cobre uma falha no commit. O teste do capítulo 19 cobriu uma falha posterior, na chamada ao SMTP.
 
@@ -52,7 +52,7 @@ Em `OrderNoticeTests`, um `RecordingMailer` simula o SMTP e conta tentativas com
 
 Em `LateSmtpFailureAfterAnotherWorkerDeliveredIsNotARetry`, deixe A parado no envio. Marque sua autorização como vencida no banco e peça a B que trabalhe. Antes de soltar A, confira `SentAt`. Agora faça A voltar com uma falha. Procure zero falhas gravadas, a data preservada, uma única indicação de `lease_lost` no registro de A e nenhuma mensagem disponível para nova tentativa.
 
-Em `BrokenReturnDoesNotStopTheNextExpiredOrder`, a falha é de outro tipo. No banco descartável, uma restrição só impede a reposição do produto marcado pelo preço de 9,87. O pedido dele é o mais antigo. Depois de uma passagem, procure o primeiro pedido pendente com zero unidades livres e o segundo cancelado com uma. Remova a restrição e faça duas passagens. Ambos devem terminar cancelados, com uma unidade de cada produto. O preço é uma marca do ensaio e nunca deve decidir a reposição na loja.
+Em `BrokenReturnDoesNotStopTheNextExpiredOrder`, a falha é de outro tipo. Cem pedidos mais antigos reservam uma unidade cada do produto A. O pedido 101 reserva uma do produto B. No banco descartável, uma restrição impede apenas a reposição de A, identificado pelo preço de 9,87. O preço é uma marca do ensaio e nunca deve decidir a reposição na loja.
 
 ## Exercícios
 
@@ -85,6 +85,8 @@ bash scripts/test-integration.sh --configuration Release
 O primeiro comando executa os testes de domínio, aplicação e arquitetura. O segundo executa a solução toda, incluindo o PostgreSQL descartável. O Docker fica sob controle do terminal da máquina. A aplicação em teste só precisa falar com o servidor na rede privada.
 
 Compare os totais do modo unitário e da suíte completa. No arquivo de testes do caso de uso, localize o cenário de reserva recusada e veja o que o teste de integração acrescenta. Abra `ExpiredReservationRejectsPaymentAndReturnsStockExactlyOnce`. Ele recusa o pagamento vencido antes de rodar a limpeza e dispara a limpeza duas vezes em paralelo. Assim a prova separa a regra do prazo da garantia de devolver a unidade uma vez.
+
+Volte a `BrokenReturnDoesNotStopTheNextExpiredOrder`. Após a primeira passagem, o primeiro pedido de A continua pendente e não há unidades livres de A. O pedido de B já está cancelado e a unidade está disponível. Se o worker só lesse a primeira página, qual pedido ficaria preso? Retire a restrição e rode mais duas passagens. Confira o cancelamento e os saldos finais de cem unidades de A e uma de B. A repetição preserva esses saldos.
 
 ### 2. Confira a direção das dependências
 

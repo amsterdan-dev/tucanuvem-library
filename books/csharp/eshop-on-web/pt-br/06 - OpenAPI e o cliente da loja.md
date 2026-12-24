@@ -182,7 +182,7 @@ Declaramos desde já as versões que os capítulos 7 e 8 usarão. Os scripts da 
 
 `strict` liga as verificações de tipos do nosso código. `noEmit` deixa a compilação do JavaScript para o Vite. `jsxImportSource` informa de onde vêm os tipos JSX. Os tipos de Node e navegador existem no mesmo projeto, mas a divisão entre servidor e navegador será feita pelo TanStack Start no capítulo seguinte.
 
-Acrescente ao `.gitignore` e ao `.dockerignore` as entradas abaixo que ainda estiverem faltando. Isso deixa os resultados de instalação e build fora do controle de versão e do contexto Docker. Os lockfiles e os arquivos de contrato fazem parte do código que queremos guardar.
+Acrescente estas seis linhas ao fim do `.gitignore` do capítulo 4. Confira também o `.dockerignore`. O arquivo do capítulo 1 já exclui os seis diretórios, mesmo onde falta a barra final. Isso deixa os resultados de instalação e build fora do controle de versão e do contexto Docker. Os lockfiles e os arquivos de contrato fazem parte do código que queremos guardar.
 
 ```text
 **/node_modules/

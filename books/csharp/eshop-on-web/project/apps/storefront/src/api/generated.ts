@@ -69,6 +69,8 @@ export interface CheckoutLine {
   productId: number;
   quantity: number;
   unitPrice: number;
+  /** @nullable */
+  name?: string | null;
 }
 
 export interface CheckoutInput {

@@ -64,13 +64,16 @@ internal static class CatalogEndpoints
             image["/catalog/".Length..].Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-' or '_')) ||
             !(image.EndsWith(".png") || image.EndsWith(".webp") || image.EndsWith(".jpg")))
             throw HttpErrors.Invalid("Selecione uma imagem do catálogo fornecida com a loja.");
-        if (input.Price is < 0 or > 9_999_999_999.99m || decimal.Round(input.Price, 2) != input.Price || input.Available is < 0 or > 1_000_000)
+        if (input.Price is < 0 or > 9_999_999_999.99m || decimal.Round(input.Price, 2) != input.Price || input.Available < 0)
             throw HttpErrors.Invalid("Informe preço e estoque válidos.");
         var product = id is null
             ? new Product { Name = name, Description = description, Category = category, Brand = brand, Image = image }
             : await db.Products.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw HttpErrors.Missing("Produto não encontrado.");
         if (id is null) db.Products.Add(product);
         else if (product.Revision != input.Revision) throw HttpErrors.Conflict("O produto mudou. Recarregue antes de salvar.");
+        // Returning reserved stock can raise the balance above the replenishment limit.
+        if (input.Available > Math.Max(1_000_000, product.Available))
+            throw HttpErrors.Invalid("O saldo acima de um milhão não pode ser aumentado pela administração.");
         product.Name = name;
         product.Description = description;
         product.Category = category;

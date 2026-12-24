@@ -76,12 +76,10 @@ test('two first additions share the guest cart even when the first request pause
     await expect.poll(() => writes).toBe(1)
     await add(names[1]!)
     await expect(page.getByRole('button', { name: 'Adicionando…' })).toHaveCount(2)
+    await page.getByRole('link', { name: 'Carrinho' }).click()
   } finally { release() }
-  await expect(page.getByText('Adicionado', { exact: true })).toHaveCount(2)
-  expect(writes).toBe(2)
-  await page.getByRole('link', { name: 'Carrinho' }).click()
-  await expect(page.getByRole('heading', { name: 'Carrinho' })).toBeVisible()
-  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Carrinho', exact: true })).toBeVisible()
+  await expect.poll(() => writes).toBe(2)
   for (const name of names) await expect(page.getByText(name, { exact: true })).toBeVisible()
 })
 
@@ -95,6 +93,40 @@ test('filters on mobile and keeps the catalog within the viewport', async ({ pag
   expect(dimensions[0]).toBeLessThanOrEqual(dimensions[1])
   await page.getByRole('link', { name: 'Limpar' }).click()
   await expect(page.getByRole('article')).toHaveCount(12)
+})
+
+test('signing in waits for the first guest cart write', async ({ page, request }) => {
+  const email = `cart-${randomUUID()}@example.test`
+  const password = randomUUID()
+  await register(page, request, email, password)
+  await page.goto('/')
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const sequence: string[] = []
+  const url = '**/api/cart/items/*/increment'
+  await page.route(url, async (route) => {
+    await gate
+    await route.continue()
+  })
+  const name = 'Prism White T-Shirt · Classic'
+  try {
+    const started = page.waitForRequest(url)
+    await page.getByRole('article').filter({ hasText: name })
+      .getByRole('button', { name: 'Adicionar ao carrinho' }).click()
+    await started
+    page.on('response', (res) => {
+      if (new URL(res.url()).pathname.endsWith('/increment')) sequence.push('cart')
+    })
+    page.on('request', (req) => {
+      if (new URL(req.url()).pathname === '/api/account/csrf') sequence.push('login')
+    })
+    await page.getByRole('link', { name: 'Entrar', exact: true }).click()
+    await login(page, email, password)
+  } finally { release() }
+  await expect(page.getByRole('status')).toContainText('Você entrou na sua conta.')
+  expect(sequence).toEqual(['cart', 'login'])
+  await page.getByRole('link', { name: 'Carrinho' }).click()
+  await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
 })
 
 test('confirms account, merges guest cart, checks out, and records payment', async ({ page, request }) => {
@@ -217,4 +249,18 @@ test('shows the changed cart and waits for explicit confirmation before reservin
   expect(orders).toEqual([expect.objectContaining({
     items: [expect.objectContaining({ productId, quantity: 2 })],
   })])
+
+  // A second tab still shows the pending order after this one cancels it.
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  const pay = other.getByRole('button', { name: 'Simular pagamento' })
+  await expect(pay).toBeEnabled()
+  await page.getByRole('button', { name: 'Cancelar pedido' }).click()
+  await expect(page.getByText('Cancelado', { exact: true })).toBeVisible()
+  await pay.click()
+  await expect(other.getByRole('alert')).toContainText('O pedido foi cancelado')
+  await expect(other.getByText('Cancelado', { exact: true })).toBeVisible()
+  await expect(pay).toHaveCount(0)
+  await expect(other.getByRole('button', { name: 'Cancelar pedido' })).toHaveCount(0)
+  await other.close()
 })

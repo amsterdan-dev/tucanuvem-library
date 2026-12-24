@@ -34,7 +34,7 @@ Ana reservou a caneca às 14h. Suponha que o processo que procura reservas antig
 
 Em `OrderLifecycle.IsExpired`, substitua `now` por 14h30 e `Hold` por trinta minutos. A comparação `PlacedAt <= now - Hold` inclui a igualdade. Se trocar `<=` por `<`, o resultado no instante exato muda. O ensaio que envelhece o pedido em 31 minutos passaria com as duas versões. Para distinguir as implementações, mantenha o relógio parado exatamente no limite e tente pagar. Esperar meia hora no computador deixaria o teste à mercê de alguns milissegundos.
 
-O `Program.cs` registra `ReservationExpiry` com `AddHostedService`. A cada minuto o `PeriodicTimer` acorda o worker, que chama `OrderLifecycle.FindExpired` em um escopo. É o caso de uso que calcula o limite de 30 minutos; o adaptador consulta no PostgreSQL um lote de até 100 pedidos pendentes. O tamanho do lote e a frequência da varredura podem ser ajustados conforme o atraso tolerado e o volume observado. [Hosted services no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-10.0)
+O `Program.cs` registra `ReservationExpiry` com `AddHostedService`. Por padrão, o `PeriodicTimer` acorda o worker a cada minuto. O caso de uso `OrderLifecycle.FindExpired` fixa o instante de corte da passagem, 30 minutos antes da consulta. O adaptador busca no PostgreSQL até 100 pedidos pendentes vencidos por página. [Hosted services no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-10.0)
 
 ```csharp
 await using var transaction = await store.Begin(key, ct);
@@ -48,9 +48,11 @@ O worker cria um novo escopo por candidato e chama `OrderLifecycle.Expire`. A co
 
 Suponha que duas reservas tenham vencido. Na primeira, o banco recusa a devolução de uma unidade porque ela violaria uma restrição. A segunda reserva é de outro produto. É justo mantê-la presa por mais um minuto?
 
-A captura dentro do `foreach` permite desfazer a transação da primeira e continuar com a segunda. Registramos o identificador do pedido em caso de produto ausente ou violação de integridade, reconhecida pela classe `23` do código SQL. O próximo ciclo pode tentar de novo. Se o banco inteiro estiver indisponível, a falha chega à captura externa. Se o serviço está parando, o cancelamento deve sair do laço.
+A captura dentro do `await foreach` permite desfazer a transação da primeira e continuar com a segunda. Registramos o identificador do pedido em caso de produto ausente ou violação de integridade, reconhecida pela classe `23` do código SQL. O próximo ciclo pode tentar de novo. Se o banco inteiro estiver indisponível, a falha chega à captura externa. Se o serviço está parando, o cancelamento deve sair do laço.
 
-Há um limite aqui. Se os cem pedidos mais antigos falharem sempre, o mesmo lote pode ocupar todas as passagens. Conte a idade da reserva pendente mais antiga e investigue falhas recorrentes. Para uma fila maior, experimente gravar o próximo horário de tentativa por pedido antes de simplesmente aumentar o lote. O capítulo 20 testa a recuperação de duas reservas.
+E se os cem mais antigos falharem? Repetir sempre a primeira página deixaria o pedido 101 esperando para sempre. Veja em `OrderStore` que a consulta ordena por `PlacedAt` e usa o identificador para desempatar. Mesmo que todos falhem, a página seguinte começa depois da última dupla lida. Saltar cem posições seria perigoso porque as linhas já canceladas saem do conjunto.
+
+O `IAsyncEnumerable<OrderKey>` entrega as chaves ao worker conforme ele percorre as páginas. Cada página já está em memória quando começa o trabalho por pedido. Na passagem seguinte, a busca recomeça pelos mais antigos. Monitore a idade da reserva vencida mais antiga para investigar falhas persistentes. No capítulo 20 vamos testar o pedido 101.
 
 O pagamento verifica o prazo **sob o mesmo bloqueio**. Isso importa no minuto entre a expiração lógica e a próxima varredura. O código consulta o prazo para um pedido pendente e devolve `409` se ele já venceu. Repetir um pagamento que já foi aceito antes do prazo retorna o estado pago. Esse resultado preserva a decisão que já foi gravada, mesmo se o relógio agora estiver além do limite.
 
@@ -115,7 +117,7 @@ public sealed class HoldBoundaryTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         public Task Release(int productId, int quantity, CancellationToken ct) =>
             throw new NotSupportedException();
-        public Task<IReadOnlyList<OrderKey>> FindExpired(DateTimeOffset cutoff, CancellationToken ct) =>
+        public IAsyncEnumerable<OrderKey> FindExpired(DateTimeOffset cutoff, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 }
@@ -133,7 +135,7 @@ Rode `./m dotnet test tests/Shop.Tests --filter FullyQualifiedName~HoldBoundaryT
 bash scripts/test-expiry.sh
 ```
 
-O script cria um produto de laboratório com duas unidades e abre dois pedidos com uma unidade cada. Ele paga um deles, espera que os dois sejam gravados e executa `scripts/age-reservations.sql` para colocar apenas os pedidos identificados pelo exercício 31 minutos no passado. A suíte consulta a API enquanto o worker real faz a limpeza. A espera pode levar até a próxima passagem do temporizador. O produto do exercício é ocultado na saída do script.
+O script cria um produto de laboratório com duas unidades e abre dois pedidos com uma unidade cada. Ele paga um deles e espera que os dois sejam gravados. Antes de alterar as datas, `test-expiry.sh` consulta o saldo do produto exclusivo do ensaio no PostgreSQL e exige zero. Medir esse zero no navegador depois de adiantar a expiração criaria uma corrida com o worker. Só após a conferência o script executa `scripts/age-reservations.sql` para colocar apenas os pedidos identificados pelo exercício 31 minutos no passado. A suíte consulta a API enquanto o worker real faz a limpeza. A espera pode levar até a próxima passagem do temporizador. O produto do exercício é ocultado na saída do script.
 
 O pendente torna-se `Cancelled`, o pago continua `Paid` e o saldo volta de zero para um. Em seguida o teste tenta pagar o cancelado, recebe `409`, repete o cancelamento e confirma que o saldo continua em um. Assim o exercício verifica o que voltou para venda e o que ficou comprometido com a compra já paga. As duas compras ficam no histórico da conta de teste.
 

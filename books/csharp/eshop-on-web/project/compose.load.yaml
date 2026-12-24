@@ -2,9 +2,10 @@ services:
   k6:
     image: grafana/k6:2.4.0
     profiles: [load]
+    network_mode: service:storefront
     command: ["run", "/test/checkout.js"]
     environment:
-      SHOP_URL: http://storefront:3000
+      SHOP_URL: http://127.0.0.1:3000
       MAILPIT_URL: http://mail:8025
     volumes:
       - ./tests/load:/test:ro

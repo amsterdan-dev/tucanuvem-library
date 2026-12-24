@@ -248,7 +248,7 @@ O nome do arquivo define o segmento dinâmico. `Link` recebe o valor de `$produc
 
 ### 1. Compare navegação, refresh e detalhe
 
-Na aba Rede do navegador, preserve o histórico e filtre por documento. Com o JavaScript desabilitado, envie a busca por `roslyn`. Guarde a URL e a quantidade de solicitações de documento. Agora habilite o JavaScript, recarregue a página inicial, espere os controles responderem e repita a busca. A primeira forma pede outra página inteira. A segunda pode atualizar a rota sem pedir outro documento. Compare os resultados, cole a URL em uma aba nova e confira se a seleção sobreviveu. Um pedido de dados não conta como um novo documento.
+Depois do encerramento da aula 7, execute este bloco para subir a loja com a nova navegação, esperar a API e conferir o HTML.
 
 ```bash
 bash scripts/setup-local.sh
@@ -260,7 +260,9 @@ grep -Fq '<h2>Roslyn Red T-Shirt</h2>' .local/catalogo-filtrado.html
 ./m curl -sS -o .local/produto-ausente.html -w '%{http_code}\n' http://127.0.0.1:5115/produto/999999
 ```
 
-No navegador, faça a mesma busca pelo formulário. A URL passa a guardar o termo e os filtros. Atualize a aba e confira o mesmo produto. Clique na camiseta, confira o título da página e use o botão Voltar do navegador para recuperar a consulta. O produto ausente imprime `404` no terminal. Uma busca válida sem correspondências devolve uma lista vazia com `200`.
+Abra `http://127.0.0.1:5115/`. Na aba Rede do navegador, preserve o histórico e filtre por documento. Com o JavaScript desabilitado, envie a busca por `roslyn`. Guarde a URL e a quantidade de solicitações de documento. Agora habilite o JavaScript, recarregue a página inicial, espere os controles responderem e repita a busca. A primeira forma pede outra página inteira. A segunda pode atualizar a rota sem pedir outro documento. Compare os resultados, cole a URL em uma aba nova e confira se a seleção sobreviveu. Um pedido de dados não conta como um novo documento.
+
+Aplique também os filtros de camiseta e marca Roslyn no formulário. A URL passa a guardar o termo e os filtros. Atualize a aba e confira o mesmo produto. Clique na camiseta, confira o título da página e use o botão Voltar do navegador para recuperar a consulta. O produto ausente imprime `404` no terminal. Uma busca válida sem correspondências devolve uma lista vazia com `200`.
 
 ### 2. Confira a segunda página
 

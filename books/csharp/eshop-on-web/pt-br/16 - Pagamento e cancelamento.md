@@ -52,11 +52,15 @@ O teste de estado antes do laço protege o efeito que queremos executar uma vez.
 
 O detalhe em `pedidos.$orderId.tsx` mostra as ações para um pedido pendente e atualiza o loader após a resposta. Um botão desabilitado enquanto a ação está em andamento melhora a experiência naquela aba. O bloqueio e a regra de transição protegem a operação também quando duas abas ou dois processos enviam comandos.
 
+Abra o mesmo pedido pendente em duas abas da mesma conta. Cancele na primeira e tente pagar na segunda sem atualizar. Se a segunda ainda exibir a ação, procure o `409` na rede. O tratamento do conflito chama `router.invalidate()` para reler o pedido. Confira o aviso, o estado **Cancelado** e a saída dos botões de pagamento e cancelamento.
+
 ## Exercícios
 
 ### 1. Pague um pedido e cancele outro
 
-Faça uma compra de laboratório e clique em **Simular pagamento** no detalhe. A página mostra **Pago**. Faça uma segunda compra e use **Cancelar pedido**. A página mostra **Cancelado** e o estoque do segundo item volta. Compare o estado na página depois de recarregar e no catálogo. A confirmação da transação torna a mudança visível no pedido e no catálogo. A página exibe o resultado retornado pela API.
+Escolha uma unidade da caneca em um carrinho vazio. Antes de criar o pedido, consulte `./m curl -fsS http://127.0.0.1:5214/api/catalog/2` e anote `available`. A lista de produtos não mostra o saldo numérico. Repita a consulta depois de reservar e novamente depois de clicar em **Simular pagamento** no detalhe. Uma unidade sai na reserva. O pagamento mantém esse saldo e o pedido mostra **Pago**.
+
+Faça outra compra da mesma caneca. Compare os saldos antes de reservar, após reservar e depois de clicar em **Cancelar pedido**. Sem outras compras, só a unidade da segunda reserva volta. Recarregue o detalhe e confira **Cancelado**.
 
 ### 2. Dispare os dois comandos juntos
 

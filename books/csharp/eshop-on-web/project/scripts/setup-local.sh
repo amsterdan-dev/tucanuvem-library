@@ -15,15 +15,18 @@ for option in "$@"; do
     esac
 done
 
+if [[ -v POSTGRES_PASSWORD ]]; then
+    echo 'POSTGRES_PASSWORD já existe no terminal. Use um terminal exclusivo para a loja e execute unset POSTGRES_PASSWORD antes de tentar novamente.' >&2
+    exit 1
+fi
 if [[ ! -e .env && ! -L .env ]]; then
     password=$(new_key)
     (umask 077; set -o noclobber; printf 'POSTGRES_PASSWORD=%s\n' "$password" > .env)
     unset password
 fi
-# Confira o arquivo mesmo se o terminal já tiver outra senha exportada.
-if [[ ! -f .env ]] || ! (unset POSTGRES_PASSWORD; docker compose --env-file .env "${files[@]}" config -q) 2>/dev/null; then
+if [[ ! -f .env ]] || ! docker compose --env-file .env "${files[@]}" config -q 2>/dev/null; then
     echo 'Configuração inválida. Confira POSTGRES_PASSWORD em .env. Preserve o arquivo e recupere a senha original se o banco já existir.' >&2
     exit 1
 fi
 if $prepare; then exit 0; fi
-exec docker compose "${files[@]}" up --build "${mode[@]}"
+exec docker compose --env-file .env "${files[@]}" up --build "${mode[@]}"

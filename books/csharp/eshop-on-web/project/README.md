@@ -38,13 +38,15 @@ O primeiro mostra a versão do SDK. O segundo mantém entrada e terminal ativos 
 Use um editor, Bash com os utilitários básicos do sistema e Docker com Compose v2 recente. O SDK, Node, npm, o cliente HTTP e o gerador de senhas rodam nos contêineres. No terminal da máquina, comece vendo como a preparação e a subida se separam.
 
 ```bash
-bash scripts/setup-local.sh --prepare
-docker compose -f compose.yaml up --build -d
+bash scripts/setup-local.sh --prepare &&
+  docker compose --env-file .env -f compose.yaml up --build -d
 ```
 
 O [preparador](scripts/setup-local.sh) pede a [um contêiner sem rede](scripts/local-key.sh) 24 bytes aleatórios. Valida os 48 caracteres hexadecimais antes de criar o arquivo com acesso restrito. A opção `--prepare` confere o Compose sem iniciar serviços. Se a geração falhar, repita depois de corrigir o Docker. Se já existir um `.env` com senha vazia, guarde o arquivo e recupere a senha do volume original. Só numa instalação realmente nova, sem banco existente, renomeie o arquivo defeituoso, execute a preparação e restaure as demais opções. A senha de um volume inicializado não muda ao editar um arquivo.
 
-O comando `up` compila a loja, espera o banco e aplica as migrations. Para repetir os dois passos, use `./m up`. Para desenvolver, em vez da segunda linha, rode `docker compose -f compose.yaml -f compose.dev.yaml up --build --watch`. A forma curta é `./m up --watch`. O script abaixo continua disponível.
+Se o terminal já tiver `POSTGRES_PASSWORD`, o preparador para antes de criar o arquivo. O Compose dá prioridade à variável do terminal. Em um terminal exclusivo para o laboratório, execute `unset POSTGRES_PASSWORD` e repita a preparação. Preserve o `.env` que inicializou o volume. Essa operação só remove a variável da sessão atual. Use o mesmo terminal para os exercícios e deixe `COMPOSE_ENV_FILES` e `COMPOSE_DISABLE_ENV_FILE` sem definição. Assim os comandos diretos do Compose também leem o arquivo local.
+
+O comando `up` compila a loja, espera o banco e aplica as migrations. Para repetir os dois passos, use `./m up`. Para desenvolver, em vez da segunda linha, rode `docker compose --env-file .env -f compose.yaml -f compose.dev.yaml up --build --watch`. A forma curta é `./m up --watch`. O script abaixo continua disponível.
 
 ```bash
 ./scripts/setup-local.sh --watch
@@ -52,7 +54,7 @@ O comando `up` compila a loja, espera o banco e aplica as migrations. Para repet
 
 O Compose Watch sincroniza os arquivos salvos com os containers. O Vite atualiza a interface no navegador. O `dotnet watch` aplica alterações compatíveis à API em execução e reinicia o processo automaticamente quando a alteração exige recompilação. As novas respostas da API aparecem na próxima requisição, por exemplo ao navegar ou recarregar a página. Mantenha esse terminal aberto enquanto edita e use Ctrl+C para parar. Mudanças nos manifests e lockfiles de dependências reconstroem a imagem do serviço afetado. Para rodar o build e deixar a loja em segundo plano, use `./scripts/setup-local.sh`.
 
-Para isolar duas cópias, escolha **antes de subir** um nome de projeto e portas livres em cada terminal. Por exemplo, `export COMPOSE_PROJECT_NAME=loja-ana ESHOP_WEB_PORT=5113 ESHOP_MAIL_PORT=8029`. As portas do painel também podem ser alteradas com `ESHOP_GRAFANA_PORT`, `ESHOP_TEMPO_PORT` e `ESHOP_PROMETHEUS_PORT`. Conserve o nome e o arquivo de senha ao retomar. Uma segunda cópia precisa de uma pasta própria.
+Para isolar duas cópias, escolha **antes de subir** um nome de projeto e portas livres em cada terminal. Por exemplo, `export COMPOSE_PROJECT_NAME=loja-ana ESHOP_WEB_PORT=5113 ESHOP_MAIL_PORT=8029`. As portas do painel também podem ser alteradas com `ESHOP_GRAFANA_PORT`, `ESHOP_TEMPO_PORT` e `ESHOP_PROMETHEUS_PORT`. Conserve o nome e o arquivo de senha ao retomar. Uma segunda cópia precisa de uma pasta própria. Use também um perfil de navegador separado por loja. Duas abas no mesmo perfil podem compartilhar cookies de um mesmo host, mesmo com portas diferentes. Essa precaução também vale para a homologação local.
 
 `docker compose stop` pausa os serviços. `docker compose start` os retoma. Para remover os contêineres mantendo os dados, use `docker compose -f compose.yaml -f compose.observability.yaml down` ou `./m down`. Suba de novo e confira um saldo que você modificou. Para começar do zero, prefira uma pasta e um nome novos. A opção `--volumes` em `down` apaga os dados daquele projeto. Reserve-a para laboratórios descartáveis. Se faltarem faixas de rede, encerre o seu ensaio anterior antes do próximo.
 
@@ -118,6 +120,10 @@ O navegador envia as mutações para `/api/*` na mesma origem. O servidor TanSta
 
 No checkout, um lock transacional do PostgreSQL serializa operações do mesmo carrinho. O Catálogo baixa o estoque em ordem de ID com um `UPDATE` condicional. Na mesma transação, Pedidos grava o preço de cada item e consome o carrinho. Uma chave por comprador identifica a tentativa. Se faltar um item, a transação desfaz as reservas anteriores. Pedidos sem pagamento expiram após 30 minutos e uma rotina libera as unidades. A mesma transação protege contra liberação duplicada em caso de cancelamento. A aba mantém só a chave da tentativa, por conta. Depois de recarregar, a interface consulta a tentativa com o comprador autenticado e retorna ao pedido existente.
 
+A vitrine espera as gravações iniciadas nesta aba antes de ler o carrinho, entrar na conta ou abrir o checkout. Na confirmação, envia também o nome visto pelo comprador. A API compara esse nome com o valor atual no catálogo. Clientes antigos que omitem o campo continuam confirmando apenas identificador, quantidade e preço. Se outra aba mudar o estado do pedido, uma resposta 409 faz a vitrine reler a situação e conservar o aviso.
+
+A varredura de reservas usa um único horário de corte. Avança em páginas de 100 por data de criação e identificador, mesmo que o primeiro lote inteiro falhe na devolução. Cada tentativa mantém sua própria transação. O próximo ciclo volta a tentar os pedidos ainda pendentes. Na suíte, desligamos o temporizador e chamamos a varredura explicitamente. Uma devolução pode elevar o saldo acima do limite de reposição de um milhão. Nesse caso, a administração permite conservar ou reduzir o saldo enquanto edita o produto.
+
 O checkout usa a porta `ICheckoutStore`. O adaptador EF Core em `Persistence` abre a transação PostgreSQL, serializa o carrinho e confirma a escrita quando o caso de uso conclui. No staging, Caddy informa o endereço do cliente ao TanStack e a API aceita o endereço encaminhado somente do storefront configurado. Assim as operações de conta usam o limite do cliente mesmo atrás do gateway.
 
 ## Contrato e testes
@@ -165,7 +171,7 @@ O k6 exercita catálogo, carrinho, reserva e cancelamento com cinco compradores.
 bash scripts/load.sh
 ```
 
-O [roteiro](scripts/load.sh) escolhe um nome único, espera a vitrine responder na rede interna e executa `docker compose -f compose.yaml -f compose.provas-web.yaml -f compose.load.yaml run --rm -T --no-deps k6` nesse ambiente. Ao terminar, remove somente a bancada de carga, incluindo os volumes. Para repetir use `./m load`. O comando `./m contract` repete o teste de incompatibilidade. Para testar falha de geração, primeira partida sem OpenSSL local, repetição e senha vazia, use `bash tests/primeira-partida.sh`.
+O [roteiro](scripts/load.sh) escolhe um nome único, espera a vitrine responder na rede interna e executa `docker compose -f compose.yaml -f compose.provas-web.yaml -f compose.load.yaml run --rm -T --no-deps k6` nesse ambiente. Ao terminar, remove somente a bancada de carga, incluindo os volumes. Para repetir use `./m load`. O comando `./m contract` repete o teste de incompatibilidade. Para testar falha de geração, primeira partida sem OpenSSL local, repetição e senha vazia, use `bash tests/primeira-partida.sh`. O k6 compartilha a rede da vitrine e usa `http://127.0.0.1:3000`, a origem esperada no ensaio de navegador.
 
 ## Grafana e confirmação de pagamento
 

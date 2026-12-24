@@ -75,7 +75,7 @@ function Checkout() {
       await openOrder(success(await checkout({
         requestId, recipient: String(form.get('recipient')), street: String(form.get('street')),
         city: String(form.get('city')), postalCode: String(form.get('postalCode')),
-        confirmedItems: summary().items.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
+        confirmedItems: summary().items.map(({ productId, quantity, unitPrice, name }) => ({ productId, quantity, unitPrice, name })),
       })))
     } catch (error) {
       if (error instanceof ShopHttpError && error.status === 409) {

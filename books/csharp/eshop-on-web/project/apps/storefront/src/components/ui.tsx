@@ -2,6 +2,7 @@ import { Asterisk, PackageOpen, ShoppingBag } from 'lucide-solid'
 import { Show, createSignal, onMount } from 'solid-js'
 import type { JSX } from 'solid-js'
 import { addCartItem } from '../api/generated'
+import { enqueueCartWrite } from '../api/queries'
 import { errorMessage } from '../api/http'
 
 export function Brand() {
@@ -25,14 +26,6 @@ export function useInteractive() {
   return interactive
 }
 
-// Assigned only by browser click handlers. No session data lives on the SSR server.
-let cartWrites = Promise.resolve()
-function enqueueAdd(id: number) {
-  const next = cartWrites.then(() => addCartItem(id))
-  cartWrites = next.then(() => undefined, () => undefined)
-  return next
-}
-
 export function AddToCart(props: { id: number; available: number }) {
   const interactive = useInteractive()
   const [busy, setBusy] = createSignal(false)
@@ -43,7 +36,7 @@ export function AddToCart(props: { id: number; available: number }) {
     setAdded(false)
     setBusy(true)
     try {
-      await enqueueAdd(props.id)
+      await enqueueCartWrite(() => addCartItem(props.id))
       setAdded(true)
     } catch (error) { setError(errorMessage(error)) }
     finally { setBusy(false) }

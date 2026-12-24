@@ -56,7 +56,7 @@ Em `src/Shop.Api/Ordering/Shopping.cs`, procure `SetQuantity`. Cubra a linha que
 
 Um carrinho tem um `OwnerKey`, por exemplo `guest:` seguido de um GUID formatado. O índice único nesse campo impede dois carrinhos para o mesmo dono. Uma linha tem a chave `(CartId, ProductId)` para que o mesmo produto apareça uma vez por carrinho. O `OwnsMany` do EF Core representa o fato de que a linha pertence ao carrinho. Remover o carrinho remove suas linhas. A chave estrangeira do produto impede que uma linha fique apontando para um item que foi apagado. Quando quisermos retirar um produto da vitrine, o caminho normal será desativá-lo.
 
-Em `ShoppingSession.cs`, a primeira escrita pode criar a identidade da visita. `HttpOnly` deixa o transporte do cookie a cargo do navegador. `SameSite=Lax` limita quando o navegador o envia a partir de outro site. Na implantação com HTTPS, use `Secure`. Aqui a loja roda no loopback para que possamos testar o fluxo por HTTP local. O tempo de vida de 14 dias vale para o cookie. Limpar carrinhos abandonados do banco será uma política de manutenção quando houver dados reais.
+Em `ShoppingSession.cs`, a primeira escrita pode criar a identidade da visita. `HttpOnly` deixa o transporte do cookie a cargo do navegador. `SameSite=Lax` limita quando o navegador o envia a partir de outro site. O método `RequireSecure` marca o cookie com `Secure` em homologação e produção. Nos ambientes locais `Development` e `Testing` ele acompanha o protocolo da requisição. Aqui usamos HTTP no laboratório. Aqui a loja roda no loopback para que possamos testar o fluxo por HTTP local. O tempo de vida de 14 dias vale para o cookie. Limpar carrinhos abandonados do banco será uma política de manutenção quando houver dados reais.
 
 ```csharp
 if (Guest(context) is { } existing) return existing;
@@ -90,7 +90,9 @@ var cart = await LoadCart(owner, ct);
 
 Esse bloqueio tem alcance de carrinho, não de produto. Ele impede que duas escritas do mesmo dono se atrapalhem. Dois donos podem pedir a mesma unidade. O checkout cuidará da disputa pelo estoque. Sem um cookie inicial, duas primeiras requisições independentes também podem receber identificadores diferentes. Aqui a página de detalhe desabilita o botão enquanto espera a resposta. Experimente imaginar dois botões na mesma vitrine. Um por produto. Ana toca na caneca e logo em seguida na camiseta. Se ambos iniciarem a primeira escrita sem esperar o cookie, o navegador pode ficar com apenas um dos carrinhos.
 
-Se você acrescentar os dois botões, faça as adições esperarem na mesma fila. A primeira termina antes de o segundo botão enviar o pedido. Se uma falhar, o próprio botão exibe o erro e a fila continua. Para verificar a extensão, segure a primeira requisição, peça o segundo produto e só então libere a primeira. Recarregue o carrinho e procure as duas linhas. A aplicação construída até aqui tem apenas o botão no detalhe. O ensaio deste capítulo, `tests/e2e/chapter09.spec.ts`, usa esse botão. O alcance dessa fila é uma página. Duas abas, cada uma com sua fila, ainda podem iniciar visitas independentes.
+Mesmo com um botão por detalhe, Ana pode trocar de produto antes de receber a resposta. Veja em `api/queries.ts` como `enqueueCartWrite` encadeia as gravações iniciadas na página. A próxima espera a anterior terminar. Cada botão recebe o próprio erro e uma falha libera a fila. A leitura em `loadCart` também espera as alterações que já entraram nela.
+
+A fila vive na página. Um recarregamento a descarta e outra aba tem sua própria fila. Experimente a navegação rápida no primeiro exercício, depois de instalar o carrinho.
 
 ## Siga a requisição de escrita
 
@@ -152,6 +154,8 @@ Se a exportação falhar, `set -e` interrompe o bloco antes do `mv` e o contrato
 Antes de testar, preveja qual quantidade aparecerá em outra aba comum e em uma janela privativa. O que cada uma pode enviar para a loja identificar o carrinho?
 
 Abra a caneca em `http://127.0.0.1:5115/produto/2`. Adicione uma unidade, siga **Ver carrinho** e troque a quantidade para `3`. O preço unitário é `US$ 8,50` e o total fica em `US$ 25,50`. Atualize a página. Depois abra o carrinho numa janela privativa e veja que ela começa vazia. Na janela original, remova a linha e confirme que a lista fica vazia.
+
+Abra outra janela privativa depois de fechar todas as anteriores, para começar sem o cookie de visita. Nas ferramentas de rede, simule uma conexão lenta. Adicione a caneca, navegue pelos links da loja até outro produto, adicione-o e abra o carrinho imediatamente. Confira a ordem das chamadas e procure as duas linhas antes de recarregar. Volte à velocidade normal e feche a janela privativa.
 
 Antes de avançar, adicione novamente uma unidade da caneca na janela original. Anote o produto, a quantidade e o endereço da loja. Mantenha os cookies e o volume do banco. No próximo capítulo vamos mudar as tabelas e procurar essa mesma linha. Com um carrinho vazio, perder todas as linhas daria exatamente a mesma impressão de sucesso.
 

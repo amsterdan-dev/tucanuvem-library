@@ -73,6 +73,10 @@ Neste laboratório, os formulários de MFA e os cookies trafegam em loopback. O 
 
 Ana e Bruno são administradores. Cada um abre a tela quando a caneca tem revisão `R1`. Ana muda o saldo e salva. O produto fica com uma revisão nova, `R2`. Quando Bruno envia o formulário antigo, a API compara a revisão enviada com a que acabou de consultar.
 
+Use perfis de navegador separados para testar duas contas. Duas abas do mesmo perfil compartilham a sessão. Para simular duas edições da mesma conta, duas abas bastam.
+
+O formulário permite informar até 1.000.000 de unidades. Imagine que a loja chegue a esse limite enquanto ainda há uma reserva. A devolução de uma unidade no capítulo 16 leva o saldo a 1.000.001. O administrador pode corrigir o nome mantendo esse saldo ou reduzi-lo. Tentar aumentá-lo de novo pela edição falha. Compare o máximo no formulário com `Math.Max` na API.
+
 ```csharp
 else if (product.Revision != input.Revision)
     throw HttpErrors.Conflict("O produto mudou. Recarregue antes de salvar.");

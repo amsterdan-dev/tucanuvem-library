@@ -36,7 +36,7 @@ Se o estoque pertencesse a outro serviço com banco próprio, desfazer a transa�
 
 ## Confira o resumo e reserve na mesma transação
 
-Ana viu a caneca a US$ 8,50. Se o preço subir a US$ 10 enquanto ela preenche o endereço, a loja deve mostrar o novo total antes de criar o pedido. O mesmo vale se o carrinho mudou em outra aba, mesmo quando o total ficou igual. Por isso `POST /api/orders` recebe `confirmedItems` com `productId`, `quantity` e `unitPrice` de cada linha exibida. O preço enviado representa o que foi visto. O preço que vai para o pedido vem do catálogo.
+Ana viu a caneca a US$ 8,50. Se o preço subir a US$ 10 enquanto ela preenche o endereço, a loja deve mostrar o novo total antes de criar o pedido. O mesmo vale se o carrinho mudou em outra aba, mesmo quando o total ficou igual. Por isso `POST /api/orders` recebe `confirmedItems` com `productId`, `quantity`, `unitPrice` e, quando informado, `name` de cada linha exibida. O preço enviado representa o que foi visto. O preço que vai para o pedido vem do catálogo.
 
 O adaptador adquire o bloqueio do carrinho do comprador. Na mesma transação, lê os produtos por ordem de ID usando `FOR UPDATE`. Assim a comparação usa os preços e as quantidades atuais, e outra escrita nos produtos precisa esperar até o fim dessa transação. Ordenar os IDs também evita que dois checkouts bloqueiem os mesmos produtos em ordens opostas.
 
@@ -47,7 +47,7 @@ ORDER BY "Id"
 FOR UPDATE;
 ```
 
-Após preparar a lista com os valores do servidor, `PlaceOrder` compara cada item, quantidade e preço unitário. Se encontrar uma diferença, retorna `409` com `summary` contendo as linhas e o total atuais. O resultado também pode trazer um resumo vazio se o carrinho foi esvaziado. A transação termina sem gravar pedido ou baixar estoque. Os demais conflitos de checkout, como indisponibilidade de estoque, vêm com `summary` nulo. No capítulo 15 a interface vai tratar os dois resultados.
+Após preparar a lista com os valores do servidor, `PlaceOrder` compara cada item, quantidade, preço unitário e o nome recebido. Para manter a compatibilidade com clientes que omitem o nome, só confere o texto quando ele vem preenchido com um valor diferente de `null`. Se encontrar uma diferença, retorna `409` com `summary` contendo as linhas e o total atuais. O resultado também pode trazer um resumo vazio se o carrinho foi esvaziado. A transação termina sem gravar pedido ou baixar estoque. Os demais conflitos de checkout, como indisponibilidade de estoque, vêm com `summary` nulo. No capítulo 15 a interface vai tratar os dois resultados.
 
 ## Faça o saldo decidir dentro da escrita
 
@@ -62,6 +62,12 @@ UPDATE products
 SET "Available" = "Available" - @quantity, "Revision" = @revision
 WHERE "Id" = @productId AND "Active" AND "Available" >= @quantity;
 ```
+
+### Onde ficou a regra da última unidade?
+
+Volte a `Product.CanReserve`, do capítulo 3. Procure as chamadas desse método em `src` e em `tests`. Se você trocar o limite inclusivo por um limite estrito, qual teste falha? A última caneca deixará de ser vendida pela API?
+
+O teste do produto detecta a troca. A reserva real aplica a condição no banco. Em `Shopping.cs`, o carrinho consulta a disponibilidade e a atividade do produto. A tabela de linhas impede quantidades menores que um e `PlaceOrder` também valida a quantidade confirmada. Releia o `WHERE` acima e localize as duas condições que ainda precisam valer no instante da baixa. Alterar só o método do capítulo 3 deixa essa escrita intacta. Guarde essa diferença ao comparar o teste de domínio com a disputa de duas compras.
 
 ### Em que momento Bruno espera?
 

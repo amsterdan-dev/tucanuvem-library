@@ -43,6 +43,8 @@ if (Guest(context) is { } existing) return existing;
 
 `Shopping.MergeGuest` começa a transação e bloqueia as duas chaves, primeiro a da conta e depois a do visitante. Então carrega os carrinhos. Para cada produto em comum, soma a quantidade até o limite de `20`. Para um produto presente só no visitante, copia a linha enquanto o destino tiver menos de 50 produtos distintos. A ordem pelo ID torna a preferência previsível quando não há espaço para tudo.
 
+E se Ana entrar enquanto a primeira adição ainda está a caminho? A loja pode identificar a visita apenas depois de receber o cookie na resposta. Em `conta.tsx`, localize `waitForCartWrites` antes de enviar o login. Ele espera as gravações iniciadas nesta página para que a fusão encontre o carrinho. Se uma adição falhar, confira o que de fato entrou na conta.
+
 ```csharp
 await TransactionLock.Acquire(db, owner, ct);
 await TransactionLock.Acquire(db, guestOwner, ct);

@@ -13,7 +13,7 @@ public sealed class OrderLifecycle(IOrderStore store, TimeProvider clock)
 {
     private static readonly TimeSpan Hold = TimeSpan.FromMinutes(30);
 
-    public Task<IReadOnlyList<OrderKey>> FindExpired(CancellationToken ct) =>
+    public IAsyncEnumerable<OrderKey> FindExpired(CancellationToken ct) =>
         store.FindExpired(clock.GetUtcNow() - Hold, ct);
 
     public async Task<Order> Pay(OrderKey key, CancellationToken ct)

@@ -47,7 +47,7 @@ public sealed class StoreFixture : IAsyncLifetime
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Shop"] = connection, ["Shop:SandboxPayments"] = "true",
-                ["Notifications:RunWorker"] = "false"
+                ["Notifications:RunWorker"] = "false", ["Reservations:RunWorker"] = "false"
             }));
         });
         await using var scope = app.Services.CreateAsyncScope();
@@ -88,11 +88,12 @@ public sealed class StoreFixture : IAsyncLifetime
         return product.Id;
     }
 
-    public async Task PriceAndStockAsync(int id, decimal price, int available)
+    public async Task PriceAndStockAsync(int id, decimal price, int available, string? name = null)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ShopDb>();
         var product = await db.Products.SingleAsync(x => x.Id == id);
+        if (name is not null) product.Name = name;
         product.Price = price;
         product.Available = available;
         product.Revision = Guid.NewGuid();
@@ -177,7 +178,7 @@ public sealed class StoreFixture : IAsyncLifetime
     {
         var cart = (await client.GetFromJsonAsync<BasketView>("/api/cart", ct))!;
         return new(Guid.NewGuid(), "Cliente", "Rua do Exemplo, 12", "São Paulo", "01200-000",
-            cart.Items.Select(item => new CheckoutLine(item.ProductId, item.Quantity, item.UnitPrice)).ToArray());
+            cart.Items.Select(item => new CheckoutLine(item.ProductId, item.Quantity, item.UnitPrice, item.Name)).ToArray());
     }
 
     public static async Task<HttpResponseMessage> Mutate(HttpClient client, HttpMethod method, string url, object? body = null)

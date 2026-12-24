@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-solid'
 import { For, Show, createSignal } from 'solid-js'
 import { setCartQuantity } from '../api/generated'
 import { errorMessage } from '../api/http'
-import { loadCart } from '../api/queries'
+import { enqueueCartWrite, loadCart } from '../api/queries'
 import { money } from '../components/format'
 import { Empty, Notice } from '../components/ui'
 
@@ -17,7 +17,7 @@ function Cart() {
   async function update(id: number, quantity: number) {
     setBusy(true)
     setError('')
-    try { await setCartQuantity(id, { quantity }); await router.invalidate() }
+    try { await enqueueCartWrite(() => setCartQuantity(id, { quantity })); await router.invalidate() }
     catch (error) { setError(errorMessage(error)) }
     finally { setBusy(false) }
   }

@@ -69,7 +69,7 @@ function Admin() {
             </div>
             <div class="field-row">
               <label>Preço em USD<input name="price" type="number" min="0" step="0.01" required value={selected()?.price ?? 0} /></label>
-              <label>Quantidade em estoque<input name="available" type="number" min="0" max="1000000" required value={selected()?.available ?? 0} /></label>
+              <label>Quantidade em estoque<input name="available" type="number" min="0" max={Math.max(1_000_000, selected()?.available ?? 0)} required value={selected()?.available ?? 0} /></label>
             </div>
             <label class="checkbox"><input name="active" type="checkbox" checked={selected()?.active ?? true} /> Visível no catálogo</label>
             <div class="actions">

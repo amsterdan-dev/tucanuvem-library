@@ -31,7 +31,7 @@ Há duas verificações com perguntas diferentes. A comparação **ao vivo** com
 
 O comparador recebe a **base primeiro** e a **revisão depois**. Retirar uma rota é uma quebra nessa direção. Comparar na direção oposta faria a ferramenta ver a rota reaparecer como adição. Em um pull request, um fluxo pode ler `contracts/openapi.json` da revisão base do Git e comparar com o contrato exportado da alteração. A exportação deve acontecer antes da comparação para que ela use a API feita naquele commit. [CLI do oasdiff](https://www.oasdiff.com/docs/getting-started)
 
-A exigência de `confirmedItems` do capítulo 14 exemplifica uma mudança incompatível para um consumidor antigo de `POST /api/orders`. Pela trilha do livro, a vitrine e a API avançam juntas e o cliente é regenerado. Numa API já usada por equipes independentes, combine uma versão ou uma janela de migração antes de passar a exigir o novo campo.
+Abra o contrato atual em `contracts/openapi.json`. Procure `/api/orders`, siga a referência do corpo de `post` e confira `confirmedItems` entre os campos obrigatórios. A aula 13 introduziu as consultas e a 14 acrescentou esse POST já com o campo obrigatório. Cada atualização substitui o arquivo local, por isso este exemplo pode ser estudado mesmo sem guardar os contratos anteriores. Para quem consumia apenas as consultas do 13, houve uma adição. Agora imagine outra loja que já aceitava esse mesmo POST sem o campo. Torná-lo obrigatório quebraria os clientes que ainda enviam o formato anterior. Em uma API com equipes independentes, combine uma versão ou uma janela de migração antes da mudança.
 
 ## Exercícios
 

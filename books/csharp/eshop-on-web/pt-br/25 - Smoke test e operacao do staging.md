@@ -51,7 +51,7 @@ Leia quais condições foram verificadas. Para investigar uma falha de prontidã
 
 ### 2. Cadastre, autentique e reinicie a API
 
-Faça a previsão antes de rodar. Qual resposta provaria que a sessão aberta antes do reinício sobreviveu à troca do processo? Repita a leitura da conta com o mesmo cliente, sem outro login. Registre apenas se a identidade coincidiu, se o catálogo voltou e se o banco ainda reconhece o cadastro. Nunca cole o cookie, a senha ou o link de confirmação nas anotações. Uma página inicial que voltou a abrir só resolve a parte do catálogo.
+Faça a previsão antes de rodar. Qual resposta provaria que a sessão aberta antes do reinício sobreviveu à troca do processo? Repita a leitura da conta com o mesmo cliente, sem outro login. Registre apenas se a identidade coincidiu, se o catálogo voltou e se o banco ainda reconhece o cadastro. Nunca cole o cookie, a senha ou o link de confirmação nas anotações. Depois de recuperar a prontidão, o script chama `assert_catalog` para procurar de novo o título no HTML e `assert_session` para conferir a identidade com a sessão anterior. Uma página inicial que voltou a abrir só resolve a parte do catálogo.
 
 Com o Mailpit do staging em execução, use o modo de conta para receber uma mensagem de confirmação sem enviar e-mail externo. A opção de reinício abaixo interrompe a API local e só deve ser usada nesse laboratório.
 

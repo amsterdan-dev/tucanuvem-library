@@ -5,7 +5,7 @@ import {
 } from '../api/generated'
 import type { AuthenticatorView } from '../api/generated'
 import { errorMessage, success } from '../api/http'
-import { loadSession } from '../api/queries'
+import { loadSession, waitForCartWrites } from '../api/queries'
 import { Notice, useInteractive } from '../components/ui'
 
 type AccountSearch = { action?: 'confirm' | 'reset'; email?: string; token?: string; next?: 'checkout' | 'orders' }
@@ -66,10 +66,11 @@ function Account() {
         case 'register': setLoginEmail(email); setMessage(success(await register({ email, password })).detail); break
         case 'forgot': setLoginEmail(email); setMessage(success(await forgotPassword({ email })).detail); break
         case 'resend': setLoginEmail(email); setMessage(success(await resendConfirmation({ email })).detail); break
-        case 'mfa': await loginMfa({ code }); await finishLogin(); break
-        case 'recover': await recoverMfa({ code }); await finishLogin(); break
+        case 'mfa': await waitForCartWrites(); await loginMfa({ code }); await finishLogin(); break
+        case 'recover': await waitForCartWrites(); await recoverMfa({ code }); await finishLogin(); break
         case 'login':
           setLoginEmail(email)
+          await waitForCartWrites()
           if (success(await login({ email, password })).requiresTwoFactor) switchMode('mfa')
           else await finishLogin()
           break

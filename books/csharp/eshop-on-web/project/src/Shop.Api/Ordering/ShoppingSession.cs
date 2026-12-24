@@ -26,10 +26,17 @@ internal static class ShoppingSession
 
     public static void ClearGuest(HttpContext context) => context.Response.Cookies.Delete(GuestCookie, CookieOptions(context));
 
+    private static bool RequireSecure(HttpContext context)
+    {
+        var environment = context.RequestServices.GetRequiredService<IHostEnvironment>();
+        var local = environment.IsDevelopment() || environment.IsEnvironment("Testing");
+        return !local || context.Request.IsHttps;
+    }
+
     private static CookieOptions CookieOptions(HttpContext context) => new()
     {
         HttpOnly = true,
-        Secure = context.RequestServices.GetRequiredService<IHostEnvironment>().IsProduction(),
+        Secure = RequireSecure(context),
         SameSite = SameSiteMode.Lax,
         Path = "/",
         MaxAge = TimeSpan.FromDays(14)

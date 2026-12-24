@@ -7,7 +7,7 @@ public sealed record OrderKey(Guid BuyerId, Guid OrderId);
 public interface IOrderStore
 {
     Task<IOrderTransaction> Begin(OrderKey key, CancellationToken ct);
-    Task<IReadOnlyList<OrderKey>> FindExpired(DateTimeOffset cutoff, CancellationToken ct);
+    IAsyncEnumerable<OrderKey> FindExpired(DateTimeOffset cutoff, CancellationToken ct);
 }
 
 public interface IOrderTransaction : IAsyncDisposable

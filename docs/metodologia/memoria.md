@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(13/34) Balcão · C · revisão local.** O [parecer de Balcão](auditoria-eshop-on-web-projeto-livro.md) registra as correções, a reconstrução independente de *Carrinho, estoque e pedidos com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(12/34) Cofre · C · revisão local.** O [parecer de Cofre](auditoria-cofre-projeto-livro.md) registra as correções, a reconstrução independente de *Segurança de APIs com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(11/34) Arquivo · C · revisão local.** O [parecer de Arquivo](auditoria-arquivo-projeto-livro.md) registra as correções, a reconstrução independente de *Identidade e autorização com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.

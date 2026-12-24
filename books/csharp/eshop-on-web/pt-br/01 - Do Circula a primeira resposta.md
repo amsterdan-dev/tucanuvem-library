@@ -190,6 +190,8 @@ Para testar o artefato que poderemos implantar, usamos o último estágio. `dotn
 **/.output
 **/test-results
 **/playwright-report
+**/.tanstack/
+**/.nitro/
 ```
 
 O Docker envia ao build os arquivos que estão no contexto e passam por esse filtro. Excluir `bin` e `obj` evita levar artefatos compilados em outro ambiente. Excluir `.env*` e `.local` impede que configurações locais sejam copiadas caso apareçam na raiz do laboratório. A configuração de cada ambiente será fornecida quando precisarmos dela. [Contexto de build do Docker](https://docs.docker.com/build/concepts/context/)

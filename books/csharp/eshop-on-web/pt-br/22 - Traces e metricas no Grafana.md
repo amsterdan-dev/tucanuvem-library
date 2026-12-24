@@ -56,8 +56,6 @@ O overlay `compose.observability.yaml` define `OTEL_EXPORTER_OTLP_ENDPOINT` para
 
 ### 1. Encontre uma compra de ponta a ponta
 
-Faça uma busca antes de comprar e guarde a janela de tempo. Depois da compra, registre o horário e o identificador. Se a busca continuar vazia, separe três possibilidades. O Prometheus pode ainda não ter feito outra coleta. O Tempo pode ainda estar recebendo os dados. Ou o filtro pode apontar para outro serviço ou intervalo. Amplie a janela e procure o identificador exato antes de repetir a compra. Encontrar o pedido no banco e não encontrar o rastreio aponta para uma investigação diferente de não encontrar o pedido.
-
 Na raiz da loja, rode o setup com o overlay e instale as dependências de teste com o `./m npm ci` do capítulo 6.
 
 ```bash
@@ -67,13 +65,21 @@ bash scripts/setup-local.sh --observability
   "http://127.0.0.1:${ESHOP_WEB_PORT:-5115}/" -o .local/home-observabilidade.html
 ./m curl -fsS --retry 30 --retry-all-errors --retry-delay 2 \
   "http://127.0.0.1:${ESHOP_GRAFANA_PORT:-3035}/api/dashboards/uid/eshop-checkout" -o /dev/null
+```
 
+Abra `http://127.0.0.1:3035` e acesse **Explore**. Faça uma busca antes de comprar e guarde a janela de tempo. Depois da compra, registre o horário e o identificador. Se a busca continuar vazia, separe três possibilidades. O Prometheus pode ainda não ter feito outra coleta. O Tempo pode ainda estar recebendo os dados. Ou o filtro pode apontar para outro serviço ou intervalo. Amplie a janela e procure o identificador exato antes de repetir a compra. Encontrar o pedido no banco e não encontrar o rastreio aponta para uma investigação diferente de não encontrar o pedido.
+
+Execute o teste para fazer a compra.
+
+```bash
 docker compose -f compose.yaml -f compose.observability.yaml -f compose.browser.yaml \
   run --rm --no-deps browser node node_modules/@playwright/test/cli.js \
   test chapter22.spec.ts
 ```
 
 O teste cria uma conta confirmada via Mailpit, lê o carrinho para compor `confirmedItems`, reserva um produto, cancela o pedido e confere o saldo. Em seguida consulta Tempo e Prometheus pelas fontes do Grafana e imprime o ID do trace. Ele espera aparecerem o span HTTP, `checkout` e `stock.reserve`, além do contador e da contagem de durações do checkout.
+
+O identificador liga o trace àquela compra. As consultas ao Prometheus verificam se existem séries com valores positivos. Uma compra anterior pode ter deixado esses valores. Para observar a variação, registre o total antes de repetir o teste, opere sem outros compradores e espere a coleta seguinte, como no exercício 2.
 
 Abra [o dashboard da loja no Grafana local](http://127.0.0.1:3035/d/eshop-checkout) e selecione os últimos cinco minutos. Em **Explore**, escolha **Tempo**, selecione a consulta por **Trace ID** e cole o ID impresso. Expanda os spans e compare a duração da reserva com a duração do checkout. Se estiver usando outra porta, ajuste o endereço do painel. Um intervalo sem compras pode exibir zero ou perder a linha quando as séries deixam a janela.
 

@@ -57,6 +57,7 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
 
     [Theory]
     [InlineData("price", 14.50)]
+    [InlineData("name", 12)]
     [InlineData("quantity", 24)]
     [InlineData("product", 12)]
     [InlineData("empty", 0)]
@@ -71,6 +72,9 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
 
         switch (change)
         {
+            case "name":
+                await store.PriceAndStockAsync(product, 12m, 3, "Camiseta infantil");
+                break;
             case "price":
                 await store.PriceAndStockAsync(product, (decimal)expectedTotal, 3);
                 break;
@@ -103,11 +107,13 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
 
         var line = Assert.Single(refreshed.Items);
         Assert.Equal(selectedProduct, line.ProductId);
+        if (change == "name") Assert.Equal("Camiseta infantil", line.Name);
         Assert.Equal(change == "quantity" ? 2 : 1, line.Quantity);
         Assert.Equal(3, (await client.GetFromJsonAsync<CatalogItem>($"/api/catalog/{selectedProduct}", Ct))!.Available);
-        var confirmed = displayed with { RequestId = Guid.NewGuid(), ConfirmedItems = [new(line.ProductId, line.Quantity, line.UnitPrice)] };
+        var confirmed = displayed with { RequestId = Guid.NewGuid(), ConfirmedItems = [new(line.ProductId, line.Quantity, line.UnitPrice, line.Name)] };
         var placed = await ReadOrder(await StoreFixture.Mutate(client, HttpMethod.Post, "/api/orders", confirmed));
         Assert.Equal(refreshed.Total, placed.Total);
+        Assert.Equal(line.Name, Assert.Single(placed.Items).Name);
         Assert.Equal(3 - line.Quantity,
             (await client.GetFromJsonAsync<CatalogItem>($"/api/catalog/{selectedProduct}", Ct))!.Available);
     }
@@ -205,9 +211,13 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
             Assert.Equal(status, (await client.GetFromJsonAsync<OrderView>($"/api/orders/{id}", Ct))!.Status);
             Assert.Equal(stock, (await client.GetFromJsonAsync<CatalogItem>($"/api/catalog/{product}", Ct))!.Available);
         }
-        var a = await store.ProductAsync(1, 9.87m);
+        // Fill an entire page with reservations whose stock cannot be returned yet.
+        const int page = 100;
+        var a = await store.ProductAsync(page, 9.87m);
         var b = await store.ProductAsync(1);
         var first = await Reserve(a, 3);
+        for (var i = 1; i < page; i++)
+            await Reserve(a, 3);
         var second = await Reserve(b, 2);
         await store.BlockReturn(true, Ct);
         try
@@ -219,7 +229,7 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
         finally { await store.BlockReturn(false, Ct); }
         await store.RunExpiry(Ct);
         await store.RunExpiry(Ct);
-        await Check(first, a, "Cancelled", 1);
+        await Check(first, a, "Cancelled", page);
         await Check(second, b, "Cancelled", 1);
     }
 
@@ -285,6 +295,18 @@ public sealed class ShopFlowTests(StoreFixture store) : IClassFixture<StoreFixtu
         (await StoreFixture.Mutate(client, HttpMethod.Put, $"/api/admin/catalog/{product}", change)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict,
             (await StoreFixture.Mutate(client, HttpMethod.Put, $"/api/admin/catalog/{product}", change)).StatusCode);
+
+        // A cancelled reservation may add stock after an administrator has replenished it.
+        await store.PriceAndStockAsync(product, 20m, 1_000_001);
+        var returned = (await client.GetFromJsonAsync<CatalogItem>($"/api/catalog/{product}", Ct))!;
+        var rename = change with { Name = "Nome corrigido", Available = returned.Available, Revision = returned.Revision };
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await StoreFixture.Mutate(client, HttpMethod.Put, $"/api/admin/catalog/{product}",
+                rename with { Available = returned.Available + 1 })).StatusCode);
+        (await StoreFixture.Mutate(client, HttpMethod.Put, $"/api/admin/catalog/{product}", rename)).EnsureSuccessStatusCode();
+        var saved = (await client.GetFromJsonAsync<CatalogItem>($"/api/catalog/{product}", Ct))!;
+        Assert.Equal(rename.Name, saved.Name);
+        Assert.Equal(1_000_001, saved.Available);
     }
 
     private static async Task Quantity(HttpClient client, int product, int quantity) =>

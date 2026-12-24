@@ -1,7 +1,7 @@
 import { Link, createFileRoute, notFound, redirect, useRouter } from '@tanstack/solid-router'
 import { For, Show, createSignal } from 'solid-js'
 import { cancelOrder, payOrder } from '../api/generated'
-import { errorMessage } from '../api/http'
+import { ShopHttpError, errorMessage } from '../api/http'
 import { loadOrder, loadSession } from '../api/queries'
 import { money, orderDate, orderStatus } from '../components/format'
 import { Notice } from '../components/ui'
@@ -34,8 +34,10 @@ function Order() {
       if (pay) await payOrder(order().id)
       else await cancelOrder(order().id)
       await router.invalidate()
-    } catch (error) { setError(errorMessage(error)) }
-    finally { setBusy(false) }
+    } catch (error) {
+      setError(errorMessage(error))
+      if (error instanceof ShopHttpError && error.status === 409) await router.invalidate()
+    } finally { setBusy(false) }
   }
   return <section class="wrap section">
     <Link to="/pedidos" class="back-link">← Seus pedidos</Link>
@@ -49,8 +51,8 @@ function Order() {
         <h2>Entrega</h2>
         <address>{order().recipient}<br />{order().street}<br />{order().city} · {order().postalCode}</address>
         <p class="total"><span>Total</span>{money(order().total)}</p>
+        <Notice error={error()} />
         <Show when={order().status === 'AwaitingPayment'}>
-          <Notice error={error()} />
           <div class="actions">
             <Show when={context().sandboxPayments}>
               <button class="button primary" disabled={busy()} onClick={() => void update(true)}>Simular pagamento</button>

@@ -2,11 +2,12 @@ using Shop.Application.Ordering;
 
 namespace Shop.Api.Ordering;
 
-internal sealed class ReservationExpiry(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ReservationExpiry> log)
+internal sealed class ReservationExpiry(IServiceScopeFactory scopes, TimeProvider clock, IConfiguration configuration, ILogger<ReservationExpiry> log)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!configuration.GetValue("Reservations:RunWorker", true)) return;
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
@@ -20,11 +21,9 @@ internal sealed class ReservationExpiry(IServiceScopeFactory scopes, TimeProvide
 
     internal async Task ReleaseExpired(CancellationToken ct)
     {
-        IReadOnlyList<OrderKey> expired;
-        await using (var scope = scopes.CreateAsyncScope())
-            expired = await scope.ServiceProvider.GetRequiredService<OrderLifecycle>().FindExpired(ct);
-
-        foreach (var order in expired)
+        await using var scan = scopes.CreateAsyncScope();
+        var expired = scan.ServiceProvider.GetRequiredService<OrderLifecycle>().FindExpired(ct);
+        await foreach (var order in expired)
         {
             ct.ThrowIfCancellationRequested();
             try

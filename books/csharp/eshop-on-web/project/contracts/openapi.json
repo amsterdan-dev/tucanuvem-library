@@ -2510,6 +2510,10 @@
           "unitPrice": {
             "type": "number",
             "format": "double"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
           }
         }
       },

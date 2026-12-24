@@ -351,21 +351,26 @@ for option in "$@"; do
     esac
 done
 
+if [[ -v POSTGRES_PASSWORD ]]; then
+    echo 'POSTGRES_PASSWORD já existe no terminal. Use um terminal exclusivo para a loja e execute unset POSTGRES_PASSWORD antes de tentar novamente.' >&2
+    exit 1
+fi
 if [[ ! -e .env && ! -L .env ]]; then
     password=$(new_key)
     (umask 077; set -o noclobber; printf 'POSTGRES_PASSWORD=%s\n' "$password" > .env)
     unset password
 fi
-# Confira o arquivo mesmo se o terminal já tiver outra senha exportada.
-if [[ ! -f .env ]] || ! (unset POSTGRES_PASSWORD; docker compose --env-file .env "${files[@]}" config -q) 2>/dev/null; then
+if [[ ! -f .env ]] || ! docker compose --env-file .env "${files[@]}" config -q 2>/dev/null; then
     echo 'Configuração inválida. Confira POSTGRES_PASSWORD em .env. Preserve o arquivo e recupere a senha original se o banco já existir.' >&2
     exit 1
 fi
 if $prepare; then exit 0; fi
-exec docker compose "${files[@]}" up --build "${mode[@]}"
+exec docker compose --env-file .env "${files[@]}" up --build "${mode[@]}"
 ```
 
 `password=$(new_key)` termina antes de abrirmos o arquivo. `umask 077` restringe a leitura à sua conta e `noclobber` impede sobrescrever um arquivo criado em paralelo. `config -q` verifica a configuração sem mostrar a senha. Esse teste não tenta entrar no banco.
+
+Se o terminal já tiver `POSTGRES_PASSWORD`, o preparador para antes de criar o arquivo. O Compose dá prioridade à variável do terminal. Em um terminal exclusivo para o laboratório, execute `unset POSTGRES_PASSWORD` e repita a preparação. Preserve o `.env` que inicializou o volume. Essa operação só remove a variável da sessão atual. Use o mesmo terminal para os exercícios e deixe `COMPOSE_ENV_FILES` e `COMPOSE_DISABLE_ENV_FILE` sem definição. Assim os comandos diretos do Compose também leem o arquivo local.
 
 Na primeira vez, com a pasta ainda sem `.env`, simule uma conexão impossível apenas no primeiro comando. O endereço vale só para essa execução. Se já tiver dados, pule a simulação.
 

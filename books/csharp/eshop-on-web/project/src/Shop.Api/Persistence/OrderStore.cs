@@ -8,10 +8,28 @@ namespace Shop.Api.Persistence;
 
 internal sealed class OrderStore(ShopDb db, CatalogStock stock) : IOrderStore
 {
-    public async Task<IReadOnlyList<OrderKey>> FindExpired(DateTimeOffset cutoff, CancellationToken ct) =>
-        await db.Orders.AsNoTracking().Where(order => order.Status == OrderStatus.AwaitingPayment && order.PlacedAt <= cutoff)
-            .OrderBy(order => order.PlacedAt).ThenBy(order => order.Id).Take(100)
-            .Select(order => new OrderKey(order.BuyerId, order.Id)).ToListAsync(ct);
+    public async IAsyncEnumerable<OrderKey> FindExpired(DateTimeOffset cutoff,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        const int pageSize = 100;
+        var candidates = db.Orders.AsNoTracking()
+            .Where(order => order.Status == OrderStatus.AwaitingPayment && order.PlacedAt <= cutoff);
+        var expired = candidates;
+        while (true)
+        {
+            // Materialize one page and close the reader before releasing stock.
+            var page = await expired.OrderBy(order => order.PlacedAt).ThenBy(order => order.Id)
+                .Select(order => new { order.BuyerId, order.Id, order.PlacedAt }).Take(pageSize).ToListAsync(ct);
+            foreach (var row in page)
+                yield return new OrderKey(row.BuyerId, row.Id);
+            if (page.Count < pageSize) yield break;
+
+            // Successfully cancelled orders leave the result set. An offset would skip rows.
+            var last = page[^1];
+            expired = candidates.Where(order => order.PlacedAt > last.PlacedAt ||
+                (order.PlacedAt == last.PlacedAt && order.Id.CompareTo(last.Id) > 0));
+        }
+    }
 
     public async Task<IOrderTransaction> Begin(OrderKey key, CancellationToken ct)
     {
