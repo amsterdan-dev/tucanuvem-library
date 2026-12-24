@@ -30,6 +30,8 @@ static partial class Condominio
             await using var db = await Abrir("atendente", destino);
             var servico = (string)(await Valor(db, "SELECT servico FROM ordens WHERE numero=7"))!;
             Console.WriteLine($"{f.Empresa} banco={db.Database} serviço={servico}");
+            if (erro && (servico != Iniciais[0].Servico || db.Database != Bases["ipe"]))
+                throw new Exception("controle do destino");
             Exigir(servico == f.Servico && db.Database == Bases[f.Empresa], "catálogo trocado");
         }
     }

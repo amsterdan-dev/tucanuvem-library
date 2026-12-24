@@ -43,9 +43,17 @@ static partial class Condominio
         using var a = await Chamar(http, "lia", "ipe", "ipe", HttpMethod.Put);
         using var b = await Chamar(http, "lia", "mare", "mare", HttpMethod.Put);
         Console.WriteLine($"Ipê={(int)a.StatusCode} Maré={(int)b.StatusCode}");
+        if (erro && ((int)a.StatusCode != 204 || (int)b.StatusCode != 204 ||
+                     dados[("ipe", 7)] != (Iniciais[0] with { Servico = "Entregue" }) ||
+                     dados[("mare", 7)] != (Iniciais[1] with { Servico = "Entregue" })))
+            throw new Exception("controle do vínculo");
         Exigir((int)a.StatusCode == 204 && (int)b.StatusCode == 403 &&
                dados[("ipe", 7)].Servico == "Entregue" && dados[("mare", 7)] == Iniciais[1],
                "permissão emprestada");
+        using var rui = await Chamar(http, "rui", "mare", "mare", HttpMethod.Put);
+        Console.WriteLine($"Rui na Maré={(int)rui.StatusCode}");
+        Exigir((int)rui.StatusCode == 204 && dados[("mare", 7)] == (Iniciais[1] with { Servico = "Entregue" }),
+               "gerente da Maré");
     }
 }
 ```
@@ -65,7 +73,7 @@ docker compose run --rm -T dev bash validar 03
 
 ## Faça a prova inversa
 
-Troque a pessoa da segunda chamada por Rui, espere `204` e confira `Entregue` na ficha da Maré. Se vier `403`, procure uma negação incondicional. Para cada regra que protege uma escrita, escolha alguém que deva conseguir terminar o serviço. Restaure o exercício antes de avançar.
+A segunda chamada continua sendo de Lia. Precisamos ver o 403 e a ficha da Maré intacta antes que outra atualização possa esconder uma gravação errada. Na execução correta, localize a terceira chamada, de Rui. Procure `Rui na Maré=204` e confira a condição que exige `Entregue` na mesma ficha. Se vier 403, procure uma negação incondicional. Na variação defeituosa a prova termina antes de chamar Rui. Para cada regra que protege uma escrita, escolha também alguém que deva conseguir terminar o serviço.
 
 Uma médica assina altas na unidade Norte e só consulta exames na unidade Sul. Uma alta requer conhecer ainda a internação e o plantão. Onde colocar o plantão? Leve a internação, a unidade resolvida e o horário à decisão no servidor. Acrescentar outro papel global voltaria ao primeiro erro.
 

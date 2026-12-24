@@ -28,6 +28,8 @@ static partial class Condominio
         string ia = Impressao(await File.ReadAllBytesAsync(a));
         string ib = Impressao(await File.ReadAllBytesAsync(b));
         Console.WriteLine($"dois caminhos={a != b} conteúdos distintos={ia != ib}");
+        if (erro && (a != b || ia != ib || ib != Impressao(Recibo(Iniciais[1]))))
+            throw new Exception("controle do caminho");
         Exigir(a != b && ia == Impressao(Recibo(Iniciais[0])) &&
                ib == Impressao(Recibo(Iniciais[1])), "anexo trocado");
     }

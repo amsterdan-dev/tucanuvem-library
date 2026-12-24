@@ -18,10 +18,15 @@ static partial class Condominio
         long depois = await Contar(db);
         string? servico = await Valor(db, "SELECT servico FROM fichas WHERE numero=7") as string;
         Console.WriteLine($"sem contexto={antes} com contexto={depois}");
+        if (erro && (antes != 2 || depois != 2))
+            throw new Exception("controle da consulta administrativa");
         Exigir(antes == 0 && depois == 1 && servico == "Pintura", "consulta ampla");
+        int inseridas = await Alterar(db, "INSERT INTO fichas(empresa,numero,servico) VALUES ('ipe',8,'Teste')");
+        if (inseridas != 1) throw new Exception("controle da inclusão local");
+        Console.WriteLine("inclusão da Ipê autorizada");
         try
         {
-            await Alterar(db, "INSERT INTO fichas VALUES ('mare',8,'Indevida')");
+            await Alterar(db, "INSERT INTO fichas(empresa,numero,servico) VALUES ('mare',8,'Indevida')");
             throw new Exception("escrita indevida");
         }
         catch (PostgresException e) when (e.SqlState == "42501")

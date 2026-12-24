@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(27/34) Condomínio · C · revisão local.** O [parecer de Condomínio](auditoria-condominio-projeto-livro.md) registra as correções, a reconstrução independente de *Aplicações SaaS e Multi-tenancy com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(26/34) Acervo · C · revisão local.** O [parecer de Acervo](auditoria-acervo-projeto-livro.md) registra as correções, a reconstrução independente de *Busca e indexação com OpenSearch* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(25/34) Central · C · revisão local.** O [parecer de Central](auditoria-central-projeto-livro.md) registra as correções, a reconstrução independente de *Comunicação em tempo real com SignalR, WebSockets e SSE* e os limites das provas. Sem envio ao GitHub ou à Railway.

@@ -56,6 +56,8 @@ static partial class Condominio
             if (erro) consulta = consulta.IgnoreQueryFilters();
             var fichas = await consulta.Where(f => f.Numero == 7).ToListAsync();
             Console.WriteLine($"{esperado.Empresa} linhas={fichas.Count}");
+            if (erro && !fichas.OrderBy(f => f.Empresa).SequenceEqual(Iniciais))
+                throw new Exception("controle das duas oficinas");
             Exigir(fichas.SequenceEqual([esperado]), "filtro removido");
         }
     }

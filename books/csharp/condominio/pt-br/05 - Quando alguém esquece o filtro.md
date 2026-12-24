@@ -37,10 +37,15 @@ static partial class Condominio
         long depois = await Contar(db);
         string? servico = await Valor(db, "SELECT servico FROM fichas WHERE numero=7") as string;
         Console.WriteLine($"sem contexto={antes} com contexto={depois}");
+        if (erro && (antes != 2 || depois != 2))
+            throw new Exception("controle da consulta administrativa");
         Exigir(antes == 0 && depois == 1 && servico == "Pintura", "consulta ampla");
+        int inseridas = await Alterar(db, "INSERT INTO fichas(empresa,numero,servico) VALUES ('ipe',8,'Teste')");
+        if (inseridas != 1) throw new Exception("controle da inclusão local");
+        Console.WriteLine("inclusão da Ipê autorizada");
         try
         {
-            await Alterar(db, "INSERT INTO fichas VALUES ('mare',8,'Indevida')");
+            await Alterar(db, "INSERT INTO fichas(empresa,numero,servico) VALUES ('mare',8,'Indevida')");
             throw new Exception("escrita indevida");
         }
         catch (PostgresException e) when (e.SqlState == "42501")
@@ -61,7 +66,7 @@ docker compose run --rm -T dev bash montar 05 erro
 docker compose run --rm -T dev bash validar 05
 ```
 
-Espere `sem contexto=0 com contexto=1` e `escrita bloqueada=42501`. O código indica privilégio insuficiente. Confira também que a conta tem permissão de inclusão na tabela e que o valor testado não conflita com a chave existente. Uma instrução recusada deixa a transação em erro. Encerramos com reversão. Na contraprova o superusuário vê duas fichas antes e depois da escolha. O teste interrompe o caminho antes da inclusão.
+Espere `sem contexto=0 com contexto=1` e `escrita bloqueada=42501`. O código indica privilégio insuficiente. Como separar uma recusa pela política da ausência da permissão de inserir qualquer linha? Procure `inclusão da Ipê autorizada` antes da recusa. Com a mesma conta e na mesma transação, a ficha 8 da Ipê entrou e a 8 da Maré foi bloqueada. As chaves das duas estavam livres. Uma instrução recusada deixa a transação em erro. Encerramos com reversão, desfazendo também a inclusão de teste. Na contraprova o superusuário vê duas fichas antes e depois da escolha. O teste interrompe o caminho antes da inclusão.
 
 ## Use o próprio terminal do banco
 

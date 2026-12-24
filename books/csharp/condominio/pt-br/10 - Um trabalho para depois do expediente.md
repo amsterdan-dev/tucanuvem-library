@@ -44,6 +44,8 @@ static partial class Condominio
         }
         await Task.Run(Consumir, prazo.Token);
         Console.WriteLine("executadas=" + string.Join(",", saidas.Select(f => f.Empresa)));
+        if (erro && !saidas.SequenceEqual(Iniciais))
+            throw new Exception("controle do trabalho revogado");
         Exigir(saidas.SequenceEqual([Iniciais[1]]), "trabalho revogado");
     }
 }
@@ -60,7 +62,14 @@ docker compose run --rm -T dev bash validar 10
 
 `executadas=mare` confirma duas propriedades. O serviço recusou o pedido que perdeu validade e ainda conseguiu processar o seguinte. A versão defeituosa inclui também Ipê. Se a fila ficasse vazia desde o início, um teste que procura apenas a ausência de Ipê passaria sem mostrar que o serviço funciona.
 
-Experimente reduzir a capacidade para uma vaga. A segunda escrita espera pela leitura. Mas a leitura só começa quando as duas escritas terminam. O prazo cancela a espera. Para manter uma vaga, inicie consumidor e produtor em paralelo e coloque uma barreira explícita no momento da verificação do vínculo. Assim você controla tanto a pressão na fila quanto a ordem da revogação.
+Em `Channel.CreateBounded<Ordem>(2)`, reduza a capacidade para 1. Rode `./m aula 10`. A segunda escrita espera pela leitura. Mas a leitura só começa quando as duas escritas terminam. O prazo de cinco segundos cancela a espera. A exceção de cancelamento é diferente da falha planejada de código 42. Reponha 2 e repita o comando. Procure `executadas=mare`. Como exercício separado, desenhe uma fila com uma vaga. Marque o instante em que o consumidor precisa esperar. Se ele esperar antes de retirar o primeiro bilhete, a segunda escrita nunca terminará. Uma ordem possível com duas tarefas é a seguinte.
+
+1. O consumidor retira o primeiro bilhete, libera a vaga e aguarda um sinal antes de chamar `Vigente`.
+2. O produtor conclui as duas escritas, termina de percorrer a equipe e fecha o canal.
+3. A tarefa que coordena o ensaio revoga o vínculo da Ipê e só então libera o sinal.
+4. O consumidor examina o bilhete retirado e o restante da fila com a equipe atualizada. Só a Maré deve aparecer em `executadas`.
+
+Use um prazo também para o sinal. Se houver uma falha no produtor, interrompa a espera do consumidor. Na aula 16 veremos como controlar uma pausa com `TaskCompletionSource`.
 
 ## Até onde viaja a autoridade?
 

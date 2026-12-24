@@ -17,7 +17,7 @@ A empresa que fornece o programa cuida das instalações e das atualizações. A
 
 ## Prepare o ambiente de estudo
 
-Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20O%20apartamento%20que%20aparece%20duas%20vezes.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20O%20apartamento%20que%20aparece%20duas%20vezes.md). Ao voltar, mantenha a pasta que criou e comece no bloco que começa com `sufixo=`. O download e a extração a seguir são a alternativa pronta.
 
 Baixe o [projeto de Condomínio](arquivos/condominio.tar.gz) como `condominio.tar.gz` numa pasta vazia e abra o Bash nela. No Windows use o Bash do WSL integrado ao Docker. Precisamos apenas de editor, terminal e Docker com Compose. A construção inicial usa internet para baixar as imagens e as bibliotecas.
 
@@ -29,17 +29,19 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   tar xzf condominio.tar.gz
 ```
 
-Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação. Anote o nome impresso e mantenha o terminal aberto.
 
 ```bash
-export COMPOSE_PROJECT_NAME=condominio_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="condominio-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db
 docker compose ps
 docker compose run --rm -T dev dotnet --version
 ```
 
-O Docker obtém a imagem antes de extrair. `--network none` isola o processo de extração. `-v` mostra ao contêiner a pasta em que você está e `-w` inicia o comando dentro dela. `--user` preserva sua possibilidade de editar os arquivos. Se baixou o pacote, extraia uma cópia de consulta em outra pasta. Se começou do zero, a referência é o bloco C# da própria aula. Volte à pasta de estudo para os próximos comandos. Ao reabrir o terminal, repita a definição de `COMPOSE_PROJECT_NAME`. Para usar outra bancada simultânea, dê a ela outro nome.
+O Docker obtém a imagem antes de extrair. `--network none` isola o processo de extração. `-v` mostra ao contêiner a pasta em que você está e `-w` inicia o comando dentro dela. `--user` preserva sua possibilidade de editar os arquivos. Se baixou o pacote, extraia uma cópia de consulta em outra pasta. Se começou do zero, a referência é o bloco C# da própria aula. Volte à pasta de estudo para os próximos comandos. Para retomar em outro terminal, entre na pasta e exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Se já encerrou os serviços, use `./m up` e confira `docker compose ps`. Gere outro nome só para outra bancada.
 
 A imagem `dev` traz o SDK 10.0.405. Consulte o `Dockerfile`. A restauração com versões travadas deixa as dependências no ambiente de trabalho. A pasta do livro é montada para leitura em `/livro`. A compilação usa uma cópia temporária. O PostgreSQL 18 recebe um volume próprio. `--wait` aguarda o teste de saúde do banco. Se o serviço não ficar pronto, consulte `docker compose logs db`.
 
@@ -47,7 +49,9 @@ A imagem `dev` traz o SDK 10.0.405. Consulte o `Dockerfile`. A restauração com
 
 ## Faça uma busca que parece certa
 
-Em `aulas/01.cs`, deixe apenas os dois registros e a assinatura de `Aula01` na sua cópia. Escreva uma função que procure o primeiro registro de número 7. Antes de conferir a resposta abaixo, mude a ordem dos registros e peça o serviço da Ipê. Se a resposta mudou, a ordem da lista está tomando uma decisão que cabia à empresa.
+No papel, procure o primeiro registro de número 7 sem consultar a empresa. O que a Maré recebe se a Ipê vier primeiro? Agora inverta a ordem da lista e repita o pedido para a Ipê. Se a resposta mudou, a ordem da lista está tomando uma decisão que cabia à empresa.
+
+Crie ou abra `aulas/01.cs`. Conserve o bloco inteiro abaixo, inclusive a classe, o registro `Ficha`, as chamadas de conferência e o retorno. Tente escrever a função local `Obter` antes de conferir a solução. Use a ordem original dos dois registros para executar as provas.
 
 ```csharp
 static partial class Condominio
@@ -64,6 +68,8 @@ static partial class Condominio
         var a = Obter("ipe", 7);
         var b = Obter("mare", 7);
         Console.WriteLine($"Ipê={a?.Servico} Maré={b?.Servico}");
+        if (erro && (a != Iniciais[0] || b != a || Obter("ipe", 8) is not null))
+            throw new Exception("controle do número sem empresa");
         Exigir(a == new Ficha("ipe", 7, "Pintura") && b == new Ficha("mare", 7, "Revisão")
                && Obter("ipe", 8) is null, "ficha da vizinha");
         return Task.CompletedTask;
@@ -80,13 +86,13 @@ docker compose run --rm -T dev bash montar 01 aula
 docker compose run --rm -T dev bash validar 01
 ```
 
-O primeiro modo mostra pintura também para a Maré e termina com `FALHA 01 ficha da vizinha`, código 42. O caminho correto precisa mostrar revisão para a Maré. `validar` exige sucesso, falha pelo motivo previsto e nova execução correta. Um erro de compilação não conta como reprodução do problema.
+O primeiro modo mostra pintura também para a Maré e termina com `FALHA 01 ficha da vizinha`, código 42. O caminho correto precisa mostrar revisão para a Maré. `validar` exige sucesso, falha pelo motivo previsto e nova execução correta. Um erro de compilação não conta como reprodução do problema. Escolha os comandos completos ou os atalhos. Para executar a sequência de uma vez, passe o número da aula a `validar`. A forma sem número exige os 16 arquivos. Por exemplo, no modo com defeito a consulta à Maré precisa devolver a ficha da Ipê. Uma resposta vazia seria outro problema. As próximas aulas também verificam as condições de cada experiência antes de aceitar a falha prevista. Depois de executar a sequência, inverta os dois itens em `Iniciais` e rode `docker compose run --rm -T dev bash montar 01 erro`. Procure `Ipê=Revisão Maré=Revisão` e 42. Restaure a ordem original, pois as aulas seguintes usam o primeiro item como ficha da Ipê.
 
 O script `montar` junta `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite distribuir as partes da classe `Condominio` por esses arquivos. `Entrada.txt` fornece o modelo do `Program.cs` que chama a etapa. `Exigir` informa a quebra de um compromisso da aula. A cada capítulo, refaça somente a próxima parte na sua cópia. A versão integral no pacote permite voltar a uma passagem sem desfazer outras.
 
 ## Dê nomes curtos aos comandos
 
-`run` cria uma execução nova e `--rm` recolhe seu contêiner no fim. `-T` dispensa um terminal para chamadas sem interação. Coloque essa parte repetida no arquivo `m` e escolha a ação com o primeiro argumento. A ação `sql` será usada quando conhecermos a chamada completa do banco.
+`run` cria uma execução nova e `--rm` recolhe seu contêiner no fim. `-T` dispensa um terminal para chamadas sem interação. Abra o arquivo `m` da montagem ou do pacote. Veja como o primeiro argumento escolhe a ação. A ação `sql` será usada quando conhecermos a chamada completa do banco.
 
 ```bash
 #!/usr/bin/env bash
@@ -119,7 +125,17 @@ docker compose run --rm -T dev dotnet --list-sdks
 docker compose run --rm dev bash
 ```
 
-Dentro da bancada, execute `DESTINO=/tmp/cartoes bash montar 01 preparar`, `cd /tmp/cartoes` e `dotnet run --no-build -c Release -- aula`. Experimente `dotnet build --help` e saia com `exit`. A próxima entrada pode ser feita com `./m shell`. Alterações em `/tmp` desaparecem ao sair. Use o editor na pasta inicial para as permanentes. Para parar os serviços, `docker compose down` ou `./m down` conserva os volumes.
+No terminal do contêiner, a partir de `/livro`, reserve uma pasta vazia só para essa compilação.
+
+```bash
+pasta=$(mktemp -d)
+DESTINO="$pasta" bash montar 01 preparar
+cd "$pasta"
+dotnet run --no-build -c Release -- aula
+cd /livro
+```
+
+Ao repetir o bloco, crie outra pasta. Se `montar` avisar que há arquivos, preserve a compilação anterior e recomece com `mktemp`. Experimente `dotnet build --help` e saia com `exit`. A próxima entrada pode ser feita com `./m shell`. Alterações em `/tmp` desaparecem ao sair. Use o editor na pasta inicial para as permanentes. Para parar os serviços, `docker compose down` ou `./m down` conserva os volumes.
 
 ## Outra fila de atendimento
 

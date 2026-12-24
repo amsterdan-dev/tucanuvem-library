@@ -61,6 +61,8 @@ static partial class Condominio
             throw new Exception("plano reescrito");
         var antiga = await Valor(db, "SELECT versao FROM clientes WHERE empresa='ipe' AND pronta");
         Console.WriteLine($"na pausa={apareceu} novas={novas} Ipê=v{antiga}");
+        if (antiga is not 1 || (erro && !apareceu))
+            throw new Exception("controle da abertura e da vizinha");
         Exigir(!apareceu && novas is 1L && antiga is 1, "abertura prematura");
     }
 }
@@ -79,7 +81,7 @@ docker compose run --rm -T dev bash validar 12
 
 `ON CONFLICT` evita duplicar a reserva. A condição `versao=1` impede reescrever o contrato depois da migração. A coluna, por sua vez, existe fisicamente para todas as oficinas. A Ipê pode continuar com valor nulo porque o código anterior ainda não exige a novidade. Primeiro ampliamos o esquema, depois preenchemos dados e trocamos o leitor. Tornar o campo obrigatório antes de atualizar a última oficina arriscaria interrompê-la.
 
-Pare entre as tentativas. A primeira retomada precisa entregar a Sol no plano Básico. Agora ela contrata o plano Equipe. Se o instalador antigo rodar amanhã, a Sol perde a mudança? Remova apenas `AND versao=1` da atualização e confira o que aconteceu com a faixa. Reponha a condição antes de continuar.
+Siga no código as três chamadas a `Cadastrar` dentro de uma única execução. A primeira simula a parada com `return`. Se você reiniciar o comando, a aula recriará a tabela e perderá esse estado. A primeira retomada precisa entregar a Sol no plano Básico. Agora ela contrata o plano Equipe. Se o instalador antigo rodar amanhã, a Sol perde a mudança? Remova apenas `AND versao=1` da atualização e rode `./m aula 12`. A terceira chamada volta a gravar Básico e a prova acusa “plano reescrito”. Reponha a condição antes de continuar. Acompanhe também a Ipê. A prova exige `Ipê=v1` inclusive na variação que abre a Sol cedo demais.
 
 ## O que verificar antes de liberar
 

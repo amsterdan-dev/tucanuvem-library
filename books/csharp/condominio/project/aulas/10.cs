@@ -27,6 +27,8 @@ static partial class Condominio
         }
         await Task.Run(Consumir, prazo.Token);
         Console.WriteLine("executadas=" + string.Join(",", saidas.Select(f => f.Empresa)));
+        if (erro && !saidas.SequenceEqual(Iniciais))
+            throw new Exception("controle do trabalho revogado");
         Exigir(saidas.SequenceEqual([Iniciais[1]]), "trabalho revogado");
     }
 }

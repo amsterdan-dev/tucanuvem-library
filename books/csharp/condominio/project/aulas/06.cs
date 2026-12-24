@@ -16,6 +16,8 @@ static partial class Condominio
         await Definir(db, "mare");
         string? servico = await Valor(db, "SELECT servico FROM fichas WHERE numero=7") as string;
         Console.WriteLine($"mesma sessão={db.ProcessID == processo} herdadas={herdadas} agora={servico}");
+        if (erro && (herdadas != 1 || db.ProcessID != processo || servico != "Revisão"))
+            throw new Exception("controle da sessão");
         Exigir(herdadas == 0 && db.ProcessID == processo && servico == "Revisão", "sessão contaminada");
         await segunda.CommitAsync();
     }

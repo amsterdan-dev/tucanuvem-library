@@ -35,13 +35,19 @@ static partial class Condominio
             """);
     }
 
-    static async Task<bool> Reservar(string empresa, Barrier ponto, bool erro)
+    static async Task<bool> Reservar(string empresa, Barrier? ponto, bool erro,
+                                    Func<Task>? suspender = null)
     {
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
         await Definir(db, empresa);
         bool cabe = (bool)(await Valor(db, "SELECT ativa AND usadas < limite FROM assinaturas"))!;
-        if (!ponto.SignalAndWait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+        if (ponto != null && !ponto.SignalAndWait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+        if (suspender != null)
+        {
+            if (!cabe) throw new Exception("não começou com vaga ativa");
+            await suspender();
+        }
         int linhas = cabe ? await Alterar(db, erro
             ? "UPDATE assinaturas SET usadas=usadas+1"
             : "UPDATE assinaturas SET usadas=usadas+1 WHERE ativa AND usadas < limite") : 0;
@@ -58,8 +64,22 @@ static partial class Condominio
             .Select(e => Task.Run(() => Reservar(e, ponto, erro))));
         await using var admin = await Abrir("postgres");
         var uso = (int)(await Valor(admin, "SELECT usadas FROM assinaturas WHERE empresa='ipe'"))!;
-        Console.WriteLine($"aceitas={resultados.Count(x => x)} usadas={uso} suspensa={resultados[2]}");
+        var cobradas = await Valor(admin, "SELECT usadas FROM assinaturas WHERE empresa='mare' AND NOT ativa");
+        if (cobradas is not 0 || resultados[2]) throw new Exception("cobrança na suspensão");
+        if (erro && (!resultados[0] || !resultados[1] || uso != 4))
+            throw new Exception("controle da disputa");
+        Console.WriteLine($"aceitas={resultados.Count(x => x)} usadas={uso} reserva da Maré aceita={resultados[2]} usadas na Maré={cobradas}");
         Exigir(resultados.Count(x => x) == 1 && !resultados[2] && uso == 3, "cota excedida");
+
+        await Alterar(admin, "UPDATE assinaturas SET ativa=true WHERE empresa='mare'");
+        bool aceita = await Reservar("mare", null, false, async () =>
+        {
+            int n = await Alterar(admin, "UPDATE assinaturas SET ativa=false WHERE empresa='mare' AND ativa");
+            if (n != 1) throw new Exception("suspensão não aplicada");
+        });
+        var saldo = await Valor(admin, "SELECT usadas FROM assinaturas WHERE empresa='mare' AND NOT ativa");
+        Console.WriteLine($"suspensa entre leitura e escrita: aceita={aceita} usadas={saldo}");
+        Exigir(!aceita && saldo is 0, "assinatura mudou antes da reserva");
     }
 }
 ```
@@ -73,7 +93,13 @@ docker compose run --rm -T dev bash montar 11 erro
 docker compose run --rm -T dev bash validar 11
 ```
 
-Na execução correta, `aceitas=1 usadas=3 suspensa=False`. A posição final em `resultados` corresponde ao terceiro pedido, mesmo que termine primeiro. Na versão defeituosa, as duas operações da Ipê incrementam o valor atual. O total chega a quatro. Somar no próprio banco evita perder um incremento, mas ainda precisamos testar se esse incremento é permitido.
+Na execução correta, `aceitas=1 usadas=3 reserva da Maré aceita=False usadas na Maré=0`. A posição final em `resultados` corresponde ao terceiro pedido, mesmo que termine primeiro. Na versão defeituosa, as duas operações da Ipê incrementam o valor atual. O total chega a quatro. Somar no próprio banco evita perder um incremento, mas ainda precisamos testar se esse incremento é permitido. Uma resposta de recusa não prova que o sistema deixou o saldo da Maré em paz. Leia também a quantidade usada por ela ao fim da disputa. Mesmo na variação em que a Ipê ultrapassa o limite, a Maré precisa continuar com zero.
+
+Na primeira disputa, a Maré já estava suspensa. Sua solicitação nem chegou ao `UPDATE`. Isso prova o que ocorre se a suspensão vier depois de alguém ter visto uma vaga livre?
+
+Na execução correta há uma segunda rodada. Reativamos a Maré. Agora passamos `null` no lugar da barreira porque há uma única reserva. Depois da leitura positiva e antes da escrita, `suspender` confirma a suspensão usando outra conexão. Procure `suspensa entre leitura e escrita: aceita=False usadas=0`.
+
+Para testar o papel da condição, retire apenas `ativa AND ` do `WHERE` da atualização que soma uma vaga. Mantenha o `SELECT` intacto. Rode `./m aula 11`. A primeira disputa ainda parece correta. Na segunda, `aceita=True usadas=1` denuncia a cobrança e a aula falha com “assinatura mudou antes da reserva”. Restaure a condição e repita a aula.
 
 Com [Read Committed no PostgreSQL](https://www.postgresql.org/docs/18/transaction-iso.html), se outra transação tiver modificado a linha, a segunda atualização pode esperar a primeira terminar. Depois de uma confirmação, a condição é reavaliada sobre a versão atualizada. Quando `usadas` chega a 3, a segunda operação afeta zero linhas. A leitura anterior só ajudou a construir a disputa. O caminho simples pode tentar diretamente a atualização condicionada.
 

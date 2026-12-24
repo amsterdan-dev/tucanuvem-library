@@ -28,16 +28,19 @@ static partial class Condominio
             File.Delete(Path.Combine(pasta, "recibo.txt"));
             File.Delete(Path.Combine(pasta, "copia.json"));
         }
-        bool restou = memoria.TryGetValue(new Chave("ipe", 7, 1), out _) ||
-                       File.Exists(Path.Combine(pasta, "recibo.txt")) ||
-                       File.Exists(Path.Combine(pasta, "copia.json"));
+        bool cache = memoria.TryGetValue(new Chave("ipe", 7, 1), out _);
+        bool recibo = File.Exists(Path.Combine(pasta, "recibo.txt"));
+        bool arquivo = File.Exists(Path.Combine(pasta, "copia.json"));
+        bool restou = cache || recibo || arquivo;
+        if (erro && !(cache && recibo && arquivo)) throw new Exception("controle dos resíduos");
         Console.WriteLine($"resíduo={restou} ordem antiga={Vigente(pendente, ativos, 2)}");
-        Exigir(!restou && Vigente(pendente, Equipe, 1) && !Vigente(pendente, ativos, 1) && !Vigente(pendente, Equipe, 2) &&
+        Exigir(Vigente(pendente, Equipe, 1) && !Vigente(pendente, ativos, 1) && !Vigente(pendente, Equipe, 2) &&
                await Consultar("ipe") is null && (await Consultar("mare"))?.Ficha == Iniciais[1] &&
-               memoria.TryGetValue(new Chave("mare", 7, 1), out _) &&
+               memoria.TryGetValue(new Chave("mare", 7, 1), out Ficha? guardada) && guardada == Iniciais[1] &&
                File.Exists(vizinha) && Enumerable.SequenceEqual(bytes, await File.ReadAllBytesAsync(vizinha)) &&
                Enumerable.SequenceEqual(Recibo(Iniciais[1]),
                    await File.ReadAllBytesAsync(Path.Combine(Pasta("mare"), "recibo.txt"))),
-               "resíduo após saída");
+               "estado após desligamento");
+        Exigir(!restou, "resíduo após saída");
     }
 }

@@ -37,6 +37,8 @@ static partial class Condominio
             throw new Exception("plano reescrito");
         var antiga = await Valor(db, "SELECT versao FROM clientes WHERE empresa='ipe' AND pronta");
         Console.WriteLine($"na pausa={apareceu} novas={novas} Ipê=v{antiga}");
+        if (antiga is not 1 || (erro && !apareceu))
+            throw new Exception("controle da abertura e da vizinha");
         Exigir(!apareceu && novas is 1L && antiga is 1, "abertura prematura");
     }
 }

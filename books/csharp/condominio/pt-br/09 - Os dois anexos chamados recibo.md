@@ -43,6 +43,8 @@ static partial class Condominio
         string ia = Impressao(await File.ReadAllBytesAsync(a));
         string ib = Impressao(await File.ReadAllBytesAsync(b));
         Console.WriteLine($"dois caminhos={a != b} conteúdos distintos={ia != ib}");
+        if (erro && (a != b || ia != ib || ib != Impressao(Recibo(Iniciais[1]))))
+            throw new Exception("controle do caminho");
         Exigir(a != b && ia == Impressao(Recibo(Iniciais[0])) &&
                ib == Impressao(Recibo(Iniciais[1])), "anexo trocado");
     }
@@ -58,7 +60,13 @@ docker compose run --rm -T dev bash montar 09 erro
 docker compose run --rm -T dev bash validar 09
 ```
 
-Na sequência correta, a escrita da Maré não muda os bytes que a Ipê lê depois. No defeito, os dois endereços são iguais e a segunda gravação substitui o primeiro recibo. Experimente inverter a ordem. O cliente prejudicado muda, a causa permanece. Agora experimente abrir o primeiro arquivo **antes** da segunda gravação. Entende por que testes isolados por oficina têm dificuldade para encontrar esse erro?
+Na sequência correta, a escrita da Maré não muda os bytes que a Ipê lê depois. No defeito, os dois endereços são iguais e a segunda gravação substitui o primeiro recibo. Confira essa hipótese na sua bancada de estudo. Inverta apenas as linhas de `var a` e `var b`. Rode `./m erro 09`. A mensagem “controle do caminho” indica uma exceção diferente de 42. Agora a Ipê escreve por último e o controle ainda esperava os bytes da Maré. Confira o arquivo no volume.
+
+```bash
+docker compose run --rm -T dev cat /home/app/dados/ipe/recibo.txt
+```
+
+Espere `ipe|7|Pintura`. Restaure a ordem. Imediatamente depois de `var a`, insira `Console.WriteLine("primeira=" + await File.ReadAllTextAsync(a));`. Rode `./m erro 09` e consulte o arquivo de novo. A primeira leitura mostra `ipe|7|Pintura`. Depois da segunda gravação, o arquivo contém `mare|7|Revisão` e o exercício voltou a falhar com 42. Retire a impressão e valide a aula. Entende por que testar uma oficina por vez pode ocultar a troca?
 
 Veja os bytes no volume da bancada. O mesmo volume acompanha os contêineres temporários até uma remoção explícita.
 

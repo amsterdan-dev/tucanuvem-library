@@ -23,6 +23,8 @@ static partial class Condominio
         var antiga = Ler(memoria, nova, 1, erro);
         var atual = Ler(memoria, nova, 2, erro);
         Console.WriteLine($"Maré={b.Servico} antiga={antiga.Servico} atual={atual.Servico}");
+        if (erro && (a != Iniciais[0] || b != a || antiga != a || atual != nova))
+            throw new Exception("controle do cache");
         Exigir(a == Iniciais[0] && b == Iniciais[1] && antiga == a && atual == nova,
                "resposta cruzada");
         return Task.CompletedTask;

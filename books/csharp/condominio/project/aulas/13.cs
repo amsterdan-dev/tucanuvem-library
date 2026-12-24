@@ -35,7 +35,7 @@ static partial class Condominio
                            Impressao(i.Recibo) == i.Marca) &&
         c.Itens.Select(i => i.Ficha.Numero).Distinct().Count() == c.Itens.Length;
 
-    static async Task<Copia> Exportar(string empresa, bool erro = false, Func<Task>? entreLeituras = null)
+    static async Task<Copia> Coletar(string empresa, bool erro = false, Func<Task>? entreLeituras = null)
     {
         await using var db = await Abrir(erro ? "postgres" : "atendente");
         await using var tx = await db.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead);
@@ -54,7 +54,17 @@ static partial class Condominio
         await tx.CommitAsync();
         var copia = new Copia(empresa, 2, quantidade, itens.ToArray());
         Console.WriteLine($"selecionadas={itens.Count} destino={empresa}");
+        if (erro && (quantidade != 3 || itens.Count != 3 ||
+                     !itens.Select(i => i.Ficha).OrderBy(f => f.Empresa).ThenBy(f => f.Numero)
+                           .SequenceEqual([Iniciais[0], Oitava, Iniciais[1]])))
+            throw new Exception("controle da cópia misturada");
         Exigir(Confere(copia, empresa), "cópia misturada");
+        return copia;
+    }
+
+    static async Task<Copia> Exportar(string empresa, bool erro = false, Func<Task>? entreLeituras = null)
+    {
+        var copia = await Coletar(empresa, erro, entreLeituras);
         var arquivo = Path.Combine(Pasta(empresa), "copia.json");
         await File.WriteAllBytesAsync(arquivo, JsonSerializer.SerializeToUtf8Bytes(copia));
         return JsonSerializer.Deserialize<Copia>(await File.ReadAllBytesAsync(arquivo))!;
@@ -77,10 +87,19 @@ static partial class Condominio
         }
         var c = await Exportar("ipe", erro, AlterarSetima);
         var item = c.Itens[0];
+        Console.WriteLine($"serviço exportado={item.Ficha.Servico}");
+        if (item.Ficha != Iniciais[0]) throw new Exception("instante da cópia");
         if (c.Quantidade != 2 || c.Itens[1].Ficha != Oitava ||
             Confere(c with { Itens = [item] }, "ipe")) throw new Exception("pacote parcial");
         if (Confere(c with { Modelo = 1 }, "ipe") || Confere(c with { Itens = [item, item] }, "ipe"))
             throw new Exception("modelo antigo ou ficha repetida");
+        if (Confere(c with { Empresa = "mare" }, "ipe"))
+            throw new Exception("cabeçalho de outra oficina");
+        var reciboMare = Recibo(Iniciais[1]);
+        var vizinha = new Item(Iniciais[1], reciboMare, Impressao(reciboMare));
+        if (Confere(c with { Itens = [vizinha, c.Itens[1]] }, "ipe"))
+            throw new Exception("ficha de outra oficina em pacote da Ipê");
+        Console.WriteLine("vizinha recusada sem repetir número");
         var trocado = item with { Ficha = item.Ficha with { Servico = "Funilaria" } };
         if (Confere(c with { Itens = [trocado, c.Itens[1]] }, "ipe"))
             throw new Exception("recibo de outro serviço");

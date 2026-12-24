@@ -83,6 +83,17 @@ static partial class Condominio
         await Bancada();
         await IncluirOitava();
         var copia = await Exportar("ipe");
+        var arquivo = Path.Combine(Pasta("ipe"), "copia.json");
+        var original = await File.ReadAllBytesAsync(arquivo);
+        async Task<Copia> Reler()
+        {
+            var bytes = await File.ReadAllBytesAsync(arquivo);
+            var salva = JsonSerializer.Deserialize<Copia>(bytes);
+            if (!bytes.SequenceEqual(original) || !Confere(salva, "ipe") ||
+                salva!.Quantidade != 2 || salva.Itens[0].Ficha != Iniciais[0] || salva.Itens[1].Ficha != Oitava)
+                throw new Exception("cópia de recuperação alterada");
+            return salva;
+        }
         await Gravar("ipe", "Engano");
         try
         {
@@ -97,14 +108,29 @@ static partial class Condominio
             throw new Exception("pacote parcial aceito");
         }
         catch (ArgumentException e) when (e.Message == "cópia inválida") { }
-        var preservada = await Exportar("ipe");
+        var preservada = await Coletar("ipe");
         if (preservada.Quantidade != 2 || preservada.Itens[0].Ficha.Servico != "Engano" ||
             preservada.Itens[1].Ficha != Oitava) throw new Exception("perda antes da troca");
         await Restaurar("ipe", copia, () => Task.CompletedTask, true, erro);
         var antes = await Consultar("ipe");
         Console.WriteLine($"após interrupção={antes?.Ficha.Servico ?? "ausente"}");
+        copia = await Reler();
+        Console.WriteLine($"no arquivo={copia.Itens[0].Ficha.Servico} e {copia.Itens[1].Ficha.Servico}");
+        var vizinha = await Consultar("mare");
+        if (vizinha?.Ficha != Iniciais[1] || !vizinha.Recibo.SequenceEqual(Recibo(Iniciais[1])))
+            throw new Exception("interrupção alterou a vizinha");
+        await using (var leitura = await Abrir())
+        await using (var instante = await leitura.BeginTransactionAsync())
+        {
+            await Definir(leitura, "ipe");
+            var total = await Contar(leitura);
+            Console.WriteLine($"fichas da Ipê após a interrupção={total}");
+            if (total != (erro ? 0 : 2) || (erro && antes is not null))
+                throw new Exception("controle da troca incompleta");
+            await instante.CommitAsync();
+        }
         Exigir(antes?.Ficha.Servico == "Engano", "troca incompleta");
-        var intervalo = await Exportar("ipe");
+        var intervalo = await Coletar("ipe");
         if (intervalo.Quantidade != 2 || intervalo.Itens[0].Ficha != preservada.Itens[0].Ficha ||
             intervalo.Itens[1].Ficha != Oitava)
             throw new Exception("perda durante a interrupção");
@@ -121,7 +147,8 @@ static partial class Condominio
                depois is not null && depois.Recibo.SequenceEqual(Recibo(Iniciais[0])),
                "recibo alterado durante a troca");
         Console.WriteLine("recibo preservado após mudança na origem");
-        var completa = await Exportar("ipe");
+        await Reler();
+        var completa = await Coletar("ipe");
         if (completa.Quantidade != 2 || completa.Itens[1].Ficha != Oitava)
             throw new Exception("perda depois da troca");
         Exigir(depois?.Ficha == Iniciais[0] && depois.Recibo.SequenceEqual(Recibo(Iniciais[0]))
@@ -130,7 +157,7 @@ static partial class Condominio
 }
 ```
 
-Deixe só a ficha 7 numa cópia que anuncia duas fichas. O erro precisa aparecer **antes** de entrarmos no intervalo. Se chegarmos ao aviso “chegou a apagar”, o programa já executou o `DELETE`. A consulta seguinte ainda deve encontrar Engano e Polimento. Conservamos a cópia original em memória enquanto usamos novas exportações para conferir o banco. Cada exportação substitui o arquivo local da aula. Preserve a cópia de recuperação separadamente em uma operação real.
+Deixe só a ficha 7 numa cópia que anuncia duas fichas. O erro precisa aparecer **antes** de entrarmos no intervalo. Se chegarmos ao aviso “chegou a apagar”, o programa já executou o `DELETE`. A consulta seguinte ainda deve encontrar Engano e Polimento. Compare o estado atual com a cópia da manhã sem alterar o arquivo.
 
 O `DELETE` restringe explicitamente a remoção à empresa escolhida pelo operador. A [política de linha do PostgreSQL](https://www.postgresql.org/docs/18/ddl-rowsecurity.html) também restringe o que a conta atendente pode alterar. Assim, uma condição esquecida no SQL ainda encontra a barreira do banco. Quem só testa a consulta filtrada pode deixar passar uma conexão de superusuário, que ignora a política. Por isso preservamos a experiência com a consulta sem filtro da aula 05.
 
@@ -145,11 +172,13 @@ docker compose run --rm -T dev bash montar 14 erro
 docker compose run --rm -T dev bash validar 14
 ```
 
-Na primeira restauração, `interromper` faz a transação reverter depois da remoção. Espere `após interrupção=Engano`. Se a remoção for confirmada separadamente, o resultado será `ausente`. A segunda tentativa saudável precisa encontrar a cópia original, devolver Pintura e preservar Revisão.
+Imagine fazer outra exportação para conferir se “Engano” foi gravado. Você acabaria de substituir a cópia que contém “Pintura”. Por isso, use `Coletar` para as conferências e guarde os bytes da exportação inicial. Depois da interrupção, `Reler` compara os bytes e verifica as duas fichas do disco. A restauração seguinte parte desse arquivo.
+
+Na primeira restauração, `interromper` faz a transação reverter depois da remoção. Espere `após interrupção=Engano`. Se a remoção for confirmada separadamente, o resultado será `ausente`. A segunda tentativa saudável precisa encontrar a cópia original, devolver Pintura e preservar Revisão. Nas duas variantes procure `no arquivo=Pintura e Polimento`. Ao executar `./m erro 14`, o processo termina em 42 com as fichas da Ipê ausentes do banco. Os dados da Maré e a cópia original da Ipê precisam sobreviver. Ao repetir `./m aula 14` a bancada é criada de novo. Dentro dessa execução correta vemos a reversão da tentativa interrompida e depois a leitura da cópia para concluir a troca. Procure `fichas da Ipê após a interrupção=0` na falha e `fichas da Ipê após a interrupção=2` na execução correta. Consultar apenas a ficha 7 deixaria a situação da 8 em aberto.
 
 Por que queremos preservar um dado errado? Porque uma falha em uma operação de reparo não pode transformar um erro conhecido em perda de dados. Entre as tentativas o atendimento ainda sabe qual ficha procurar. Outra equipe pode investigar, corrigir a cópia ou escolher um recorte diferente.
 
-A próxima restauração pode repor uma ficha perdida e esconder a falha. Antes dela, confira o serviço da 7 e a presença da 8. A exportação já confere o recibo de cada uma.
+A próxima restauração pode repor uma ficha perdida e esconder a falha. Antes dela, confira o serviço da 7 e a presença da 8. `Coletar` já confere o recibo de cada uma.
 
 ## Qual recibo foi conferido?
 

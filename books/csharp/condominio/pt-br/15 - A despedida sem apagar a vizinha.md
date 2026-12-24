@@ -50,17 +50,20 @@ static partial class Condominio
             File.Delete(Path.Combine(pasta, "recibo.txt"));
             File.Delete(Path.Combine(pasta, "copia.json"));
         }
-        bool restou = memoria.TryGetValue(new Chave("ipe", 7, 1), out _) ||
-                       File.Exists(Path.Combine(pasta, "recibo.txt")) ||
-                       File.Exists(Path.Combine(pasta, "copia.json"));
+        bool cache = memoria.TryGetValue(new Chave("ipe", 7, 1), out _);
+        bool recibo = File.Exists(Path.Combine(pasta, "recibo.txt"));
+        bool arquivo = File.Exists(Path.Combine(pasta, "copia.json"));
+        bool restou = cache || recibo || arquivo;
+        if (erro && !(cache && recibo && arquivo)) throw new Exception("controle dos resíduos");
         Console.WriteLine($"resíduo={restou} ordem antiga={Vigente(pendente, ativos, 2)}");
-        Exigir(!restou && Vigente(pendente, Equipe, 1) && !Vigente(pendente, ativos, 1) && !Vigente(pendente, Equipe, 2) &&
+        Exigir(Vigente(pendente, Equipe, 1) && !Vigente(pendente, ativos, 1) && !Vigente(pendente, Equipe, 2) &&
                await Consultar("ipe") is null && (await Consultar("mare"))?.Ficha == Iniciais[1] &&
-               memoria.TryGetValue(new Chave("mare", 7, 1), out _) &&
+               memoria.TryGetValue(new Chave("mare", 7, 1), out Ficha? guardada) && guardada == Iniciais[1] &&
                File.Exists(vizinha) && Enumerable.SequenceEqual(bytes, await File.ReadAllBytesAsync(vizinha)) &&
                Enumerable.SequenceEqual(Recibo(Iniciais[1]),
                    await File.ReadAllBytesAsync(Path.Combine(Pasta("mare"), "recibo.txt"))),
-               "resíduo após saída");
+               "estado após desligamento");
+        Exigir(!restou, "resíduo após saída");
     }
 }
 ```
@@ -80,7 +83,7 @@ Primeiro mantenha a geração 1 e retire só o vínculo. Depois devolva o víncu
 
 ## Dê um estado à limpeza interrompida
 
-Faça o teste em um volume novo. Se nunca criamos `copia.json`, encontrar a pasta sem esse arquivo provaria a limpeza? Exportamos as duas oficinas no início. No final, a cópia da Ipê deve ter desaparecido e a da Maré precisa manter todos os bytes. Como desafio, retire só o `File.Delete` da cópia, deixe as outras remoções no lugar e execute a aula. Espere `resíduo=True`. Restaure a linha.
+Para ensaiar também em volume novo, abra outro Bash na pasta de estudo. Preserve o terminal anterior. No novo, repita o bloco que começa em `sufixo=` da aula 1 para gerar outro nome, construir e subir a bancada. Execute aqui `docker compose run --rm -T dev bash validar 15`. Ao terminar confira o nome com `echo "$COMPOSE_PROJECT_NAME"`, use `./m down` e retome o primeiro terminal. Os volumes são conservados. Se nunca criamos `copia.json`, encontrar a pasta sem esse arquivo provaria a limpeza? Exportamos as duas oficinas no início. No final, a cópia da Ipê deve ter desaparecido e a da Maré precisa manter todos os bytes. Como desafio, retire só o `File.Delete` da cópia, deixe as outras remoções no lugar e rode `./m aula 15`. Espere `resíduo=True` e `FALHA 15 resíduo após saída`. Restaure a linha e repita o comando. Confira primeiro as ordens, o banco, a ficha em memória e os arquivos da Maré. Uma divergência aqui provoca “estado após desligamento”. Apenas a permanência dos três resíduos da Ipê satisfaz o defeito planejado.
 
 A demonstração simula desativação na memória e executa a limpeza sequencialmente. Uma operação durável precisa registrar que a empresa está em saída, retirar a autorização para novos trabalhos, aguardar ou cancelar os que estão executando e guardar o resultado de cada etapa. Se o processo cair depois do banco e antes do arquivo, a próxima execução precisa reencontrar a tarefa. Registre os endereços necessários antes de apagar a própria fonte desse inventário.
 

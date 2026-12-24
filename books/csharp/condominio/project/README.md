@@ -29,10 +29,12 @@ Os pontos de partida são cumulativos. A coluna de prova especifica a contraprov
 
 ## Reconstrução e material
 
-Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script privado compara os arquivos e todos os blocos C# com o que o estudante recebe. O PostgreSQL usa confiança em rede interna sem porta publicada, dados fictícios, identidade simulada e rotinas de preparação que recriam o estado da bancada. Nunca conecte a um banco real. Uma conexão administrativa cria o cenário e faz a contraprova. O fluxo de negócio na recuperação utiliza a conta com RLS.
+Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script de validação compara os arquivos e todos os blocos C# com o que o estudante recebe. O PostgreSQL usa confiança em rede interna sem porta publicada, dados fictícios, identidade simulada e rotinas de preparação que recriam o estado da bancada. Nunca conecte a um banco real. Uma conexão administrativa cria o cenário e faz a contraprova. O fluxo de negócio na recuperação utiliza a conta com RLS. Anote o nome exibido e mantenha esse terminal. Para retomar a mesma bancada, exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Dê um nome diferente a cada cópia, pois as execuções reiniciam os dados de estudo.
 
 ```bash
-export COMPOSE_PROJECT_NAME=condominio_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="condominio-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db
 docker compose run --rm -T dev bash montar 01 aula
@@ -56,5 +58,7 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
 - **Reconstrução e navegador.** Em volume novo a CI local conferiu o pacote, comparou os 16 blocos C# linha a linha e confirmou as 16 falhas específicas seguidas de recuperação. O Chromium do Docker visitou 17 páginas com seis recursos, 39 blocos, 96 links internos com repetições e cópia via teclado nos 16 capítulos em 360 px claro e 1.280 px escuro. O castor em fundo #FD6D0E foi verificado na busca, mouse, foco, Enter, pausa, movimento reduzido, toque, sem JavaScript e sem imagem. Leitor com 32 testes aprovados.
 
 ## Restauração e propriedade dos dados
+
+Na aula 13, `Coletar` monta a representação em memória. Só `Exportar` grava a cópia. A aula 14 usa a coleta para inspecionar o banco sem sobrescrever o arquivo. Após a interrupção o programa relê os bytes e exige Pintura e Polimento. O modo de erro confirma a exclusão, mas deixa a cópia original na pasta de estudo. A validação de recuperação começa outra vez pela criação da bancada.
 
 Na aula 14, altere um byte e substitua a ficha 8 no pacote do chamador durante a pausa. Uma [cópia superficial de um registro](https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/record) ainda expõe o vetor. A prova exige o recibo original da 7 e o serviço original da 8, a recusa prévia de pacote parcial e a preservação da Maré. As remoções das aulas 14 e 15 usam o destino no predicado além da política de linha. O teste não autentica a origem e pressupõe dados estáveis durante a cópia inicial.

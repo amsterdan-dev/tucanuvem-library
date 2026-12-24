@@ -53,6 +53,8 @@ static partial class Condominio
         int[] codigos = [(int)ok.StatusCode, (int)visitante.StatusCode,
                          (int)estranho.StatusCode, (int)duvida.StatusCode];
         Console.WriteLine(string.Join(",", codigos));
+        if (erro && !codigos.SequenceEqual([200, 401, 403, 200]))
+            throw new Exception("controle do domínio");
         Exigir(codigos.SequenceEqual([200, 401, 403, 403]), "contexto incoerente");
     }
 }

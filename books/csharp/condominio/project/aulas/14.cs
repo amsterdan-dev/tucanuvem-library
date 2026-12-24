@@ -70,6 +70,17 @@ static partial class Condominio
         await Bancada();
         await IncluirOitava();
         var copia = await Exportar("ipe");
+        var arquivo = Path.Combine(Pasta("ipe"), "copia.json");
+        var original = await File.ReadAllBytesAsync(arquivo);
+        async Task<Copia> Reler()
+        {
+            var bytes = await File.ReadAllBytesAsync(arquivo);
+            var salva = JsonSerializer.Deserialize<Copia>(bytes);
+            if (!bytes.SequenceEqual(original) || !Confere(salva, "ipe") ||
+                salva!.Quantidade != 2 || salva.Itens[0].Ficha != Iniciais[0] || salva.Itens[1].Ficha != Oitava)
+                throw new Exception("cópia de recuperação alterada");
+            return salva;
+        }
         await Gravar("ipe", "Engano");
         try
         {
@@ -84,14 +95,29 @@ static partial class Condominio
             throw new Exception("pacote parcial aceito");
         }
         catch (ArgumentException e) when (e.Message == "cópia inválida") { }
-        var preservada = await Exportar("ipe");
+        var preservada = await Coletar("ipe");
         if (preservada.Quantidade != 2 || preservada.Itens[0].Ficha.Servico != "Engano" ||
             preservada.Itens[1].Ficha != Oitava) throw new Exception("perda antes da troca");
         await Restaurar("ipe", copia, () => Task.CompletedTask, true, erro);
         var antes = await Consultar("ipe");
         Console.WriteLine($"após interrupção={antes?.Ficha.Servico ?? "ausente"}");
+        copia = await Reler();
+        Console.WriteLine($"no arquivo={copia.Itens[0].Ficha.Servico} e {copia.Itens[1].Ficha.Servico}");
+        var vizinha = await Consultar("mare");
+        if (vizinha?.Ficha != Iniciais[1] || !vizinha.Recibo.SequenceEqual(Recibo(Iniciais[1])))
+            throw new Exception("interrupção alterou a vizinha");
+        await using (var leitura = await Abrir())
+        await using (var instante = await leitura.BeginTransactionAsync())
+        {
+            await Definir(leitura, "ipe");
+            var total = await Contar(leitura);
+            Console.WriteLine($"fichas da Ipê após a interrupção={total}");
+            if (total != (erro ? 0 : 2) || (erro && antes is not null))
+                throw new Exception("controle da troca incompleta");
+            await instante.CommitAsync();
+        }
         Exigir(antes?.Ficha.Servico == "Engano", "troca incompleta");
-        var intervalo = await Exportar("ipe");
+        var intervalo = await Coletar("ipe");
         if (intervalo.Quantidade != 2 || intervalo.Itens[0].Ficha != preservada.Itens[0].Ficha ||
             intervalo.Itens[1].Ficha != Oitava)
             throw new Exception("perda durante a interrupção");
@@ -108,7 +134,8 @@ static partial class Condominio
                depois is not null && depois.Recibo.SequenceEqual(Recibo(Iniciais[0])),
                "recibo alterado durante a troca");
         Console.WriteLine("recibo preservado após mudança na origem");
-        var completa = await Exportar("ipe");
+        await Reler();
+        var completa = await Coletar("ipe");
         if (completa.Quantidade != 2 || completa.Itens[1].Ficha != Oitava)
             throw new Exception("perda depois da troca");
         Exigir(depois?.Ficha == Iniciais[0] && depois.Recibo.SequenceEqual(Recibo(Iniciais[0]))

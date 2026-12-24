@@ -39,6 +39,8 @@ static partial class Condominio
         await Definir(db, "mare");
         string? servico = await Valor(db, "SELECT servico FROM fichas WHERE numero=7") as string;
         Console.WriteLine($"mesma sessão={db.ProcessID == processo} herdadas={herdadas} agora={servico}");
+        if (erro && (herdadas != 1 || db.ProcessID != processo || servico != "Revisão"))
+            throw new Exception("controle da sessão");
         Exigir(herdadas == 0 && db.ProcessID == processo && servico == "Revisão", "sessão contaminada");
         await segunda.CommitAsync();
     }
@@ -54,7 +56,7 @@ docker compose run --rm -T dev bash montar 06 erro
 docker compose run --rm -T dev bash validar 06
 ```
 
-O detalhe decisivo é `herdadas=0`. No modo defeituoso, `agora=Revisão` continua parecendo perfeitamente normal. Uma equipe que olha apenas a última linha de negócio deixaria a regressão passar. Reproduza o exercício trocando o primeiro `CommitAsync` por `RollbackAsync`. Ao desfazer a transação a mudança daquela configuração também é desfeita. A contraprova deve perder força. Restaure a confirmação para conservar o caso discriminante.
+O detalhe decisivo é `herdadas=0`. No modo defeituoso, `agora=Revisão` continua parecendo perfeitamente normal. Uma equipe que olha apenas a última linha de negócio deixaria a regressão passar. Reproduza o exercício trocando o primeiro `CommitAsync` por `RollbackAsync`. Ao desfazer a transação a mudança daquela configuração também é desfeita. Rode `./m erro 06`. Procure `herdadas=0` e a exceção “controle da sessão”. A reversão eliminou a contaminação que o modo defeituoso precisava reproduzir. Restaure `CommitAsync` e repita. Com `herdadas=1` volta a falha 42.
 
 ## Quanto tempo a escolha deve viver?
 
