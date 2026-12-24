@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 11 14 18 21 23 26 30 32 35 39 41 44)
+counts=(0 4 11 14 18 21 25 28 32 34 37 41 43 46)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -67,6 +67,10 @@ for key in {01..13}; do
             sed -i 's/if (loja == 1)/if (loja == 2)/' src/Api/Estoque.cs
             negative OfertaTests.ContaViagens 'Assert.Equal() Failure' ;;
         06)
+            cp src/Api/Sinais.cs "$work/etapa.cs"
+            sed -i '/etapa?.SetStatus/d' src/Api/Sinais.cs
+            negative LoteTests.LocalizaFalha 'Expected: Error'
+            cp "$work/etapa.cs" src/Api/Sinais.cs
             cp src/Api/Estoque.cs "$work/estoque.cs"
             sed -i 's/Contains(new(i.Codigo, 1))/Contains(new(i.Codigo, 2))/' src/Api/Estoque.cs
             negative LoteTests.MesmosItens 'Assert.Equal() Failure'
@@ -90,12 +94,20 @@ for key in {01..13}; do
             sed -i 's/RejectionStatusCode = 429/RejectionStatusCode = 503/' src/Api/Program.cs
             negative OperacaoTests.RecusaExcesso 'Expected: TooManyRequests' ;;
         11)
+            cp src/Api/Program.cs "$work/perfil.cs"
+            sed -i '/if (modo == "redis") builder.Services.UsarRedis();/d' src/Api/Program.cs
+            negative PerfilTests.Configuracao 'Expected: True'
+            cp "$work/perfil.cs" src/Api/Program.cs
             sed -i 's/("local" or "redis" or "off")/("local" or "redis" or "off" or "redsi")/' src/Api/Program.cs
             negative PerfilTests.FalhaAoIniciar 'Assert.Throws() Failure' ;;
         12)
             sed -i 's/edicao.Colunas/new Edicao(false).Colunas/' src/Api/Prontidao.cs
             negative EdicaoTests.SemMigracao 'Expected: ServiceUnavailable' ;;
         13)
+            cp src/Api/Conferencia.cs "$work/conferencia.cs"
+            sed -i 's/itens.SequenceEqual/itens.Select((p, i) => p with { Codigo = i + 1 }).SequenceEqual/' src/Api/Conferencia.cs
+            negative ConferenciaTests.DetectaDano 'Assert.False() Failure'
+            cp "$work/conferencia.cs" src/Api/Conferencia.cs
             sed -i 's/itens.SequenceEqual/itens.OrderBy(p => p.Codigo).SequenceEqual/' src/Api/Conferencia.cs
             negative ConferenciaTests.DetectaDano 'Assert.False() Failure' ;;
     esac

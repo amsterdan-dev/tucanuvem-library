@@ -142,7 +142,7 @@ app.MapGet("/busca/{loja:int}", async (int loja, IBusca busca, Sinais sinais, Ca
 });
 ```
 
-O teste instala ouvintes só para a instância que ele criou. Examine a medição, o resultado do span encerrado e a propagação das exceções. Um instrumentador que transforma um erro em lista vazia altera o serviço que deveria observar.
+O teste instala ouvintes só para a instância que ele criou. A entrada `ok` mede uma busca em cada loja. Verifique a etiqueta `loja` no histograma e no intervalo. Imagine que os dois sempre registrassem 2. O total geral ainda bateria. De qual loja desapareceriam as medições? Examine a medição, o resultado do span encerrado e a propagação das exceções. Um instrumentador que transforma um erro em lista vazia altera o serviço que deveria observar.
 
 **Arquivo `tests/Checks/SinaisTests.cs`**
 
@@ -166,15 +166,17 @@ public class SinaisTests
     public async Task MedeMesmoNaFalha(string esperado)
     {
         await Conferir(esperado, esperado == "erro" ? new IOException() : null);
+        if (esperado == "ok") await Conferir(esperado, null, 1);
         if (esperado == "erro")
             await Conferir(esperado, new OperationCanceledException());
     }
 
-    private static async Task Conferir(string esperado, Exception? defeito)
+    private static async Task Conferir(string esperado, Exception? defeito, int loja = 2)
     {
         using var sinais = new Sinais(NullLogger<Sinais>.Instance);
         using var metricas = new MeterListener();
         var pontos = new List<string>();
+        var lojas = new List<int>();
         metricas.InstrumentPublished = (i, m) =>
         {
             if (i.Meter == sinais.Medidor && i.Name == "busca.ms") m.EnableMeasurementEvents(i);
@@ -184,7 +186,10 @@ public class SinaisTests
             Assert.True(ms >= 0);
             Assert.Equal(2, tags.Length);
             foreach (var t in tags)
+            {
                 if (t.Key == "resultado") pontos.Add((string)t.Value!);
+                if (t.Key == "loja") lojas.Add(Assert.IsType<int>(t.Value));
+            }
         });
         metricas.Start();
         var spans = new List<Activity>();
@@ -198,10 +203,12 @@ public class SinaisTests
         using var fim = new CancellationTokenSource();
         if (esperado == "cancelada") fim.Cancel();
         IBusca fonte = defeito is not null ? new Erro(defeito) : new Amostra();
-        var falha = await Record.ExceptionAsync(() => sinais.Medir(fonte, 2, fim.Token));
+        var falha = await Record.ExceptionAsync(() => sinais.Medir(fonte, loja, fim.Token));
         Assert.Equal(esperado == "ok", falha is null);
         Assert.Equal(esperado, Assert.Single(pontos));
+        Assert.Equal(loja, Assert.Single(lojas));
         var span = Assert.Single(spans);
+        Assert.Equal(loja, span.GetTagItem("loja"));
         Assert.Equal(esperado, span.GetTagItem("resultado"));
         if (esperado == "erro")
         {

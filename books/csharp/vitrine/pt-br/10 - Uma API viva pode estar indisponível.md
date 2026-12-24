@@ -190,6 +190,8 @@ public class OperacaoTests
         finally { trava.Sair.TrySetResult(); }
         using var aceita = await primeira;
         Assert.Equal(HttpStatusCode.OK, aceita.StatusCode);
+        using var seguinte = await http.GetAsync("/busca/2", prazo.Token);
+        Assert.Equal(HttpStatusCode.OK, seguinte.StatusCode);
     }
 }
 ```
@@ -200,7 +202,7 @@ public class OperacaoTests
 ./m test
 ```
 
-Espere 35 casos. Verifique as sondas ao vivo com `./m watch` em A e `./m shell` em B.
+Espere 37 casos. Em `RecusaExcesso`, a primeira busca ocupa a única vaga. A segunda recebe 429. Depois de liberar a primeira, o teste exige 200 em uma terceira chamada. Sem essa última tentativa, como saberíamos se a vaga voltou a ficar disponível? Verifique as sondas ao vivo com `./m watch` em A e `./m shell` em B.
 
 ```bash
 # dev

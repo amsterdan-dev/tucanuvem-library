@@ -92,23 +92,76 @@ Os testes percorrem os três modos de cache e verificam que um erro de grafia im
 
 ```csharp
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.StackExchangeRedis;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using Xunit;
 
 public class PerfilTests
 {
+    private sealed class Contador : IEstoque
+    {
+        public int Chamadas { get; private set; }
+        public Task<Posicao[]> Disponiveis(Posicao[] pedido, CancellationToken ct)
+        {
+            Chamadas++;
+            return Task.FromResult(pedido);
+        }
+    }
+
     [Theory]
     [InlineData("off")]
     [InlineData("local")]
     [InlineData("redis")]
     public async Task Configuracao(string modo)
     {
-        using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-            b.UseSetting("Dados", "provas").UseSetting("Cache", modo).UseSetting("Lote", "true"));
-        using var http = host.CreateClient();
+        var estoque = new Contador();
+        var prefixo = $"perfil:{Guid.NewGuid()}:";
+        WebApplicationFactory<Program> Servidor() =>
+            new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            {
+                b.UseSetting("Dados", "provas").UseSetting("Cache", modo).UseSetting("Lote", "true");
+                b.ConfigureServices(s =>
+                {
+                    s.AddSingleton<IEstoque>(estoque);
+                    s.PostConfigure<RedisCacheOptions>(o => o.InstanceName = prefixo);
+                });
+            });
+
         var ct = TestContext.Current.CancellationToken;
-        var itens = await http.GetFromJsonAsync<Item[]>("/busca/2", ct);
-        Assert.Equal(await new Amostra().Ler(2, ct), itens);
+        var esperado = await new Amostra().Ler(2, ct);
+        async Task Buscar(HttpClient http) =>
+            Assert.Equal(esperado, await http.GetFromJsonAsync<Item[]>("/busca/2", ct));
+
+        using var a = Servidor();
+        using var cliente = a.CreateClient();
+        await Buscar(cliente);
+        Assert.Equal(1, estoque.Chamadas);
+        await Buscar(cliente);
+        Assert.Equal(modo == "off" ? 2 : 1, estoque.Chamadas);
+
+        var redis = a.Services.GetService<IDistributedCache>();
+        Assert.Equal(modo == "redis", redis is RedisCache);
+        const string chave = "provas:busca:v1:2";
+        try
+        {
+            if (modo == "redis")
+            {
+                using var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                prazo.CancelAfter(TimeSpan.FromSeconds(5));
+                while (await redis!.GetAsync(chave, prazo.Token) is null)
+                    await Task.Delay(25, prazo.Token);
+            }
+            using var b = Servidor();
+            using var vizinho = b.CreateClient();
+            await Buscar(vizinho);
+            Assert.Equal(modo switch { "off" => 3, "local" => 2, _ => 1 }, estoque.Chamadas);
+        }
+        finally
+        {
+            if (modo == "redis") await redis!.RemoveAsync(chave, CancellationToken.None);
+        }
     }
 
     [Fact]
@@ -128,13 +181,27 @@ public class PerfilTests
 ./m test
 ```
 
-Espere 39 casos. A preparação de cache Redis dos testes usa a base de provas. O ensaio de rede usa apenas PostgreSQL e a configuração `off`.
+Espere 41 casos. O teste troca o simulador por um contador e usa a base de provas com o lote ligado. Uma ida ao estoque já atende aos cinco produtos. Antes de conferir os números, preveja quantas vezes o estoque será chamado ao repetir a busca no mesmo servidor e depois consultar um vizinho.
+
+| Modo | Primeira busca | Após a repetição | Após consultar o vizinho |
+| --- | --- | --- | --- |
+| `off` | 1 | 2 | 3 |
+| `local` | 1 | 1 | 2 |
+| `redis` | 1 | 1 | 1 |
+
+Os totais são acumulados. As duas instâncias de teste usam o mesmo contador e têm memórias locais distintas. `PostConfigure` altera o prefixo depois da configuração da aplicação. Cada teste ganha um prefixo exclusivo e o compartilha com seu vizinho. Esperamos a chave aparecer no Redis por até cinco segundos, porque a escrita pode terminar depois da resposta. O bloco `finally` remove essa chave ao encerrar a experiência.
+
+Em uma cópia, comente a linha que chama `UsarRedis()` em `Program.cs`. A resposta ainda pode trazer os produtos certos. Espere que o caso `redis` detecte a falta do serviço distribuído. Restaure a linha e repita a prova. O ensaio de rede usa apenas PostgreSQL e a configuração `off`.
 
 ## Automatize um ensaio que sempre limpa o próprio ambiente
 
-Leia o roteiro antes de salvar. Ele cria um nome de projeto por execução e registra a limpeza com `trap`. `lab` fixa o arquivo Compose. `sonda` encaminha os argumentos ao terminal interno. O ambiente descartável recebe outra senha para o banco.
+Leia o roteiro antes de salvar. Ele lê um identificador aleatório em um contêiner temporário para criar um nome de projeto por execução e registra a limpeza com `trap`. `lab` fixa o arquivo Compose. `sonda` encaminha os argumentos ao terminal interno. O ambiente descartável recebe outra senha para o banco.
 
-`implantar` recria a API, aguarda prontidão e aquece ambas as lojas. `medir` isola o código de saída do k6. A execução antiga **precisa** reproduzir a violação de latência, com dados corretos e sem perda de iterações. Uma falha de DNS não serve como demonstração. A segunda execução precisa passar.
+`implantar` recria a API, aguarda prontidão e aquece ambas as lojas. `medir` isola o código de saída do k6. A execução antiga **precisa** reproduzir a violação de latência, com dados corretos, cinco das cinquenta buscas na segunda loja e nenhuma iteração perdida. Uma falha de DNS não serve como demonstração. A segunda execução precisa passar.
+
+Suponha que cinco das cinquenta respostas corretas demorem 1.200 ms e as demais, 20 ms. O p95 geral e a fração de boas mudam se transferirmos os cinco atrasos da segunda loja para a primeira? Não. Por isso `medir` exige `atrasos2=5` junto com `boas=0.9` na versão lenta. Esses cinco atrasos consomem todas as buscas fora do prazo. Qualquer atraso na primeira loja pede investigação. Em lote, espere todas as buscas boas. Na candidata lenta, as duas lojas têm conteúdo correto. A primeira tem todas as buscas boas e a segunda, nenhuma. Com o lote ativado, confira as quatro taxas iguais a 1.
+
+Se o ensaio falhar, `limpar` tenta localizar a API mesmo que já tenha parado. Antes de remover a bancada, registra o estado, o código de saída e o indicador de encerramento por falta de memória. Guarde as linhas úteis do terminal. Um erro ao ler o estado não impede a limpeza.
 
 **Arquivo `scripts/rede.sh`**
 
@@ -142,11 +209,23 @@ Leia o roteiro antes de salvar. Ele cria um nome de projeto por execução e reg
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME="vitrine-rede-$$"
+id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+export COMPOSE_PROJECT_NAME="vitrine-rede-${id:?}"
+echo "Ensaio $COMPOSE_PROJECT_NAME"
 BANCO_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
 export BANCO_CHAVE
 lab() { docker compose -f compose.rede.yaml "$@"; }
-trap 'lab down --volumes --rmi local' EXIT
+limpar() {
+    local rc=$? id
+    if (( rc != 0 )); then
+        id=$(lab ps -a -q api) || id=
+        if [[ -n "$id" ]]; then
+            docker inspect -f 'API estado={{.State.Status}} saída={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' "$id" >&2 || :
+        fi
+    fi
+    lab down --volumes --rmi local
+}
+trap limpar EXIT
 sonda() { lab exec -T sonda "$@"; }
 preco() {
     sonda curl -fsS --max-time 5 http://api:8080/busca/2 |
@@ -167,8 +246,10 @@ medir() {
     test "$rc" = "$1"
     printf '%s\n' "$saida" | sed -n 's/^VITRINE //p' |
         sonda jq -es --argjson rc "$rc" '
-          length==1 and (.[0] | .n==50 and .corretas==1 and .perdidas==0 and
-          (if $rc==99 then .p95>=250 and .boas<0.99 else .p95<250 and .boas>=0.99 end))'
+          length==1 and (.[0] | .n==50 and .n2==5 and .corretas==1 and .perdidas==0 and
+          .corretas1==1 and .corretas2==1 and .boas1==1 and
+          (if $rc==99 then .p95>=250 and .boas==0.9 and .atrasos2==5 and .boas2==0
+           else .p95<250 and .boas==1 and .atrasos2==0 and .boas2==1 end))'
 }
 lab build api sonda
 lab up -d --wait db sonda
@@ -242,6 +323,6 @@ Use uma das formas ou repita para comparar a dispersão. Se a primeira partida d
 
 **Desafio.** Se a aplicação encerrar com 137, você aumentaria imediatamente a memória?
 
-**Resposta comentada.** Investigue primeiro. O processo pode ter recebido um sinal de término forçado por atraso no encerramento ou por pressão de memória. Registre o estado do contêiner, o indicador de falta de memória e os logs antes da limpeza. O código sozinho não identifica a causa.
+**Resposta comentada.** Investigue primeiro. O processo pode ter recebido um sinal de término forçado por atraso no encerramento ou por pressão de memória. Leia a linha `API estado=…` impressa antes da limpeza. Se o estado ainda for `running`, a saída ainda não é definitiva. Se a API já tiver parado, use `OOMKilled` para investigar pressão de memória. Uma falha anterior à criação do contêiner pode não ter essa linha. O código sozinho não identifica a causa.
 
 **A seguir** · [12. Voltar sem perder a coluna](12%20-%20Voltar%20sem%20perder%20a%20coluna.md)

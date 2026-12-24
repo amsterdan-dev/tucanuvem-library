@@ -257,7 +257,7 @@ public class RedisTests
 ./m test
 ```
 
-Espere 32 testes. A primeira leitura em A alimenta o cache. Antes de alterar a origem, `EsperarRedis` confirma que a entrada ficou visível no segundo nível. Encontramos essa necessidade durante a construção do exemplo. Sem essa verificação, B às vezes consultava a origem já alterada e a experiência mudava de significado. Esperar por uma condição com prazo torna a prova reproduzível.
+Espere 34 testes. A primeira leitura em A alimenta o cache. Antes de alterar a origem, `EsperarRedis` confirma que a entrada ficou visível no segundo nível. Encontramos essa necessidade durante a construção do exemplo. Sem essa verificação, B às vezes consultava a origem já alterada e a experiência mudava de significado. Esperar por uma condição com prazo torna a prova reproduzível.
 
 A invalida e lê o preço novo. Chegamos à segunda consulta à origem. B conserva o preço anterior na própria memória. Antes de invalidar B, ligue C, uma terceira instância sem memória local. Ela encontra o valor novo e o contador permanece em dois. A cópia compartilhada atendeu C.
 

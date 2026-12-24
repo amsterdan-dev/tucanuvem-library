@@ -34,17 +34,17 @@ Comece em uma pasta vazia com editor, Bash e Docker com Compose para contêinere
 
 - [4. O que o banco realmente leu](04%20-%20O%20que%20o%20banco%20realmente%20leu.md) · Consulte vinte mil produtos no PostgreSQL e leia o plano de execução. **18 testes.**
 - [5. Cinquenta buscas no laboratório](05%20-%20Cinquenta%20clientes%20de%20laborat%C3%B3rio.md) · Reproduza uma regressão de latência com k6. **21 testes.**
-- [6. Dez viagens para buscar cinco produtos](06%20-%20Dez%20viagens%20para%20buscar%20cinco%20produtos.md) · Localize a espera e compare o processamento em lote. **23 testes.**
-- [7. Uma vaga no pool](07%20-%20Uma%20vaga%20no%20pool.md) · Investigue filas, cancelamento e alocações. **26 testes.**
+- [6. Dez viagens para buscar cinco produtos](06%20-%20Dez%20viagens%20para%20buscar%20cinco%20produtos.md) · Localize a espera e compare o processamento em lote. **25 testes.**
+- [7. Uma vaga no pool](07%20-%20Uma%20vaga%20no%20pool.md) · Investigue filas, cancelamento e alocações. **28 testes.**
 
 ## Parte III · O preço de responder depressa
 
-- [8. Rápida e com o preço de ontem](08%20-%20R%C3%A1pida%20e%20com%20o%20pre%C3%A7o%20de%20ontem.md) · Separe cache frio, quente e desatualizado com HybridCache. **30 testes.**
-- [9. Um Redis e duas memórias](09%20-%20Um%20Redis%20e%20duas%20mem%C3%B3rias.md) · Reproduza a divergência entre duas instâncias usando Redis. **32 testes.**
-- [10. Uma API viva pode estar indisponível](10%20-%20Uma%20API%20viva%20pode%20estar%20indispon%C3%ADvel.md) · Teste prontidão, vivacidade e limites de concorrência. **35 testes.**
+- [8. Rápida e com o preço de ontem](08%20-%20R%C3%A1pida%20e%20com%20o%20pre%C3%A7o%20de%20ontem.md) · Separe cache frio, quente e desatualizado com HybridCache. **32 testes.**
+- [9. Um Redis e duas memórias](09%20-%20Um%20Redis%20e%20duas%20mem%C3%B3rias.md) · Reproduza a divergência entre duas instâncias usando Redis. **34 testes.**
+- [10. Uma API viva pode estar indisponível](10%20-%20Uma%20API%20viva%20pode%20estar%20indispon%C3%ADvel.md) · Teste prontidão, vivacidade e limites de concorrência. **37 testes.**
 
 ## Parte IV · O plantão de Bia
 
-- [11. A prova em uma rede isolada](11%20-%20A%20prova%20em%20uma%20rede%20isolada.md) · Publique a imagem Release em um laboratório descartável. **39 testes.**
-- [12. Voltar sem perder a coluna](12%20-%20Voltar%20sem%20perder%20a%20coluna.md) · Faça uma migração compatível, recue e valide a correção. **41 testes.**
-- [13. O preço que sobreviveu à restauração](13%20-%20O%20pre%C3%A7o%20que%20sobreviveu%20%C3%A0%20restaura%C3%A7%C3%A3o.md) · Restaure outro banco e conduza o plantão até a decisão final. **44 testes.**
+- [11. A prova em uma rede isolada](11%20-%20A%20prova%20em%20uma%20rede%20isolada.md) · Publique a imagem Release em um laboratório descartável. **41 testes.**
+- [12. Voltar sem perder a coluna](12%20-%20Voltar%20sem%20perder%20a%20coluna.md) · Faça uma migração compatível, recue e valide a correção. **43 testes.**
+- [13. O preço que sobreviveu à restauração](13%20-%20O%20pre%C3%A7o%20que%20sobreviveu%20%C3%A0%20restaura%C3%A7%C3%A3o.md) · Restaure outro banco e conduza o plantão até a decisão final. **46 testes.**

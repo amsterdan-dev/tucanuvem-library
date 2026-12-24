@@ -10,16 +10,15 @@ public sealed class Catalogo(NpgsqlDataSource fonte, Sinais? sinais = null, Edic
             Timeout = 4, CommandTimeout = 3
         }.ConnectionString);
 
-    private async Task<NpgsqlConnection> AbrirMedindo(CancellationToken ct)
-    {
-        using var espera = sinais?.Fonte.StartActivity("banco.abrir");
-        return await fonte.OpenConnectionAsync(ct);
-    }
-
     public async Task<Item[]> Ler(int loja, CancellationToken ct)
     {
-        await using var conexao = await AbrirMedindo(ct);
-        using var consulta = sinais?.Fonte.StartActivity("banco.ler");
+        await using var conexao = await Sinais.Etapa(sinais, "banco.abrir", ct,
+            async () => await fonte.OpenConnectionAsync(ct));
+        return await Sinais.Etapa(sinais, "banco.ler", ct, () => Consultar(conexao, loja, ct));
+    }
+
+    private async Task<Item[]> Consultar(NpgsqlConnection conexao, int loja, CancellationToken ct)
+    {
         await using var cmd = conexao.CreateCommand();
         var formato = edicao ?? new Edicao(false);
         cmd.CommandText = $"""

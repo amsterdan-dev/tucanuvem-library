@@ -26,9 +26,9 @@ public sealed class Oferta(IBusca origem, IEstoque estoque, bool lote = false, S
         var disponiveis = new HashSet<Posicao>();
         async Task Consultar(Posicao[] grupo)
         {
-            using var span = sinais?.Fonte.StartActivity("estoque.consultar");
-            span?.SetTag("posicoes", grupo.Length);
-            disponiveis.UnionWith(await estoque.Disponiveis(grupo, ct));
+            var resposta = await Sinais.Etapa(sinais, "estoque.consultar", ct,
+                () => estoque.Disponiveis(grupo, ct), grupo.Length);
+            disponiveis.UnionWith(resposta);
         }
         if (lote) await Consultar(pedido);
         else foreach (var p in pedido) await Consultar([p]);

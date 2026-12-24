@@ -17,11 +17,11 @@ export VITRINE_PORT=5590
 ./m dotnet --version
 ./m dotnet restore Vitrine.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 44
+./m test --no-build --minimum-expected-tests 46
 ./m watch
 ```
 
-Espere SDK 10.0.405, 44 testes e o anúncio do endereço da API. O script prepara `.env` com os IDs de usuário e grupo e as chaves de laboratório quando ausentes. Preserve o arquivo enquanto usar o banco. Não publique o arquivo nem registre a saída expandida da configuração. O host expõe a API só no loopback. Banco e Redis ficam na rede do Compose.
+Espere SDK 10.0.405, 46 testes e o anúncio do endereço da API. O script prepara `.env` com os IDs de usuário e grupo e as chaves de laboratório quando ausentes. Preserve o arquivo enquanto usar o banco. Não publique o arquivo nem registre a saída expandida da configuração. O host expõe a API só no loopback. Banco e Redis ficam na rede do Compose.
 
 ```bash
 # Máquina B
@@ -72,7 +72,7 @@ docker compose exec dev env Lote=false Cache=off dotnet run --project src/Api --
 ./m carga || echo "$?"
 ```
 
-Espere 99 na versão lenta e sucesso na versão em lote. Procure `VITRINE` com 50 amostras, `perdidas=0` e `corretas=1`. O gerador pede cinco buscas por segundo por dez segundos. Um décimo vai à loja 2. Uma busca boa recebe status 200 e os produtos corretos em menos de 250 ms. A meta curta de 99% exige 50 boas em 50. A meta hipotética do livro se refere a 28 dias. Este ensaio não estima o desempenho mensal.
+Espere 99 na versão lenta e sucesso na versão em lote. Procure `VITRINE` com 50 amostras, `n2=5`, `perdidas=0` e `corretas=1`. O gerador pede cinco buscas por segundo por dez segundos. Um décimo vai à loja 2. As taxas `corretas1`, `boas1`, `corretas2` e `boas2` separam erro de conteúdo e atraso por loja. Para reconhecer a regressão prevista, confira se `atrasos2=5` e `boas=0.9`. Assim, todas as cinco buscas fora do prazo pertencem à segunda loja. No lote, espere `atrasos2=0` e `boas=1`. Uma busca boa recebe status 200 e os produtos corretos em menos de 250 ms. A meta curta de 99% exige 50 boas em 50. A meta hipotética do livro se refere a 28 dias. Este ensaio não estima o desempenho mensal.
 
 Para estudar os intervalos, acrescente `Telemetria=true` depois de `env`. Procure o mesmo trace no log JSON e na saída OpenTelemetry. Deixe a exportação de console desligada nas comparações. `Cache` aceita `off`, `local` e `redis`. `Vagas` limita requisições simultâneas de busca por processo. A combinação `Nova=true` exige um banco já migrado. Use o ensaio de rede para experimentá-la.
 
@@ -82,13 +82,13 @@ Pare a API com Ctrl+C e execute `./m down`. Retome com o mesmo projeto, `./m up`
 
 ## Retomar pelo fim de um capítulo
 
-Mantenha `../pt-br` ao lado de `project/`. Com a imagem de desenvolvimento pronta, escolha uma etapa de `01` a `13`. O comando abaixo extrai a etapa 7 e testa as três provas de recursos. O extrator recusa sobrescrever uma pasta existente. `etapas/` é ignorada pelo Git. Guarde alterações que queira manter em outra pasta.
+Mantenha `../pt-br` ao lado de `project/`. Com a imagem de desenvolvimento pronta, escolha uma etapa de `01` a `13`. O comando abaixo extrai a etapa 7 e testa as três provas de recursos. O extrator recusa sobrescrever uma pasta existente. Mantenha a extração dentro dos parênteses para interromper o bloco antes de entrar numa cópia antiga. Escolha um nome de projeto e uma porta livres para essa cópia. `etapas/` é ignorada pelo Git. Guarde alterações que queira manter em outra pasta.
 
 ```bash
 # Máquina
-docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 07
 (
   set -eu
+  docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh 07
   cd etapas/07
   export COMPOSE_PROJECT_NAME=vitrine-recursos
   export VITRINE_PORT=5592
@@ -107,14 +107,20 @@ docker compose run --rm --no-deps -T -v ../pt-br:/pt-br:ro dev bash scripts/vali
 | 03 | 14 | Sinais da busca | Contar exceção como sucesso |
 | 04 | 18 | Página no PostgreSQL | Limitar a quatro produtos |
 | 05 | 21 | Regra dos depósitos | Inverter a loja atendida |
-| 06 | 23 | Agrupamento | Inverter o modo de consulta |
-| 07 | 26 | Conexões e cancelamento | Ignorar a desistência na fila |
-| 08 | 30 | Isolamento de cache | Remover a loja da chave |
-| 09 | 32 | Segundo nível | Separar os prefixos do Redis por processo |
-| 10 | 35 | Saturação | Devolver 503 em vez de 429 |
-| 11 | 39 | Configuração | Aceitar um modo com erro de digitação na partida |
-| 12 | 41 | Compatibilidade | Examinar só as colunas antigas na prontidão |
-| 13 | 44 | Aceite após restauração | Ordenar a resposta e esconder uma inversão |
+| 06 | 25 | Agrupamento | Inverter o modo de consulta |
+| 07 | 28 | Conexões e cancelamento | Ignorar a desistência na fila |
+| 08 | 32 | Isolamento de cache | Remover a loja da chave |
+| 09 | 34 | Segundo nível | Separar os prefixos do Redis por processo |
+| 10 | 37 | Saturação | Devolver 503 em vez de 429 |
+| 11 | 41 | Configuração | Omitir a conexão com Redis ou aceitar um modo com erro de digitação na partida |
+| 12 | 43 | Compatibilidade | Examinar só as colunas antigas na prontidão |
+| 13 | 46 | Aceite após restauração | Substituir o código pela posição ou ordenar a resposta e esconder uma inversão |
+
+### O que medir além da resposta
+
+- `SinaisTests` confere o número da loja na métrica e no intervalo de rastreamento. Contar dois rótulos ainda permitiria atribuir uma espera à loja errada.
+- `LoteTests` compara a quantidade de chamadas ao estoque com os intervalos e verifica as dez posições, incluindo repetições indevidas. Uma chamada repetida dentro do mesmo intervalo altera o tempo sem alterar os produtos. Em `LocalizaFalha`, confira também o estado de `estoque.consultar` e de `catalogo.buscar` com e sem desistência do chamador.
+- `OperacaoTests` exige que outra busca entre depois da liberação da vaga. Em `PerfilTests`, faça duas buscas na mesma instância e outra em uma vizinha. Com o lote ligado, espere três chamadas de estoque em `off`, duas em `local` e uma em `redis`. Um prefixo aleatório separa a experiência. Antes de consultar a vizinha, o teste espera até cinco segundos pela gravação no Redis.
 
 ## Reconstrução editorial
 
@@ -124,7 +130,9 @@ Execute na raiz da referência. Os dois diretórios ficam montados para leitura.
 # Máquina
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="vitrine-editorial-$$"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="vitrine-editorial-${id:?}"
+  echo "Ensaio $COMPOSE_PROJECT_NAME"
   BANCO_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
   REDIS_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
   export BANCO_CHAVE REDIS_CHAVE
@@ -139,11 +147,11 @@ Execute na raiz da referência. Os dois diretórios ficam montados para leitura.
 
 Use `./m wire` sem outra carga concorrente no computador. O roteiro `scripts/rede.sh` cria uma rede interna sem publicar portas, usa um banco exclusivo, limita a API a uma CPU e 384 MiB e remove os recursos do ensaio ao sair. Nenhum serviço monta o socket Docker. Não transfira a instrução de alteração de preço para o banco de estudo.
 
-1. Aplique a expansão com o leitor antigo ativo. Verifique que a candidata nova traz a revisão. A carga lenta precisa falhar pelos limites de latência, com os dados certos.
+1. Aplique a expansão com o leitor antigo ativo. Verifique que a candidata nova traz a revisão. A carga lenta precisa falhar pelos limites de latência, com os dados certos. O gerador verifica os cinco produtos em cada resposta das duas lojas, incluindo as revisões durante a versão nova e a ausência delas durante o recuo.
 2. Recuar significa recriar o serviço com o contrato anterior, mantendo a coluna. O recuo e a versão nova corrigida devem atender aos limites.
-3. Guarde o hash das linhas ordenadas e crie o backup. O dano deliberado deve alterar o hash e fazer a verificação HTTP encerrar com 3. O script exige esses dois sinais.
+3. Guarde o hash das linhas ordenadas e crie o backup. O dano deliberado deve alterar o hash e fazer a verificação HTTP encerrar com 3. O script exige esses dois sinais. Primeiro ele atribui cada resumo a uma variável. Se a consulta falhar, a atribuição interrompe o ensaio antes da comparação, mesmo que a etapa final do encadeamento calcule um hash da entrada vazia.
 4. Restaure em `recuperada`, compare a tabela e mude o alvo da aplicação. Confira as duas lojas e repita a mesma carga. Espere “Dados restaurados e preços conferidos.” e “Ensaio concluído.” com saída zero.
-5. Se falhar, identifique a última etapa concluída. Registre as linhas `VITRINE`, as versões, a configuração sem segredos e os códigos de saída. Investigue primeiro perdas de iteração ou dados errados. O [procedimento do capítulo 13](../pt-br/13%20-%20O%20pre%C3%A7o%20que%20sobreviveu%20%C3%A0%20restaura%C3%A7%C3%A3o.md) indica os critérios de retorno.
+5. Se falhar, identifique a última etapa concluída. Se a API já existir, a rotina de limpeza tenta imprimir o estado, o código de saída e `OOMKilled` antes de remover os recursos. Um processo ainda em execução não tem saída definitiva. Registre as linhas `VITRINE`, as versões, a configuração sem segredos e os códigos de saída. Investigue primeiro perdas de iteração ou dados errados. O [procedimento do capítulo 13](../pt-br/13%20-%20O%20pre%C3%A7o%20que%20sobreviveu%20%C3%A0%20restaura%C3%A7%C3%A3o.md) indica os critérios de retorno.
 
 O ensaio recria um serviço com configurações diferentes da mesma imagem. Admite interrupção. A verificação de parada ocorre sem requisições pendentes. O conjunto fixo não tem autenticação, escrita concorrente, replicação ou recuperação até um instante arbitrário. O backup temporário fica no mesmo contêiner do banco. Ele demonstra recuperação lógica e não protege contra perda da máquina.
 

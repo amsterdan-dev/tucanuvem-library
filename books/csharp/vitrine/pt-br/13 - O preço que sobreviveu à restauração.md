@@ -88,7 +88,12 @@ public class ConferenciaTests
         Assert.True(Conferencia.Confere(loja, itens));
         Assert.False(Conferencia.Confere(loja, itens.Reverse().ToArray()));
         Assert.False(Conferencia.Confere(loja, itens[..4]));
-        itens[2] = itens[2] with { Centavos = 99999 };
+        var original = itens[2];
+        itens[2] = original with { Codigo = 30 };
+        Assert.False(Conferencia.Confere(loja, itens));
+        itens[2] = original with { Revisao = 9 };
+        Assert.False(Conferencia.Confere(loja, itens));
+        itens[2] = original with { Centavos = 99999 };
         Assert.False(Conferencia.Confere(loja, itens));
     }
 
@@ -107,7 +112,7 @@ public class ConferenciaTests
 ./m test
 ```
 
-Espere 44 casos. A conferência da loja 1 depende das duas revisões distintas preparadas na bancada de rede do capítulo 12. A loja 2 ainda tem revisão 1 em todos os produtos. O teste entrega primeiro uma resposta com cinco revisões iguais para a loja 1. Confira por que a mesma sequência de revisões serve à loja 2 e precisa ser recusada na loja 1. A sequência invertida, uma página curta, um valor trocado e o formato antigo devem ser recusados. Se você ordenar o vetor recebido antes de compará-lo, o caso de ordem incorreta deixa de ser detectado. Experimente e restaure.
+Espere 46 casos. A conferência da loja 1 depende das duas revisões distintas preparadas na bancada de rede do capítulo 12. A loja 2 ainda tem revisão 1 em todos os produtos. O teste entrega primeiro uma resposta com cinco revisões iguais para a loja 1. Confira por que a mesma sequência de revisões serve à loja 2 e precisa ser recusada na loja 1. Recuse a sequência invertida, a página curta e o formato antigo. Depois parta sempre do terceiro item original. Troque só o código, só a revisão e só o preço, em três ensaios separados. Por que inverter a página inteira não basta? Se a conferência ignorasse o código, a inversão também trocaria os preços de lugar. A falha esconderia a omissão. Se você ordenar o vetor recebido antes de compará-lo, o caso de ordem incorreta deixa de ser detectado. Experimente e restaure.
 
 ## Restaure ao lado do original
 
@@ -135,13 +140,14 @@ O ensaio usa o banco descartável de `compose.rede.yaml`. Mantenha a bancada de 
 
 Com a configuração nova e saudável, o roteiro gera uma impressão SHA-256 das linhas ordenadas e usa [pg_dump e pg_restore](https://www.postgresql.org/docs/current/backup-dump.html) em formato de arquivo personalizado. Não há gravações concorrentes entre as duas operações. Depois do backup, o ensaio corrompe uma linha. Exigimos mudança de hash e código 3 antes de aceitar a recuperação.
 
+Por que guardar cada resumo em uma variável antes de comparar? Imagine que a consulta falhe e o programa seguinte calcule o hash de uma entrada vazia. Se compararmos diretamente dentro de `test`, o resultado diferente pode parecer prova de dano. Com `pipefail`, a falha da consulta chega à atribuição. Com `set -e`, a execução para nessa linha. Só com a leitura concluída faz sentido decidir se os dados mudaram.
+
 **Em `scripts/rede.sh`, substitua**
 
 ```bash
 BANCO_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
 export BANCO_CHAVE
 lab() { docker compose -f compose.rede.yaml "$@"; }
-trap 'lab down --volumes --rmi local' EXIT
 ```
 
 **Por**
@@ -151,7 +157,6 @@ BANCO_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.4
 export BANCO_CHAVE
 export BANCO_ALVO=vitrine
 lab() { docker compose -f compose.rede.yaml "$@"; }
-trap 'lab down --volumes --rmi local' EXIT
 ```
 
 **Em `scripts/rede.sh`, substitua**
@@ -178,14 +183,16 @@ verificar
 antes=$(resumo vitrine)
 lab exec -T db pg_dump -U aluno -d vitrine -Fc -f /tmp/seguro.dump
 sql -c 'UPDATE produto SET centavos=99999 WHERE loja=2 AND codigo=3'
-test "$(resumo vitrine)" != "$antes"
+danificado=$(resumo vitrine)
+test "$danificado" != "$antes"
 rc=0
 verificar || rc=$?
 test "$rc" = 3
 lab exec -T db createdb -U aluno recuperada
 lab exec -T db pg_restore -U aluno --exit-on-error --single-transaction \
     -d recuperada /tmp/seguro.dump
-test "$(resumo recuperada)" = "$antes"
+restaurado=$(resumo recuperada)
+test "$restaurado" = "$antes"
 export BANCO_ALVO=recuperada
 implantar true true
 verificar

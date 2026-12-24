@@ -90,7 +90,7 @@ public class RecursosTests
 ./m test
 ```
 
-Espere 26 testes. Localize `JSON=` na saída detalhada. Com cinco mil itens, uma execução local registrou 929.984 bytes alocados no caminho JSON e zero no retorno direto. O teste exige apenas que a cópia aloque mais. Os números variam. Esse contador mede alocação no trecho, sem dizer quanto continuou vivo após a coleta. Compartilhar a mesma referência também exige que ninguém modifique o vetor recebido.
+Espere 28 testes. Localize `JSON=` na saída detalhada. Com cinco mil itens, uma execução local registrou 929.984 bytes alocados no caminho JSON e zero no retorno direto. O teste exige apenas que a cópia aloque mais. Os números variam. Esse contador mede alocação no trecho, sem dizer quanto continuou vivo após a coleta. Compartilhar a mesma referência também exige que ninguém modifique o vetor recebido.
 
 ## Escolha a próxima medição
 
@@ -102,7 +102,7 @@ Espere 26 testes. Localize `JSON=` na saída detalhada. Com cinco mil itens, uma
 
 Uma espera assíncrona por conexão pode ocorrer com threads livres. Para distinguir o esgotamento de threads, veja o [diagnóstico do ThreadPool no .NET](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation). O laboratório isolou a espera no pool do banco. Uma pilha bloqueada em outra parte da aplicação precisa de evidência própria.
 
-**Desafio.** Troque `ct` por `CancellationToken.None` em `OpenConnectionAsync`. Execute `./m only RecursosTests` e restaure a linha. Por que o caso de desistência agora demora?
+**Desafio.** Em `src/Api/Catalogo.cs`, dentro de `Ler`, troque apenas `fonte.OpenConnectionAsync(ct)` por `fonte.OpenConnectionAsync(CancellationToken.None)`. Preserve as duas chamadas de `RecursosTests.cs`. Elas reservam a vaga que a busca terá de esperar. Execute `./m only RecursosTests` e restaure a linha. Por que o caso de desistência agora demora?
 
 **Resposta comentada.** O cancelamento não chega à fila de conexões. A chamada fica sujeita ao timeout do pool. `DesisteNaFila` exige uma exceção de cancelamento. Antes de aumentar o pool, procure escopos que poderiam devolver a conexão mais cedo. Com seis réplicas e oito vagas por pool, planeje até 48 conexões só para esse serviço, além de migrações e outras aplicações.
 

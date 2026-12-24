@@ -69,7 +69,6 @@ public sealed class Catalogo(NpgsqlDataSource fonte, Sinais? sinais = null, Edic
 **Em `src/Api/Catalogo.cs`, substitua**
 
 ```csharp
-        using var consulta = sinais?.Fonte.StartActivity("banco.ler");
         await using var cmd = conexao.CreateCommand();
         cmd.CommandText = """
             SELECT codigo, centavos FROM produto
@@ -80,7 +79,6 @@ public sealed class Catalogo(NpgsqlDataSource fonte, Sinais? sinais = null, Edic
 **Por**
 
 ```csharp
-        using var consulta = sinais?.Fonte.StartActivity("banco.ler");
         await using var cmd = conexao.CreateCommand();
         var formato = edicao ?? new Edicao(false);
         cmd.CommandText = $"""
@@ -240,7 +238,7 @@ public class EdicaoTests
 ./m test
 ```
 
-Espere 41 casos. Se `SemMigracao` recebe 200, confira a projeção usada pela sonda e se o teste foi desviado para um banco já migrado.
+Espere 43 casos. Se `SemMigracao` recebe 200, confira a projeção usada pela sonda e se o teste foi desviado para um banco já migrado.
 
 ## Faça a candidata falhar por um motivo conhecido
 
@@ -266,6 +264,37 @@ A imagem contém os dois caminhos. `Nova` controla o contrato e `Lote` controla 
 ```
 
 Uma resposta com cinco valores iguais a 1 ainda seria compatível com um programa que ignorasse a coluna e escrevesse uma constante. Depois de expandir a tabela, marque apenas o produto 2 da loja 1 com revisão 4 e o produto 4 com revisão 7. São dados da prova. Os demais continuam na revisão 1. Na leitura nova, `jq` vai comparar os cinco objetos completos em ordem. No recuo, a primeira versão deve continuar sem o campo, mesmo com a coluna preenchida.
+
+Agora confira também as respostas durante a carga. Se a loja 2 perder a revisão, os cinco preços ainda podem estar certos. Para descobrir esse erro, o gerador precisa saber qual contrato está em uso. Na loja 1, `j` começa em zero e escolhe a revisão pelo índice. Na loja 2, todos os itens devem trazer 1. Depois do recuo, a propriedade deve estar ausente. No JavaScript, receber `null` nesse campo é diferente de ler `undefined` por ausência.
+
+**Em `carga/busca.js`, substitua**
+
+```js
+      itens.every((p, j) => p.codigo === j + 1 && p.centavos === loja * 1000 + j + 1)
+```
+
+**Por**
+
+```js
+      itens.every((p, j) => p.codigo === j + 1 && p.centavos === loja * 1000 + j + 1 &&
+        (__ENV.NOVA === 'true'
+          ? p.revisao === (loja === 1 ? [1, 4, 1, 7, 1][j] : 1)
+          : p.revisao === undefined))
+```
+
+A opção `-e` passa o valor de `NOVA` ao gerador. Compare-o com o segundo argumento de `implantar`, definido logo adiante.
+
+**Em `scripts/rede.sh`, substitua**
+
+```bash
+    saida=$(lab run --rm --no-deps -T carga) || rc=$?
+```
+
+**Por**
+
+```bash
+    saida=$(lab run --rm --no-deps -T -e NOVA="$NOVA" carga) || rc=$?
+```
 
 **Em `scripts/rede.sh`, substitua**
 

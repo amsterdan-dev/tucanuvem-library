@@ -134,13 +134,19 @@ const corretas = new Rate('corretas')
 const tempos = new Trend('tempos', true)
 const segunda = new Trend('segunda', true)
 const n = new Counter('amostras')
+const loja2 = new Counter('amostras_loja2')
+const atrasos2 = new Counter('atrasos_loja2')
+const porLoja = [1, 2].map(id => ({
+  corretas: new Rate('corretas' + id),
+  boas: new Rate('boas' + id)
+}))
 export const options = {
   scenarios: {
     busca: { executor: 'constant-arrival-rate', rate: 5, timeUnit: '1s',
       duration: '10s', preAllocatedVUs: 10, gracefulStop: '5s' }
   },
   thresholds: {
-    amostras: ['count==50'], dropped_iterations: ['count==0'],
+    amostras: ['count==50'], amostras_loja2: ['count==5'], dropped_iterations: ['count==0'],
     corretas: ['rate==1'], boas: ['rate>=0.99'], tempos: ['p(95)<250']
   }
 }
@@ -159,17 +165,25 @@ export default function () {
       itens.every((p, j) => p.codigo === j + 1 && p.centavos === loja * 1000 + j + 1)
   } catch { ok = false }
   n.add(1)
+  loja2.add(loja === 2 ? 1 : 0)
+  atrasos2.add(loja === 2 && ms >= 250 ? 1 : 0)
   corretas.add(ok)
-  boas.add(ok && ms < 250)
+  const boa = ok && ms < 250
+  boas.add(boa)
+  porLoja[loja - 1].corretas.add(ok)
+  porLoja[loja - 1].boas.add(boa)
   tempos.add(ms)
   if (loja === 2) segunda.add(ms)
 }
 
 export function handleSummary({ metrics: m }) {
   const resultado = {
-    n: m.amostras.values.count, corretas: m.corretas.values.rate,
+    n: m.amostras.values.count, n2: m.amostras_loja2.values.count,
+    atrasos2: m.atrasos_loja2.values.count, corretas: m.corretas.values.rate,
     boas: m.boas.values.rate, media: m.tempos.values.avg,
     p95: m.tempos.values['p(95)'], loja2: m.segunda.values.avg,
+    corretas1: m.corretas1?.values.rate ?? null, boas1: m.boas1?.values.rate ?? null,
+    corretas2: m.corretas2?.values.rate ?? null, boas2: m.boas2?.values.rate ?? null,
     perdidas: m.dropped_iterations.values.count
   }
   return { stdout: 'VITRINE ' + JSON.stringify(resultado) + '\n' }
@@ -231,7 +245,11 @@ docker compose run --rm --no-deps -T carga version
 docker compose run --rm --no-deps -T carga || echo "$?"
 ```
 
-`--rm` remove o gerador ao sair. `--no-deps` deixa o servidor como está e `-T` dispensa o terminal interativo. Espere código 99 por violação de limites. No ensaio de referência, todas as respostas estavam corretas, 90% foram boas, a média foi 124,16 ms e o p95 ficou em 1.207,55 ms. Confira `perdidas` e `n` antes de comparar. Falhas de conexão ou volume insuficiente invalidam a interpretação.
+`--rm` remove o gerador ao sair. `--no-deps` deixa o servidor como está e `-T` dispensa o terminal interativo. Espere código 99 por violação de limites. Confira primeiro `n=50`, `n2=5`, `perdidas=0` e `corretas=1`. O contador `amostras_loja2` soma 1 por busca da segunda loja e 0 pela outra. O contador `atrasos_loja2` registra quantas dessas buscas levaram pelo menos 250 ms. Com as dez esperas por busca, espere `atrasos2=5`. Trocar o divisor 10 por 5 levaria dez buscas à loja lenta. Mesmo com os preços certos e código 99, a comparação perderia a validade. No ensaio de referência, todas as respostas estavam corretas, 90% foram boas, a média foi 124,16 ms e o p95 ficou em 1.207,55 ms. Confira `perdidas` e `n` antes de comparar. Falhas de conexão ou volume insuficiente invalidam a interpretação.
+
+Compare as taxas de respostas corretas e de buscas boas em cada loja. Os sufixos em `corretas1`, `boas1`, `corretas2` e `boas2` indicam a loja. O índice no vetor começa em zero. Por isso `porLoja[loja - 1]` seleciona o par de medidores. Sem amostras, investigue a falta de tráfego antes de interpretar uma taxa.
+
+Imagine todas as respostas dentro do prazo e um único preço errado. No conjunto, 49 de 50 buscas são boas. Se o erro aconteceu na loja 1, essa loja teve 44 de 45 boas. Se aconteceu na loja 2, a segunda loja ficou com quatro de cinco, apenas 80%. O total de 98% não permite distinguir os dois incidentes.
 
 Crie a forma curta para repetir o experimento mantendo o código de saída.
 

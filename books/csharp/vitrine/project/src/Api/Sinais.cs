@@ -48,6 +48,27 @@ public sealed class Sinais : IDisposable
         }
     }
 
+    public static async Task<T> Etapa<T>(Sinais? sinais, string nome, CancellationToken ct,
+        Func<Task<T>> executar, int? posicoes = null)
+    {
+        using var etapa = sinais?.Fonte.StartActivity(nome);
+        if (posicoes.HasValue) etapa?.SetTag("posicoes", posicoes.Value);
+        try
+        {
+            return await executar();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception erro)
+        {
+            etapa?.SetStatus(ActivityStatusCode.Error);
+            etapa?.SetTag("error.type", erro.GetType().FullName);
+            throw;
+        }
+    }
+
     public void Dispose()
     {
         Medidor.Dispose();

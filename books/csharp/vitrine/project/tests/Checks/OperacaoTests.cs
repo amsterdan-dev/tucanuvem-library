@@ -55,5 +55,7 @@ public class OperacaoTests
         finally { trava.Sair.TrySetResult(); }
         using var aceita = await primeira;
         Assert.Equal(HttpStatusCode.OK, aceita.StatusCode);
+        using var seguinte = await http.GetAsync("/busca/2", prazo.Token);
+        Assert.Equal(HttpStatusCode.OK, seguinte.StatusCode);
     }
 }

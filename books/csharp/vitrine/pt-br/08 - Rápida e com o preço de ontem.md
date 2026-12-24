@@ -211,7 +211,7 @@ public class CacheTests
 ./m test
 ```
 
-Espere 30 testes. O caso de expiração consulta até observar o novo preço, com prazo máximo. O relógio só participa onde o prazo é a própria regra.
+Espere 32 testes. O caso de expiração consulta até observar o novo preço, com prazo máximo. O relógio só participa onde o prazo é a própria regra.
 
 Experimente a memória da aplicação. Ligue o cache e o rastreamento em A. Chame a rota duas vezes seguidas em B e novamente depois da expiração.
 

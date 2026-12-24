@@ -18,7 +18,12 @@ public class ConferenciaTests
         Assert.True(Conferencia.Confere(loja, itens));
         Assert.False(Conferencia.Confere(loja, itens.Reverse().ToArray()));
         Assert.False(Conferencia.Confere(loja, itens[..4]));
-        itens[2] = itens[2] with { Centavos = 99999 };
+        var original = itens[2];
+        itens[2] = original with { Codigo = 30 };
+        Assert.False(Conferencia.Confere(loja, itens));
+        itens[2] = original with { Revisao = 9 };
+        Assert.False(Conferencia.Confere(loja, itens));
+        itens[2] = original with { Centavos = 99999 };
         Assert.False(Conferencia.Confere(loja, itens));
     }
 
