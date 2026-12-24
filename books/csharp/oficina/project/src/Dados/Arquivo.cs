@@ -18,6 +18,7 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
 
     public void Incluir(Estado inicial)
     {
+        Leitura.ConferirAbertura(inicial);
         using var db = banco.Abrir();
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
@@ -46,11 +47,7 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
 
     public void Salvar(Leitura anterior, Estado atual, ReparoLiberado? fato)
     {
-        if (anterior.Foto.Id != atual.Id) throw new ArgumentException(nameof(atual));
-        var esperado = !anterior.Foto.Liberada && atual.Liberada
-            ? new ReparoLiberado(atual.Id, atual.Versao)
-            : null;
-        if (esperado != fato) throw new ArgumentException(nameof(fato));
+        anterior.ConferirMudanca(atual, fato);
         using var db = banco.Abrir();
         using var tx = db.BeginTransaction();
         using var cmd = db.CreateCommand();
@@ -59,9 +56,16 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
             UPDATE casos SET versao=$v, servico=$s, centavos=$c, aceita=$a, coberta=$g,
                 controle=controle+1
             WHERE id=$id AND controle=$anterior
+              AND versao=$versao AND servico=$servico AND centavos=$centavos
+              AND aceita=$aceita AND coberta=$coberta
             """;
         Vincular(cmd, atual);
         cmd.Parameters.AddWithValue("$anterior", anterior.Controle);
+        cmd.Parameters.AddWithValue("$versao", anterior.Foto.Versao);
+        cmd.Parameters.AddWithValue("$servico", anterior.Foto.Servico);
+        cmd.Parameters.AddWithValue("$centavos", anterior.Foto.Centavos);
+        cmd.Parameters.AddWithValue("$aceita", anterior.Foto.Aceita);
+        cmd.Parameters.AddWithValue("$coberta", anterior.Foto.Coberta);
         if (cmd.ExecuteNonQuery() != 1) throw new ConflitoDeGravacao();
 
         if (fato is not null)

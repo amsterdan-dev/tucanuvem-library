@@ -128,8 +128,8 @@ Procure cinco casos novos e dezesseis no total. A teoria muda uma dimensão por 
 
 ## Exercício · De volta à correia
 
-Rui altera a proposta de correia para tensor e depois volta à correia pelo mesmo preço. Uma assinatura da primeira edição serve? Faça a revisão conservar o aceite temporariamente, trocando `Aceita = false` por `Aceita = true`. Rode a classe e localize a primeira contradição.
+Rui altera a proposta de correia para tensor e depois volta à correia pelo mesmo preço. Uma assinatura da primeira edição serve? Force temporariamente um aceite em cada revisão real, trocando `Aceita = false` por `Aceita = true`. Rode a classe e localize a primeira contradição. Se o cliente nunca tivesse assinado, forçar o aceite teria o mesmo efeito que apenas apagar a atribuição?
 
-**Resposta comentada.** O escopo da terceira edição é igual ao da primeira. A negociação passou por outra decisão, e Rui exige uma assinatura da terceira. As duas linhas de `AlteracaoRealInvalidaAceite` denunciam a conservação indevida já na primeira revisão. Restaure o código e confirme os dezesseis casos.
+**Resposta comentada.** O escopo da terceira edição é igual ao da primeira. A negociação passou por outra decisão, e Rui precisa registrar o aceite do cliente para a terceira. As duas linhas de `AlteracaoRealInvalidaAceite` denunciam o aceite indevido já na primeira revisão. Apagar a atribuição preservaria a decisão anterior. Forçar `true` vai além e aprova até uma proposta que o cliente nunca aceitou. Restaure o código e confirme os dezesseis casos.
 
 **A seguir** · [4. A chave sai do balcão uma vez](04%20-%20A%20chave%20sai%20do%20balc%C3%A3o%20uma%20vez.md)

@@ -91,8 +91,9 @@ public class ConcorrenciaTests
         using var lab = new Laboratorio();
         var id = lab.Balcao().Abrir(new Escopo("Correia", 18000)).Id;
         var repo = new Arquivo(lab.Banco);
+        lab.Balcao().Aceitar(id, 1);
         var antes = repo.Obter(id);
-        var atual = antes.Foto with { Aceita = true, Coberta = true };
+        var atual = antes.Foto with { Coberta = true };
         var fato = ausente ? null : new ReparoLiberado(id, 2);
         Assert.Throws<ArgumentException>(() => repo.Salvar(antes, atual, fato));
         Assert.Equal(antes, repo.Obter(id));

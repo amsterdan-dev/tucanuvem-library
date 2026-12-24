@@ -80,6 +80,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
+    o.SerializerOptions.AllowDuplicateProperties = false;
     o.SerializerOptions.RespectRequiredConstructorParameters = true;
     o.SerializerOptions.RespectNullableAnnotations = true;
 });
@@ -148,6 +149,8 @@ Compare três pedidos. O primeiro omite `servico`. O segundo envia `"servico":nu
 No .NET 10, habilitamos a [exigência dos parâmetros obrigatórios do construtor](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties) e o [respeito às anotações de nulabilidade](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/nullable-annotations). O conversor JSON espera os parâmetros de `Revisao` e o serviço é um texto que não admite `null`. A primeira regra cobre a omissão, a segunda cobre o valor explícito. Com `ThrowOnBadRequest = false`, o servidor responde ao erro de conversão sem deixar a exceção chegar ao teste no ambiente de desenvolvimento.
 
 O terceiro pedido contém texto. O conversor entrega ao programa o caractere nulo que a sequência JSON representa. A regra de `Escopo` do capítulo 2 barra a mudança. Mesmo que todas as telas enviassem formulários completos, essa regra continuaria necessária para chamadas diretas ao domínio. Já a mensagem externa `Parecer` admite campos de texto anuláveis. A tradução continua responsável por recusar referências ou códigos inválidos.
+
+E se o parecer trouxer `edicao` duas vezes, uma com 1 e outra com 2? `AllowDuplicateProperties = false` manda o leitor de JSON recusar a mensagem ambígua antes de chamar o balcão. No teste, procure o corpo enviado com `StringContent`. Um objeto anônimo de C# com duas propriedades de mesmo nome nem compilaria. Depois do 400, a consulta precisa mostrar apenas a decisão que já estava gravada.
 
 Versão divergente, referência incompatível, gravação concorrente e revisão após liberação recebem 409. Para investigar um 409, releia o atendimento antes de decidir se o pedido ainda faz sentido.
 
@@ -256,6 +259,10 @@ public class ApiTests
         Assert.False(recusas.GetProperty("coberta").GetBoolean());
         if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
         else await Enviar("/pareceres", nova);
+        var duplicado = $$"""{"referencia":"{{referencia}}","edicao":1,"edicao":2,"codigo":"AUT"}""";
+        using var corpo = new StringContent(duplicado, System.Text.Encoding.UTF8, "application/json");
+        using var ambigua = await http.PostAsync(caminho + "/pareceres", corpo, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, ambigua.StatusCode);
         await Enviar("/revisoes", new { versao = 2, centavos = 18500 }, 400);
         await Enviar("/revisoes", new { versao = 2, servico = (string?)null, centavos = 18500 }, 400);
         await Enviar("/revisoes", new Revisao(2, "Correia\0 e tensor", 18500), 400);
@@ -305,7 +312,7 @@ public class ApiTests
 ./m test
 ```
 
-São três casos HTTP e 60 no total. Releia os campos da ordem depois da revisão, depois das recusas e ao final. O mesmo identificador deve mostrar Tensor, 18.500 centavos e versão 2. O que muda entre uma leitura e outra são as autorizações. A fábrica monta a aplicação no processo do teste. Agora abra dois terminais na raiz do projeto com as mesmas variáveis de Compose. No primeiro, espere o servidor anunciar que está ouvindo.
+São três casos HTTP e 63 no total. Releia os campos da ordem depois da revisão, depois das recusas e ao final. O mesmo identificador deve mostrar Tensor, 18.500 centavos e versão 2. O que muda entre uma leitura e outra são as autorizações. A fábrica monta a aplicação no processo do teste. Agora abra dois terminais na raiz do projeto com as mesmas variáveis de Compose. No primeiro, espere o servidor anunciar que está ouvindo.
 
 ```bash
 # Máquina A

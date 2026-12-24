@@ -17,12 +17,12 @@ export OFICINA_PORT=5560
 ./m dotnet --version
 ./m dotnet restore Oficina.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 62
+./m test --no-build --minimum-expected-tests 65
 ./m revisoes
 ./m watch
 ```
 
-Confira o SDK 10.0.405, 62 casos no conjunto e cinco na seleção da revisão. O último comando mantém o servidor com recarga de arquivos. Em outro terminal entre no serviço. A porta interna continua sendo 5560 mesmo com outra porta na máquina.
+Confira o SDK 10.0.405, 65 casos no conjunto e cinco na seleção da revisão. O último comando mantém o servidor com recarga de arquivos. Em outro terminal entre no serviço. A porta interna continua sendo 5560 mesmo com outra porta na máquina.
 
 ```bash
 # Máquina B
@@ -100,17 +100,17 @@ Escolha um número de `01` a `13`. As pastas extraídas reproduzem o fim do cap�
 | --- | ---: | --- |
 | 01 | 4 | Aceitar uma única decisão |
 | 02 | 11 | Considerar espaços nas pontas uma mudança de serviço |
-| 03 | 16 | Manter o aceite ao trocar de escopo |
+| 03 | 16 | Forçar um aceite ao trocar de escopo |
 | 04 | 22 | Gerar outro fato ao repetir a confirmação |
 | 05 | 29 | Converter pendência ou negativa em autorização |
 | 06 | 34 | Inventar cobertura ao avançar a versão |
 | 07 | 40 | Esquecer o aceite ao retomar a proposta |
 | 08 | 44 | Consumir uma gravação sem mudança |
-| 09 | 49 | Omitir a execução do comando de inserção do recibo |
-| 10 | 54 | Permitir gravar uma liberação com fato ausente ou trocado |
-| 11 | 57 | Contar novamente um cartão já copiado |
-| 12 | 60 | Responder 400 ao conflito de versão |
-| 13 | 62 | Reintroduzir a propriedade ambígua no orçamento |
+| 09 | 52 | Omitir a execução do comando de inserção do recibo |
+| 10 | 57 | Permitir gravar uma liberação com fato ausente ou trocado |
+| 11 | 60 | Contar novamente um cartão já copiado |
+| 12 | 63 | Responder 400 ao conflito de versão |
+| 13 | 65 | Reintroduzir a propriedade ambígua no orçamento |
 
 ## Reconstrução editorial
 
@@ -131,15 +131,27 @@ Reserve alguns minutos. Cada etapa compila com avisos tratados como erros, preci
 
 ## Ensaio em rede
 
-Use um nome livre, exclusivo do ensaio. Execute o segundo comando inclusive se a primeira etapa falhar.
+O bloco escolhe um nome novo e remove apenas o ambiente desse ensaio ao sair.
 
 ```bash
 # Máquina
-docker compose -p oficina-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
-docker compose -p oficina-ensaio -f compose.rede.yaml down --volumes --rmi local
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="oficina-ensaio-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+)
 ```
 
-A alternativa `./m wire` usa um nome exclusivo por processo e solicita a limpeza ao sair. O cliente verifica a prontidão, cria um caso, troca a correia pelo tensor e tenta usar as duas decisões antigas. Espera conflito, envia as duas da versão 2 e repete a autorização. Depois testa a proibição de nova revisão e a atualização do painel duas vezes. Confira “Somente a versão 2 foi liberada, uma vez.” e saída zero.
+A alternativa `./m wire` usa um identificador aleatório por execução e solicita a limpeza ao sair. O cliente verifica a prontidão, cria um caso, troca a correia pelo tensor e tenta usar as duas decisões antigas. Espera conflito, envia as duas da versão 2 e repete a autorização. Depois testa a proibição de nova revisão e a atualização do painel duas vezes. Confira “Somente a versão 2 foi liberada, uma vez.” e saída zero.
+
+## Conferir a gravação
+
+O repositório aceita uma abertura sem decisões na versão 1. Ao salvar, a leitura deve corresponder à ficha persistida, inclusive se o controle estiver certo. Uma alteração válida revisa o escopo ou acrescenta uma confirmação. A liberação exige o recibo da mesma versão e encerra a ficha. Verifique o comportamento com `./m only ArquivoTests` e `./m only ConcorrenciaTests`.
+
+Na API, uma mensagem com duas propriedades `edicao` recebe 400. A prova em `ApiTests` envia os bytes do JSON ambíguo e consulta as duas decisões antes de concluir a liberação da ordem.
 
 ## Limites
 
@@ -159,7 +171,7 @@ Linux amd64, Docker 29.10.2, Compose 5.8.1, SDK 10.0.405, ASP.NET Core e Microso
 
 ## Abrir a oficina de novo
 
-Na etapa 7, compare as quatro linhas do teste de retomada com [o caminho da consulta](diagramas/amanha.mmd). O validador também apaga a lembrança do aceite só na ordem em uma cópia descartável. A proposta ainda se lembra dele. O teste exige a liberação após a segunda chamada e detecta a diferença. Nas etapas 9 e 11 a conferência alcança o arquivo e o painel. A suíte mantém 60 casos.
+Na etapa 7, compare as quatro linhas do teste de retomada com [o caminho da consulta](diagramas/amanha.mmd). O validador também apaga a lembrança do aceite só na ordem em uma cópia descartável. A proposta ainda se lembra dele. O teste exige a liberação após a segunda chamada e detecta a diferença. Nas etapas 9 e 11 a conferência alcança o arquivo e o painel. O projeto final reúne 65 casos. A tabela acima separa os totais por etapa.
 
 ### Revisão de 20/12/2026 · descrição da proposta
 

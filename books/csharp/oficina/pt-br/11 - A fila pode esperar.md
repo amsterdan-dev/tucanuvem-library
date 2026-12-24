@@ -153,7 +153,7 @@ public class PainelTests
 ./m test
 ```
 
-Confira três casos e 57 no total. Em uma das bancadas, o cliente já autorizou três reparos. Só dois receberam a confirmação da garantia. Antes de ler o teste, escreva num papel qual cartão deveria aparecer para cada ordem. Na primeira atualização, procure a correia na versão 1 e o tensor na versão 2. Na segunda, espere zero cartões novos. Uma consulta que copiasse só o primeiro resultado conseguiria passar com uma ordem liberada. Com duas, faltaria um cartão. Pare na primeira leitura vazia depois da cobertura. Naquele instante a ordem já está liberada. A próxima atualização bem-sucedida faz o painel convergir. Sem alguém para acioná-la, o atraso pode ser indefinido. Um prazo de um minuto exigiria agendamento, observação do atraso e ação quando a atualização falhasse.
+Confira três casos e 60 no total. Em uma das bancadas, o cliente já autorizou três reparos. Só dois receberam a confirmação da garantia. Antes de ler o teste, escreva num papel qual cartão deveria aparecer para cada ordem. Na primeira atualização, procure a correia na versão 1 e o tensor na versão 2. Na segunda, espere zero cartões novos. Uma consulta que copiasse só o primeiro resultado conseguiria passar com uma ordem liberada. Com duas, faltaria um cartão. Pare na primeira leitura vazia depois da cobertura. Naquele instante a ordem já está liberada. A próxima atualização bem-sucedida faz o painel convergir. Sem alguém para acioná-la, o atraso pode ser indefinido. Um prazo de um minuto exigiria agendamento, observação do atraso e ação quando a atualização falhasse.
 
 ## O que dá para reconstruir
 

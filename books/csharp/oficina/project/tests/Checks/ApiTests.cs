@@ -73,6 +73,10 @@ public class ApiTests
         Assert.False(recusas.GetProperty("coberta").GetBoolean());
         if (clientePrimeiro) await Enviar("/aceites", new Aceite(2));
         else await Enviar("/pareceres", nova);
+        var duplicado = $$"""{"referencia":"{{referencia}}","edicao":1,"edicao":2,"codigo":"AUT"}""";
+        using var corpo = new StringContent(duplicado, System.Text.Encoding.UTF8, "application/json");
+        using var ambigua = await http.PostAsync(caminho + "/pareceres", corpo, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, ambigua.StatusCode);
         await Enviar("/revisoes", new { versao = 2, centavos = 18500 }, 400);
         await Enviar("/revisoes", new { versao = 2, servico = (string?)null, centavos = 18500 }, 400);
         await Enviar("/revisoes", new Revisao(2, "Correia\0 e tensor", 18500), 400);

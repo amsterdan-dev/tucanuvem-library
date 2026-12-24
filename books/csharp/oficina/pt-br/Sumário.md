@@ -39,11 +39,11 @@ No projeto **Oficina**, vamos acompanhar os dois atendentes até descobrir como 
 
 - [7. O turno da manhã](07%20-%20O%20turno%20da%20manh%C3%A3.md) · Retome uma ordem sem anunciar fatos antigos. **40 testes.**
 - [8. Duas escritas na mesma versão](08%20-%20Duas%20escritas%20na%20mesma%20vers%C3%A3o.md) · Separe versão de negócio e controle de gravação. **44 testes.**
-- [9. A ficha e o recibo](09%20-%20A%20ficha%20e%20o%20recibo.md) · Grave a decisão e a liberação numa transação SQLite. **49 testes.**
-- [10. O último telefonema chega duas vezes](10%20-%20O%20%C3%BAltimo%20telefonema%20chega%20duas%20vezes.md) · Dispute uma gravação e interrompa outra a meio caminho. **54 testes.**
+- [9. A ficha e o recibo](09%20-%20A%20ficha%20e%20o%20recibo.md) · Grave a decisão e a liberação numa transação SQLite. **52 testes.**
+- [10. O último telefonema chega duas vezes](10%20-%20O%20%C3%BAltimo%20telefonema%20chega%20duas%20vezes.md) · Dispute uma gravação e interrompa outra a meio caminho. **57 testes.**
 
 ## Parte IV · Da ficha à rede
 
-- [11. A fila pode esperar](11%20-%20A%20fila%20pode%20esperar.md) · Meça o atraso de uma projeção e avalie CQRS e Event Sourcing. **57 testes.**
-- [12. Dois terminais no balcão](12%20-%20Dois%20terminais%20no%20balc%C3%A3o.md) · Exponha os casos de uso pela API e veja os conflitos por HTTP. **60 testes.**
-- [13. Bia devolve a chave](13%20-%20Bia%20devolve%20a%20chave.md) · Confronte o código com o glossário e ensaie a versão Release. **62 testes.**
+- [11. A fila pode esperar](11%20-%20A%20fila%20pode%20esperar.md) · Meça o atraso de uma projeção e avalie CQRS e Event Sourcing. **60 testes.**
+- [12. Dois terminais no balcão](12%20-%20Dois%20terminais%20no%20balc%C3%A3o.md) · Exponha os casos de uso pela API e veja os conflitos por HTTP. **63 testes.**
+- [13. Bia devolve a chave](13%20-%20Bia%20devolve%20a%20chave.md) · Confronte o código com o glossário e ensaie a versão Release. **65 testes.**

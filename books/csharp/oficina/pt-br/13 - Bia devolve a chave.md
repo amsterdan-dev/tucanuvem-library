@@ -53,7 +53,7 @@ public class MapaTests
 ./m test
 ```
 
-Confira duas verificações do mapa e 62 testes no conjunto. A reflexão procura referências compiladas indesejadas e a propriedade pública `Aprovado` nas raízes. Um campo renomeado para `Ok` ainda poderia esconder a mesma ambiguidade. O teste ajuda a lembrar o acordo. A conversa é que descobre quando o acordo deixou de servir.
+Confira duas verificações do mapa e 65 testes no conjunto. A reflexão procura referências compiladas indesejadas e a propriedade pública `Aprovado` nas raízes. Um campo renomeado para `Ok` ainda poderia esconder a mesma ambiguidade. O teste ajuda a lembrar o acordo. A conversa é que descobre quando o acordo deixou de servir.
 
 ## Faça o pedido cruzar a rede
 
@@ -131,7 +131,7 @@ networks:
     internal: true
 ```
 
-Na bancada, cada chamada a `ficha` abre uma consulta nova. Faça uma previsão para as três leituras. A revisão muda o preço. As mensagens rejeitadas e a tentativa de alterar uma ordem já liberada devem preservar o mesmo tensor e os R$ 185,00. Com apenas o número da versão, um erro que gravasse o serviço e esquecesse o preço passaria despercebido.
+Na bancada, cada chamada a `ficha` abre uma consulta nova. Faça uma previsão para as quatro leituras, logo depois da revisão, das recusas iniciais, da tentativa com caractere nulo e da tentativa de trocar o serviço após a liberação. A revisão muda o preço. As mensagens rejeitadas e a tentativa de alterar uma ordem já liberada devem preservar o mesmo tensor e os R$ 185,00. Com apenas o número da versão, um erro que gravasse o serviço e esquecesse o preço passaria despercebido.
 
 **Arquivo `scripts/rede.sh`**
 
@@ -192,15 +192,21 @@ No pedido de revisão depois do aceite, as aspas simples conservam a sequência 
 
 O cliente espera a prontidão porque iniciar o processo ainda não garante resposta HTTP. `post` captura também os erros esperados. Um 409 da edição antiga faz parte da história. O verificador confere o código e continua. As expressões `jq -e` encerram o ensaio se os dados contradisserem o combinado.
 
-Execute os comandos a partir da raiz. Reserve o nome `oficina-ensaio` exclusivamente para esta experiência. Se já estiver em uso, escolha outro nos dois comandos.
+Execute a partir da raiz. O bloco gera um nome exclusivo para separar este laboratório de outros que estejam rodando na mesma máquina.
 
 ```bash
 # Máquina
-docker compose -p oficina-ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
-docker compose -p oficina-ensaio -f compose.rede.yaml down --volumes --rmi local
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="oficina-ensaio-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+)
 ```
 
-`-p` separa os recursos do ensaio. `-f` escolhe o arquivo. A saída de `client` encerra a execução conjunta e determina o resultado. Espere “Somente a versão 2 foi liberada, uma vez.” e código zero no primeiro comando. Execute o segundo mesmo se o primeiro falhar. Ele remove os containers, a rede, os volumes do ensaio e as imagens locais sem etiqueta personalizada.
+`-p` separa os recursos e `-f` escolhe o arquivo. A saída de `client` encerra a execução conjunta e determina o resultado. Espere “Somente a versão 2 foi liberada, uma vez.” e código zero. Os parênteses isolam o ensaio. O `trap` remove os containers, a rede, os volumes do ensaio e as imagens locais sem etiqueta personalizada mesmo se o cliente falhar.
 
 ## Torne a prova repetível
 
@@ -219,7 +225,10 @@ docker compose -p oficina-ensaio -f compose.rede.yaml down --volumes --rmi local
         dev dotnet test --project tests/Checks --filter-class "$1" --minimum-expected-tests 1 ;;
     watch) fixed "$@"; dev dotnet watch --project src/Api run --no-launch-profile -- --urls http://0.0.0.0:5560 ;;
     wire) fixed "$@"
-        lab() { docker compose -p "oficina-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="oficina-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     revisoes) fixed "$@"; dev dotnet test --project tests/Checks --filter-class RevisaoTests --output Detailed --minimum-expected-tests 5 ;;
@@ -245,7 +254,7 @@ HELP
         ;;
 ```
 
-O atalho cria um nome com o número do processo e pede a limpeza ao sair. Em caso de interrupção abrupta, confira `docker compose ls` antes de limpar um ensaio pelo nome. A bancada de estudo tem vida independente.
+O atalho usa um identificador aleatório novo a cada execução e pede a limpeza ao sair. Em caso de interrupção abrupta, confira `docker compose ls` antes de limpar um ensaio pelo nome. A bancada de estudo tem vida independente.
 
 ```bash
 # Máquina

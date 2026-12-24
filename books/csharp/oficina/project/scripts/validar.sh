@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 11 16 22 29 34 40 44 49 54 57 60 62)
+counts=(0 4 11 16 22 29 34 40 44 52 57 60 63 65)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"
@@ -72,7 +72,7 @@ for key in {01..13}; do
             negative RetomadaTests.ReconstrucaoNaoRepeteLiberacao 'Assert.Equal() Failure' ;;
         08)
             sed -i 's/if (atual != leitura.Foto) //' src/Aplicacao/Recepcao.cs
-            negative RecepcaoTests.PendenciaNaoConsomeGravacao 'Expected: 0' ;;
+            negative RecepcaoTests.PendenciaNaoConsomeGravacao 'Esperava uma confirmação da versão lida.' ;;
         09)
             cp src/Dados/Arquivo.cs "$work/arquivo.cs"
             sed -i 's/centavos=\$c, //' src/Dados/Arquivo.cs
@@ -81,7 +81,7 @@ for key in {01..13}; do
             sed -i '/inserir.ExecuteNonQuery();/d' src/Dados/Arquivo.cs
             negative ArquivoTests.OutroBalcaoVeUmaLiberacao 'Assert.Single() Failure' ;;
         10)
-            sed -i '/if (esperado != fato)/d' src/Dados/Arquivo.cs
+            sed -i '/if (esperado != fato)/d' src/Aplicacao/Recepcao.cs
             negative ConcorrenciaTests.RecusaFatoAusenteOuTrocado 'Assert.Throws() Failure' ;;
         11)
             cp src/Dados/Painel.cs "$work/painel.cs"

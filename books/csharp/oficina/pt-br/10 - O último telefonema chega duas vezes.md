@@ -16,29 +16,20 @@ A memória pode produzir duas intenções. O que conta para a oficina é o recib
 
 Existe uma maneira mais simples de perder o caderno. Um chamador pode enviar a fotografia liberada sem o evento, ou enviar um evento da edição errada. Vamos comparar o que veio com a transição que a fotografia descreve.
 
-**Em `src/Dados/Arquivo.cs`, substitua**
+**Em `src/Aplicacao/Recepcao.cs`, substitua**
 
 ```csharp
-    {
-        if (anterior.Foto.Id != atual.Id) throw new ArgumentException(nameof(atual));
-        using var db = banco.Abrir();
-        using var tx = db.BeginTransaction();
+        // No capítulo 10 vamos conferir o recibo.
 ```
 
 **Por**
 
 ```csharp
-    {
-        if (anterior.Foto.Id != atual.Id) throw new ArgumentException(nameof(atual));
-        var esperado = !anterior.Foto.Liberada && atual.Liberada
-            ? new ReparoLiberado(atual.Id, atual.Versao)
-            : null;
+        var esperado = atual.Liberada ? new ReparoLiberado(atual.Id, atual.Versao) : null;
         if (esperado != fato) throw new ArgumentException(nameof(fato));
-        using var db = banco.Abrir();
-        using var tx = db.BeginTransaction();
 ```
 
-O repositório confere a coerência entre os argumentos. A política continua em Execução. A conferência pressupõe que a leitura anterior veio do próprio repositório e que o estado novo veio do atendimento. Clientes externos não recebem acesso a `Salvar`.
+A leitura confere os argumentos antes de encaminhá-los à memória ou ao SQLite. Uma ficha liberada já foi fechada para alterações no capítulo 8. Assim, se a foto nova estiver liberada, a transição exige exatamente o recibo daquela ordem e daquela versão. Para isolar essa verificação, o teste começa com o aceite gravado. Em seguida acrescenta apenas a cobertura e tenta omitir ou trocar o recibo.
 
 ## Três experiências com resultados observáveis
 
@@ -142,8 +133,9 @@ public class ConcorrenciaTests
         using var lab = new Laboratorio();
         var id = lab.Balcao().Abrir(new Escopo("Correia", 18000)).Id;
         var repo = new Arquivo(lab.Banco);
+        lab.Balcao().Aceitar(id, 1);
         var antes = repo.Obter(id);
-        var atual = antes.Foto with { Aceita = true, Coberta = true };
+        var atual = antes.Foto with { Coberta = true };
         var fato = ausente ? null : new ReparoLiberado(id, 2);
         Assert.Throws<ArgumentException>(() => repo.Salvar(antes, atual, fato));
         Assert.Equal(antes, repo.Obter(id));
@@ -157,7 +149,7 @@ public class ConcorrenciaTests
 ./m test
 ```
 
-Espere cinco casos novos, incluindo as duas variantes do contrato, e 54 no total. O primeiro teste compartilha a leitura de propósito. Mesmo se o escalonador executar as tarefas em sequência, as duas tentam usar o controle antigo. Ele verifica o resultado dessa disputa específica. Para medir contenção, tempos de espera e falhas sob carga seriam necessários outros experimentos.
+Espere cinco casos novos, incluindo as duas variantes do contrato, e 57 no total. O primeiro teste compartilha a leitura de propósito. Mesmo se o escalonador executar as tarefas em sequência, as duas tentam usar o controle antigo. Ele verifica o resultado dessa disputa específica. Para medir contenção, tempos de espera e falhas sob carga seriam necessários outros experimentos.
 
 No teste da caneta usamos um [gatilho temporário do ensaio](https://www.sqlite.org/lang_createtrigger.html) no arquivo descartável. `RAISE(ABORT, ...)` interrompe a instrução de inserção. É a saída da transação sem `Commit` que desfaz também a atualização anterior. A nova leitura precisa mostrar aceite, nenhuma cobertura, controle 1 e zero recibos. Remover o gatilho e tentar novamente confirma a recuperação.
 

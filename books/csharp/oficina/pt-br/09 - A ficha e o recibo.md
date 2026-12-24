@@ -130,6 +130,7 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
 
     public void Incluir(Estado inicial)
     {
+        Leitura.ConferirAbertura(inicial);
         using var db = banco.Abrir();
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
@@ -158,7 +159,7 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
 
     public void Salvar(Leitura anterior, Estado atual, ReparoLiberado? fato)
     {
-        if (anterior.Foto.Id != atual.Id) throw new ArgumentException(nameof(atual));
+        anterior.ConferirMudanca(atual, fato);
         using var db = banco.Abrir();
         using var tx = db.BeginTransaction();
         using var cmd = db.CreateCommand();
@@ -167,9 +168,16 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
             UPDATE casos SET versao=$v, servico=$s, centavos=$c, aceita=$a, coberta=$g,
                 controle=controle+1
             WHERE id=$id AND controle=$anterior
+              AND versao=$versao AND servico=$servico AND centavos=$centavos
+              AND aceita=$aceita AND coberta=$coberta
             """;
         Vincular(cmd, atual);
         cmd.Parameters.AddWithValue("$anterior", anterior.Controle);
+        cmd.Parameters.AddWithValue("$versao", anterior.Foto.Versao);
+        cmd.Parameters.AddWithValue("$servico", anterior.Foto.Servico);
+        cmd.Parameters.AddWithValue("$centavos", anterior.Foto.Centavos);
+        cmd.Parameters.AddWithValue("$aceita", anterior.Foto.Aceita);
+        cmd.Parameters.AddWithValue("$coberta", anterior.Foto.Coberta);
         if (cmd.ExecuteNonQuery() != 1) throw new ConflitoDeGravacao();
 
         if (fato is not null)
@@ -188,7 +196,7 @@ public sealed class Arquivo(Banco banco) : IAtendimentos
 
 Leia a última parte primeiro. Para concluir a [transação local](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/transactions), as escritas necessárias precisam passar pela mesma conexão e receber a mesma transação. `Commit` encerra o trabalho. Se sairmos por exceção antes disso, o descarte da transação pendente desfaz as mudanças.
 
-Na primeira escrita, `WHERE id=$id AND controle=$anterior` equivale a “só aceito esta ficha se ainda estiver como a li”. Incrementar o controle na própria instrução impede que outro atendente grave com o valor antigo. Zero linhas dispara conflito. A inserção do fato vem depois dessa verificação.
+Na primeira escrita, o `WHERE` compara o identificador, o controle e os campos da ficha anterior. Imagine uma cópia que mantém o controle certo e apaga o aceite com `with`. Conferir só o número deixaria a cópia passar. O teste `ControleCertoNaoSubstituiAFotoLida` exercita essa diferença. A atualização incrementa o controle na mesma instrução. Zero linhas dispara conflito. A inserção do fato vem depois dessa verificação.
 
 Os [parâmetros](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/parameters) separam o texto do serviço da instrução SQL. A descrição pode conter apóstrofo. Usamos chamadas síncronas porque o [provedor do SQLite executa os métodos assíncronos de forma síncrona](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/async). Isso ocupa a thread durante a operação. Meça o impacto antes de levar a escolha a uma API movimentada.
 
@@ -303,6 +311,53 @@ public class ArquivoTests
     }
 
     [Fact]
+    public void AberturaNaoImportaDecisoes()
+    {
+        using var lab = new Laboratorio();
+        var repo = new Arquivo(lab.Banco);
+        var inicial = new Estado(Guid.NewGuid(), 1, "Correia", 18000, false, false);
+        Assert.Throws<ArgumentException>(() => repo.Incluir(inicial with { Aceita = true, Coberta = true }));
+        Assert.Throws<ArgumentException>(() => repo.Incluir(inicial with { Versao = 2 }));
+        Assert.Throws<KeyNotFoundException>(() => repo.Obter(inicial.Id));
+        repo.Incluir(inicial);
+        Assert.Equal(new Leitura(inicial, 0), repo.Obter(inicial.Id));
+    }
+
+    [Fact]
+    public void ReciboPreservaALiberacao()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var id = balcao.Abrir(new Escopo("Correia", 18000)).Id;
+        balcao.Aceitar(id, 1);
+        var garantia = new Parecer(id.ToString(), 1, "AUT");
+        balcao.Receber(id, garantia);
+        var repo = new Arquivo(lab.Banco);
+        var antes = repo.Obter(id);
+        Assert.Throws<ArgumentException>(() =>
+            repo.Salvar(antes, antes.Foto with { Coberta = false }, null));
+        Assert.Equal(antes.Foto, balcao.Receber(id, garantia));
+        Assert.Equal(antes, repo.Obter(id));
+        Assert.Equal(1, Assert.Single(lab.VersoesLiberadas(id)));
+    }
+
+    [Fact]
+    public void ControleCertoNaoSubstituiAFotoLida()
+    {
+        using var lab = new Laboratorio();
+        var balcao = lab.Balcao();
+        var id = balcao.Abrir(new Escopo("Correia", 18000)).Id;
+        balcao.Aceitar(id, 1);
+        var repo = new Arquivo(lab.Banco);
+        var antes = repo.Obter(id);
+        var outra = antes with { Foto = antes.Foto with { Aceita = false } };
+        Assert.Throws<ConflitoDeGravacao>(() =>
+            repo.Salvar(outra, outra.Foto with { Coberta = true }, null));
+        Assert.Equal(antes, repo.Obter(id));
+        Assert.Empty(lab.VersoesLiberadas(id));
+    }
+
+    [Fact]
     public void ConsultaInexistenteNaoCriaAtendimento()
     {
         using var lab = new Laboratorio();
@@ -317,7 +372,7 @@ public class ArquivoTests
 ./m test
 ```
 
-Confira cinco casos novos e 49 no conjunto. Nos dois primeiros orçamentos que comparamos, o nome do serviço mudava e o valor ficava igual. Agora conserve o tensor e aumente o preço em R$ 5,00. Bia pode usar o aceite de R$ 180,00 para cobrar R$ 185,00? Abra outra recepção e leia a ficha antes de responder. O preço novo precisa ter chegado ao banco e o aceite anterior precisa ter ficado para trás. Na história da caixa d'água, a leitura usa outro repositório. O teste procura a descrição, o controle e a linha efetivamente inserida. Na troca para tensor ele também olha o caderno **antes** da confirmação correta.
+Confira oito casos novos e 52 no conjunto. Nos dois primeiros orçamentos que comparamos, o nome do serviço mudava e o valor ficava igual. Agora conserve o tensor e aumente o preço em R$ 5,00. Bia pode usar o aceite de R$ 180,00 para cobrar R$ 185,00? Abra outra recepção e leia a ficha antes de responder. O preço novo precisa ter chegado ao banco e o aceite anterior precisa ter ficado para trás. Na história da caixa d'água, a leitura usa outro repositório. O teste procura a descrição, o controle e a linha efetivamente inserida. Na troca para tensor ele também olha o caderno **antes** da confirmação correta.
 
 Refaça a experiência do capítulo 7 olhando o arquivo. Leia o caso `aceitePrimeiro = false`. Quando Bia encerra o turno, só a garantia respondeu. Temos controle 1 e nenhum recibo. A consulta de amanhã tem de deixar isso intacto. Quando o cliente aceita, chegamos a 2 e a um recibo. Inverta o parâmetro. Qual dessas duas marcas já existia ontem? Ambas. A conferência final é idêntica nos dois caminhos. É a medição no meio que os distingue. Aqui trocamos os objetos de acesso ao mesmo arquivo dentro de um processo. Um corte de energia exigiria outro ensaio.
 
@@ -325,6 +380,6 @@ Refaça a experiência do capítulo 7 olhando o arquivo. Leia o caso `aceitePrim
 
 Comente apenas `inserir.ExecuteNonQuery()`. A operação termina sem erro. Qual verificação percebe a perda?
 
-**Resposta comentada.** Procure três falhas nos cinco casos de `ArquivoTests`. Com aceite prévio, a comparação entre a existência do recibo e a liberação já denuncia a divergência. Sem o aceite prévio e no caso da troca para o tensor, `Assert.Single` encontra zero recibos no fim do reparo. A transação garantiu que todas as instruções executadas fossem confirmadas juntas. Faltou executar uma delas. Desfaça a mudança. Agora vamos provocar uma falha durante a inserção.
+**Resposta comentada.** Procure quatro falhas nos oito casos de `ArquivoTests`. Com aceite prévio, a comparação entre a existência do recibo e a liberação já denuncia a divergência. Sem o aceite prévio e no caso da troca para o tensor, `Assert.Single` encontra zero recibos no fim do reparo. O caso `ReciboPreservaALiberacao` também exige o recibo após a tentativa recusada de reabrir a ordem. A transação garantiu que todas as instruções executadas fossem confirmadas juntas. Faltou executar uma delas. Desfaça a mudança. Agora vamos provocar uma falha durante a inserção.
 
 **A seguir** · [10. O último telefonema chega duas vezes](10%20-%20O%20%C3%BAltimo%20telefonema%20chega%20duas%20vezes.md)
