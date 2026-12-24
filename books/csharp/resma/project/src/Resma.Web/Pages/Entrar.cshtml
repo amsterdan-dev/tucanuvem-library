@@ -1,0 +1,15 @@
+@page
+@model EntrarModel
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resma · Entrar</title>
+<link rel="stylesheet" href="/mesa.css">
+<main><h1>Resma</h1>
+<form method="post">
+<label>Nome <input name="nome" autocomplete="username" required></label>
+<label>Senha <input name="senha" type="password" autocomplete="current-password"></label>
+<button>Entrar</button>
+</form>
+<p>@Model.Aviso</p>
+</main></html>

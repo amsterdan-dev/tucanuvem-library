@@ -2,6 +2,10 @@
 
 **Decisão do autor em 17 de dezembro de 2026.** Os treze livros de 12 a 24 estão aprovados para a fila editorial, nesta ordem. Use este arquivo para retomar o planejamento. Os três livros de fundamentos formam uma trilha separada, sem ocupar esses números. A fila organiza as propostas. Siga o [ciclo de cada livro](../AGENTS.md#ciclo-de-cada-livro). Pergunte antes de iniciar cada título. Com a aprovação do autor, desenvolva e valide localmente, depois publique e confira a entrega, salvo orientação expressa para aguardar.
 
+## IA aplicada
+
+**Resma · 1ª edição de 24/12/2026.** [IA generativa em aplicações ASP.NET Core](planejamentos/resma/README.md) acompanha uma mesa de orçamentos da primeira mensagem à aprovação humana. O [roteiro de 40 capítulos](planejamentos/resma/roteiro.md) inclui desenvolvimento, modelos, testes e implantação em Docker. Proposta independente da numeração anterior. [Sumário](../books/csharp/resma/pt-br/Sum%C3%A1rio.md) e [projeto de referência](../books/csharp/resma/project/README.md).
+
 ## Estudos do porto
 
 [Arquitetura de software com ASP.NET Core](../books/csharp/doca/pt-br/Sum%C3%A1rio.md) · Doca.

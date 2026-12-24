@@ -1,0 +1,76 @@
+# 36. A imagem que sai da máquina de desenvolvimento
+
+Coloque numa lista o que só existe para construir o Resma. SDK, compilador, testes, fontes e cache de pacotes. Faça outra com o que a página precisa para abrir. Código publicado, runtime ASP.NET, políticas incorporadas e arquivos estáticos. Onde ficariam o banco, os pesos e as senhas? Fora das duas listas de arquivos que acompanham a imagem.
+
+## Reduza o contexto antes da cópia
+
+O Docker lê o contexto antes de executar `COPY`. Se houver uma cópia do banco na pasta, excluí-la apenas do estágio final seria tarde para enviá-la a um construtor remoto. Permita só as entradas necessárias.
+
+**Arquivo `.dockerignore`**
+
+```text
+**
+!Directory.Build.props
+!Resma.slnx
+!src/
+!src/**
+!tests/
+!tests/**
+**/bin/
+**/obj/
+**/*.dump
+**/*.pfx
+**/*.env
+```
+
+**Arquivo `Dockerfile`**
+
+```text
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS oficina
+WORKDIR /work
+COPY . .
+RUN dotnet restore Resma.slnx --locked-mode
+RUN dotnet build Resma.slnx -c Release --no-restore
+RUN dotnet run -c Release --no-build --project tests/Resma.Tests
+RUN dotnet publish src/Resma.Web -c Release --no-build -o /saida
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS final
+ARG REVISAO=local
+LABEL org.opencontainers.image.revision=$REVISAO
+ENV ASPNETCORE_ENVIRONMENT=Production
+WORKDIR /app
+COPY --from=oficina /saida/ ./
+RUN mkdir /chaves && chown app:app /chaves
+USER app
+ENTRYPOINT ["dotnet","Resma.Web.dll"]
+```
+
+`--locked-mode` recusa divergência entre o arquivo de projeto e as versões restauradas. Confira as mudanças dos locks antes de aceitar uma atualização. A etapa de testes dentro do build não tem banco. Execute a integração separada. A imagem final recebe só `/saida`. O usuário de execução pode escrever no diretório reservado às chaves da sessão.
+
+**Em `m`, substitua**
+
+```bash
+  preparar) dc build dev ;;
+```
+
+**Por**
+
+```bash
+  preparar) dc build dev ;;
+  imagem) docker build --build-arg REVISAO="$1" -t "resma:$1" . ;;
+```
+
+```bash
+./m testar
+./m integrar
+docker build --build-arg REVISAO=r1 -t resma:r1 .
+docker image inspect resma:r1 --format '{{.Id}} {{.Config.User}}'
+docker run --rm --network none --entrypoint sh resma:r1 -ec \
+  'id; dotnet --list-runtimes; test -z "$(dotnet --list-sdks)"; test -f wwwroot/mesa.js; test ! -d /work; test ! -d /app/src'
+```
+
+Use uma etiqueta ainda livre na sua máquina. Se r1 já existir, escolha outra e substitua nas próximas etapas. Agora `./m imagem r2` repetiria a construção com outra revisão. A etiqueta pode ser movida. Guarde o identificador da imagem que efetivamente passou.
+
+**Faça o build recusar uma inconsistência.** Em uma cópia de estudo, retire uma referência de pacote do projeto web sem mudar o lock e reconstrua. A restauração travada deve parar antes dos testes. Restaure o arquivo. Se o build só falhar no deploy porque a aplicação procura `/work`, confira a inclusão dos documentos e o diretório dos arquivos estáticos. No próximo capítulo vamos acrescentar as operações de inicialização e construir a revisão que vai à bancada de entrega.
+
+[Sumário](Sum%C3%A1rio.md) · [Primeiro o banco, depois o atendimento](37%20-%20Primeiro%20o%20banco%2C%20depois%20o%20atendimento.md)

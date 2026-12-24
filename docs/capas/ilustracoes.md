@@ -228,3 +228,7 @@ Ilustração gerada com image_gen para esta edição a partir da descrição, se
 ## Rastro
 
 [Lagartixa](../../books/csharp/rastro/pt-br/imagens/capa.webp) · Ameixa da duna. A lagartixa avança pela duna e deixa uma trilha de pegadas na areia violeta. O rabo descreve uma curva atrás dela. Arte original gerada a partir da descrição da cena e do trecho comum, sem imagem de referência.
+
+## Resma
+
+[Zebra-das-planícies](../../books/csharp/resma/pt-br/imagens/capa.webp) · Oliva dourado. Arte original gerada com image_gen, sem imagem externa. A zebra, vista de perfil, baixa o focinho e pinça uma haste entre muitas, com a espiga arqueada à direita. Pescoço listrado em marfim e preto, crina curta iluminada e céu oliva dourado. A escolha de uma haste evoca a unidade de venda. O contraste entre listras largas e capim fino preserva a direção do gesto em miniatura. A amostra do céu fica à direita das orelhas.

@@ -1,0 +1,37 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: provas
+      POSTGRES_PASSWORD: prova-local
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "provas"]
+      interval: 2s
+      retries: 40
+  testes:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    working_dir: /work
+    user: "${DONO:?defina DONO}"
+    volumes: [".:/work", "./.perfil:/perfil"]
+    environment:
+      HOME: /perfil
+      DOTNET_CLI_HOME: /perfil
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Banco: Host=db;Database=provas;Username=postgres;Password=prova-local
+    depends_on:
+      db: {condition: service_healthy}
+    command: dotnet run --project tests/Resma.Tests
+  aplicacao:
+    extends: {service: testes}
+    command: dotnet run --project src/Resma.Web -- ensaiar
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/turno"]
+      interval: 3s
+      retries: 100
+  browser:
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    depends_on:
+      aplicacao: {condition: service_healthy}
+    working_dir: /tmp/prova
+    volumes: ["./tests/Resma.Browser:/casos:ro"]
+    command: ["bash","-ec","npm install --no-audit --no-fund --ignore-scripts playwright@1.66.1 && cp /casos/turno.mjs . && node turno.mjs"]

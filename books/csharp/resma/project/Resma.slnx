@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Resma.Web/Resma.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Resma.Avaliacao/Resma.Avaliacao.csproj" />
+    <Project Path="tests/Resma.Tests/Resma.Tests.csproj" />
+  </Folder>
+</Solution>

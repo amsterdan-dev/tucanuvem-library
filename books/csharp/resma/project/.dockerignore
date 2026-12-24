@@ -1,0 +1,12 @@
+**
+!Directory.Build.props
+!Resma.slnx
+!src/
+!src/**
+!tests/
+!tests/**
+**/bin/
+**/obj/
+**/*.dump
+**/*.pfx
+**/*.env

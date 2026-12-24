@@ -1305,6 +1305,27 @@
       }
     }
   },
+  "books/csharp/resma/pt-br": {
+    "projeto": "Resma",
+    "paginas": 41,
+    "referencias": [
+      "127.0.0.1",
+      "creativecommons.org",
+      "docs.docker.com",
+      "docs.ollama.com",
+      "github.com",
+      "learn.microsoft.com",
+      "ollama.com",
+      "tucanuvem.up.railway.app",
+      "www.postgresql.org"
+    ],
+    "recursos": {
+      "imagens/capa.webp": {
+        "origem": "Capa · Zebra-das-planícies",
+        "sha256": "2ced839bb8a8f60ef54ff13251fbbc373d99399badfa7d99c41a6728c55e6980"
+      }
+    }
+  },
   "books/csharp/sonda/pt-br": {
     "projeto": "Sonda",
     "paginas": 16,

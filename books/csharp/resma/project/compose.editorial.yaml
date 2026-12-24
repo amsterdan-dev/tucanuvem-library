@@ -1,0 +1,39 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: provas
+      POSTGRES_PASSWORD: prova-local
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "provas"]
+      interval: 2s
+      retries: 40
+  livro:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    working_dir: /tmp/ensaio
+    environment:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Banco: Host=db;Database=provas;Username=postgres;Password=prova-local
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ./src:/origem/src:ro
+      - ./tests:/origem/tests:ro
+      - ./Resma.slnx:/origem/Resma.slnx:ro
+      - ./Directory.Build.props:/origem/Directory.Build.props:ro
+    entrypoint: ["bash","-euc"]
+    command:
+      - |
+        set -o pipefail
+        tar -C /origem --exclude=bin --exclude=obj -cf - . | tar xf -
+        dotnet restore --locked-mode
+        dotnet build --no-restore
+        dotnet run --no-build --project tests/Resma.Tests | tee teste
+        grep -Eq 'skipped: +0' teste
+        dotnet run --no-build --project tests/Resma.Avaliacao -- gravado | tee placar
+        grep '^regra 22/40 ' placar
+        grep '^dicionário 31/40 ' placar
+        grep '^direto 24/40 ' placar
+        grep '^exemplos 22/40 ' placar

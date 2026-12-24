@@ -1,0 +1,89 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: resma
+      POSTGRES_PASSWORD_FILE: /run/secrets/banco
+    secrets: [banco, mesa, migrador]
+    volumes:
+      - dados:/var/lib/postgresql
+      - ./entrega/iniciar.sh:/docker-entrypoint-initdb.d/01.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "resma"]
+      interval: 2s
+      retries: 40
+  migrar:
+    image: ${RESMA_IMAGEM:?selecione uma imagem}
+    pull_policy: never
+    secrets: [migrador]
+    command: ["migrar"]
+    depends_on:
+      db: {condition: service_healthy}
+  contas:
+    image: ${RESMA_IMAGEM}
+    pull_policy: never
+    secrets: [mesa, Clara, Davi, Nara, Bia]
+    command: ["contas"]
+    depends_on:
+      migrar: {condition: service_completed_successfully}
+  app:
+    image: ${RESMA_IMAGEM}
+    pull_policy: never
+    secrets: [mesa, certificado, chave]
+    environment:
+      ASPNETCORE_URLS: "http://+:8080;https://+:8443"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /run/secrets/certificado
+      ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /run/secrets/chave
+      RESMA_MODO: ${RESMA_MODO:-manual}
+    volumes: [chaves:/chaves]
+    depends_on:
+      contas: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "dotnet", "Resma.Web.dll", "verificar"]
+      interval: 8s
+      timeout: 6s
+      retries: 12
+  proxy:
+    image: haproxy:3.2-alpine
+    ports: ["127.0.0.1:8443:8443"]
+    volumes: ["./entrega/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    depends_on:
+      app: {condition: service_healthy}
+  verificar:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    secrets: [certificado]
+    depends_on:
+      proxy: {condition: service_started}
+    entrypoint: ["curl","--retry","8","--retry-connrefused","--retry-delay","1","-fsS","--cacert","/run/secrets/certificado","--connect-to","localhost:8443:proxy:8443"]
+    command: ["https://localhost:8443/saude/pronta"]
+  plantao:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.405
+    profiles: [prova]
+    secrets: [certificado, Clara, Bia]
+    volumes: ["./entrega/plantao.sh:/prova.sh:ro"]
+    entrypoint: ["bash","/prova.sh"]
+  modelo:
+    image: ollama/ollama:0.40.22
+    profiles: [ia]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes: [pesos:/root/.ollama]
+    healthcheck:
+      test: ["CMD","ollama","list"]
+      interval: 3s
+      retries: 30
+volumes:
+  dados:
+  chaves:
+  pesos:
+secrets:
+  banco: {file: .entrega/banco}
+  mesa: {file: .entrega/mesa}
+  migrador: {file: .entrega/migrador}
+  Clara: {file: .entrega/Clara}
+  Davi: {file: .entrega/Davi}
+  Nara: {file: .entrega/Nara}
+  Bia: {file: .entrega/Bia}
+  certificado: {file: .entrega/local.crt}
+  chave: {file: .entrega/local.key}

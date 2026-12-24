@@ -4,6 +4,12 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Resma · C · 24/12/2026.** [IA generativa em aplicações ASP.NET Core](../../books/csharp/resma/pt-br/Sum%C3%A1rio.md) e a [referência](../../books/csharp/resma/project/README.md) chegaram ao capítulo 40. O [parecer](auditoria-resma-projeto-livro.md) identifica as duas turmas de reconstrução, as falhas corrigidas e os limites das provas. O leitor, a imagem de entrega da mesa e o acervo têm validações próprias. Conferir na Railway o SHA do leitor e, depois da ativação da edição, sumário, leitura, capa e busca sem login.
+
+**Resma · B · produção autorizada em 24/12/2026.** O autor aprovou a construção do projeto e do livro em conjunto, capítulo por capítulo, incluindo a conclusão do ciclo sem novas confirmações. Ficha inicial em draft. Preservar o planejamento e conferir a reconstrução independente antes de liberar a entrega.
+
+**Resma · A · planejamento local em 24/12/2026.** O autor aprovou o planejamento de [IA generativa em aplicações ASP.NET Core](../planejamentos/resma/README.md). O [roteiro](../planejamentos/resma/roteiro.md) prevê 40 capítulos em oito partes para construir do zero uma mesa de orçamentos. A [bancada](../planejamentos/resma/bancada.md) mantém a implementação e a entrega em contêineres. Os [ensaios preparatórios](../planejamentos/resma/provas.md) cobrem 40 mensagens, uma busca com EF Core e pgvector e a separação entre SDK e runtime. Bases limpas na abertura, acervo `6185b01` e leitor `37fe7e2`. Sem cadastro, redação ou publicação. Próximo passo, após autorização de escrita, montar o capítulo 01 em pasta vazia e registrar controle, falha e recuperação antes da continuação.
+
 **(34/34) Rastro · C · revisão local.** O [parecer de Rastro](auditoria-rastro-projeto-livro.md) registra as correções, a reconstrução independente de *Sistemas intensivos em dados com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(33/34) Doca · C · revisão local.** O [parecer de Doca](auditoria-doca-projeto-livro.md) registra as correções, a reconstrução independente de *Arquitetura de software com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.

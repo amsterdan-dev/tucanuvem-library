@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p .perfil
+if [[ ! -s .nome ]]; then
+  printf 'resma-estudo-%s-%s\n' "$RANDOM" "$RANDOM" > .nome
+fi
+export COMPOSE_PROJECT_NAME="$(cat .nome)" DONO="$(id -u):$(id -g)"
+dc() { docker compose "$@"; }
+dev() { dc run --rm -T dev "$@"; }
+acao=${1:-help}
+if (($#)); then shift; fi
+case "$acao" in
+  preparar) dc build dev ;;
+  validar)
+    CI_RESMA="resma-ci-$RANDOM-$RANDOM"
+    ci_resma() { dc -p "$CI_RESMA" -f compose.editorial.yaml "$@"; }
+    echo "Prova descartável $CI_RESMA"
+    trap 'ci_resma down -v' EXIT
+    ci_resma run --rm -T livro ;;
+  segredos)
+    mkdir -p .entrega
+    chmod 700 .entrega
+    docker run --rm --network none -u "$DONO" -v "$PWD/.entrega:/dados" \
+      -v "$PWD/entrega:/receita:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 sh /receita/gerar.sh ;;
+  escolher)
+    docker image inspect "resma:$1" --format '{{.Id}}' > .entrega/id
+    printf 'resma:%s\n' "$1" > .entrega/imagem ;;
+  entregar|conferir-entrega|destino)
+    export RESMA_IMAGEM="$(cat .entrega/imagem)"
+    [[ "$(docker image inspect "$RESMA_IMAGEM" --format '{{.Id}}')" == "$(cat .entrega/id)" ]]
+    alvo() { dc -p "resma-entrega-$COMPOSE_PROJECT_NAME" -f compose.entrega.yaml "$@"; }
+    alvo config --quiet
+    if [[ "$acao" == entregar ]]; then
+      alvo up -d proxy
+      alvo run --rm -T --no-deps verificar
+    elif [[ "$acao" == destino ]]; then alvo "$@"; fi ;;
+  imagem) docker build --build-arg REVISAO="$1" -t "resma:$1" . ;;
+  modo) dc run --rm --service-ports -e RESMA_MODO="$1" web ;;
+  observar)
+    dc --profile observar up -d coletor
+    dc run --rm --service-ports -e OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317 web ;;
+  indexar) dev dotnet run --project src/Resma.Web -- indexar "$@" ;;
+  ativar) dev dotnet run --project src/Resma.Web -- ativar "$@" ;;
+  navegador)
+    TESTE="resma-teste-$RANDOM-$RANDOM"
+    prova() { dc -p "$TESTE" -f compose.test.yaml "$@"; }
+    echo "Banco descartável $TESTE"
+    trap 'prova down -v' EXIT
+    prova run --rm -T browser ;;
+  integrar)
+    TESTE="resma-teste-$RANDOM-$RANDOM"
+    teste() { dc -p "$TESTE" -f compose.test.yaml "$@"; }
+    echo "Banco descartável $TESTE"
+    trap 'teste down -v' EXIT
+    teste run --rm -T testes ;;
+  banco) dc up -d --wait db ;;
+  migrar)
+    dc up -d --wait db
+    dev dotnet tool restore
+    dc run --rm -T -e 'ConnectionStrings__Banco=Host=db;Database=resma;Username=migrador;Password=estudo-migracao' dev dotnet ef database update --project src/Resma.Web ;;
+  sql) dc exec db psql -U mesa -d resma ;;
+  avaliar) dev dotnet run --project tests/Resma.Avaliacao -- "$1" ;;
+  web) dc up --build web ;;
+  turno) dev curl -fsS http://web:8080/turno ;;
+  modelo)
+    case "$1" in
+      texto) nome=qwen3:0.6b ;;
+      vetores) nome=qwen3-embedding:0.6b ;;
+      *) exit 2 ;;
+    esac
+    dc --profile ia up -d --wait modelo
+    dc run --rm -T obter pull "$nome"
+    dc run --rm -T obter list ;;
+  dotnet) dev dotnet "$@" ;;
+  shell) dc run --rm dev bash ;;
+  testar) dev dotnet run --project tests/Resma.Tests -- "$@" ;;
+  parar) dc --profile '*' down ;;
+  help) grep -E '^  [a-z|-]+\)' "$0" | cut -d ')' -f1 ;;
+  *) echo "Use ./m help" >&2; exit 2 ;;
+esac

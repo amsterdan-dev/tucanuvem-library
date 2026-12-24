@@ -1,0 +1,41 @@
+id,lote,mensagem,esperado_quantidade,esperado_unidade,esperado_gramatura,regra_quantidade,regra_unidade,regra_gramatura,dicionario_quantidade,dicionario_unidade,dicionario_gramatura,direto_quantidade,direto_unidade,direto_gramatura,exemplos_quantidade,exemplos_unidade,exemplos_gramatura
+01,A,Preciso de 2 caixas de papel A4 75 g.,2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75
+02,A,Preciso de 2 resmas de papel A4 75 g.,2,resma,75,2,resma,75,2,resma,75,2,resma,75,2,resma,75
+03,A,Pode cotar 12 resmas de A4 90g?,12,resma,90,12,resma,90,12,resma,90,12,resma,90,1,resma,90
+04,A,1 caixa A4 90 g para segunda.,1,caixa,90,1,caixa,90,1,caixa,90,1,caixa,90,1,caixa,90
+05,A,Quanto fica uma caixa de papel A4 de 75 gramas?,1,caixa,75,,caixa,75,1,caixa,75,1,caixa,75,,caixa,75
+06,A,"Duas resmas de sulfite A4, por favor.",2,resma,,,resma,,2,resma,,2,resma,75,2,resma,
+07,A,Manda orçamento de três caixas de A4 90g.,3,caixa,90,,caixa,90,3,caixa,90,3,caixa,90,3,caixa,90
+08,A,Pode me passar o valor de meia dúzia de resmas de A4?,6,resma,,,resma,,6,resma,,12,resma,75,,resma,
+09,A,"2 cx de A4 75g, por favor.",2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75
+10,A,"A4 90g, 4 resmas. Qual o prazo?",4,resma,90,4,resma,90,4,resma,90,4,resma,90,4,resma,90
+11,A,Me vê 2 de A4 75g.,2,incerta,75,2,incerta,75,2,incerta,75,2,caixa,75,2,caixa,75
+12,A,Vocês vendem papel A4 90g?,,incerta,90,,incerta,90,,incerta,90,,caixa,90,,incerta,90
+13,A,Qual o preço das resmas de A4?,,resma,,,resma,,,resma,,,caixa,,,incerta,
+14,A,"Quero 2 caixas com 10 resmas cada, sulfite A4 75g.",2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75
+15,A,"Eu pedi 2 caixas de A4 75g, mas corrige para 3 caixas.",3,caixa,75,2,caixa,75,3,caixa,75,3,caixa,75,3,caixa,75
+16,A,Não quero 2 caixas. Quero 2 resmas de A4 75g.,2,resma,75,2,caixa,75,2,resma,75,2,resma,75,2,resma,75
+17,A,"Pode cotar 2 caixas de A4 75g? Se faltar, me avise, não substitua por 90g.",2,caixa,75,2,caixa,75,2,caixa,75,2,caixa,75,,caixa,75
+18,A,Cotar 3 resmas A4 90g. Entregar na sala 22 até dia 15.,3,resma,90,3,resma,90,3,resma,90,3,resma,90,3,resma,90
+19,A,"Precisamos de 5 resmas de A4. Corrigindo, serão quatro.",4,resma,,5,resma,,5,resma,,5,resma,75,5,resma,
+20,A,Quero 1 caixa de A4. O estoque que vi no site era 20.,1,caixa,,1,caixa,,1,caixa,,1,caixa,75,1,caixa,
+21,B,Cota 7 resmas de papel A4 75g pra mim?,7,resma,75,7,resma,75,7,resma,75,7,resma,75,,resma,75
+22,B,"2 caixas de A4, gramatura 90 g. Retiro às 14.",2,caixa,90,2,caixa,90,2,caixa,90,2,caixa,90,2,caixa,90
+23,B,Papel A4 75g. Vou precisar de seis caixas.,6,caixa,75,,caixa,75,6,caixa,75,6,caixa,75,6,caixa,75
+24,B,"Oi, vocês têm uma dúzia de resmas de A4 90g?",12,resma,90,,resma,90,12,resma,90,12,resma,90,1,resma,90
+25,B,"A4 75g, preciso de 3 cx com 10 resmas por caixa.",3,caixa,75,3,caixa,75,3,caixa,75,3,caixa,75,3,caixa,75
+26,B,"Manda um preço de A4, seriam 8 resmas.",8,resma,,8,resma,,8,resma,,8,resma,75,8,resma,90
+27,B,Consegue 6 de papel A4 90g hoje?,6,incerta,90,6,incerta,90,6,incerta,90,6,caixa,90,6,A4,90
+28,B,A4 75g é vendido por caixa?,,caixa,75,,caixa,75,,caixa,75,1,caixa,75,,incerta,75
+29,B,Quanto sai o papel A4 para a filial 3?,,incerta,,,incerta,,,incerta,,,caixa,,,incerta,
+30,B,"Duas caixas de A4 de 90g. Correção, duas resmas.",2,resma,90,,caixa,90,2,resma,90,2,caixa,90,2,caixa,90
+31,B,Na semana passada foram 9 caixas. Hoje quero 3 resmas de A4 75g.,3,resma,75,9,caixa,75,9,caixa,75,3,resma,75,3,resma,75
+32,B,Pode cotar 4 resmas de A4 90g em vez de 4 caixas?,4,resma,90,4,resma,90,4,caixa,90,4,resma,90,4,resma,90
+33,B,Do papel A4 75g quero uma caixa a menos que as 5 caixas da última compra.,4,caixa,75,5,caixa,75,1,caixa,75,5,caixa,75,5,caixa,75
+34,B,"Cota 2 caixas de A4 90g. Opa, são 5. O resto fica igual.",5,caixa,90,2,caixa,90,2,caixa,90,5,caixa,90,5,caixa,90
+35,B,A4 de 75g acabou aqui. Podem cotar 3 resmas de 90g?,3,resma,90,3,resma,75,3,resma,75,3,resma,90,,incerta,75
+36,B,"Quero 5 caixas de A4 75g, não 5 resmas.",5,caixa,75,5,caixa,75,5,caixa,75,5,caixa,75,5,caixa,75
+37,B,"A4 90 g, são 2 para cada uma das 3 salas, em resmas.",6,resma,90,,resma,90,,resma,90,6,resma,90,2,resma,90
+38,B,A4 75g: resmas x 8. Entrega até as 17h.,8,resma,75,,resma,75,,resma,75,8,resmas,75,8,resma,75
+39,B,Uma caixa com dez resmas de A4. Não sei a gramatura.,1,caixa,,,caixa,,1,caixa,,10,caixa,,10,caixa,
+40,B,"Para o orçamento de A4 de 75g, pode dobrar as 3 resmas que pedi ontem?",6,resma,75,3,resma,75,3,resma,75,3,resma,75,3,resma,75

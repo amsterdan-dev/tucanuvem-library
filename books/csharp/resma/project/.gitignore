@@ -1,0 +1,7 @@
+.nome
+.perfil/
+**/bin/
+**/obj/
+.entrega/
+*.dump
+.env

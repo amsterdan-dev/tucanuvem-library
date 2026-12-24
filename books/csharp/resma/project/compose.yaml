@@ -1,0 +1,49 @@
+services:
+  dev: &sdk
+    build: ./dev
+    user: "${DONO:?defina DONO}"
+    volumes: [".:/work", "./.perfil:/perfil"]
+    environment: &ambiente
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      ASPNETCORE_ENVIRONMENT: Development
+  web:
+    <<: *sdk
+    ports: ["127.0.0.1:5080:8080"]
+    command: dotnet watch --non-interactive --project src/Resma.Web run --urls http://0.0.0.0:8080
+  modelo:
+    image: ollama/ollama:0.40.22
+    profiles: [ia]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes: [pesos:/root/.ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      retries: 30
+  obter:
+    image: ollama/ollama:0.40.22
+    profiles: [ia]
+    environment:
+      OLLAMA_HOST: http://modelo:11434
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: resma
+      POSTGRES_PASSWORD: local-estudo
+    volumes:
+      - dados:/var/lib/postgresql
+      - ./dev/papeis.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "resma"]
+      interval: 2s
+      retries: 40
+  coletor:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    profiles: [observar]
+    command: ["--config=/etc/observacao.yaml"]
+    volumes: ["./dev/coletor.yaml:/etc/observacao.yaml:ro"]
+volumes:
+  pesos:
+  dados:

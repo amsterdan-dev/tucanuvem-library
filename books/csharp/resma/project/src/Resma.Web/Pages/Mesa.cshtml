@@ -1,0 +1,72 @@
+@page
+@model MesaModel
+@inject Modo ModoAtual
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resma · Mesa</title>
+<link rel="stylesheet" href="/mesa.css">
+<main>
+<h1>Resma · @Model.Empresa</h1>
+<form method="get"><label>Ficha <input name="id" type="number" min="1" value="@Model.Numero"></label>
+<button>Abrir</button></form>
+<h2>Ficha @Model.Numero · revisão @(Model.F?.Revisao ?? 0)</h2>
+<form method="post" id="edicao">
+<input type="hidden" name="id" value="@Model.Numero">
+<input type="hidden" name="revisao" value="@(Model.F?.Revisao ?? 0)">
+<fieldset disabled="@(!Model.Vende)">
+<label>Comprador <input name="comprador" value="@Model.P.Comprador" required></label>
+<label>Conversa <textarea name="texto" maxlength="4000" required>@string.Join("\n", Model.P.Mensagens)</textarea></label>
+<label>Bairro <input name="bairro" value="@Model.P.Bairro"></label>
+@for (int n = 1; n <= 10; n++)
+{
+    var item = Model.P.Itens.SingleOrDefault(i => i.Numero == n);
+    <div><label>Código @n <input name="codigo" value="@item?.Codigo"></label>
+    <label>Quantidade @n <input type="number" name="quantidade" min="1" max="999" value="@(item?.Quantidade ?? 1)"></label></div>
+}
+<label><input type="checkbox" name="completo" value="true" checked="@Model.P.Completo"> Conferi todas as linhas e dúvidas</label>
+<button>Salvar</button>
+</fieldset>
+</form>
+@if (Model.Conta is { } conta)
+{
+    foreach (var p in conta.Parcelas)
+    {
+        <p>@p.Produto.Nome · @p.Linha.Quantidade × @p.Produto.Unidade · @p.Linha.Total centavos</p>
+    }
+    <strong>@(Model.Fixado == null ? "Prévia" : "Aprovado") · @(conta.Total / 100m) reais</strong>
+}
+@if (Model.Vende && Model.F != null)
+{
+    @if (ModoAtual.Regras)
+    {
+        <p>Primeira hipótese sobre papel · @PorRegras.ComDicionario(string.Join("\n", Model.P.Mensagens))</p>
+    }
+    @if (ModoAtual.Assistido)
+    {
+        <button id="sugerir">Sugerir sobre a ficha salva</button>
+        <button id="regra">Consultar política de entrega</button>
+    }
+    <button id="rever">Revisar proposta</button>
+    <button id="aprovar" disabled>Aprovar internamente</button>
+}
+@if (Model.Comprovante is { } recibo)
+{
+    <h2>Comprovante @recibo.Id</h2>
+    <p>Condições registradas em @recibo.Em.ToString("dd/MM/yyyy HH:mm zzz"). Sem reserva.</p>
+}
+else
+{
+    <h2>Se a compra for confirmada agora</h2>
+    <p>Consulta de @Model.Agora.ToString("dd/MM/yyyy HH:mm zzz"). Atualize antes de responder.</p>
+}
+@if (Model.Estimativa is { } e)
+{
+    <p>Entrada @e.Entrada.ToString("dd/MM"). Previsão @e.Entrega.ToString("dd/MM").
+    Corte às 12h. Fonte @e.Fonte.</p>
+}
+else { <p>Confirme o bairro e a modalidade. Sem previsão.</p> }
+<button id="historico">Histórico da ficha</button>
+<pre role="status" id="proposta"></pre>
+<script src="/mesa.js" defer></script>
+</main></html>

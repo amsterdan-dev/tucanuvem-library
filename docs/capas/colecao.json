@@ -466,5 +466,18 @@
       402
     ],
     "fundo": "#661651"
+  },
+  "resma": {
+    "titulo": "IA generativa em aplicações ASP.NET Core",
+    "projeto": "Resma",
+    "situacao": "Uma caixa ou dez resmas na cotação",
+    "animal": "Zebra-das-planícies",
+    "paleta": "Oliva dourado",
+    "amostra": [
+      842,
+      380
+    ],
+    "fundo": "#A7982E",
+    "reservadas": []
   }
 }
