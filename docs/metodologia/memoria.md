@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(20/34) Razão · C · revisão local.** O [parecer de Razão](auditoria-razao-projeto-livro.md) registra as correções, a reconstrução independente de *Processamento financeiro e consistência de dados* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(19/34) Ingressos · C · revisão local.** O [parecer de Ingressos](auditoria-ingressos-projeto-livro.md) registra as correções, a reconstrução independente de *CQRS e Event Sourcing com C# e PostgreSQL* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(18/34) Virada · C · revisão local.** O [parecer de Virada](auditoria-virada-projeto-livro.md) registra as correções, a reconstrução independente de *Publicação, CI/CD e infraestrutura de APIs .NET* e os limites das provas. Sem envio ao GitHub ou à Railway.

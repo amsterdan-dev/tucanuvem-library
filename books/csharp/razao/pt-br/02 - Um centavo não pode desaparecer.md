@@ -34,6 +34,7 @@ static partial class Razao
         Console.WriteLine($"10.00={Centavos("10.00")} aceitou milésimo={extra.HasValue}");
         Exigir(Centavos("10.00") == 1000 && Centavos("7.5") == 750 && Centavos("0.01") == 1 &&
             Centavos("92233720368547758.07") == long.MaxValue && Centavos("92233720368547758.08") == null &&
+            Centavos("1.000") == null && Centavos("01.20") == 120 &&
             Centavos("1,20") == null && Centavos("-1") == null && extra == null,
             "respeitar a unidade e o intervalo");
         return Task.CompletedTask;
@@ -54,7 +55,7 @@ docker compose run --rm -T dev bash validar 02
 
 `7.5` vira 750. `0.01` vira 1. A string com o valor máximo aceito na prova termina em 07. A seguinte termina em 08 e ultrapassa o maior inteiro de 64 bits em um centavo. O teste exige que seja recusada. Na falha, a conversão direta de 100,5 para inteiro perde a fração e faz uma entrada inválida parecer um preço válido.
 
-O limite de comprimento restringe as formas de entrada desta bancada. O [método de leitura](https://learn.microsoft.com/en-us/dotnet/api/system.decimal.tryparse?view=net-10.0) pode admitir formas que o domínio rejeita. Por isso verificamos os caracteres além de pedir a conversão. Tente `1.`, `01.20` e `1,20`. Apenas a forma intermediária passa. Não reutilize o valor nulo de recusa como se fosse uma venda de valor zero.
+O teto de 21 caracteres restringe o formato nesta bancada. O maior valor da prova ocupa 20 caracteres. Um zero à esquerda ainda cabe. Dois zeros à esquerda já ultrapassam o limite, embora o número seja o mesmo. Já `1.000` é recusado pela terceira casa decimal, mesmo sem mudar o valor numérico. O [método de leitura](https://learn.microsoft.com/en-us/dotnet/api/system.decimal.tryparse?view=net-10.0) pode admitir formas que o domínio rejeita. Por isso verificamos os caracteres além de pedir a conversão. O método `Aula02` usa exemplos fixos. Para testar outros valores, acrescente temporariamente `Exigir(Centavos("1.") == null && Centavos("01.20") == 120 && Centavos("1,20") == null, "ler as três entradas");` antes da linha `long? extra` e rode `./m aula 02`. Só a forma intermediária passa pela conversão. Troque 120 por 12 nessa prova e confira o motivo da falha. Remova a linha adicional e repita o comando. Não reutilize o valor nulo de recusa como se fosse uma venda de valor zero.
 
 ## E se a regra exigisse arredondamento?
 

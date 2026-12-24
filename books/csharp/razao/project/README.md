@@ -7,7 +7,7 @@ Uma feira fictícia vende vales para as barracas. Dois caixas trabalham ao mesmo
 | Capítulo | Decisão | Defeito e recuperação | Transferência |
 | --- | --- | --- | --- |
 | 01 | Explicar diferenças | Ligar o recibo à alteração de duas posições | Pontos |
-| 02 | Representar unidade menor | Rejeitar terceira casa significativa e estouro | Medição |
+| 02 | Representar unidade menor | Rejeitar terceira casa decimal e estouro | Medição |
 | 03 | Repartir resto | Conservar soma em divisão desigual | Frete |
 | 04 | Orientar débito e crédito | Detectar partida invertida que ainda equilibra | Estoque |
 | 05 | Definir contas | Conferir natureza e sentido dos saldos | Benefícios |
@@ -24,7 +24,7 @@ Uma feira fictícia vende vales para as barracas. Dois caixas trabalham ao mesmo
 
 ## Reconstrução e material
 
-Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script privado compara os arquivos e todos os blocos C# com o que o estudante recebe. O exercício reconstrói o banco descartável em rede interna de confiança. Não conecte a dados reais. Um vale, uma moeda e uma única organização fictícia. Execute um capítulo por vez.
+Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script editorial compara os arquivos e todos os blocos C# com o que o estudante recebe. O exercício reconstrói o banco descartável em rede interna de confiança. Não conecte a dados reais. Um vale, uma moeda e uma única organização fictícia. Execute um capítulo por vez.
 
 ```bash
 export COMPOSE_PROJECT_NAME=razao_estudo
@@ -42,6 +42,12 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   mcr.microsoft.com/dotnet/sdk:10.0.405 bash -eco pipefail \
   'bash scripts/arquivos | tar --mtime=@0 --owner=0 --group=0 --numeric-owner -T - -cf - | gzip -n > /saida/razao.tar.gz'
 ```
+
+## Conferência de estorno, conciliação e fechamento
+
+- Na aula 11, tanto a chave da compra como a da devolução precisam ter conteúdo. A tentativa com chave em branco mantém o saldo em 600. A devolução válida seguinte recupera os 1.000.
+- Na aula 14, o modo `erro` encerra a comparação da primeira dupla cedo demais. Os totais iguais escondem a troca dos valores de a e b. A comparação seguinte continua mostrando as ausências de a e c. O fechamento da aula 15 sempre usa as chaves.
+- A validação completa exige as aulas de 01 a 15 antes de iniciar a compilação. Para repetir apenas parte da bancada, use `docker compose run --rm -T dev bash validar 11 14 15`. O ensaio editorial também omite a última aula em uma cópia e exige retorno 2.
 
 ## Parecer técnico e pedagógico de 19/12/2026
 

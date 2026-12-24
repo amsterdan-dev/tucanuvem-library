@@ -60,10 +60,14 @@ docker compose run --rm -T dev bash validar 05
 
 ```bash
 docker compose exec -T db psql -U postgres -d feirinha -v ON_ERROR_STOP=1 -c "select * from conta order by id"
+./m erro 05
+echo $?
+./m sql -c "select * from conta order by id"
+./m aula 05
 ./m sql -c "select * from conta order by id"
 ```
 
-Na versão certa, procure D, C e C. Depois de `./m erro 05`, veja como o segundo valor virou D. Restaure com `./m aula 05`.
+A validação já terminou com a versão certa. Procure D, C e C na primeira consulta. Ao repetir o erro, espere o código 42 e veja o segundo valor virar D. A terceira consulta deve mostrar a volta do C.
 
 Agora suponha que duas vendas gastem 1.400 contra 1.000. A obrigação com o vale ultrapassou o limite e a leitura de disponibilidade deveria acusar -400. O valor absoluto mostraria 400 disponíveis. A natureza preserva a diferença entre uma posição regular e o indício de uma falha. Em breve vamos provocar exatamente esse erro com duas conexões.
 

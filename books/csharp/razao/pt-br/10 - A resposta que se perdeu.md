@@ -67,12 +67,15 @@ docker compose run --rm -T dev bash montar 10 erro
 docker compose run --rm -T dev bash validar 10
 ```
 
-Ao repetir a mesma chave, esperamos uma compra, resposta `Repetida` e sete reais no vale. Com outra chave há duas compras e restam quatro. Confira a prova diretamente no banco depois da versão ruim.
+Ao repetir a mesma chave, esperamos uma compra, resposta `Repetida` e sete reais no vale. Com outra chave há duas compras e restam quatro. A validação já recuperou a compra correta. Repita o defeito e espere o código 42. Antes de restaurar, procure `entrada`, `sopa` e `sopa-outra` nas duas consultas equivalentes. Depois de executar a aula correta devem restar `entrada` e `sopa`.
 
 ```bash
+./m erro 10
+echo $?
 docker compose exec -T db psql -U postgres -d feirinha -c "select chave,valor from movimento order by ordem"
 ./m sql -c "select chave,valor from movimento order by ordem"
 ./m aula 10
+./m sql -c "select chave,valor from movimento order by ordem"
 ```
 
 ## O que este corte consegue provar?

@@ -66,11 +66,11 @@ docker compose run --rm -T dev bash validar 01
 
 No caminho ruim, o vale mostra 300 e a barraca aparece com zero. A pessoa que confere apenas a tela de Rita aprovaria o resultado. A organização não consegue explicar 700 dos 1.000 centavos que guarda. No caminho recuperado, `1000 = 300 + 700`. Conferimos cada parte e também a relação entre elas.
 
-Em `montar`, veja como são reunidos `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite manter o trabalho anterior na mesma classe. `Entrada.txt` fornece o modelo do programa que chama a aula. `Exigir` acusa um compromisso quebrado com código 42. `validar` exige sucesso, falha pelo motivo previsto e recuperação. Um erro de compilação não satisfaz o teste. Edite um arquivo por vez e guarde os números de dois dígitos.
+Em `montar`, veja como são reunidos `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite manter o trabalho anterior na mesma classe. `Entrada.txt` fornece o modelo do programa que chama a aula. `Exigir` acusa um compromisso quebrado com código 42. Execute os exemplos de erro linha a linha em um terminal interativo. Logo após cada um, `echo $?` mostra o código. Confira também a mensagem de `FALHA` que explica o motivo. `validar` exige sucesso, falha pelo motivo previsto e recuperação. Um erro de compilação não satisfaz o teste. Edite um arquivo por vez e guarde os números de dois dígitos.
 
 ## Encurte os comandos sem perder a CLI
 
-`run` cria uma execução e `--rm` recolhe o contêiner no fim. `-T` dispensa o terminal interativo. Reúna essa parte no arquivo `m` e use o primeiro argumento para escolher a tarefa. Compare com a solução incluída no pacote. Conheceremos os comandos específicos quando precisarmos deles.
+`run` cria uma execução e `--rm` recolhe o contêiner no fim. `-T` dispensa o terminal interativo. Abra o arquivo `m` que você criou na montagem ou recebeu no pacote. Compare com o bloco a seguir e veja como o primeiro argumento escolhe a tarefa. Conheceremos os comandos específicos quando precisarmos deles.
 
 ```bash
 #!/usr/bin/env bash
@@ -103,11 +103,11 @@ docker compose run --rm -T dev dotnet --list-sdks
 docker compose run --rm dev bash
 ```
 
-No terminal do contêiner experimente `DESTINO=/tmp/primeiro bash montar 01 preparar`, `cd /tmp/primeiro` e `dotnet run --no-build -c Release -- aula`. Explore `dotnet build --help`. Saia com `exit` e volte quando quiser com `./m shell`. O conteúdo de `/tmp` se perde ao sair. Para uma alteração permanente use o editor na pasta de estudo. Ao encerrar a sessão, `docker compose down` ou `./m down` preserva os volumes nomeados.
+No terminal do contêiner experimente `pasta=$(mktemp -d)`, `DESTINO="$pasta" bash montar 01 preparar`, `cd "$pasta"` e `dotnet run --no-build -c Release -- aula`. Explore `dotnet build --help`. Saia com `exit` e volte quando quiser com `./m shell`. O conteúdo de `/tmp` se perde ao sair. Para uma alteração permanente use o editor na pasta de estudo. Ao encerrar a sessão, `docker compose down` ou `./m down` preserva os volumes nomeados.
 
 ## Faça outra venda
 
-Mude o valor para 250. Antes de executar, atualize sua previsão do vale e da barraca. A regra geral ainda fecha e os valores esperados no teste precisam mudar para 750 e 250. Restaure a cópia de referência.
+Mude o valor para 250. Antes de executar, atualize sua previsão do vale e da barraca. A regra geral ainda fecha e os valores esperados no teste precisam mudar para 750 e 250. Ao terminar, restaure `aulas/01.cs` pelo bloco C# deste capítulo ou pela cópia separada do pacote e repita `./m aula 01`.
 
 Um programa de pontos também precisa explicar cada transferência. A igualdade que escolhemos depende das regras da nossa feira. Quando houver taxas, repasses e descontos, teremos de dar um lugar a cada parcela. Na próxima aula vamos decidir quais valores conseguem entrar sem perder a menor unidade.
 

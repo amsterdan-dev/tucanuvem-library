@@ -10,7 +10,7 @@ O PostgreSQL separa a identidade usada para abrir a conexão das permissões que
 
 ## Programe a prova em aulas/12.cs
 
-Primeiro confirme uma ação permitida, a leitura de saldo. Depois tente alterar o destino de uma partida e excluir uma venda conhecida. A função `Negada` só aceita como negativa esperada o código 42501, de privilégio insuficiente. Um nome de tabela errado ou uma falha de conexão precisa aparecer como erro do teste.
+Comece pelas leituras permitidas. Use a conexão sob o papel `conferencia` para consultar o saldo na visão e cruzar o recibo do suco com o movimento de 200 nas duas tabelas. Depois tente alterar o destino de uma partida e excluir uma venda conhecida. A função `Negada` só aceita como negativa esperada o código 42501, de privilégio insuficiente. Um nome de tabela errado ou uma falha de conexão precisa aparecer como erro do teste.
 
 ```csharp
 static partial class Razao
@@ -33,6 +33,11 @@ static partial class Razao
         await using var leitor = await Abrir();
         await Alterar(leitor, "set role conferencia");
         long saldo = await SaldoVale(leitor);
+        var venda = await Valor(leitor, """
+            select r.valor from recibo r join movimento m using(chave,valor)
+            where r.chave='suco' and m.debito=2 and m.credito=3
+            """);
+        Exigir(venda is 200L, "conferir o recibo e a venda de suco");
         bool bloqueouEdicao = await Negada(leitor, "update movimento set credito=1 where chave='suco'");
         bool bloqueouExclusao = await Negada(leitor, "delete from movimento where chave='suco'");
         Console.WriteLine($"leu={saldo} bloqueou update={bloqueouEdicao} bloqueou delete={bloqueouExclusao}");
@@ -55,7 +60,7 @@ O caminho correto permite ler 800 e bloqueia as duas mudanças. No defeito damos
 
 ## Tente enganar o controle
 
-Imagine que o programa abra uma conexão sem acesso a tabela alguma. As duas operações destrutivas podem falhar, mas a conferência do saldo também. Por isso o teste começa com a prova positiva. Repita a mesma ideia para um relatório que deve exibir os dados de apenas uma filial. Verifique uma linha autorizada e outra de fora.
+Imagine que o programa abra uma conexão sem acesso a tabela alguma. As duas operações destrutivas podem falhar, mas a conferência do saldo também. Em `aulas/12.cs` da cópia de estudo, troque `grant select on movimento,recibo,pernas to conferencia` por `grant select on pernas to conferencia` e rode `./m aula 12`. Mesmo que a leitura do saldo funcione, a consulta às tabelas deve falhar. Procure o SQLSTATE 42501 na exceção do PostgreSQL. Para ver também o código de saída do processo, execute `echo $?` imediatamente depois de `./m aula 12`. Restaure a concessão de leitura sobre os três objetos e rode `./m aula 12` outra vez. Repita a mesma ideia para um relatório que deve exibir os dados de apenas uma filial. Verifique uma linha autorizada e outra de fora.
 
 ## Até onde vai a demonstração?
 

@@ -44,7 +44,7 @@ static partial class Razao
             foreach (long valor in partes) soma += valor;
             Exigir(partes.Length == n && soma == t && partes.Min() >= 0 &&
                 partes.Max() - partes.Min() <= 1 && partes.SequenceEqual(partes.OrderDescending()),
-                "conservar a soma, a ordem e a distância máxima de um centavo");
+                $"conservar a soma, a ordem e a distância máxima de um centavo (total={t}, pessoas={n})");
             casos++;
         }
         Console.WriteLine($"distribuições verificadas={casos}");
@@ -68,7 +68,7 @@ No ensaio ruim, `333 + 333 + 333` termina em 999. Na recuperação, o primeiro r
 
 Chame de `q` o quociente, de `n` o número de destinatários e de `r` o resto. A soma das cotas é `n × q + r`. Esse é precisamente o total inicial. Como cada destinatário recebe no máximo um centavo a mais que a base, a diferença entre a maior e a menor cota é no máximo um.
 
-Experimente valores de zero a 100 e de um a dez destinatários. Verifique soma, tamanho e distância entre extremos. Se todos os testes passarem, ainda falta uma pergunta que o código não responde.
+Em uma cópia de `aulas/03.cs`, substitua temporariamente os dois laços acima de `var partes = Dividir(t, n, false);` por `for (int n = 1; n <= 10; n++)` e `for (long t = 0; t <= 100; t++)`. Execute `./m aula 03` e procure 1.010 distribuições. Verifique soma, tamanho e distância entre extremos. Restaure os laços originais e confirme as 46 distribuições antes do próximo desafio. Precisamos do total de 10.001, que ficou de fora da variação.
 
 ### A soma ainda fecha quando a regra está errada
 
@@ -78,7 +78,7 @@ Distribuir 1.000 centavos como 500, 250 e 250 conserva o valor e favorece a prim
 
 `long.DivRem` devolve uma tupla. A desconstrução nomeia quociente e resto no ponto onde são usados. A vantagem didática é poder seguir os dois números até o índice. A versão com `Math.DivRem` e parâmetro `out` também resolve a conta. Para conferir a soma no teste usamos `Int128`. Se a implementação errada lançar um centavo a mais ao dividir `long.MaxValue`, queremos observar o total errado sem estourar o próprio acumulador da prova.
 
-**Tente enganar o teste.** Na cópia da aula troque apenas o destino do resto para `i >= partes - resto` quando `total == 10001` e conserve todos os demais casos. A soma continua igual e os exemplos 1.000 e 2 ainda passam. A sequência agora cresce no fim. Retire a alteração e repita a prova. A matriz escolhe totais em ambos os lados da primeira divisão exata, zero, sobras e o teto do tipo. Ela não esgota todos os valores de 64 bits nem escolhe qual cliente merece prioridade.
+**Tente enganar o teste.** Na cópia da aula troque apenas o destino do resto para `i >= partes - resto` quando `total == 10001` e conserve todos os demais casos. Rode `./m aula 03`. A soma continua igual e os exemplos 1.000 e 2 ainda passam. A sequência agora cresce no fim. Procure `total=10001, pessoas=2` na primeira falha da matriz. A cota de 5.001 foi para a segunda pessoa. Retire a alteração e repita a prova. A matriz escolhe totais em ambos os lados da primeira divisão exata, zero, sobras e o teto do tipo. Ela não esgota todos os valores de 64 bits nem escolhe qual cliente merece prioridade.
 
 ## Quem ganha sempre?
 

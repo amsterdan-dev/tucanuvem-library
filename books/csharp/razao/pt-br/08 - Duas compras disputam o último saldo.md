@@ -16,6 +16,8 @@ Em [Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html), us
 
 ## Controle a corrida em aulas/08.cs
 
+Em `Pagar`, observe as saídas `Repetida` e `Conflito`. Hoje as duas compras usam chaves distintas e disputam o mesmo saldo. Na próxima aula vamos repetir uma chave para descobrir por que precisamos distinguir os dois resultados antes de consultar o saldo.
+
 `Encontro` é uma barreira do laboratório. Na versão ruim, reúna os dois escritores depois da leitura. Na boa, reúna-os antes do bloqueio. Se o primeiro segurasse a trava enquanto esperava o segundo atravessá-la, o próprio teste impediria o encontro.
 
 ```csharp

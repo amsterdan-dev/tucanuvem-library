@@ -190,7 +190,7 @@ catch (Prova e)
 
 ## O programa que escolhe o programa
 
-Crie a pasta `aulas`. No [capítulo 1](01%20-%20A%20venda%20de%20um%20%C3%BAnico%20vale.md), escreva o bloco C# inteiro em `aulas/01.cs`. Em cada aula seguinte, faça o mesmo com o número correspondente, até `aulas/15.cs`. Conserve as etapas anteriores. Ao pedir 02, o laço copia 01 e 02, e a troca de `ETAPA` por `02` cria o `Program.cs` temporário. Isso impede que a solução da aula 03 conserte a 02 por acidente.
+Crie a pasta `aulas`. No [capítulo 1](01%20-%20A%20venda%20de%20um%20%C3%BAnico%20vale.md), escreva o bloco C# inteiro em `aulas/01.cs`. Em cada aula seguinte, faça o mesmo com o número correspondente, até `aulas/15.cs`. Conserve as etapas anteriores. Ao pedir 02, o laço copia 01 e 02, e a troca de `ETAPA` por `02` cria o `Program.cs` temporário. A montagem usa uma pasta temporária nova. Se escolher você mesmo o caminho em `DESTINO`, o programa recusa uma pasta ocupada, inclusive por arquivos ocultos. Como o SDK compila os arquivos C# da pasta, uma cópia esquecida de 03 poderia mudar o resultado de 02.
 
 ### Arquivo `montar`
 
@@ -202,6 +202,9 @@ n=${1:?etapa}; modo=${2:?modo};shift 2
 [[ $modo == aula || $modo == erro || $modo == preparar ]] || exit 2
 destino=${DESTINO:-$(mktemp -d)}
 mkdir -p "$destino"
+shopt -s nullglob dotglob
+anteriores=("$destino"/*)
+(( ${#anteriores[@]} == 0 )) || { echo 'Use uma pasta vazia em DESTINO.' >&2; exit 2; }
 cp Razao.csproj packages.lock.json Base.cs "$destino"
 for ((i=1;i<=10#$n;i++));do
   printf -v f '%02d' "$i"
@@ -251,16 +254,32 @@ provar(){
   esperado=$(sed -n "s/^$n //p" criterios)
   [[ -n "$esperado" ]]
   local dll="$destino/bin/Release/net10.0/Razao.dll"
-  dotnet "$dll" aula
+  dotnet "$dll" aula | tee "$destino/aula.log"
+  if [[ $n == 14 ]]; then
+    grep -Fxq 'a externo=200 interno=400' "$destino/aula.log"
+    grep -Fxq 'b externo=400 interno=200' "$destino/aula.log"
+    grep -Fxq 'a externo=ausente interno=400' "$destino/aula.log"
+    grep -Fxq 'c externo=400 interno=ausente' "$destino/aula.log"
+    grep -Fxq 'diferenças=2,2,0' "$destino/aula.log"
+  fi
   codigo=0
   dotnet "$dll" erro >"$destino/erro.log" 2>&1 || codigo=$?
   cat "$destino/erro.log"
+  if [[ $n == 14 ]]; then
+    grep -Fxq 'Totais iguais. Comparação por chave omitida.' "$destino/erro.log"
+    if grep -Fq 'b externo=400 interno=200' "$destino/erro.log"; then exit 1; fi
+  elif [[ $n == 15 ]]; then
+    grep -Fxq 'final-outra externo=ausente interno=100' "$destino/erro.log"
+  fi
   [[ "$codigo" == 42 ]] && grep -Fxq "FALHA $n $esperado" "$destino/erro.log" || { echo "Defeito inesperado em $n"; exit 1; }
   dotnet "$dll" aula
   echo "RECUPERADA $n"
 }
-if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+if (( $# == 0 )); then set -- {01..15}; fi
+for n in "$@"; do
+    [[ $n =~ ^(0[1-9]|1[0-5])$ && -f aulas/$n.cs ]] || { echo "Etapa ausente ou inválida: $n" >&2; exit 2; }
+done
+for n in "$@"; do provar "$n"; done
 ```
 
 ## O atalho e sua licença
@@ -342,6 +361,6 @@ Volte ao [capítulo 1](01%20-%20A%20venda%20de%20um%20%C3%BAnico%20vale.md) no b
 docker compose run --rm -T dev bash validar 01
 ```
 
-Procure `FALHA 01 explicar os mil centavos` entre dois sucessos e `RECUPERADA 01` no fim. Se faltou o arquivo, confira o zero inicial e a extensão. Se a prova passou, explique por que um teste que aceitasse todo código diferente de zero aceitaria também uma compilação quebrada. No fim do livro, tire o `01` para verificar todas as aulas salvas.
+Procure `FALHA 01 explicar os mil centavos` entre dois sucessos e `RECUPERADA 01` no fim. Se faltou o arquivo, confira o zero inicial e a extensão. Se a prova passou, explique por que um teste que aceitasse todo código diferente de zero aceitaria também uma compilação quebrada. Enquanto escreve, passe o número da aula a `validar`. No fim do livro, tire o `01` para exigir as quinze aulas. Antes de compilar, o roteiro confere se todos os arquivos pedidos existem. Sem `aulas/15.cs`, a prova completa deve parar com código 2 em vez de aprovar apenas as quatorze primeiras.
 
 [Sumário](Sum%C3%A1rio.md) · [Voltar à primeira aula](01%20-%20A%20venda%20de%20um%20%C3%BAnico%20vale.md)

@@ -2,6 +2,8 @@ static partial class Razao
 {
     static async Task<bool> Estornar(string original, string chave)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(original);
+        ArgumentException.ThrowIfNullOrWhiteSpace(chave);
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
         await Valor(db, "select id from conta where id=2 for update");
@@ -39,6 +41,14 @@ static partial class Razao
 
         await Diario(db);
         await Pagar("bolo",400);
+        foreach (var (origem, nova) in new[] { ("bolo", ""), ("bolo", " "), (" ", "teste") })
+        {
+            bool invalida = false;
+            try { await Estornar(origem, nova); }
+            catch (ArgumentException) { invalida = true; }
+            Exigir(invalida && await SaldoVale(db) == 600 && await Orfaos(db) == 0,
+                "recusar identificadores em branco antes de estornar");
+        }
         bool primeiro = await Estornar("bolo","volta");
         bool segundo = await Estornar("bolo","outra");
         Exigir(await Pagar("volta",400) == Saida.Conflito, "distinguir a devolução de uma compra");

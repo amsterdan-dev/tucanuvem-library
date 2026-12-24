@@ -29,7 +29,7 @@ static partial class Razao
             foreach (long valor in partes) soma += valor;
             Exigir(partes.Length == n && soma == t && partes.Min() >= 0 &&
                 partes.Max() - partes.Min() <= 1 && partes.SequenceEqual(partes.OrderDescending()),
-                "conservar a soma, a ordem e a distância máxima de um centavo");
+                $"conservar a soma, a ordem e a distância máxima de um centavo (total={t}, pessoas={n})");
             casos++;
         }
         Console.WriteLine($"distribuições verificadas={casos}");

@@ -7,13 +7,29 @@ provar(){
   esperado=$(sed -n "s/^$n //p" criterios)
   [[ -n "$esperado" ]]
   local dll="$destino/bin/Release/net10.0/Razao.dll"
-  dotnet "$dll" aula
+  dotnet "$dll" aula | tee "$destino/aula.log"
+  if [[ $n == 14 ]]; then
+    grep -Fxq 'a externo=200 interno=400' "$destino/aula.log"
+    grep -Fxq 'b externo=400 interno=200' "$destino/aula.log"
+    grep -Fxq 'a externo=ausente interno=400' "$destino/aula.log"
+    grep -Fxq 'c externo=400 interno=ausente' "$destino/aula.log"
+    grep -Fxq 'diferenças=2,2,0' "$destino/aula.log"
+  fi
   codigo=0
   dotnet "$dll" erro >"$destino/erro.log" 2>&1 || codigo=$?
   cat "$destino/erro.log"
+  if [[ $n == 14 ]]; then
+    grep -Fxq 'Totais iguais. Comparação por chave omitida.' "$destino/erro.log"
+    if grep -Fq 'b externo=400 interno=200' "$destino/erro.log"; then exit 1; fi
+  elif [[ $n == 15 ]]; then
+    grep -Fxq 'final-outra externo=ausente interno=100' "$destino/erro.log"
+  fi
   [[ "$codigo" == 42 ]] && grep -Fxq "FALHA $n $esperado" "$destino/erro.log" || { echo "Defeito inesperado em $n"; exit 1; }
   dotnet "$dll" aula
   echo "RECUPERADA $n"
 }
-if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+if (( $# == 0 )); then set -- {01..15}; fi
+for n in "$@"; do
+    [[ $n =~ ^(0[1-9]|1[0-5])$ && -f aulas/$n.cs ]] || { echo "Etapa ausente ou inválida: $n" >&2; exit 2; }
+done
+for n in "$@"; do provar "$n"; done

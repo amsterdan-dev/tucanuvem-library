@@ -5,6 +5,9 @@ n=${1:?etapa}; modo=${2:?modo};shift 2
 [[ $modo == aula || $modo == erro || $modo == preparar ]] || exit 2
 destino=${DESTINO:-$(mktemp -d)}
 mkdir -p "$destino"
+shopt -s nullglob dotglob
+anteriores=("$destino"/*)
+(( ${#anteriores[@]} == 0 )) || { echo 'Use uma pasta vazia em DESTINO.' >&2; exit 2; }
 cp Razao.csproj packages.lock.json Base.cs "$destino"
 for ((i=1;i<=10#$n;i++));do
   printf -v f '%02d' "$i"

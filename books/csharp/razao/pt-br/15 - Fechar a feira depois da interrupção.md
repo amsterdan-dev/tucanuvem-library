@@ -10,7 +10,7 @@ Apenas uma das compras de sete cabe. A água custa um real mesmo que a confirma�
 
 ## Faça o fechamento em aulas/15.cs
 
-Recupere a identidade vencedora pelas respostas dos dois atendentes. Monte a lista de vendas esperada com os valores do roteiro, sem copiá-los do diário. É uma referência controlada pelo ensaio. Em uma operação real seria preciso obter o arquivo da fonte externa e verificar sua completude.
+Recupere a identidade vencedora pelas respostas dos dois atendentes. Monte a lista de vendas esperada com os valores do roteiro, sem copiá-los do diário. É uma referência controlada pelo ensaio. Em uma operação real seria preciso obter o arquivo da fonte externa e verificar sua completude. Na chamada a `Comparar`, passe `false` para `soTotal`. O fechamento exige conferir cada chave mesmo quando os totais batem.
 
 Abra uma transação de [leitura repetível](https://www.postgresql.org/docs/18/sql-set-transaction.html) para as consultas de fechamento. Ela mantém uma visão coerente das linhas confirmadas durante a conferência. As tabelas temporárias e suas próprias alterações seguem disponíveis à sessão. Isso não sincroniza por si só uma barraca externa com o relógio do banco.
 
@@ -42,7 +42,7 @@ static partial class Razao
         string id = vendas[0] == Saida.Confirmada ? "norte" : "sul";
         var retorno = await Recuperar("final",100,erro);
         await using var foto = await db.BeginTransactionAsync(Isolamento);
-        var falhas = await Comparar(db, (id,700), ("final",100));
+        var falhas = await Comparar(db, false, (id,700), ("final",100));
         var equilibrio = (bool)(await Valor(db, """
             select count(*)=3 and bool_and(n=2 and soma=0) from
               (select chave,count(*) n,sum(assinado) soma from pernas group by chave) pares
@@ -77,15 +77,16 @@ Em seguida o programa recria o diário para o fechamento de Norte e Sul. Assim, 
 
 ## Confira sem o programa
 
-Volte ao caso correto antes de abrir o terminal SQL.
+Volte ao caso correto antes de abrir o terminal SQL. Na última consulta, reaproveite a janela da aula 13 diretamente sobre o diário atual. Se executar `./m aula 13`, o laboratório trocará os dados de fechamento pelos daquela aula.
 
 ```bash
 ./m aula 15
 docker compose exec -T db psql -U postgres -d feirinha -c "select chave,count(*),sum(assinado) from pernas group by chave order by chave"
 ./m sql -c "select conta,sum(assinado) from pernas group by conta order by conta"
+./m sql -c "select chave,-assinado,sum(-assinado) over (order by ordem rows unbounded preceding) from pernas where conta=2 order by ordem"
 ```
 
-Cada chave tem duas linhas e soma zero. Por conta obtemos 1.000, -200 e -800 na convenção interna. Encontramos Norte e Sul como vencedores em execuções distintas. A decomposição do caixa permaneceu a mesma.
+Cada chave tem duas linhas e soma zero. Por conta obtemos 1.000, -200 e -800 na convenção interna. Encontramos Norte e Sul como vencedores em execuções distintas. A decomposição do caixa permaneceu a mesma. No extrato do vale, siga os saldos de 1.000, 300 e 200. A linha do meio identifica `norte` ou `sul`. A última é `final`.
 
 Na falha o segundo envio recebe outra identidade. O vale cai para 100, a barraca sobe para 900 e a diferença `final-outra` aparece no relatório. Mesmo essa partida extra tem dois lados que fecham. O que desmente a cobrança é o compromisso com o pedido original.
 
@@ -93,10 +94,11 @@ Na falha o segundo envio recebe outra identidade. O vale cai para 100, a barraca
 
 ```bash
 docker compose run --rm -T dev bash validar
+docker compose ps -a
 docker compose down
 ```
 
-O comando completo recria os dados e testa todas as etapas. Se quiser retirar os volumes descartáveis, confira o nome do projeto com `docker compose ps -a` antes de `docker compose down --volumes`.
+O primeiro comando recria os dados e testa as quinze etapas. Procure `RECUPERADA 15`. Confira na lista de contêineres se está no projeto de estudo correto antes de encerrá-lo. O último comando preserva os volumes nomeados.
 
 Anote qual evidência responde a cada pergunta de Rita. A disputa explica a recusa. A chave da água explica a repetição. O extrato mostra os dois reais restantes. A conciliação explica por que a barraca recebe oito. Leve essa sequência consigo quando o próximo sistema disser apenas “saldo correto”.
 

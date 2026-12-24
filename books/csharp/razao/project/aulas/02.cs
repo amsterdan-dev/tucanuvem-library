@@ -19,6 +19,7 @@ static partial class Razao
         Console.WriteLine($"10.00={Centavos("10.00")} aceitou milésimo={extra.HasValue}");
         Exigir(Centavos("10.00") == 1000 && Centavos("7.5") == 750 && Centavos("0.01") == 1 &&
             Centavos("92233720368547758.07") == long.MaxValue && Centavos("92233720368547758.08") == null &&
+            Centavos("1.000") == null && Centavos("01.20") == 120 &&
             Centavos("1,20") == null && Centavos("-1") == null && extra == null,
             "respeitar a unidade e o intervalo");
         return Task.CompletedTask;

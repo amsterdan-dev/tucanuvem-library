@@ -18,6 +18,11 @@ static partial class Razao
         await using var leitor = await Abrir();
         await Alterar(leitor, "set role conferencia");
         long saldo = await SaldoVale(leitor);
+        var venda = await Valor(leitor, """
+            select r.valor from recibo r join movimento m using(chave,valor)
+            where r.chave='suco' and m.debito=2 and m.credito=3
+            """);
+        Exigir(venda is 200L, "conferir o recibo e a venda de suco");
         bool bloqueouEdicao = await Negada(leitor, "update movimento set credito=1 where chave='suco'");
         bool bloqueouExclusao = await Negada(leitor, "delete from movimento where chave='suco'");
         Console.WriteLine($"leu={saldo} bloqueou update={bloqueouEdicao} bloqueou delete={bloqueouExclusao}");

@@ -12,9 +12,9 @@ tar xzf "$pacote" -C "$destino/estudo"
 while read -r item;do cmp "$item" "$destino/estudo/$item";done <"$destino/manifesto"
 test -x "$destino/estudo/m"
 test "$(wc -l <criterios)" = 15
-for arquivo in aulas/??.cs; do
-  n=${arquivo##*/}
-  n=${n%.cs}
+for n in {01..15}; do
+  arquivo="aulas/$n.cs"
+  test -f "$arquivo"
   paginas=(/pt-br/"$n "*.md)
   test "${#paginas[@]}" = 1
   pagina=${paginas[0]}
@@ -33,6 +33,19 @@ codigo=0
 bash validar 03 >"$destino/contraprova" 2>&1 || codigo=$?
 cat "$destino/contraprova"
 test "$codigo" = 42
-grep -Fxq 'FALHA 03 conservar a soma, a ordem e a distância máxima de um centavo' "$destino/contraprova"
+grep -Fxq 'FALHA 03 conservar a soma, a ordem e a distância máxima de um centavo (total=10001, pessoas=2)' "$destino/contraprova"
 mv "$destino/original" aulas/03.cs
+cp aulas/11.cs "$destino/estorno"
+sed -i '/ThrowIfNullOrWhiteSpace(chave)/d' aulas/11.cs
+codigo=0
+bash validar 11 >"$destino/vazia" 2>&1 || codigo=$?
+test "$codigo" = 42
+grep -Fx 'FALHA 11 recusar identificadores em branco antes de estornar' "$destino/vazia"
+mv "$destino/estorno" aulas/11.cs
+mv aulas/15.cs "$destino/fechamento"
+codigo=0
+bash validar >"$destino/ausente" 2>&1 || codigo=$?
+test "$codigo" = 2
+grep -Fx 'Etapa ausente ou inválida: 15' "$destino/ausente"
+mv "$destino/fechamento" aulas/15.cs
 bash validar

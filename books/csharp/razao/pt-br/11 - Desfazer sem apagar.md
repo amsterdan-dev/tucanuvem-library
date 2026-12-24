@@ -17,6 +17,8 @@ static partial class Razao
 {
     static async Task<bool> Estornar(string original, string chave)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(original);
+        ArgumentException.ThrowIfNullOrWhiteSpace(chave);
         await using var db = await Abrir();
         await using var tx = await db.BeginTransactionAsync();
         await Valor(db, "select id from conta where id=2 for update");
@@ -54,6 +56,14 @@ static partial class Razao
 
         await Diario(db);
         await Pagar("bolo",400);
+        foreach (var (origem, nova) in new[] { ("bolo", ""), ("bolo", " "), (" ", "teste") })
+        {
+            bool invalida = false;
+            try { await Estornar(origem, nova); }
+            catch (ArgumentException) { invalida = true; }
+            Exigir(invalida && await SaldoVale(db) == 600 && await Orfaos(db) == 0,
+                "recusar identificadores em branco antes de estornar");
+        }
         bool primeiro = await Estornar("bolo","volta");
         bool segundo = await Estornar("bolo","outra");
         Exigir(await Pagar("volta",400) == Saida.Conflito, "distinguir a devolução de uma compra");
@@ -77,18 +87,30 @@ docker compose run --rm -T dev bash validar 11
 
 O que significa `false` se o atendente perdeu a resposta? Significa apenas que **esta chamada** não criou uma devolução. Na primeira rodada, dois pedidos tentam estornar a torta. Repita a chave vencedora e peça também o estorno de uma venda inexistente. Ambas as chamadas retornam `false`. Para dizer ao cliente se recebeu o dinheiro, procure a venda e a chave vencedora juntas e confira direção e valor. `Task.WhenAll` reúne as duas tentativas, sem garantir qual chegou primeiro ao banco.
 
-O programa prepara o caso do bolo em um diário novo. A devolução usa a chave `volta`. Agora peça uma compra de 400 com essa chave. É a situação da carga da aula 9 vista de outro ângulo. Também aqui o dinheiro voltou ao vale, mas dessa vez saiu da loja. A compra precisa receber um conflito. Só excluir as cargas da busca de pagamentos repetidos deixaria passar essa devolução. A segunda tentativa volta falsa. O recibo provisório dessa tentativa precisa desaparecer junto com a transação não confirmada. A verificação de órfãos detecta essa diferença.
+O programa prepara o caso do bolo em um diário novo. Uma compra de 400 deixa 600 no vale. O que aconteceria se o atendente tentasse estornar com uma chave vazia? O banco aceita uma cadeia sem caracteres como texto. A aplicação recusa tanto essa chave quanto uma composta só de espaços e exige a identificação da compra. Os três casos inválidos geram `ArgumentException` antes de abrir a conexão. O saldo deve continuar em 600, sem recibo órfão.
+
+A devolução válida usa a chave `volta` e restaura os 1.000. Tente estornar o mesmo bolo com `outra`. Essa chamada devolve `false`. A transação descartada leva consigo o recibo provisório. Agora peça uma compra de 400 com a chave `volta`. A compra precisa receber um conflito. Excluir apenas a entrada inicial na busca de pagamentos repetidos deixaria passar essa devolução.
 
 ## Construa uma falsificação convincente
 
-O caminho ruim usa o privilégio de preparação do laboratório para apagar venda e devolução. A posição volta aos mesmos dez reais e a compra não está mais lá para explicar o que aconteceu. Agora a conferência acusa apenas um movimento e comprovantes sem partida.
+O caminho ruim usa o privilégio de preparação do laboratório para apagar venda e devolução. A posição volta aos mesmos dez reais e a compra não está mais lá para explicar o que aconteceu. A validação já recuperou o diário. Repita o defeito abaixo e espere o código 42. O programa exibe `registros=1`. Como a condição `linhas == 3` já falhou, o `&&` interrompe a avaliação antes de contar os recibos órfãos. Use a junção à esquerda para descobrir quais recibos ficaram sem partida.
 
 ```bash
+./m erro 11
+echo $?
 docker compose exec -T db psql -U postgres -d feirinha -c "select chave,debito,credito,valor,estorna from movimento order by ordem"
-./m sql -c "select chave,debito,credito,valor,estorna from movimento order by ordem"
+./m sql -c "select r.chave from recibo r left join movimento m using(chave) where m.ordem is null order by r.chave"
 ```
 
-Somente depois de executar `./m aula 11` você deve encontrar novamente `entrada`, `bolo` e `volta`, com a última referindo a segunda.
+Só `entrada` aparece em `movimento`. Já a segunda consulta retorna `bolo` e `volta`. Restaure o diário e repita a conferência.
+
+```bash
+./m aula 11
+./m sql -c "select chave,debito,credito,valor,estorna from movimento order by ordem"
+./m sql -c "select r.chave from recibo r left join movimento m using(chave) where m.ordem is null order by r.chave"
+```
+
+Agora espere `entrada`, `bolo` e `volta`, com a última referindo a segunda. A consulta dos recibos sem partida deve voltar vazia.
 
 ## Delimite a devolução
 

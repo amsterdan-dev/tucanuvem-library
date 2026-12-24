@@ -25,7 +25,7 @@ static partial class Razao
         string id = vendas[0] == Saida.Confirmada ? "norte" : "sul";
         var retorno = await Recuperar("final",100,erro);
         await using var foto = await db.BeginTransactionAsync(Isolamento);
-        var falhas = await Comparar(db, (id,700), ("final",100));
+        var falhas = await Comparar(db, false, (id,700), ("final",100));
         var equilibrio = (bool)(await Valor(db, """
             select count(*)=3 and bool_and(n=2 and soma=0) from
               (select chave,count(*) n,sum(assinado) soma from pernas group by chave) pares

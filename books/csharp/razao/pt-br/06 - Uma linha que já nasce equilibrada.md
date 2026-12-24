@@ -76,9 +76,10 @@ Veja o diário pela visão.
 ```bash
 docker compose exec -T db psql -U postgres -d feirinha -c "select chave,conta,assinado from pernas order by ordem,conta"
 ./m sql -c "select chave,conta,assinado from pernas order by ordem,conta"
+./m sql -c "select * from recibo order by chave"
 ```
 
-A carga tem dois lados. Há ainda um detalhe incômodo na versão correta. Observe `select * from recibo`. O recibo `teste` foi gravado antes da tentativa inválida e ficou sem movimento. A chave estrangeira exige um recibo para cada partida. Ela não obriga cada recibo a ter uma partida.
+A carga tem dois lados. Há ainda um detalhe incômodo na versão correta. Compare as chaves das duas últimas consultas. O recibo `teste` foi gravado antes da tentativa inválida e ficou sem movimento. A chave estrangeira exige um recibo para cada partida. Ela não obriga cada recibo a ter uma partida.
 
 O próximo capítulo transforma as duas gravações numa única decisão. Essa mudança vai proteger a relação que as colunas, sozinhas, ainda deixam escapar.
 
