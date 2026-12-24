@@ -45,6 +45,10 @@ static partial class Galeria
         }
     }
 
+    static bool TitulosCorretos(JsonNode resposta) =>
+        resposta["errors"] == null && resposta["data"]?["obras"] is JsonArray lista &&
+        lista.Select(o => (string?)o?["titulo"]).SequenceEqual(["Vento", "Pátio", "Riacho"]);
+
     public static async Task Aula08(bool erro, string[] args)
     {
         await MontarMostra();
@@ -59,11 +63,15 @@ static partial class Galeria
             return lista;
         });
         using var esquema = new Schema { Query = raiz };
-        await Executar(esquema, "{ obras { titulo } }");
+        var curta = await Executar(esquema, "{ obras { titulo } }");
+        if (!TitulosCorretos(curta)) throw new Exception("lista simples incorreta");
         var curtas = bd.Total;
         bd.Total = 0;
         var r = await Executar(esquema, "{ obras { titulo autoria } }");
         Console.WriteLine($"SQL simples={curtas} com autoria={bd.Total}");
-        Exigir(curtas == 1 && bd.Total == 4 && r["errors"] == null, "poupar o banco sem autoria");
+        if (!TitulosCorretos(r) || !r["data"]!["obras"]!.AsArray()
+            .Select(o => (string?)o!["autoria"]).SequenceEqual(["Luz", "Bia", "Luz"]))
+            throw new Exception("lista com autoria incorreta");
+        Exigir(curtas == 1 && bd.Total == 4, "poupar o banco sem autoria");
     }
 }

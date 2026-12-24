@@ -34,8 +34,12 @@ static partial class Galeria
         var a = await Executar(publico, q);
         var b = await Executar(interno, q);
         var item = a["data"]!["obra"];
-        Exigir(item != null && (string)item["titulo"]! == "Vento" && item["nota"] == null &&
-            a["errors"]![0]!["path"]![1]!.ToString() == "nota" &&
+        Exigir(item is JsonObject obra && (string)obra["titulo"]! == "Vento" &&
+            obra.ContainsKey("nota") && obra["nota"] == null &&
+            a["errors"] is JsonArray { Count: 1 } erros &&
+            (string?)erros[0]?["message"] == "Nota reservada" &&
+            JsonNode.DeepEquals(erros[0]?["path"], new JsonArray("obra", "nota")) &&
+            b["errors"] == null &&
             (string)b["data"]!["obra"]!["nota"]! == "Rever moldura", "manter o título sem revelar a nota");
     }
 }
@@ -53,6 +57,8 @@ docker compose run --rm -T dev bash validar 07
 ## Leia também o caminho do erro
 
 Na experiência corrigida, o visitante recebe `titulo` com Vento e `nota` com valor nulo. O primeiro registro de `errors` tem `path` igual a `["obra","nota"]`. Na versão obrigatória, a própria `obra` volta nula. Compare com a ficha inexistente do capítulo 5. O mesmo nulo na tela pode expressar ausência normal ou falha de resolução. A [estrutura de resposta](https://graphql.org/learn/response/) ajuda o cliente a diferenciar essas situações.
+
+Exija que a chave `nota` exista com valor nulo. Um objeto que omite a chave não descreve a mesma resposta. Confira ainda que o único erro diga `Nota reservada` e aponte para o caminho inteiro, da obra até a nota. Na ficha da equipe espere a anotação e nenhuma falha.
 
 Se houvesse risco até em revelar que existe uma nota, mude a política de exposição. Aqui o campo existe para todos, e a leitura do conteúdo é restrita. Não use detalhes de banco, nomes pessoais ou caminhos internos para explicar a recusa.
 

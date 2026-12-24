@@ -94,7 +94,7 @@ docker compose run --rm -T dev bash validar 04
 
 A primeira tentativa leva JSON bem formado como texto e exige 415. A segunda manda uma chave sem fechamento. A resposta deve ser 400. Na variante defeituosa, o documento completo vai para `/rest` e encontra 404. Na versão boa, a rota é `/graphql`, a resposta é 200 e `data.destaque.titulo` contém exatamente `Vento`. Procurar a palavra no texto todo aceitaria até uma mensagem de erro que citasse a obra. Repetimos a consulta com `application/vnd.galeria+json` para conferir que o sufixo estruturado também funciona neste adaptador.
 
-Troque `titulo` por `titlo` na consulta válida. Nosso adaptador devolve um corpo com `errors` mesmo quando o transporte termina em 200. A asserção sobre Vento continua importante. Para um cliente de verdade, interprete a estrutura, como faremos na inauguração.
+Na constante `documento` de `Aula04` troque `titulo` por `titlo`. Rode `./m aula 04`. Procure o erro de seleção, `HTTP 200` e a falha da prova de destaque. Restaure `titulo` e repita a aula. Nosso adaptador devolve um corpo com `errors` mesmo quando o transporte termina em 200. A asserção sobre Vento continua importante. Para um cliente de verdade, interprete a estrutura, como faremos na inauguração.
 
 ## Delimite o adaptador
 

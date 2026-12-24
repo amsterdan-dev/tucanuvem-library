@@ -98,7 +98,7 @@ O projeto diz o que pedimos ao NuGet. A trava registra as versões resolvidas, i
 
 ## Uma sala para o experimento
 
-Siga a passagem de `Servidor` para `Cliente`. Há uma resposta HTTP que pode ser inspecionada mesmo sem navegador. Procure no corpo algo que deveria ter ficado no servidor. A lista de exclusões limita o que a construção recebe. O volume de leitura deixa as edições das aulas visíveis ao executar o programa sem exigir que se reconstrua a imagem a cada linha.
+Na aula 1 basta ler o JSON no terminal. A partir da aula 4, siga a passagem de `Servidor` para `Cliente`. Haverá uma resposta HTTP que pode ser inspecionada mesmo sem navegador. Procure no corpo algo que deveria ter ficado no servidor. A lista de exclusões limita o que a construção recebe. O volume de leitura deixa as edições das aulas visíveis ao executar o programa sem exigir que se reconstrua a imagem a cada linha.
 
 ### Arquivo `.dockerignore`
 
@@ -252,7 +252,7 @@ catch (Prova e)
 
 ## O programa que escolhe o programa
 
-Crie a pasta `aulas`. No [capítulo 1](01%20-%20Uma%20etiqueta%20para%20cada%20parede.md), escreva o bloco C# inteiro em `aulas/01.cs`. Em cada aula seguinte, faça o mesmo com o número correspondente, até `aulas/14.cs`. Conserve as etapas anteriores. Ao pedir 02, o laço copia 01 e 02, e a troca de `ETAPA` por `02` cria o `Program.cs` temporário. Isso impede que a solução da aula 03 conserte a 02 por acidente.
+Crie a pasta `aulas`. No [capítulo 1](01%20-%20Uma%20etiqueta%20para%20cada%20parede.md), escreva o bloco C# inteiro em `aulas/01.cs`. Em cada aula seguinte, faça o mesmo com o número correspondente, até `aulas/14.cs`. Conserve as etapas anteriores. Se aparecer `Falta aulas/01.cs`, confira a pasta, os dois dígitos e o conteúdo do arquivo. O nome `1.cs` não corresponde a `01.cs`. Ao pedir 02, o laço copia 01 e 02, e a troca de `ETAPA` por `02` cria o `Program.cs` temporário. Isso impede que a solução da aula 03 conserte a 02 por acidente.
 
 ### Arquivo `montar`
 
@@ -260,13 +260,14 @@ Crie a pasta `aulas`. No [capítulo 1](01%20-%20Uma%20etiqueta%20para%20cada%20p
 #!/usr/bin/env bash
 set -euo pipefail
 n=${1:?etapa}; modo=${2:?modo};shift 2
-[[ "$n" =~ ^[0-9]{2}$ && -f "aulas/$n.cs" ]] || exit 2
+[[ $n =~ ^(0[1-9]|1[0-4])$ ]] || { echo "Escolha uma aula de 01 a 14" >&2; exit 2; }
 [[ $modo == aula || $modo == erro || $modo == preparar ]] || exit 2
 destino=${DESTINO:-$(mktemp -d)}
 mkdir -p "$destino"
 cp Galeria.csproj packages.lock.json Base.cs "$destino"
 for ((i=1;i<=10#$n;i++));do
   printf -v f '%02d' "$i"
+  [[ -s "aulas/$f.cs" ]] || { echo "Falta aulas/$f.cs ou o arquivo está vazio" >&2; exit 2; }
   cp "aulas/$f.cs" "$destino/"
 done
 sed "s/ETAPA/$n/g" Entrada.txt > "$destino/Program.cs"
@@ -321,7 +322,12 @@ provar(){
   echo "RECUPERADA $n"
 }
 if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+else
+  for n in {01..14}; do
+    [[ -s "aulas/$n.cs" ]] || { echo "Falta aulas/$n.cs" >&2; exit 1; }
+  done
+  for n in {01..14}; do provar "$n"; done
+fi
 ```
 
 ## O atalho e sua licença
@@ -397,7 +403,7 @@ Ainda na pasta do projeto, confira se o Compose consegue ler a configuração. I
 docker compose config --quiet
 ```
 
-Volte ao [capítulo 1](01%20-%20Uma%20etiqueta%20para%20cada%20parede.md) no bloco que começa com `export COMPOSE_PROJECT_NAME`. Ignore instruções para extrair outra cópia. Onde a aula pedir que abra um arquivo ainda ausente, crie-o com o bloco daquele capítulo. Tente primeiro com a regra no papel e use o bloco completo para conferir. Depois da construção, com os serviços prontos e `aulas/01.cs` salvo, execute a prova abaixo.
+Volte ao [capítulo 1](01%20-%20Uma%20etiqueta%20para%20cada%20parede.md) no bloco que começa com `sufixo=`. Ignore instruções para extrair outra cópia. Onde a aula pedir que abra um arquivo ainda ausente, crie-o com o bloco daquele capítulo. Tente primeiro com a regra no papel e use o bloco completo para conferir. Depois da construção, com os serviços prontos e `aulas/01.cs` salvo, execute a prova abaixo.
 
 ```bash
 docker compose run --rm -T dev bash validar 01

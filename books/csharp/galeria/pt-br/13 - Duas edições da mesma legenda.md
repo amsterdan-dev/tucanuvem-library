@@ -59,46 +59,61 @@ static partial class Galeria
             });
         esquema.Mutation = edicao;
         esquema.Initialize();
-        async Task<JsonNode> Pedir(string consulta, bool editor, string? novo = null)
+        async Task<JsonNode> Pedir(string consulta, bool editor, string? novo = null, int? versao = null, int id = 1)
         {
             var r = await new DocumentExecuter().ExecuteAsync(o => {
                 o.Schema = esquema;
                 o.Query = consulta;
-                o.Variables = new Inputs(new Dictionary<string, object?> { ["n"] = novo });
+                o.Variables = new Inputs(new Dictionary<string, object?> { ["n"] = novo, ["v"] = versao, ["id"] = id });
                 o.UserContext = new Dictionary<string, object?> { ["editor"] = editor };
             });
             var json = JsonNode.Parse(new GraphQLSerializer().Serialize(r))!;
             if (!editor)
                 Exigir((string?)json["errors"]?[0]?["message"] == "Acesso negado" &&
                        acessos == 0 && prontos == 0, "recusar visitante");
-            else if (json["errors"] != null) throw new Exception("operação de editor falhou");
+            else if (json["errors"] != null)
+                throw new Exception(novo == null ? "falha ao ler ficha" : $"falha ao propor {novo} na revisão {versao}");
             return json;
         }
-        async Task<bool?> Editar(string novo, bool editor)
+        async Task<bool?> Editar(string novo, int versao, bool editor, int id = 1)
         {
-            var json = await Pedir("mutation($n:String!){renomear(id:1,versao:1,nome:$n)}", editor, novo);
+            var json = await Pedir("mutation($n:String!,$v:Int!,$id:Int!){renomear(id:$id,versao:$v,nome:$n)}",
+                editor, novo, versao, id);
             return (bool?)json["data"]?["renomear"];
         }
-        var visitante = await Editar("Invasão", false);
+        var visitante = await Editar("Invasão", 1, false);
         const string consulta = "{ ficha(id:1){ nome revisao } }";
         await Pedir(consulta, false);
         var inicial = (await Pedir(consulta, true))["data"]!["ficha"]!;
         if ((int)inicial["revisao"]! != 1 || (string)inicial["nome"]! != "Vento")
             throw new Exception("leitura inicial");
-        var disputa = await Task.WhenAll(Editar("Brisa", true), Editar("Sopro", true));
+        int lida = (int)inicial["revisao"]!;
+        var disputa = await Task.WhenAll(Editar("Brisa", lida, true), Editar("Sopro", lida, true));
         var atual = (await Pedir(consulta, true))["data"]!["ficha"]!;
         await using var origem = await Abrir();
         var v = (int)(await Valor(origem, "select revisao from obra where id=1"))!;
         var titulo = (string)(await Valor(origem, "select titulo from obra where id=1"))!;
-        Console.WriteLine($"revisão={v} título={titulo}");
+        Console.WriteLine($"disputa revisão={v} título={titulo}");
         Exigir((string)atual["nome"]! == titulo && (int)atual["revisao"]! == v &&
             visitante == null && disputa.Order().SequenceEqual([false, true]) && v == 2 &&
             titulo == (disputa[0] == true ? "Brisa" : "Sopro"), "aceitar uma única revisão concorrente");
-        var nova = await Pedir("mutation($n:String!){renomear(id:1,versao:2,nome:$n)}", true, "Ar");
+        var nova = await Editar("Ar", (int)atual["revisao"]!, true);
         var depois = (await Pedir(consulta, true))["data"]!["ficha"]!;
-        if ((bool?)nova["data"]?["renomear"] != true ||
+        if (nova != true ||
             (int)depois["revisao"]! != 3 || (string)depois["nome"]! != "Ar")
             throw new Exception("a revisão atual precisa permitir outra edição");
+        Console.WriteLine($"edição seguinte revisão={depois["revisao"]} título={depois["nome"]}");
+
+        const string par = "{ primeira:ficha(id:1){nome revisao} segunda:ficha(id:2){nome revisao} }";
+        var segunda = (await Pedir(par, true))["data"]!["segunda"]!;
+        if ((string)segunda["nome"]! != "Pátio" || (int)segunda["revisao"]! != 1 ||
+            await Editar("Sol", (int)segunda["revisao"]!, true, id: 2) != true)
+            throw new Exception("editar a segunda obra");
+        var final = (await Pedir(par, true))["data"]!;
+        if (!JsonNode.DeepEquals(final["primeira"], depois) ||
+            (string)final["segunda"]!["nome"]! != "Sol" || (int)final["segunda"]!["revisao"]! != 2)
+            throw new Exception("a edição precisa preservar a outra obra");
+        Console.WriteLine("obra 1: Ar (3), obra 2: Sol (2)");
     }
 }
 ```
@@ -120,11 +135,21 @@ O resultado válido tem uma resposta verdadeira, outra falsa e revisão 2 logo a
 
 Uma espera de oito segundos também poderia terminar em erro. Como garantir que o visitante foi barrado? Tanto na leitura da ficha quanto na mudança do nome, procuramos “Acesso negado” e verificamos que nenhuma tentativa de abrir a conexão nem de chegar ao encontro dos editores foi contada. A identidade vem do contexto de teste.
 
-Se o servidor sempre comparasse com a revisão 1, a disputa ainda passaria. Os dois pedidos originais enviaram exatamente esse valor. Para descobrir o engano, quem perdeu lê a ficha de novo e envia `Ar` com a revisão 2. Dessa vez o servidor precisa aceitar a alteração. A última leitura mostra `Ar` na revisão 3. Compare com a variante defeituosa, que chega a 3 pelas duas escritas sobre a revisão inicial.
+Se o servidor sempre comparasse com a revisão 1, a disputa ainda passaria. Os dois pedidos originais enviaram exatamente esse valor. Para descobrir o engano, o teste simula a retomada de quem perdeu. As duas propostas usam a revisão de `inicial`. Depois da disputa, o editor consulta `atual` e envia `Ar` com o valor lido da ficha, agora 2. A variável `$v` leva essa revisão até a mutação. Dessa vez o servidor precisa aceitar a alteração. A última leitura mostra `Ar` na revisão 3. Compare com a variante defeituosa, que chega a 3 pelas duas escritas sobre a revisão inicial.
+
+Separe os dois momentos na saída. No caminho correto, `disputa revisão=2` vem com o nome vencedor. A linha `edição seguinte revisão=3 título=Ar` registra a nova tentativa. Na falha, é a própria disputa que imprime revisão 3 e o programa para antes de gravar Ar.
+
+Até aqui todas as alterações atingiram o código 1. O que aconteceria se o comando de escrita ignorasse o código enviado? Para descobrir, consulte também a ficha 2, Pátio na revisão 1. Envie o código 2 na variável `$id` e mude o nome para Sol usando a revisão lida. Com os apelidos `primeira` e `segunda`, confira as duas fichas na mesma resposta.
+
+Depois de `./m aula 13` e antes da próxima aula, confirme o estado final no banco. Espere Ar na revisão 3 para a obra 1 e Sol na revisão 2 para a obra 2.
+
+```bash
+./m sql -c 'SELECT id, titulo, revisao FROM obra WHERE id IN (1, 2) ORDER BY id'
+```
 
 ## Construa a tela de conflito
 
-A pergunta de quem edita é `{ ficha(id:1){ nome revisao } }`. O servidor lê os dois campos na mesma consulta para evitar mostrar um nome antigo ao lado de uma versão nova. A ficha inicial informa Vento e revisão 1. Ao final, quem perdeu a disputa pode consultar a mesma ficha e comparar a proposta com o nome vencedor na revisão 2. Conferimos a leitura pela API contra o registro salvo.
+A pergunta de quem edita é `{ ficha(id:1){ nome revisao } }`. O servidor lê os dois campos na mesma consulta para evitar mostrar um nome antigo ao lado de uma versão nova. A ficha inicial informa Vento e revisão 1. Logo após a disputa e antes de enviar Ar, quem perdeu pode comparar a proposta com o nome vencedor na revisão 2. Esse é o instante da leitura guardada em `atual`, que conferimos com o registro salvo. Ao terminar a aula, uma nova consulta à ficha 1 já devolve Ar na revisão 3.
 
 Ao receber falso, consulte a versão atual, preserve a sugestão local e permita que a pessoa compare os dois textos. Evite reenviar automaticamente a mesma proposta com a nova versão. Isso produziria a sobrescrita que acabamos de impedir.
 

@@ -1,6 +1,9 @@
 static partial class Galeria
 {
     const string Totem = "{ obras { titulo } }";
+    const string RespostaTotem = """
+        {"data":{"obras":[{"titulo":"Vento"},{"titulo":"Pátio"}]}}
+        """;
     const string Guia = "{ obras(primeiras:3){ nome autoria cursor } }";
     static bool Cursores(JsonNode resposta) => resposta["errors"] == null &&
         resposta["data"]!["obras"]!.AsArray().Select(o => Codigo((string)o!["cursor"]!))
@@ -23,8 +26,20 @@ static partial class Galeria
         var antes = await Executar(v1, Totem);
         var agora = await Executar(v2, Totem);
         var guia = await Executar(v2, Guia);
-        Exigir(JsonNode.DeepEquals(antes, agora) && agora["errors"] == null && Cursores(guia) &&
+        var referencia = JsonNode.Parse(RespostaTotem);
+        Exigir(JsonNode.DeepEquals(antes, referencia) && JsonNode.DeepEquals(agora, referencia) &&
+            Cursores(guia) &&
             (string)guia["data"]!["obras"]![0]!["nome"]! == "Vento",
             "preservar o pedido gravado no totem");
+        var catalogo = await Executar(v2, """
+            { __type(name:"Obra") { fields(includeDeprecated:true) { name isDeprecated deprecationReason } } }
+            """);
+        if (catalogo["errors"] != null) throw new Exception("consulta ao esquema");
+        var campos = catalogo["data"]!["__type"]!["fields"]!.AsArray();
+        var antigo = campos.Single(c => (string?)c!["name"] == "titulo")!;
+        var novo = campos.Single(c => (string?)c!["name"] == "nome")!;
+        if (!(bool)antigo["isDeprecated"]! || (string?)antigo["deprecationReason"] != "Prefira nome" ||
+            (bool)novo["isDeprecated"]!)
+            throw new Exception("aviso de migração");
     }
 }

@@ -37,6 +37,9 @@ static partial class Galeria
         var bd = new Leituras();
         using var esquema = Vitrine(bd, erro);
         var a = await Executar(esquema, "{ obras { id cursor } }");
+        if (a["errors"] != null || !a["data"]!["obras"]!.AsArray()
+            .Select(o => (int)o!["id"]!).SequenceEqual([1, 2]))
+            throw new Exception("primeira página");
         string cursor = (string)a["data"]!["obras"]![1]!["cursor"]!;
         await using var db = await Abrir();
         await Alterar(db, "insert into obra values(5,'Norte',8,true,1)");
@@ -44,8 +47,22 @@ static partial class Galeria
             new Inputs(new Dictionary<string, object?> { ["c"] = cursor }));
         var ids = b["data"]!["obras"]!.AsArray().Select(x => (int)x!["id"]!);
         var ruim = await Executar(esquema, "{ obras(primeiras:500){ id } }");
-        Exigir(ruim["errors"] != null && bd.Total == 2 && ids.SequenceEqual([3,5]),
+        Exigir((string?)ruim["errors"]?[0]?["message"] == "Escolha de 1 a 3 obras" &&
+            b["errors"] == null && bd.Total == 2 && ids.SequenceEqual([3,5]),
             "continuar pelo último código visto");
+        bd.Total = 0;
+        var unica = await Executar(esquema, "{ obras(primeiras:1){ id } }");
+        var zero = await Executar(esquema, "{ obras(primeiras:0){ id } }");
+        if (!JsonNode.DeepEquals(unica, JsonNode.Parse("""{"data":{"obras":[{"id":1}]}}""")) ||
+            (string?)zero["errors"]?[0]?["message"] != "Escolha de 1 a 3 obras" || bd.Total != 1)
+            throw new Exception("limite inferior da página");
+        bd.Total = 0;
+        var maximo = await Executar(esquema, "{ obras(primeiras:3){ id } }");
+        var acima = await Executar(esquema, "{ obras(primeiras:4){ id } }");
+        if (maximo["errors"] != null || !maximo["data"]!["obras"]!.AsArray()
+                .Select(o => (int)o!["id"]!).SequenceEqual([1, 2, 3]) ||
+            (string?)acima["errors"]?[0]?["message"] != "Escolha de 1 a 3 obras" || bd.Total != 1)
+            throw new Exception("limite superior da página");
         bd.Total = 0;
         var invalido = await Executar(esquema, """{ obras(apos:"!"){id} }""");
         if ((string?)invalido["errors"]?[0]?["message"] != "Marcador inválido" || bd.Total != 0)

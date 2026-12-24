@@ -69,7 +69,14 @@ docker compose run --rm -T dev bash validar 02
 
 O pedido conhecido produz `data.titulo` com “Vento”. O outro devolve `errors`. O contador fica em um, mesmo depois de dois pedidos. Essa é a evidência de que a seleção desconhecida foi recusada antes de executar a função. Na falha cadastramos `segredo` por engano e o executor atende às duas solicitações.
 
-Faça um terceiro pedido, `{ Titulo }`. O nome mudou de caixa. Procure a mensagem de [validação](https://graphql.org/learn/validation/) e confira se o contador aumentou. O contrato é sensível à grafia.
+Faça um terceiro pedido. O atalho executa a aula com as consultas do arquivo. Para experimentar outra, acrescente estas linhas dentro de `Aula02`, depois da chamada a `Exigir` e antes da chave que encerra o método.
+
+```cs
+await Executar(esquema, "{ Titulo }");
+Console.WriteLine($"chamadas={chamadas}");
+```
+
+Rode `./m aula 02`. No terceiro pedido, a inicial de `Titulo` mudou de minúscula para maiúscula. Procure a mensagem de [validação](https://graphql.org/learn/validation/) e confira `chamadas=1`. Só a primeira seleção chegou ao resolver. Depois retire as duas linhas e repita o comando. O pedido extra e a impressão do contador devem desaparecer.
 
 A lista de campos disponíveis resolve a pergunta “isso existe?”. Para uma nota que a equipe pode ler e o visitante não, precisamos ainda de uma decisão sobre a pessoa que pede. Volte a essa distinção no capítulo 6.
 

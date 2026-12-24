@@ -44,6 +44,16 @@ static partial class Galeria
         Console.WriteLine($"normal={simples} larga={bd.Total}");
         Exigir(a["errors"] == null && simples == 2 && (string?)b["errors"]?[0]?["extensions"]?["code"] == "COMPLEXITY" && bd.Total == 0,
             "barrar custo antes do SQL");
+        const string duas = "{ a:obras { titulo autoria } b:obras { titulo autoria } }";
+        const string tres = "{ a:obras { titulo autoria } b:obras { titulo autoria } c:obras { titulo autoria } }";
+        bd.Total = 0;
+        var dentro = await Executar(esquema, duas, regras: regras);
+        if (dentro["errors"] != null || bd.Total != 3)
+            throw new Exception("duas listas devem passar com uma carga de autorias");
+        bd.Total = 0;
+        var fora = await Executar(esquema, tres, regras: regras);
+        if ((string?)fora["errors"]?[0]?["extensions"]?["code"] != "COMPLEXITY" || bd.Total != 0)
+            throw new Exception("três listas devem parar antes do SQL");
     }
 }
 ```
@@ -58,6 +68,8 @@ docker compose run --rm -T dev bash validar 11
 ```
 
 A resposta protegida informa código `COMPLEXITY` e o contador para a consulta larga fica em zero. O pedido simples executa dois comandos. Com o limite frouxo observamos cinco comandos para o pedido largo, quatro leituras da lista e uma carga compartilhada das autorias. O custo 28 representa uma estimativa da consulta. A diferença para o número de comandos é esperada.
+
+Teste agora a previsão perto do limite. Com dois apelidos, o custo é 14. Observe duas leituras da lista e uma carga compartilhada de autorias. Com três apelidos, o custo sobe para 21. Espere `COMPLEXITY` e nenhuma ida ao banco. Só testamos essa fronteira após confirmar a recusa das quatro listas. Um multiplicador errado de dois poderia aceitar três e recusar quatro, passando despercebido nos extremos.
 
 ## Calibre pelo que dói
 

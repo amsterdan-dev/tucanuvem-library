@@ -45,6 +45,7 @@ static partial class Galeria
         bd.Total = 0;
         var abuso = await Enviar(Larga.Replace("titulo", "nome"));
         int bloqueada = bd.Total;
+        bd.Total = 0;
         await using var db = await Abrir();
         await Alterar(db, "update artista set nome='Luz do Sul' where id=7");
         var outra = await Enviar(Guia);
@@ -55,9 +56,7 @@ static partial class Galeria
         var vazia = JsonNode.Parse("""{"data":{"obras":[]}}""");
         if (!JsonNode.DeepEquals(depois, vazia) || bd.Total != 1)
             throw new Exception("a próxima página deve estar vazia");
-        var esperada = JsonNode.Parse("""
-            {"data":{"obras":[{"titulo":"Vento"},{"titulo":"Pátio"}]}}
-            """);
+        var esperada = JsonNode.Parse(RespostaTotem);
         static string[] Coluna(JsonNode r, string campo) => r["data"]!["obras"]!.AsArray()
             .Select(i => (string)i![campo]!).ToArray();
         Console.WriteLine($"SQL totem={uma} guia={duas} larga={bloqueada} retorno={retorno} fim={bd.Total}");
@@ -65,6 +64,7 @@ static partial class Galeria
             Coluna(guia,"nome").SequenceEqual(["Vento","Pátio","Riacho"]) &&
             Coluna(guia,"autoria").SequenceEqual(["Luz","Bia","Luz"]) &&
             (string?)abuso["errors"]?[0]?["extensions"]?["code"] == "COMPLEXITY" && uma == 1 && duas == 2 && bloqueada == 0 &&
+            Coluna(outra,"nome").SequenceEqual(["Vento","Pátio","Riacho"]) &&
             retorno == 2 && Coluna(outra,"autoria").SequenceEqual(["Luz do Sul","Bia","Luz do Sul"]),
             "inaugurar com dois clientes e orçamento");
     }
@@ -84,20 +84,27 @@ docker compose run --rm -T dev bash validar 14
 
 A execução corrigida imprime `SQL totem=1 guia=2 larga=0 retorno=2 fim=1`. Na versão ruim o totem cai para zero. Parece uma economia até você ler o corpo da resposta. O documento deixou de passar na validação. Abra o erro, procure `titulo` e recoloque o nome anterior com a marca de descontinuação. Mantivemos o guia, o custo e a política de visibilidade inalterados.
 
-O retorno do guia traz Luz do Sul, Bia e Luz do Sul. A prova complementa aquela do capítulo 9. Compartilhamos trabalho entre obras da mesma operação e deixamos a próxima operação buscar os dados atualizados.
+Zere o contador entre a seleção larga e a volta do guia. Assim uma leitura indevida da primeira não aparece na conta da segunda. O retorno do guia traz Luz do Sul, Bia e Luz do Sul, sem alterar os títulos das obras. A prova complementa aquela do capítulo 9. Compartilhamos trabalho entre obras da mesma operação e deixamos a próxima operação buscar os dados atualizados.
 
-Há um detalhe fácil de perder. A quarta obra, Amanhã, está reservada. Mesmo sem a condição `publica` no SQL, a primeira página traria as três obras certas. Por isso usamos o último cursor recebido para virar a página. A resposta precisa ser uma lista vazia depois de uma leitura. Remova apenas `publica and` em `Listar` na aula 8, repita a aula 14 e observe a recusa. Restaure o filtro e repita.
+Há um detalhe fácil de perder. A quarta obra, Amanhã, está reservada. Mesmo sem a condição `publica` no SQL, a primeira página traria as três obras certas. Por isso usamos o último cursor recebido para virar a página. A resposta precisa ser uma lista vazia depois de uma leitura. Em uma cópia, remova apenas `publica and` em `Listar` na aula 8 e rode `./m aula 14`. Espere a exceção `a próxima página deve estar vazia`. Você mudou a consulta ao banco, por isso o diagnóstico difere do código 42 de `./m erro 14`, que retira o campo antigo. Restaure o filtro e repita `./m aula 14` antes de seguir.
 
 ## Leve o ensaio para outra equipe
 
 Escolha um cliente antigo, salve uma operação que ele realmente usa e anote seus dados essenciais. Identifique um caminho de leitura restrito, uma operação cara e uma atualização que precisa ficar visível. Só depois escolha os limites. As medições deste livro pertencem a um pequeno conjunto inventado.
 
 ```bash
+echo "$COMPOSE_PROJECT_NAME"
+docker compose ps -a
+```
+
+Compare o nome da primeira linha com a anotação da aula 1 e confira os serviços. Se estiver em outra bancada, volte ao terminal correto antes de prosseguir. A validação recompila as etapas e recria as tabelas descartáveis. A última linha remove os contêineres e conserva os volumes.
+
+```bash
 docker compose run --rm -T dev bash validar
 docker compose down
 ```
 
-A sequência recompila as etapas e recria as tabelas descartáveis. Para também retirar os volumes, confirme o nome da bancada com `docker compose ps -a` e use `docker compose down --volumes` apenas nesse projeto.
+Se também quiser descartar os dados dessa bancada, substitua apenas a última linha por `docker compose down --volumes` depois de confirmar o projeto.
 
 A etiqueta de papel da primeira aula ainda serve para conferir Vento no totem. Agora você sabe demonstrar o que aconteceu entre a pergunta e a tela, inclusive quando nada chegou a aparecer.
 

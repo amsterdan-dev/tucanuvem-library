@@ -18,6 +18,8 @@ Imagine a execução de cima para baixo. A raiz devolve uma `Obra`. Esse objeto 
 
 ![O destaque fornece a obra 1. A seleção decide se a resposta inclui o título Vento, a autoria Luz ou os dois.](imagens/campos.png)
 
+As aulas compartilham arquivos C#, mas cada uma monta seu próprio esquema. Na aula 2 `titulo` estava na raiz. Agora a raiz oferece `destaque`. O título pertence à obra devolvida. Na aula 12 o totem vai consultar uma lista de obras.
+
 ## Construa a etiqueta em aulas/03.cs
 
 Use `ObjectGraphType<Obra>` para que o compilador conheça o tipo de `Source`. Dentro de `Etiqueta` registre as propriedades que pertencem a todas as experiências. Acrescente `autoria` apenas nesta instância, com uma função que incrementa o contador. Na versão defeituosa antecipe a consulta à pasta já na raiz.
@@ -45,11 +47,13 @@ static partial class Galeria
             return obras[0];
         });
         using var esquema = new Schema { Query = raiz };
-        await Executar(esquema, "{ destaque { titulo } }");
+        var curta = await Executar(esquema, "{ destaque { titulo } }");
+        if (curta["errors"] != null || (string?)curta["data"]?["destaque"]?["titulo"] != "Vento")
+            throw new Exception("seleção de título inválida");
         var antes = autores;
         var r = await Executar(esquema, "{ destaque { autoria } }");
         Console.WriteLine($"autorias={antes}->{autores}");
-        Exigir(antes == 0 && autores == 1 && (string)r["data"]!["destaque"]!["autoria"]! == "Luz",
+        Exigir(r["errors"] == null && antes == 0 && autores == 1 && (string)r["data"]!["destaque"]!["autoria"]! == "Luz",
             "resolver autoria só quando pedida");
     }
 }
@@ -64,13 +68,15 @@ docker compose run --rm -T dev bash montar 03 erro
 docker compose run --rm -T dev bash validar 03
 ```
 
+Antes de celebrar um contador em zero, confira a etiqueta. Se a seleção pedisse `texto` no lugar de `titulo`, a validação impediria a execução inteira. Também teríamos zero chamadas de autoria, mas a parede estaria vazia. A primeira consulta precisa devolver Vento sem erros.
+
 O pedido do título deixa o contador em zero. O de autoria o leva a um. A variante ansiosa realiza uma busca extra em cada chamada. Compare as respostas impressas. Elas continuam visualmente iguais, embora o esforço tenha mudado.
 
 ## Uma seleção pequena garante pouco trabalho?
 
 O formato devolvido acompanha o pedido, mas uma função ainda pode carregar toda a tabela de artistas para escolher um nome. O executor não conhece esse custo. Quando introduzirmos o banco, vamos medir os comandos em vez de inferir eficiência pelo tamanho da resposta.
 
-Experimente `{ destaque { id titulo autoria } }`. Preveja o JSON e compare com o recebido. Depois tire as chaves internas, deixando só `{ destaque }`. A [regra para campos de objeto](https://graphql.org/learn/schema/) exige que se diga quais partes serão lidas. Um texto simples já é um valor final. Um objeto precisa de uma seleção.
+Em `Aula03`, depois de `Exigir`, acrescente `await Executar(esquema, "{ destaque { id titulo autoria } }");`. Assim a consulta extra não muda os contadores da prova. Preveja o JSON e rode `./m aula 03`. Confira se a consulta extra devolve os valores 1, Vento e Luz. Depois tire as chaves internas, deixando só `{ destaque }`. Repita o comando e observe o erro de seleção. A [regra para campos de objeto](https://graphql.org/learn/schema/) exige que se diga quais partes serão lidas. Um texto simples já é um valor final. Um objeto precisa de uma seleção. Retire a linha extra e repita a aula para conferir a recuperação.
 
 Em um catálogo de viagens, pense num preço convertido para outra moeda. Se a cotação exigir uma chamada externa, em qual nível colocaria a chamada? Faça a conversão depender do campo solicitado. Mais tarde ainda precisaremos descobrir se trinta preços podem compartilhar uma única cotação.
 

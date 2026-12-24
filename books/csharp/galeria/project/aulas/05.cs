@@ -17,7 +17,8 @@ static partial class Galeria
         var b = await Executar(esquema, q, Variaveis("""{"n":99}"""));
         var c = await Executar(esquema, q, Variaveis(erro ? """{"n":0}""" : """{"n":"x"}"""));
         Exigir((string)a["data"]!["ficha"]!["titulo"]! == "Pátio" &&
-            b["errors"] == null && b["data"]!["ficha"] == null &&
+            b["errors"] == null && b["data"] is JsonObject dados &&
+            dados.ContainsKey("ficha") && dados["ficha"] == null &&
             c["errors"] != null && chamadas == 2, "recusar variável de tipo incompatível");
     }
 }

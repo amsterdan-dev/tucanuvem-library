@@ -42,45 +42,60 @@ static partial class Galeria
             });
         esquema.Mutation = edicao;
         esquema.Initialize();
-        async Task<JsonNode> Pedir(string consulta, bool editor, string? novo = null)
+        async Task<JsonNode> Pedir(string consulta, bool editor, string? novo = null, int? versao = null, int id = 1)
         {
             var r = await new DocumentExecuter().ExecuteAsync(o => {
                 o.Schema = esquema;
                 o.Query = consulta;
-                o.Variables = new Inputs(new Dictionary<string, object?> { ["n"] = novo });
+                o.Variables = new Inputs(new Dictionary<string, object?> { ["n"] = novo, ["v"] = versao, ["id"] = id });
                 o.UserContext = new Dictionary<string, object?> { ["editor"] = editor };
             });
             var json = JsonNode.Parse(new GraphQLSerializer().Serialize(r))!;
             if (!editor)
                 Exigir((string?)json["errors"]?[0]?["message"] == "Acesso negado" &&
                        acessos == 0 && prontos == 0, "recusar visitante");
-            else if (json["errors"] != null) throw new Exception("operação de editor falhou");
+            else if (json["errors"] != null)
+                throw new Exception(novo == null ? "falha ao ler ficha" : $"falha ao propor {novo} na revisão {versao}");
             return json;
         }
-        async Task<bool?> Editar(string novo, bool editor)
+        async Task<bool?> Editar(string novo, int versao, bool editor, int id = 1)
         {
-            var json = await Pedir("mutation($n:String!){renomear(id:1,versao:1,nome:$n)}", editor, novo);
+            var json = await Pedir("mutation($n:String!,$v:Int!,$id:Int!){renomear(id:$id,versao:$v,nome:$n)}",
+                editor, novo, versao, id);
             return (bool?)json["data"]?["renomear"];
         }
-        var visitante = await Editar("Invasão", false);
+        var visitante = await Editar("Invasão", 1, false);
         const string consulta = "{ ficha(id:1){ nome revisao } }";
         await Pedir(consulta, false);
         var inicial = (await Pedir(consulta, true))["data"]!["ficha"]!;
         if ((int)inicial["revisao"]! != 1 || (string)inicial["nome"]! != "Vento")
             throw new Exception("leitura inicial");
-        var disputa = await Task.WhenAll(Editar("Brisa", true), Editar("Sopro", true));
+        int lida = (int)inicial["revisao"]!;
+        var disputa = await Task.WhenAll(Editar("Brisa", lida, true), Editar("Sopro", lida, true));
         var atual = (await Pedir(consulta, true))["data"]!["ficha"]!;
         await using var origem = await Abrir();
         var v = (int)(await Valor(origem, "select revisao from obra where id=1"))!;
         var titulo = (string)(await Valor(origem, "select titulo from obra where id=1"))!;
-        Console.WriteLine($"revisão={v} título={titulo}");
+        Console.WriteLine($"disputa revisão={v} título={titulo}");
         Exigir((string)atual["nome"]! == titulo && (int)atual["revisao"]! == v &&
             visitante == null && disputa.Order().SequenceEqual([false, true]) && v == 2 &&
             titulo == (disputa[0] == true ? "Brisa" : "Sopro"), "aceitar uma única revisão concorrente");
-        var nova = await Pedir("mutation($n:String!){renomear(id:1,versao:2,nome:$n)}", true, "Ar");
+        var nova = await Editar("Ar", (int)atual["revisao"]!, true);
         var depois = (await Pedir(consulta, true))["data"]!["ficha"]!;
-        if ((bool?)nova["data"]?["renomear"] != true ||
+        if (nova != true ||
             (int)depois["revisao"]! != 3 || (string)depois["nome"]! != "Ar")
             throw new Exception("a revisão atual precisa permitir outra edição");
+        Console.WriteLine($"edição seguinte revisão={depois["revisao"]} título={depois["nome"]}");
+
+        const string par = "{ primeira:ficha(id:1){nome revisao} segunda:ficha(id:2){nome revisao} }";
+        var segunda = (await Pedir(par, true))["data"]!["segunda"]!;
+        if ((string)segunda["nome"]! != "Pátio" || (int)segunda["revisao"]! != 1 ||
+            await Editar("Sol", (int)segunda["revisao"]!, true, id: 2) != true)
+            throw new Exception("editar a segunda obra");
+        var final = (await Pedir(par, true))["data"]!;
+        if (!JsonNode.DeepEquals(final["primeira"], depois) ||
+            (string)final["segunda"]!["nome"]! != "Sol" || (int)final["segunda"]!["revisao"]! != 2)
+            throw new Exception("a edição precisa preservar a outra obra");
+        Console.WriteLine("obra 1: Ar (3), obra 2: Sol (2)");
     }
 }

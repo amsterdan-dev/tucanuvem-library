@@ -23,10 +23,12 @@ A galeria do bairro abre uma mostra de gravuras. Um totem antigo exibe apenas t�
 
 ## Reconstrução e material
 
-Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script privado compara os arquivos e todos os blocos C# com o que o estudante recebe. A bancada usa PostgreSQL de confiança na rede interna, obras fictícias e permissões simuladas. Só os clientes HTTP de teste acessam Kestrel pela interface de retorno. Recria as tabelas obra e artista. Uma execução de cada vez.
+Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script de validação compara os arquivos e todos os blocos C# com o que o estudante recebe. A bancada usa PostgreSQL de confiança na rede interna, obras fictícias e permissões simuladas. Só os clientes HTTP de teste acessam Kestrel pela interface de retorno. Recria as tabelas obra e artista. Uma execução de cada vez. Anote o nome gerado e continue nesse terminal. Para reabrir a mesma bancada, exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Dê um nome novo a cada cópia para impedir que uma esvazie as tabelas da outra.
 
 ```bash
-export COMPOSE_PROJECT_NAME=galeria_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="galeria-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db
 docker compose run --rm -T dev bash montar 01 aula
@@ -45,7 +47,7 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
 ## Parecer técnico e pedagógico de 19/12/2026
 
 - **Ensaios técnicos.** .NET SDK 10.0.405, GraphQL, GraphQL.DataLoader e GraphQL.SystemTextJson 8.8.5, Npgsql 10.0.4 e PostgreSQL 18.7. O teste em rede detectou dependência de executor ausente ao contrário da primeira prova em memória. Corrigido o caminho de resolução. JSON truncado dá 400. Visitante e equipe receberam visões distintas. Tornar a nota obrigatória propagou o nulo até a obra. A paginação continuou com 3 e 5 após 1 e 2, sem a 4.
-- **Conferência.** Medições de comandos de leitura dentro dos métodos do projeto, fora da preparação. A primeira lista com autoria precisou de 4 consultas, depois de 2. O lote devolveu Luz, Bia e Luz mesmo com artistas em ordem inversa. A consulta com custo 28 foi recusada pelo código COMPLEXITY sob limite 18 e passou com o teto 300. A barreira de edição levou as duas conexões à mesma revisão. Uma alteração venceu, revisão final 2. A API leu o contrato antigo, o novo, a seleção excessiva e o novo após outra assinatura de artista com 1, 2, 0 e 2 leituras.
+- **Conferência.** Medições de comandos de leitura dentro dos métodos do projeto, fora da preparação. A primeira lista com autoria precisou de 4 consultas, depois de 2. O lote devolveu Luz, Bia e Luz mesmo com artistas em ordem inversa. A consulta com custo 28 foi recusada pelo código COMPLEXITY sob limite 18 e passou com o teto 300. A barreira de edição levou as duas conexões à mesma revisão. Uma alteração venceu a disputa e deixou a revisão 2. Usando essa revisão, a edição seguinte gravou Ar na revisão 3. A última alteração levou a obra 2 a Sol na revisão 2 sem modificar Ar. A API leu o contrato antigo, o novo, a seleção excessiva e o novo após outra assinatura de artista com 1, 2, 0 e 2 leituras.
 - **Limites e didática.** Adaptador de transporte parcial, sem login externo ou implantação de um servidor público. Orçamento com pesos locais, contagem em ensaios sequenciais e coleções de brinquedo. Abertura por uma etiqueta de papel, resposta prevista antes de cada teste, mapas de resolução, nulidade, custo e agrupamento inspecionados. Parecer com assistência de IA, sem leitura-piloto humana.
 - **Pacote e leitor.** A receita editorial reconstituiu a instalação em volumes novos, comparou os fontes com o pacote e os exemplos em C# com cada página. Passaram as 14 sequências de funcionamento, falha esperada e recuperação. Leitor com 32 testes aprovados. No Chromium em Docker foram conferidos 15 artigos, 38 blocos de código, 83 destinos internos com repetições e cópia por teclado nos 14 capítulos em 360 px claro e 1.280 px escuro. Pavão em fundo #FDC795 na estante. Conferidos foco, Enter, mouse, saída, pausa, movimento reduzido, toque, busca, tela sem JavaScript e sem imagem.
 

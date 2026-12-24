@@ -17,8 +17,12 @@ static partial class Galeria
         var a = await Executar(publico, q);
         var b = await Executar(interno, q);
         var item = a["data"]!["obra"];
-        Exigir(item != null && (string)item["titulo"]! == "Vento" && item["nota"] == null &&
-            a["errors"]![0]!["path"]![1]!.ToString() == "nota" &&
+        Exigir(item is JsonObject obra && (string)obra["titulo"]! == "Vento" &&
+            obra.ContainsKey("nota") && obra["nota"] == null &&
+            a["errors"] is JsonArray { Count: 1 } erros &&
+            (string?)erros[0]?["message"] == "Nota reservada" &&
+            JsonNode.DeepEquals(erros[0]?["path"], new JsonArray("obra", "nota")) &&
+            b["errors"] == null &&
             (string)b["data"]!["obra"]!["nota"]! == "Rever moldura", "manter o título sem revelar a nota");
     }
 }

@@ -46,6 +46,7 @@ static partial class Galeria
             .ResolveAsync(async _ => await bd.Listar());
         using var esquema = new Schema { Query = raiz };
         var r = await Executar(esquema, "{ obras { titulo autoria } }");
+        if (!TitulosCorretos(r)) throw new Exception("lista em lote incorreta");
         var nomes = r["data"]!["obras"]!.AsArray().Select(o => (string?)o!["autoria"]);
         Console.WriteLine($"SQL={bd.Total}");
         Exigir(bd.Total == 2 && nomes.SequenceEqual(["Luz", "Bia", "Luz"]),
@@ -65,7 +66,7 @@ docker compose run --rm -T dev bash validar 09
 
 ## Confira as duas promessas
 
-O contador cai de quatro para dois. A sequência permanece Luz, Bia, Luz. O defeito usa uma chave diferente para cada instância do carregador. As pessoas continuam vendo os mesmos nomes, mas voltamos a quatro comandos. O teste de conteúdo isolado deixaria a regressão passar.
+Reaproveite `TitulosCorretos` antes de comparar as autorias. Se alguém trocar os títulos de Vento e Riacho, ambas as pontas ainda mostrarão Luz. O contador cai de quatro para dois. A sequência permanece Luz, Bia, Luz. O defeito usa uma chave diferente para cada instância do carregador. As pessoas continuam vendo os mesmos nomes, mas voltamos a quatro comandos. O teste de conteúdo isolado deixaria a regressão passar.
 
 Imagine que alguém proponha uma instância estática para reunir pedidos de todos os visitantes. Além de guardar resultados antigos, poderíamos reutilizar uma resposta calculada com outra permissão. Um carregador por operação delimita a reutilização. Se dentro da operação houver visões diferentes por idioma ou permissão, inclua essa diferença na chave ou separe os carregadores.
 

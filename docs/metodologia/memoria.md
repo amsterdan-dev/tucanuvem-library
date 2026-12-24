@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(23/34) Galeria · C · revisão local.** O [parecer de Galeria](auditoria-galeria-projeto-livro.md) registra as correções, a reconstrução independente de *GraphQL com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(22/34) Conector · C · revisão local.** O [parecer de Conector](auditoria-conector-projeto-livro.md) registra as correções, a reconstrução independente de *Design avançado de APIs e integrações públicas* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(21/34) Encontros · C · revisão local.** O [parecer de Encontros](auditoria-mymeetings-projeto-livro.md) registra as correções, a reconstrução independente de *Monólito modular com DDD em C#* e os limites das provas. Sem envio ao GitHub ou à Railway.

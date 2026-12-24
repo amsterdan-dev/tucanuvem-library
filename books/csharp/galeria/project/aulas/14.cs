@@ -22,6 +22,7 @@ static partial class Galeria
         bd.Total = 0;
         var abuso = await Enviar(Larga.Replace("titulo", "nome"));
         int bloqueada = bd.Total;
+        bd.Total = 0;
         await using var db = await Abrir();
         await Alterar(db, "update artista set nome='Luz do Sul' where id=7");
         var outra = await Enviar(Guia);
@@ -32,9 +33,7 @@ static partial class Galeria
         var vazia = JsonNode.Parse("""{"data":{"obras":[]}}""");
         if (!JsonNode.DeepEquals(depois, vazia) || bd.Total != 1)
             throw new Exception("a próxima página deve estar vazia");
-        var esperada = JsonNode.Parse("""
-            {"data":{"obras":[{"titulo":"Vento"},{"titulo":"Pátio"}]}}
-            """);
+        var esperada = JsonNode.Parse(RespostaTotem);
         static string[] Coluna(JsonNode r, string campo) => r["data"]!["obras"]!.AsArray()
             .Select(i => (string)i![campo]!).ToArray();
         Console.WriteLine($"SQL totem={uma} guia={duas} larga={bloqueada} retorno={retorno} fim={bd.Total}");
@@ -42,6 +41,7 @@ static partial class Galeria
             Coluna(guia,"nome").SequenceEqual(["Vento","Pátio","Riacho"]) &&
             Coluna(guia,"autoria").SequenceEqual(["Luz","Bia","Luz"]) &&
             (string?)abuso["errors"]?[0]?["extensions"]?["code"] == "COMPLEXITY" && uma == 1 && duas == 2 && bloqueada == 0 &&
+            Coluna(outra,"nome").SequenceEqual(["Vento","Pátio","Riacho"]) &&
             retorno == 2 && Coluna(outra,"autoria").SequenceEqual(["Luz do Sul","Bia","Luz do Sul"]),
             "inaugurar com dois clientes e orçamento");
     }

@@ -27,6 +27,7 @@ static partial class Galeria
             .ResolveAsync(async _ => await bd.Listar());
         using var esquema = new Schema { Query = raiz };
         var r = await Executar(esquema, "{ obras { titulo autoria } }");
+        if (!TitulosCorretos(r)) throw new Exception("lista em lote incorreta");
         var nomes = r["data"]!["obras"]!.AsArray().Select(o => (string?)o!["autoria"]);
         Console.WriteLine($"SQL={bd.Total}");
         Exigir(bd.Total == 2 && nomes.SequenceEqual(["Luz", "Bia", "Luz"]),

@@ -20,11 +20,13 @@ static partial class Galeria
             return obras[0];
         });
         using var esquema = new Schema { Query = raiz };
-        await Executar(esquema, "{ destaque { titulo } }");
+        var curta = await Executar(esquema, "{ destaque { titulo } }");
+        if (curta["errors"] != null || (string?)curta["data"]?["destaque"]?["titulo"] != "Vento")
+            throw new Exception("seleção de título inválida");
         var antes = autores;
         var r = await Executar(esquema, "{ destaque { autoria } }");
         Console.WriteLine($"autorias={antes}->{autores}");
-        Exigir(antes == 0 && autores == 1 && (string)r["data"]!["destaque"]!["autoria"]! == "Luz",
+        Exigir(r["errors"] == null && antes == 0 && autores == 1 && (string)r["data"]!["destaque"]!["autoria"]! == "Luz",
             "resolver autoria só quando pedida");
     }
 }
