@@ -6,7 +6,7 @@ Há uma armadilha nessa boa notícia. Entre a conferência e a correção algué
 
 ## Corrija a ficha que foi investigada
 
-No arquivo `aulas/09.cs`, faça a correção depender do número, do selo exato e da lacuna. Exija uma linha alterada. Zero pede outra investigação. A correção é uma decisão específica sobre uma ficha fictícia. A regra para os demais espaços à esquerda continua aberta.
+No arquivo `aulas/09.cs`, faça a correção depender do número, do selo exato e da lacuna. Exija uma linha alterada. Zero pede outra investigação. A correção é uma decisão específica sobre uma ficha fictícia. A regra para os demais espaços à esquerda continua aberta. O filtro só enxerga os valores atuais. Se o turno trocar a etiqueta por X e depois repuser `[ P]`, a linha volta a cumprir as condições. Para distinguir essas ocorrências seria preciso conferir também uma versão da ficha ou retomar a decisão com Joana.
 
 Depois valide os valores conhecidos, confira o vínculo com o selo e exija preenchimento. Tente instalar a última regra antes de corrigir a 44. Observe qual etapa perde a garantia.
 
@@ -47,6 +47,12 @@ static partial class Legado
         await using var db = await Abrir();
         await Iniciar(db);
         await Varrer(db);
+        await Turno(44,"X");
+        int desconhecida = await Corrigir44(db);
+        Console.WriteLine($"outra pendência corrigida={desconhecida}");
+        Exigir(desconhecida == 0 && await Estado(db,44) is null &&
+            await Valor(db,"select selo from ficha where id=44") is "X",
+            "preservar até uma mudança sem tradução");
         await Turno(44,"P");
         int corrigidas = await Corrigir44(db);
         Console.WriteLine($"correção atrasada={corrigidas}");
@@ -59,6 +65,13 @@ static partial class Legado
         var fechamento = await Codigo(() => ExigirEstado(db));
         var turno = await Codigo(() => Turno(41,"X"));
         Console.WriteLine($"restrição={fechamento} selo estranho={turno}");
+        if (erro && (fechamento != "23502" || turno != "aceito" || await Pendentes(db) != 2))
+            throw new Exception("controle do fechamento pendente");
+        if (!erro)
+            Exigir(await Valor(db,"""
+                select count(*) = 2 and bool_and(convalidated) from pg_constraint
+                where conrelid = 'ficha'::regclass and conname in ('conhecido','corresponde')
+                """) is true, "validar as duas restrições para as fichas anteriores");
         Exigir(fechamento == "aceito" && turno == "23502" &&
             await Estado(db,44) == "lavando" && await Pendentes(db) == 0, "comprovar a exceção antes de exigir o estado");
     }
@@ -74,9 +87,9 @@ docker compose run --rm -T dev bash montar 09 erro
 docker compose run --rm -T dev bash validar 09
 ```
 
-Por que a tela diz `correção atrasada=0`? Na primeira rodada, o turno confirma em outra conexão que a 44 já está pronta. Tentar impor o parecer anterior apagaria uma notícia mais recente. Zero é uma boa razão para parar e investigar. A prova compara as duas leituras e recomeça com a ficha original. Só nessa segunda rodada esperamos corrigir uma linha.
+Na primeira rodada, o turno grava X. O estado continua nulo. Veja `outra pendência corrigida=0`. O selo exato evitou que a correção da etiqueta antiga apagasse a nova dúvida. Depois o turno confirma em outra conexão que a 44 já está pronta. Por que a tela diz `correção atrasada=0`? Tentar impor o parecer anterior apagaria uma notícia mais recente. Zero é uma boa razão para parar e investigar. A prova compara as duas leituras e recomeça com a ficha original. Só nessa segunda rodada esperamos corrigir uma linha.
 
-Com a correção, o fechamento passa. O turno tenta gravar X na ficha 41. O gatilho não consegue traduzir. O campo nulo resulta no código `23502` e a instrução é rejeitada inteira. Sem a correção, o fechamento é que devolve `23502`. A tentativa de gravar X passa. Não use a mera presença de um erro como critério. Identifique quem falhou e por quê.
+Com a correção, o fechamento passa. O turno tenta gravar X na ficha 41. O gatilho não consegue traduzir. O campo nulo resulta no código `23502` e a instrução é rejeitada inteira. Sem a correção, o fechamento é que devolve `23502`. A tentativa de gravar X passa. Não use a mera presença de um erro como critério. Identifique quem falhou e por quê. Recusar uma escrita nova prova que as fichas anteriores também foram conferidas? A consulta a `pg_constraint` identifica a tabela e as duas regras pelo nome. Exigimos as duas linhas e o indicador `convalidated` verdadeiro em ambas. Em uma cópia, omita os dois `validate constraint`. O selo X ainda é recusado, mas o teste de validação do histórico falha.
 
 ## Duas perguntas diferentes sobre nulos
 

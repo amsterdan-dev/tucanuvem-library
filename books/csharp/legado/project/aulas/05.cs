@@ -12,6 +12,9 @@ static partial class Legado
     {
         await using var db = await Abrir();
         await Preparar(db);
+        Exigir(Traduzir("L ") == "lavando" && Traduzir("E ") == "entregue" &&
+            Traduzir("P  ") == "pronta" && Traduzir(" P") is null,
+            "distinguir preenchimento e espaço inicial");
         string[] esperados = ["lavando","pronta","entregue","?","pronta"];
         var obtidos = new List<string>();
         foreach (var id in Amostra[..5])
@@ -21,6 +24,8 @@ static partial class Legado
             Console.WriteLine($"ficha={id} [{selo}] -> {estado}");
             obtidos.Add(estado);
         }
+        if (erro && (!obtidos.SequenceEqual(["lavando","pronta","entregue","lavando","pronta"]) || Traduzir("X") is not null))
+            throw new Exception("controle do selo sem tradução");
         Exigir(obtidos.SequenceEqual(esperados) && Traduzir("X") is null, "separar selo desconhecido de lavagem");
     }
 }

@@ -10,11 +10,17 @@ static partial class Legado
         using var cliente = await Cliente(app);
         Exigir(await Pedir(cliente,42) == 204, "entregar a primeira peça");
         var alerta = await Desvios(true);
-        Exigir(alerta.Contains(42) && await Ler(cliente,42) == Sim,"reproduzir o incidente");
+        var par = await Ler(cliente,42);
+        var impar = await Ler(cliente,43);
+        Console.WriteLine($"grupo de estreia 42={par.Corpo} fora do grupo 43={impar.Corpo}");
+        Exigir(alerta.SequenceEqual([42,43]) && par == Sim && impar == Nao,"reproduzir o incidente");
         if (voltar) painel.Ligar(false);
-        Console.WriteLine($"alerta={string.Join(",",alerta)} volta={(await Ler(cliente,42)).Corpo}");
-        Exigir(await Ler(cliente,42) == Nao && await Pedir(cliente,42) == 409,
-            "preservar as duas entregas do plantão");
+        var leitura = await Ler(cliente,42);
+        Console.WriteLine($"alerta={string.Join(",",alerta)} volta={leitura.Corpo}");
+        if (await Pedir(cliente,42) != 409 || (!voltar && leitura != Sim))
+            throw new Exception("controle da entrega no incidente");
+        Exigir(leitura == Nao,
+            "recuar a leitura após a baixa da 42");
     }
 
     public static async Task Aula16(bool erro, string[] args)
@@ -31,13 +37,22 @@ static partial class Legado
         Exigir(await Pedir(tela,41) == 204 && await Anterior(41) == Nao,
             "refletir a segunda entrega");
         await Contrair(db);
+        var repetida42 = await Pedir(tela,42);
+        var repetida41 = await Pedir(tela,41);
         var finais = await Diferencas(tela,[Nao,Nao,Nao,Nao,Sim,Ausente]);
         var linhas = (string)(await Valor(db,"""
             select string_agg(id||'='||estado,',' order by id) from ficha
             """))!;
         Console.WriteLine(linhas);
-        Exigir(finais == 0 && await Pedir(tela,42) == 409 && await Pedir(tela,41) == 409 &&
+        Exigir(await Valor(db,"""
+            select (select string_agg(column_name, ',' order by ordinal_position)
+                    from information_schema.columns
+                    where table_schema='public' and table_name='ficha') = 'id,estado'
+               and not exists (select 1 from information_schema.triggers
+                    where event_object_schema='public' and event_object_table='ficha')
+            """) is true, "encerrar sem selo e sem gatilhos");
+        Exigir(repetida42 == 409 && repetida41 == 409 && finais == 0 &&
             linhas == "41=entregue,42=entregue,43=entregue,44=lavando,45=pronta",
-            "preservar as duas entregas do plantão");
+            "conferir as cinco fichas depois das repetições");
     }
 }

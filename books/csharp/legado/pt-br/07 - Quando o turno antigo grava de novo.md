@@ -47,7 +47,13 @@ static partial class Legado
         await using var db = await Abrir();
         await Preparar(db);
         await Expandir(db);
-        if (!erro) await Ponte(db);
+        if (!erro)
+        {
+            await Ponte(db);
+            foreach (var selo in new[] { "L ", "P  ", "E ", " P", "X" })
+                Exigir((await Valor(db,"select decifrar($1)",selo) as string) == Traduzir(selo),
+                    "traduzir as mesmas etiquetas em SQL e C#");
+        }
         await Turno(41,"P ");
         var gravado = await Estado(db,41);
         await using var tx = await db.BeginTransactionAsync();
@@ -57,6 +63,8 @@ static partial class Legado
         await tx.RollbackAsync();
         var final = await Estado(db,41);
         Console.WriteLine($"{gravado} -> {interno} fora={fora.Corpo} -> {final}");
+        if (erro && (gravado != null || interno != null || final != null || fora != Sim || await Anterior(41) != Sim))
+            throw new Exception("controle da transação sem ponte");
         Exigir(gravado == "pronta" && interno == "entregue" && fora == Sim &&
             final == "pronta" && await Anterior(41) == Sim, "refletir somente gravações confirmadas");
     }
@@ -80,7 +88,7 @@ E se a anotação de que uma peça ficou pronta chegar depois da entrega? Para e
 
 ## O preço da escolha
 
-Agora há duas implementações do significado de um selo. `rtrim` recebe explicitamente um espaço comum. Não trate tabulação como equivalente sem consultar a equipe. Compare a função SQL com os registros da tabela do capítulo 5.
+Agora há duas implementações do significado de um selo. `rtrim` recebe explicitamente um espaço comum. Não trate tabulação como equivalente sem consultar a equipe. Compare a função SQL com os registros da tabela do capítulo 5. Antes de escrever na 41, a prova passa as mesmas cinco etiquetas pelas duas funções. Para `[ P]` e `[X]`, as duas devem devolver um valor nulo. A comparação detecta uma mudança feita de um lado só.
 
 ```bash
 ./m aula 07

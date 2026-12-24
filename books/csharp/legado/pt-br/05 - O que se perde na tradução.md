@@ -6,13 +6,13 @@ A ficha 41 e a 43 impedem uma retirada. Joana sabe explicar a diferença. Uma pe
 
 Queremos guardar o estado do trabalho. O contrato da consulta continua respondendo SIM ou NAO. São decisões distintas. Uma depende da outra, mas fazer o caminho inverso exige adivinhar.
 
-A equipe da lavanderia confirma a convenção abaixo. O espaço do fim vem do preenchimento de algumas etiquetas. A instrução de trabalho não explica o espaço no começo.
+A equipe da lavanderia confirma a convenção abaixo. O espaço do fim vem do preenchimento de algumas etiquetas. A instrução de trabalho não explica o espaço no começo. Assim, `[L ]` continua na lavagem e `[E ]` continua entregue. Os colchetes aqui mostram os limites da etiqueta.
 
 | Origem | Informação que temos | Decisão |
 | --- | --- | --- |
-| L | em lavagem | aguardar |
+| L com ou sem espaços no fim | em lavagem | aguardar |
 | P com ou sem espaços no fim | pronta | permitir retirada |
-| E | já entregue | impedir nova retirada |
+| E com ou sem espaços no fim | já entregue | impedir nova retirada |
 | outro valor | faltam evidências | separar para análise |
 
 Em `aulas/05.cs`, crie uma função que aceite o texto antigo. Faça a parte de fora do programa conhecer a grafia peculiar dos selos. Do lado de dentro use os três nomes compreensíveis. Reserve `null` para a lacuna de interpretação. Experimente um valor desconhecido que não seja o da nossa amostra.
@@ -32,6 +32,9 @@ static partial class Legado
     {
         await using var db = await Abrir();
         await Preparar(db);
+        Exigir(Traduzir("L ") == "lavando" && Traduzir("E ") == "entregue" &&
+            Traduzir("P  ") == "pronta" && Traduzir(" P") is null,
+            "distinguir preenchimento e espaço inicial");
         string[] esperados = ["lavando","pronta","entregue","?","pronta"];
         var obtidos = new List<string>();
         foreach (var id in Amostra[..5])
@@ -41,6 +44,8 @@ static partial class Legado
             Console.WriteLine($"ficha={id} [{selo}] -> {estado}");
             obtidos.Add(estado);
         }
+        if (erro && (!obtidos.SequenceEqual(["lavando","pronta","entregue","lavando","pronta"]) || Traduzir("X") is not null))
+            throw new Exception("controle do selo sem tradução");
         Exigir(obtidos.SequenceEqual(esperados) && Traduzir("X") is null, "separar selo desconhecido de lavagem");
     }
 }

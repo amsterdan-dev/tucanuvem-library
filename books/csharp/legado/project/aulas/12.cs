@@ -36,12 +36,17 @@ static partial class Legado
         app.MapPost("/retiradas/{id:int}", async (int id) =>
             Results.StatusCode(await Retirar(id,ponto,erro)));
         using var tela = await Cliente(app);
+        if (await Pedir(tela,99) != 409)
+            throw new Exception("controle da retirada sem ficha");
         var resultados = await Task.WhenAll(Pedir(tela,42),Pedir(tela,42));
         Array.Sort(resultados);
         Console.WriteLine($"retiradas={string.Join(",",resultados)}");
         string atraso = await Codigo(() => Turno(42,"P "));
         int terceira = await Pedir(tela,42);
         Console.WriteLine($"atraso={atraso} terceira={terceira}");
+        if (erro && (!resultados.SequenceEqual([204,204]) || atraso != "23514" ||
+                     terceira != 409 || await Par(42,false) != (Nao,Nao)))
+            throw new Exception("controle da retirada dupla");
         Exigir(resultados.SequenceEqual([204,409]) && atraso == "23514" && terceira == 409 &&
             await Par(42,false) == (Nao,Nao), "aceitar uma retirada por peça");
     }

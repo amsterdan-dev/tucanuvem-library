@@ -36,8 +36,10 @@ static partial class Legado
         painel.Ligar(false);
         var volta = erro ? manha : await Ler(tela,42);
         Console.WriteLine($"baixa={entrega} candidata={defeito.Corpo} volta={volta.Corpo}");
-        Exigir(entrega == 204 && defeito == Sim && volta == Nao &&
-            await Pedir(tela,42) == 409 && await Estado(db,42) == "entregue", "voltar sem ressuscitar uma retirada");
+        if (manha != Sim || entrega != 204 || defeito != Sim || (erro && volta != manha) ||
+            await Pedir(tela,42) != 409 || await Estado(db,42) != "entregue")
+            throw new Exception("controle da baixa antes do recuo");
+        Exigir(volta == Nao, "voltar sem ressuscitar uma retirada");
     }
 }
 ```

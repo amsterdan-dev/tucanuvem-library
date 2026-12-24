@@ -7,13 +7,15 @@ docker compose run --rm -T dev bash montar 01 aula 44
 ./m aula 01 44
 ```
 
-Na primeira linha você vê a ficha 42. Na segunda, a 44. Um SIM e um NAO. Joana ainda não confirmou o significado do espaço à esquerda. Se eliminarmos os dois espaços por conveniência, o cliente poderá sair com uma peça cuja situação ninguém confirmou.
+Os comandos são equivalentes. Escolha um deles e procure as duas linhas de resposta. Na primeira você vê a ficha 42. Na segunda, a 44. Um SIM e um NAO. Joana ainda não confirmou o significado do espaço à esquerda. Se eliminarmos os dois espaços por conveniência, o cliente poderá sair com uma peça cuja situação ninguém confirmou.
 
 ## Uma fotografia com propósito
 
 Chamamos de **teste de caracterização** o teste que registra o que o sistema faz hoje. Ele é especialmente útil quando o comportamento foi aprendido por pessoas e nunca virou especificação. O trabalho de [Michael Feathers sobre código legado](https://www.informit.com/store/working-effectively-with-legacy-code-9780131177055) orienta a ideia de encontrar um lugar seguro para experimentar uma mudança.
 
-Escolha uma amostra com diferenças que você teme perder. Para a lavanderia há dois exemplos positivos, uma peça ainda em trabalho, uma que já saiu, a etiqueta duvidosa e um número fora do cadastro. Preencha a coluna da direita com o que o serviço devolve agora.
+Escolha uma amostra com diferenças que você teme perder. Para a lavanderia há dois exemplos positivos, uma peça ainda em trabalho, uma que já saiu, a etiqueta duvidosa e um número fora do cadastro. No caderno, escreva os números 41, 42, 43, 44, 45 e 99. Use `./m aula 01 44` trocando o último número pelo da vez. Cada chamada mostra a 42 e depois a ficha pedida. Anote o código e o corpo dessa segunda resposta. Se já observou a 42, a 44 e a 99, aproveite suas anotações. Só depois compare com a tabela.
+
+### Conferência das seis consultas
 
 | Ficha | Selo entre colchetes | Código e corpo |
 | --- | --- | --- |
@@ -32,7 +34,7 @@ static partial class Legado
     static readonly int[] Amostra = [41,42,43,44,45,99];
     static readonly Resposta Sim = new(200,"SIM"), Nao = new(200,"NAO"), Ausente = new(404,"");
 
-    static async Task<int> Diferencas(HttpClient tela, Resposta[] referencia)
+    static async Task<int> Diferencas(HttpClient tela, Resposta[] referencia, (int Id, Resposta Valor)? unica = null)
     {
         Exigir(referencia.Length == Amostra.Length, "cobrir todas as fichas");
         int total = 0;
@@ -41,8 +43,11 @@ static partial class Legado
             var real = await Ler(tela,Amostra[i]);
             if (real == referencia[i]) continue;
             Console.WriteLine($"{Amostra[i]} esperava {referencia[i]} recebeu {real}");
+            if (unica is { } prevista && (Amostra[i], real) != prevista)
+                throw new Exception("divergência diferente da prevista");
             total++;
         }
+        if (unica != null && total != 1) throw new Exception("faltou a divergência prevista");
         return total;
     }
 
@@ -54,7 +59,7 @@ static partial class Legado
         Herdado(app);
         using var tela = await Cliente(app);
         if (erro) await Alterar(db,"update ficha set selo=trim(selo)");
-        int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
+        int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente], erro ? (44, Sim) : null);
         Console.WriteLine($"divergências={n}");
         Exigir(n == 0, "respeitar os dois lados do espaço");
     }

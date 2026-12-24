@@ -27,6 +27,8 @@ static partial class Legado
         var codigo = await Codigo(() => Alterar(db,"update ficha set estado='ok' where id=42"));
         long faltam = await Pendentes(db);
         Console.WriteLine($"resultado={codigo} lacunas={faltam}");
+        if (erro && (codigo != "aceito" || faltam != 4 || await Anterior(42) != Sim))
+            throw new Exception("controle do estado inválido");
         Exigir(codigo == "23514" && faltam == 5 && await Anterior(42) == Sim, "admitir lacunas sem admitir um estado inventado");
     }
 }

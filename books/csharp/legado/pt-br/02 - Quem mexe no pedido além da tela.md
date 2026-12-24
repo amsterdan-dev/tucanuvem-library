@@ -6,7 +6,7 @@ Comece pelo desenho no seu caderno. Ponha uma seta do balcão para o programa e 
 
 ## Prove a hipótese sem alterar a tela
 
-Antes de criar o atalho para o banco, veja os valores exatos. Os colchetes tornam visíveis os espaços que um terminal pode esconder.
+Compare o comando completo com o atalho `sql` que já está em `m`. Escolha um deles para ver os valores exatos. Os colchetes tornam visíveis os espaços que um terminal pode esconder.
 
 ```bash
 docker compose exec -T db psql -U postgres -d encomendas -v ON_ERROR_STOP=1 -c "select id,'['||selo||']' from ficha order by id"
@@ -38,10 +38,15 @@ static partial class Legado
         await Turno(41,"P ");
         var depois = erro ? antes : await Ler(tela,41);
         Console.WriteLine($"{antes} -> {depois}");
-        Exigir(antes.Corpo == "NAO" && depois.Corpo == "SIM", "enxergar a gravação do turno");
+        if (antes != new Resposta(200, "NAO") ||
+            (erro && (depois != antes || await Ler(tela,41) != new Resposta(200, "SIM"))))
+            throw new Exception("controle do turno");
+        Exigir(depois == new Resposta(200, "SIM"), "enxergar a gravação do turno");
     }
 }
 ```
+
+Nas aulas seguintes, use um par de comandos por vez. As duas linhas com `montar` e as duas com `./m` fazem o mesmo exercício. A segunda de cada par deve sair com 42. Pare aí para investigar. Nesta aula, antes de chamar `validar`, confira a escrita da 41 com a consulta abaixo. Se quiser só a prova automática, use a última linha. Ela já roda o acerto, a falha e a recuperação.
 
 ```bash
 docker compose run --rm -T dev bash montar 02 aula
@@ -49,10 +54,21 @@ docker compose run --rm -T dev bash montar 02 erro
 
 ./m aula 02
 ./m erro 02
+```
+
+Logo após o erro, mantenha o mesmo terminal e consulte a ficha.
+
+```bash
+./m sql -c "select selo from ficha where id=41"
+```
+
+Terminou a investigação ou escolheu só a prova automática? Este comando recria as fichas.
+
+```bash
 docker compose run --rm -T dev bash validar 02
 ```
 
-O primeiro resultado deve ir de `NAO` para `SIM`. No erro, o segundo `NAO` parece plausível. Rode `./m sql -c "select selo from ficha where id=41"` logo após a falha. O P está lá. O defeito fica entre a escrita e a próxima exibição. Um aviso emitido apenas pela API jamais anunciaria uma atualização que não passou por ela.
+O primeiro resultado deve ir de `NAO` para `SIM`. No erro, o segundo `NAO` parece plausível. A consulta feita logo após a falha mostra o P. O defeito fica entre a escrita e a próxima exibição. Um aviso emitido apenas pela API jamais anunciaria uma atualização que não passou por ela.
 
 ![O turno grava na tabela que a API do balcão lê.](imagens/mapa.png)
 

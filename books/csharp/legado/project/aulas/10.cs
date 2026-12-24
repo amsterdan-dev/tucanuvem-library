@@ -32,7 +32,9 @@ static partial class Legado
         var atual = await Par(42,false);
         var desvio = await Desvios(erro);
         Console.WriteLine($"entre instantes={antiga != atual.Sombra} divergentes=[{string.Join(",",desvio)}]");
-        Exigir(antiga == Sim && atual == (Nao,Nao) &&
-            (await Desvios(true)).SequenceEqual([42,43]) && desvio.Length == 0, "comparar respostas sobre a mesma versão");
+        if (antiga != Sim || atual != (Nao,Nao) || !(await Desvios(true)).SequenceEqual([42,43]) ||
+            (erro && !desvio.SequenceEqual([42,43])))
+            throw new Exception("controle da comparação");
+        Exigir(desvio.Length == 0, "comparar respostas sobre a mesma versão");
     }
 }

@@ -8,7 +8,7 @@ A 44 ainda é uma pergunta para Joana. Restam três traduzíveis e livres. Quand
 
 No arquivo `aulas/08.cs` abra uma transação separada. Use `FOR UPDATE` para bloquear a 41 sem mudar a letra. A consulta que separa o lote recebe `SKIP LOCKED`. Ao encontrar a linha ocupada, pode seguir adiante. A [documentação de SELECT](https://www.postgresql.org/docs/18/sql-select.html) explica por que essa visão parcial é útil para trabalho em fila e perigosa para uma conferência final.
 
-Escolha uma ordem estável. Exclua as linhas já preenchidas e as impossíveis de traduzir. Caso contrário, a 44 pode voltar em todas as passagens e manter o processo ocupado indefinidamente.
+Escolha uma ordem estável. Exclua as linhas já preenchidas e as impossíveis de traduzir. Caso contrário, a 44 pode voltar em todas as passagens e manter o processo ocupado indefinidamente. Antes de preencher os estados, tente reabrir a 43. Por que consultar apenas `old.estado` permitiria dar outra vez uma peça já entregue? O selo E é a evidência disponível. A tentativa deve falhar com `23514` e deixar a coluna nova vazia.
 
 ```csharp
 static partial class Legado
@@ -40,14 +40,25 @@ static partial class Legado
     {
         await using var db = await Abrir();
         await Iniciar(db);
+        var reabertura = await Codigo(() => Turno(43,"P"));
+        Exigir(reabertura == "23514" && await Estado(db,43) is null &&
+            await Valor(db,"select selo from ficha where id=43") is "E",
+            "proteger uma entrega antes de preencher o estado");
         await using var turno = await Abrir();
         await using var tx = await turno.BeginTransactionAsync();
         await Valor(turno,"select id from ficha where id=41 for update");
-        int primeiro = await Varrer(db);
+        int lote = await Lote(db);
+        int resto = await Varrer(db);
+        Console.WriteLine($"reabertura={reabertura} lotes={lote}+{resto}");
+        Exigir(lote == 2 && resto == 1, "limitar os lotes com a 41 ocupada");
+        int primeiro = lote + resto;
         long faltam = await Pendentes(db);
         await tx.CommitAsync();
         int repetido = erro ? 0 : await Varrer(db);
         Console.WriteLine($"antes={primeiro} lacunas={faltam} retomada={repetido}");
+        if (erro && (primeiro != 3 || faltam != 2 || await Pendentes(db) != 2 ||
+                     await Estado(db,41) != null || await Estado(db,44) != null))
+            throw new Exception("controle da linha ocupada");
         Exigir(primeiro == 3 && faltam == 2 && repetido == 1 &&
             await Pendentes(db) == 1 && await Estado(db,44) is null &&
             await Varrer(db) == 0, "voltar à linha que estava ocupada");
@@ -64,7 +75,7 @@ docker compose run --rm -T dev bash montar 08 erro
 docker compose run --rm -T dev bash validar 08
 ```
 
-Confira `antes=3 lacunas=2 retomada=1`. A primeira varredura altera duas linhas e depois uma. Ao confirmar a transação do turno liberamos a 41. O segundo percurso a encontra porque volta a procurar linhas pendentes desde o início. A última chamada retorna zero. A 44 segue intacta.
+Confira `reabertura=23514 lotes=2+1` e `antes=3 lacunas=2 retomada=1`. Medir só o total de três esconderia uma consulta que ignorasse o limite de duas fichas. A primeira varredura altera duas linhas e depois uma. Ao confirmar a transação do turno liberamos a 41. O segundo percurso a encontra porque volta a procurar linhas pendentes desde o início. A última chamada retorna zero. A 44 segue intacta.
 
 No erro tratamos o fim da primeira varredura como prova de conclusão. Um marcador que guardasse apenas o maior número já visitado também pularia a 41. Recomeçar funciona aqui porque as próprias linhas guardam o progresso e a função produz o mesmo resultado para a mesma entrada.
 

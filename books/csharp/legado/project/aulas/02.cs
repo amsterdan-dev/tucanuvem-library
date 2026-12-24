@@ -18,6 +18,9 @@ static partial class Legado
         await Turno(41,"P ");
         var depois = erro ? antes : await Ler(tela,41);
         Console.WriteLine($"{antes} -> {depois}");
-        Exigir(antes.Corpo == "NAO" && depois.Corpo == "SIM", "enxergar a gravação do turno");
+        if (antes != new Resposta(200, "NAO") ||
+            (erro && (depois != antes || await Ler(tela,41) != new Resposta(200, "SIM"))))
+            throw new Exception("controle do turno");
+        Exigir(depois == new Resposta(200, "SIM"), "enxergar a gravação do turno");
     }
 }

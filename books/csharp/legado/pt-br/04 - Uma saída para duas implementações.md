@@ -55,7 +55,7 @@ static partial class Legado
             Exigir(resposta.Headers.CacheControl?.NoStore is true,
                 "impedir o armazenamento da decisão de retirada");
         }
-        int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
+        int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente], erro ? (99, Nao) : null);
         Console.WriteLine($"divergências={n}");
         Exigir(n == 0, "diferenciar ausência e proibição");
     }

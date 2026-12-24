@@ -27,14 +27,25 @@ static partial class Legado
     {
         await using var db = await Abrir();
         await Iniciar(db);
+        var reabertura = await Codigo(() => Turno(43,"P"));
+        Exigir(reabertura == "23514" && await Estado(db,43) is null &&
+            await Valor(db,"select selo from ficha where id=43") is "E",
+            "proteger uma entrega antes de preencher o estado");
         await using var turno = await Abrir();
         await using var tx = await turno.BeginTransactionAsync();
         await Valor(turno,"select id from ficha where id=41 for update");
-        int primeiro = await Varrer(db);
+        int lote = await Lote(db);
+        int resto = await Varrer(db);
+        Console.WriteLine($"reabertura={reabertura} lotes={lote}+{resto}");
+        Exigir(lote == 2 && resto == 1, "limitar os lotes com a 41 ocupada");
+        int primeiro = lote + resto;
         long faltam = await Pendentes(db);
         await tx.CommitAsync();
         int repetido = erro ? 0 : await Varrer(db);
         Console.WriteLine($"antes={primeiro} lacunas={faltam} retomada={repetido}");
+        if (erro && (primeiro != 3 || faltam != 2 || await Pendentes(db) != 2 ||
+                     await Estado(db,41) != null || await Estado(db,44) != null))
+            throw new Exception("controle da linha ocupada");
         Exigir(primeiro == 3 && faltam == 2 && repetido == 1 &&
             await Pendentes(db) == 1 && await Estado(db,44) is null &&
             await Varrer(db) == 0, "voltar à linha que estava ocupada");

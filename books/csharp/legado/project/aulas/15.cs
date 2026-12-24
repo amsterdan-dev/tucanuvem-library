@@ -5,6 +5,8 @@ static partial class Legado
         await using var tx = await db.BeginTransactionAsync();
         await Alterar(db,"""
             set local lock_timeout='2s';
+            drop trigger bloquear_turno on ficha;
+            drop function recusar_turno();
             drop trigger manter on ficha;
             alter table ficha drop constraint corresponde;
             alter table ficha drop column selo;
@@ -36,6 +38,8 @@ static partial class Legado
         Atual(app);
         using var tela = await Cliente(app);
         int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
+        if (await Pedir(tela,99) != 409)
+            throw new Exception("controle da retirada sem ficha depois do corte");
         if (await Ler(tela,44) != Nao || await Pedir(tela,44) != 409 || await Estado(db,44) != "lavando")
             throw new Exception("a tela e a retirada discordam sobre a 44");
         int baixa = await Pedir(tela,42);
@@ -46,7 +50,9 @@ static partial class Legado
             await Estado(db,45) == "entregue","disputar depois de retirar a coluna");
         var uso = erro ? antigo : await Codigo(() => Nova(42));
         Console.WriteLine($"dependência antiga={antigo} uso={uso} baixa={baixa}");
-        Exigir(antigo == "42703" && uso == "aceito" && n == 0 && baixa == 204 &&
-            await Ler(tela,42) == Nao && await Pedir(tela,42) == 409, "retirar a coluna somente depois dos consumidores");
+        if (antigo != "42703" || n != 0 || baixa != 204 || (erro && uso != antigo) ||
+            await Ler(tela,42) != Nao || await Pedir(tela,42) != 409)
+            throw new Exception("controle da contração");
+        Exigir(uso == "aceito", "retirar a coluna somente depois dos consumidores");
     }
 }

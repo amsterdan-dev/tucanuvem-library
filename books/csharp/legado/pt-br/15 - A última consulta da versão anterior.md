@@ -8,7 +8,9 @@ Volte à lista de consumidores do capítulo 2. Uma semana sem falhas mede pouco 
 
 Nosso ensaio assume que todos os consumidores ativos já foram migrados. A versão anterior continua disponível apenas para testar uma hipótese. Se conseguirmos executá-la normalmente depois da remoção, talvez o teste esteja ligado a outra base ou a coluna ainda exista.
 
-Em `aulas/15.cs` instale uma rota só com `Nova` e `Baixar`. Em seguida estude as dependências do banco. O gatilho chama a função e a restrição compara os dois campos. Retire os objetos temporários na ordem que dispensa exclusões em cascata. Mantenha a lista de estados permitidos e a obrigatoriedade de preenchimento.
+Em `aulas/15.cs`, defina em `Atual` as rotas que usam `Nova` e `Baixar`. Aqui queremos provar que o servidor consegue iniciar depois do corte. Por isso `Aula15` chama `Contrair` antes de abrir o servidor. No plantão da aula 16, o servidor novo já estará atendendo antes da remoção e continuará atendendo depois dela.
+
+Estude agora as dependências do banco. Cada gatilho depende de sua função e a restrição compara os dois campos. Por exemplo, remova `bloquear_turno` antes de `recusar_turno()`. Retire os objetos temporários na ordem que dispensa exclusões em cascata. Mantenha a lista de estados permitidos e a obrigatoriedade de preenchimento.
 
 ```csharp
 static partial class Legado
@@ -18,6 +20,8 @@ static partial class Legado
         await using var tx = await db.BeginTransactionAsync();
         await Alterar(db,"""
             set local lock_timeout='2s';
+            drop trigger bloquear_turno on ficha;
+            drop function recusar_turno();
             drop trigger manter on ficha;
             alter table ficha drop constraint corresponde;
             alter table ficha drop column selo;
@@ -49,6 +53,8 @@ static partial class Legado
         Atual(app);
         using var tela = await Cliente(app);
         int n = await Diferencas(tela,[Nao,Sim,Nao,Nao,Sim,Ausente]);
+        if (await Pedir(tela,99) != 409)
+            throw new Exception("controle da retirada sem ficha depois do corte");
         if (await Ler(tela,44) != Nao || await Pedir(tela,44) != 409 || await Estado(db,44) != "lavando")
             throw new Exception("a tela e a retirada discordam sobre a 44");
         int baixa = await Pedir(tela,42);
@@ -59,8 +65,10 @@ static partial class Legado
             await Estado(db,45) == "entregue","disputar depois de retirar a coluna");
         var uso = erro ? antigo : await Codigo(() => Nova(42));
         Console.WriteLine($"dependência antiga={antigo} uso={uso} baixa={baixa}");
-        Exigir(antigo == "42703" && uso == "aceito" && n == 0 && baixa == 204 &&
-            await Ler(tela,42) == Nao && await Pedir(tela,42) == 409, "retirar a coluna somente depois dos consumidores");
+        if (antigo != "42703" || n != 0 || baixa != 204 || (erro && uso != antigo) ||
+            await Ler(tela,42) != Nao || await Pedir(tela,42) != 409)
+            throw new Exception("controle da contração");
+        Exigir(uso == "aceito", "retirar a coluna somente depois dos consumidores");
     }
 }
 ```
@@ -78,9 +86,9 @@ A consulta anterior recebe `42703`, coluna inexistente. Essa falha foi provocada
 
 Antes da disputa, tente gravar `ok` e depois um valor nulo na ficha 45. A lista de estados continua recusando a primeira escrita com `23514`. A obrigatoriedade da coluna recusa a segunda com `23502`. Confira se a ficha permaneceu pronta. Se testássemos apenas as baixas corretas, a remoção acidental de uma dessas proteções passaria despercebida.
 
-Confira também a 44. A tela avisa que ainda não está pronta. Tente a retirada pelo endereço da API mesmo assim. A resposta deve ser `409` e o registro deve continuar na lavagem. A tela orienta a pessoa, enquanto o banco precisa recusar a mudança mesmo quando alguém envia o pedido diretamente.
+Repita o pedido de retirada da 99. Mesmo sem a coluna antiga, espere 409 na baixa e 404 na consulta. Confira também a 44. A tela avisa que ainda não está pronta. Tente a retirada pelo endereço da API mesmo assim. A resposta deve ser `409` e o registro deve continuar na lavagem. A tela orienta a pessoa, enquanto o banco precisa recusar a mudança mesmo quando alguém envia o pedido diretamente.
 
-Repita a disputa da 45 pela rota real do laboratório. As chamadas podem chegar em qualquer ordem. Já sem a coluna e sem o gatilho, a resposta ordenada deve continuar em 204 e 409. A proteção agora depende de todos os gravadores respeitarem a condição no estado. Para aceitar outro programa com acesso direto à tabela, seria preciso verificar quais transições ele pode fazer.
+Repita a disputa da 45 pela rota real do laboratório. As chamadas podem chegar em qualquer ordem. `Task.WhenAll` espera as duas terminarem. Aqui, sem a barreira das aulas 12 e 14, não sabemos se as duas chegaram a se sobrepor. Já sem a coluna e sem o gatilho, a resposta ordenada deve continuar em 204 e 409. Desde a inversão, a proteção depende de todos os gravadores respeitarem a condição no estado. Para aceitar outro programa com acesso direto à tabela, seria preciso verificar quais transições ele pode fazer.
 
 ## Quanto tempo podemos esperar
 

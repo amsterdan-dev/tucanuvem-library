@@ -34,6 +34,12 @@ static partial class Legado
         await using var db = await Abrir();
         await Iniciar(db);
         await Varrer(db);
+        await Turno(44,"X");
+        int desconhecida = await Corrigir44(db);
+        Console.WriteLine($"outra pendência corrigida={desconhecida}");
+        Exigir(desconhecida == 0 && await Estado(db,44) is null &&
+            await Valor(db,"select selo from ficha where id=44") is "X",
+            "preservar até uma mudança sem tradução");
         await Turno(44,"P");
         int corrigidas = await Corrigir44(db);
         Console.WriteLine($"correção atrasada={corrigidas}");
@@ -46,6 +52,13 @@ static partial class Legado
         var fechamento = await Codigo(() => ExigirEstado(db));
         var turno = await Codigo(() => Turno(41,"X"));
         Console.WriteLine($"restrição={fechamento} selo estranho={turno}");
+        if (erro && (fechamento != "23502" || turno != "aceito" || await Pendentes(db) != 2))
+            throw new Exception("controle do fechamento pendente");
+        if (!erro)
+            Exigir(await Valor(db,"""
+                select count(*) = 2 and bool_and(convalidated) from pg_constraint
+                where conrelid = 'ficha'::regclass and conname in ('conhecido','corresponde')
+                """) is true, "validar as duas restrições para as fichas anteriores");
         Exigir(fechamento == "aceito" && turno == "23502" &&
             await Estado(db,44) == "lavando" && await Pendentes(db) == 0, "comprovar a exceção antes de exigir o estado");
     }

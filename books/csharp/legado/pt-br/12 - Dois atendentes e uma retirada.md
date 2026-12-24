@@ -49,12 +49,17 @@ static partial class Legado
         app.MapPost("/retiradas/{id:int}", async (int id) =>
             Results.StatusCode(await Retirar(id,ponto,erro)));
         using var tela = await Cliente(app);
+        if (await Pedir(tela,99) != 409)
+            throw new Exception("controle da retirada sem ficha");
         var resultados = await Task.WhenAll(Pedir(tela,42),Pedir(tela,42));
         Array.Sort(resultados);
         Console.WriteLine($"retiradas={string.Join(",",resultados)}");
         string atraso = await Codigo(() => Turno(42,"P "));
         int terceira = await Pedir(tela,42);
         Console.WriteLine($"atraso={atraso} terceira={terceira}");
+        if (erro && (!resultados.SequenceEqual([204,204]) || atraso != "23514" ||
+                     terceira != 409 || await Par(42,false) != (Nao,Nao)))
+            throw new Exception("controle da retirada dupla");
         Exigir(resultados.SequenceEqual([204,409]) && atraso == "23514" && terceira == 409 &&
             await Par(42,false) == (Nao,Nao), "aceitar uma retirada por peça");
     }
@@ -76,7 +81,7 @@ Sem a condição, aparecem dois códigos 204. A tabela termina com uma única le
 
 No Read Committed, se uma atualização concorrente já atingiu a linha, a outra pode esperar. Depois da confirmação da primeira, o PostgreSQL reavalia a condição sobre a nova versão. O estado agora é `entregue`. A segunda alteração alcança zero linhas. Confira o [comportamento de comandos concorrentes](https://www.postgresql.org/docs/18/transaction-iso.html) e o [resultado de UPDATE](https://www.postgresql.org/docs/18/sql-update.html). A ordenação da impressão dispensa adivinhar quem venceu.
 
-Ainda gravamos `selo`. O gatilho deriva `estado` antes da gravação. Os dois leitores passam a negar uma segunda retirada. O exercício agrupa ficha ausente e peça indisponível no 409 da operação de baixa. A consulta pública continua distinguindo os dois casos.
+Ainda gravamos `selo`. O gatilho deriva `estado` antes da gravação. Os dois leitores passam a negar uma segunda retirada. O exercício agrupa ficha ausente e peça indisponível no 409 da operação de baixa. Confira a 99 antes de disputar a 42. O pedido de retirada da 99 devolve 409 e termina antes de chegar à barreira. A consulta pública continua distinguindo os dois casos com 404 para a 99 e 200 com NAO para a peça indisponível.
 
 **Até onde vale a prova?** Dois pedidos da nossa rota disputam a mesma linha. O turno tenta recolocar a peça em P depois da disputa. A ponte do capítulo 7 devolve `23514`, os dois leitores respondem NAO e um terceiro pedido recebe 409. Tente retirar só a guarda da ponte. Mesmo que o primeiro par continue correto, a peça pode voltar ao balcão. A regra depende de manter o gatilho ativo e impedir que um gravador apague e recrie a ficha. Em um sistema de ingressos, revise também reativações administrativas. E, se a confirmação se perder, um 409 posterior não diz a quem pertence a retirada anterior. Uma chave de operação com recibo seria outra garantia.
 

@@ -36,6 +36,8 @@ static partial class Legado
         using var cliente = await Cliente(app);
         var real = await Ler(cliente,42);
         Console.WriteLine(real);
+        if (erro && real != new Resposta(200, "SIM"))
+            throw new Exception("controle da ficha 42");
         Exigir(real == new Resposta(200,erro ? "NAO" : "SIM"), "reproduzir a ficha 42");
         if (args.Length == 1) Console.WriteLine(await Ler(cliente,int.Parse(args[0])));
     }

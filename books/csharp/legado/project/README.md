@@ -25,10 +25,12 @@ Uma lavanderia continua atendendo durante a mudança da consulta de retirada. O 
 
 ## Reconstrução e material
 
-Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script privado compara os arquivos e todos os blocos C# com o que o estudante recebe. O serviço HTTP é local ao contêiner. O banco usa confiança na rede interna. As aulas recriam ficha e funções temporárias dentro do banco exclusivo do estudo. Sem dados reais ou conexão à infraestrutura de uma lavanderia.
+Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script de validação compara os arquivos e todos os blocos C# com o que o estudante recebe. O serviço HTTP é local ao contêiner. O banco usa confiança na rede interna. As aulas recriam ficha e funções temporárias dentro do banco exclusivo do estudo. Sem dados reais ou conexão à infraestrutura de uma lavanderia. Anote o nome exibido e mantenha esse terminal. Para retomar a mesma bancada, exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Dê um nome diferente a cada cópia, pois as execuções reiniciam os dados de estudo.
 
 ```bash
-export COMPOSE_PROJECT_NAME=legado_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="legado-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db
 docker compose run --rm -T dev bash montar 01 aula

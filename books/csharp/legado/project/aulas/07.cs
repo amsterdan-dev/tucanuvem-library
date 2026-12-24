@@ -32,7 +32,13 @@ static partial class Legado
         await using var db = await Abrir();
         await Preparar(db);
         await Expandir(db);
-        if (!erro) await Ponte(db);
+        if (!erro)
+        {
+            await Ponte(db);
+            foreach (var selo in new[] { "L ", "P  ", "E ", " P", "X" })
+                Exigir((await Valor(db,"select decifrar($1)",selo) as string) == Traduzir(selo),
+                    "traduzir as mesmas etiquetas em SQL e C#");
+        }
         await Turno(41,"P ");
         var gravado = await Estado(db,41);
         await using var tx = await db.BeginTransactionAsync();
@@ -42,6 +48,8 @@ static partial class Legado
         await tx.RollbackAsync();
         var final = await Estado(db,41);
         Console.WriteLine($"{gravado} -> {interno} fora={fora.Corpo} -> {final}");
+        if (erro && (gravado != null || interno != null || final != null || fora != Sim || await Anterior(41) != Sim))
+            throw new Exception("controle da transação sem ponte");
         Exigir(gravado == "pronta" && interno == "entregue" && fora == Sim &&
             final == "pronta" && await Anterior(41) == Sim, "refletir somente gravações confirmadas");
     }
