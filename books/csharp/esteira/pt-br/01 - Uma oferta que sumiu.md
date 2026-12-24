@@ -30,10 +30,13 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   tar xzf esteira.tar.gz
 ```
 
-Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+Com a pasta pronta por qualquer dos dois caminhos, escolha um nome exclusivo para o banco e os arquivos desta cópia. Rode o bloco abaixo uma vez e guarde a linha de `export` que ele imprimir. Ao abrir outro terminal, volte à mesma pasta e execute **só aquela linha** para reutilizar o nome. Sortear um novo nome aponta para outro banco. Duas cópias com o mesmo nome podem apagar os dados uma da outra quando uma aula reinicia as tabelas.
 
 ```bash
-export COMPOSE_PROJECT_NAME=esteira_estudo
+export COMPOSE_PROJECT_NAME
+bancada=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+COMPOSE_PROJECT_NAME="esteira-${bancada:?}"
+echo "export COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db
 docker compose ps
@@ -101,7 +104,7 @@ A primeira chamada deve imprimir `lidas=3 aceitas=2 rejeitadas=0` e `FALHA 01 re
 
 ## Monte um comando curto
 
-Em `run`, o Compose cria um contêiner para a chamada. `--rm` remove esse contêiner depois. `-T` dispensa um terminal interativo. Trocar o final da linha é o suficiente para abrir o compilador, o ensaio ou a versão defeituosa. Para evitar repetir a parte fixa, crie o arquivo `m` como na cópia de referência.
+Em `run`, o Compose cria um contêiner para a chamada. `--rm` remove esse contêiner depois. `-T` dispensa um terminal interativo. Trocar o final da linha é o suficiente para abrir o compilador, o ensaio ou a versão defeituosa. O arquivo `m` que você já montou ou extraiu encurta esses comandos. Compare a sua cópia com o bloco abaixo e encontre a linha que atende ao pedido `./m erro 01`.
 
 ```bash
 #!/usr/bin/env bash

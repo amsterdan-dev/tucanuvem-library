@@ -98,14 +98,16 @@ Compare o valor da coluna MT com a tabela de estatísticas no fim da saída. Ide
 
 ## Volte ao telefone do capítulo 5
 
-Ainda no terminal, rode `cd /livro` e `bash diagnostico erro 05`. A opção de plantão prolonga a espera do observador depois de medir o prazo da sonda. Na nova pasta, execute os comandos abaixo.
+Ainda no terminal do contêiner, volte com `cd /livro` e execute `bash validar 05`. Anote o pulso das três passagens. A sonda perde o prazo na do meio e volta a ser atendida na última.
+
+Agora rode `bash diagnostico erro 05`. O plantão prolonga a espera do observador por 45 segundos depois de medir o prazo da sonda. O processo imprime o pulso só depois dessa pausa e o roteiro pode encerrá-lo antes disso. Use a passagem anterior para saber se a sonda respondeu. Nesta coleta, procure os trabalhadores ocupados. Entre com `cd` na pasta impressa e execute os comandos abaixo.
 
 ```bash
 grep 'queue.length' contadores.csv
 dotnet-dump analyze memoria -c threadpool -c 'clrstack -all' -c exit
 ```
 
-Encontramos dois trabalhadores, zero livres e duas pilhas passando por `Task.SpinThenBlockingWait` e pelo mesmo ponto de `Aula05`. O observador em `Thread.Sleep` é um terceiro participante que prolonga a experiência. Na nossa versão da ferramenta a coluna de fila no CSV apareceu como `Rate` e registrou zero durante uma espera estável. Leia a unidade antes de interpretar esse zero como uma fila vazia. A sonda não atendida e as pilhas respondem diretamente à pergunta. Compare com `bash diagnostico aula 05` após voltar a `/livro`.
+Encontramos dois trabalhadores, zero livres e duas pilhas passando por `Task.SpinThenBlockingWait` e pelo mesmo ponto de `Aula05`. O observador em `Thread.Sleep` é um terceiro participante que prolonga a experiência. Na nossa versão da ferramenta a coluna de fila no CSV apareceu como `Rate` e registrou zero durante uma espera estável. Leia a unidade antes de interpretar esse zero como uma fila vazia. Compare a sonda da validação com as pilhas do diagnóstico. As duas observações vêm de execuções distintas. Compare com `bash diagnostico aula 05` após voltar a `/livro`.
 
 Já o relatório `topN` do trace agrupa amostras de execução. Uma função que domina o tempo de CPU merece investigação. Uma espera longa pode quase desaparecer desse ranking. Amostras de CPU, tempo de parede e memória retida respondem a perguntas diferentes.
 

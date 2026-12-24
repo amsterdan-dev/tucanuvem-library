@@ -15,5 +15,11 @@ provar(){
   dotnet "$dll" aula
   echo "RECUPERADA $n"
 }
-if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+if (( $# == 0 )); then set -- {01..20}; fi
+for n in "$@"; do
+  [[ $n =~ ^(0[1-9]|1[0-9]|20)$ && -f aulas/$n.cs ]] || {
+    echo "Aula ausente ou inválida. Confira aulas/$n.cs." >&2
+    exit 2
+  }
+done
+for n in "$@"; do provar "$n"; done

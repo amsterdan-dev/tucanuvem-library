@@ -13,6 +13,36 @@ Em `aulas/08.cs` conecte o pedido ao enumerador por `WithCancellation`. Reabra `
 ```csharp
 static partial class Esteira
 {
+    sealed class LeituraPendente : TextReader
+    {
+        public TaskCompletionSource Iniciou { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken token)
+        {
+            Iniciou.TrySetResult();
+            await Task.Delay(TimeSpan.FromSeconds(2), token);
+            return null;
+        }
+    }
+
+    static async Task CancelarDuranteLeitura()
+    {
+        using var arquivo = new LeituraPendente();
+        using var pedido = new CancellationTokenSource();
+        await using var itens = Fluxo(arquivo).GetAsyncEnumerator(pedido.Token);
+        Task<bool> leitura = itens.MoveNextAsync().AsTask();
+        await arquivo.Iniciou.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        pedido.Cancel();
+        try { await leitura; }
+        catch (OperationCanceledException e) when (e.CancellationToken == pedido.Token)
+        {
+            Console.WriteLine("leitura pendente cancelada");
+            return;
+        }
+        throw new Exception("leitura pendente ignorou o cancelamento");
+    }
+
     public static async Task Aula08(bool erro, string[] args)
     {
         using var pedido = new CancellationTokenSource();
@@ -33,9 +63,16 @@ static partial class Esteira
         }
         Console.WriteLine($"cancelado={interrompeu} lidas={lidas}");
         Exigir(interrompeu && lidas == 3, "cancelamento ignorado");
+        await CancelarDuranteLeitura();
     }
 }
 ```
+
+## E se a leitura já começou?
+
+Faça duas previsões. No laço das dez linhas, há uma checagem antes de pedir a próxima. Se apagarmos apenas o sinal que chega a `ReadLineAsync`, essa checagem ainda interrompe o laço. Mas quem vai acordar uma leitura que já está esperando?
+
+`LeituraPendente` simula um arquivo lento. O primeiro `MoveNextAsync` pede uma linha. Transformamos seu resultado em tarefa uma única vez com `AsTask` e guardamos a tarefa para observar o desfecho. O portão `Iniciou` avisa que o leitor recebeu o pedido. Só então cancelamos. O prazo de dois segundos limita a espera se o sinal se perder. Se a leitura terminar como um fim de arquivo normal, a prova falha.
 
 ## O instante em que a decisão vale
 
@@ -53,6 +90,8 @@ docker compose run --rm -T dev bash validar 08
 Com `CancellationToken.None` o pedido chega à origem e fica lá. O resultado `cancelado=False lidas=10` indica exatamente onde procurar. Reencaixe o sinal e observe `cancelado=True lidas=3`. Aqui a sequência de acontecimentos é reproduzível. Um temporizador de um milissegundo poderia vencer antes da primeira leitura ou depois da décima, dependendo da máquina.
 
 O [modelo de cancelamento cooperativo](https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads) deixa a escolha dos pontos seguros com quem realiza o trabalho. Uma vez pedido o cancelamento, ainda pode haver operações concluídas. Imagine ter enviado três comprovantes. Fechar o relatório não os recolhe da caixa de entrada de ninguém.
+
+Na cópia de treino, troque em `aulas/06.cs` apenas `entrada.ReadLineAsync(parar)` por `entrada.ReadLineAsync(CancellationToken.None)`. Rode `./m aula 08`. A primeira previsão se confirma com três linhas. Depois aparece “leitura pendente ignorou o cancelamento”. Essa alteração manual quebra uma prova extra do modo normal. Restaure `parar` e confirme “leitura pendente cancelada” antes de seguir.
 
 ## Imponha um prazo sem apagar a causa
 

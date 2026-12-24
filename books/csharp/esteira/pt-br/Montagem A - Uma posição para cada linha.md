@@ -1,6 +1,6 @@
 # Uma posição para cada linha
 
-Três linhas chegaram e três respostas saíram. Risque a última resposta e repita a primeira. O total continua certo, mas uma pessoa ficou sem recibo. É por isso que a primeira prova precisa identificar cada posição antes de medir desempenho.
+Três linhas chegaram e três respostas saíram. Risque a última resposta e repita a primeira. O total continua certo, mas uma pessoa ficou sem recibo. A primeira aula confere as quantidades. Guarde esse contraexemplo para o fim do livro, quando vamos conferir também o conteúdo de cada posição.
 
 ## O primeiro diretório
 
@@ -83,7 +83,7 @@ echo "Pasta de trabalho: $pasta"
 
 ## Uma sala para o experimento
 
-Localize `Pasta` em `Base.cs` e procure esse caminho no Compose. Os arquivos grandes precisam de um lugar gravável, mesmo quando a pasta do código está protegida contra escrita. A lista de exclusões limita o que a construção recebe. O volume de leitura deixa as edições das aulas visíveis ao executar o programa sem exigir que se reconstrua a imagem a cada linha.
+Os arquivos grandes precisam de um lugar gravável, mesmo quando a pasta do código está protegida contra escrita. A lista de exclusões limita o que a construção recebe. O volume de leitura deixa as edições das aulas visíveis ao executar o programa sem exigir que se reconstrua a imagem a cada linha.
 
 ### Arquivo `.dockerignore`
 
@@ -172,6 +172,8 @@ static partial class Esteira
     const string Pasta = "/home/app/dados";
 }
 ```
+
+Agora localize `Pasta` no `Base.cs` que acabou de criar. Volte ao serviço `dev` em `compose.yaml`. Qual volume permite ao programa gravar nesse caminho mesmo com o código em modo de leitura? A pasta `/home/app/dados` recebe o volume `dados`, separado de `/livro`.
 
 ### Arquivo `Entrada.txt`
 
@@ -265,8 +267,14 @@ provar(){
   dotnet "$dll" aula
   echo "RECUPERADA $n"
 }
-if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+if (( $# == 0 )); then set -- {01..20}; fi
+for n in "$@"; do
+  [[ $n =~ ^(0[1-9]|1[0-9]|20)$ && -f aulas/$n.cs ]] || {
+    echo "Aula ausente ou inválida. Confira aulas/$n.cs." >&2
+    exit 2
+  }
+done
+for n in "$@"; do provar "$n"; done
 ```
 
 ## O atalho e sua licença
@@ -348,6 +356,6 @@ Volte ao [capítulo 1](01%20-%20Uma%20oferta%20que%20sumiu.md) no bloco que come
 docker compose run --rm -T dev bash validar 01
 ```
 
-Procure `FALHA 01 recibo incompleto` entre dois sucessos e `RECUPERADA 01` no fim. Se faltou o arquivo, confira o zero inicial e a extensão. Se a prova passou, explique por que um teste que aceitasse todo código diferente de zero aceitaria também uma compilação quebrada. No fim do livro, tire o `01` para verificar todas as aulas salvas.
+Procure `FALHA 01 recibo incompleto` entre dois sucessos e `RECUPERADA 01` no fim. Se faltou o arquivo, confira o zero inicial e a extensão. Se a prova passou, explique por que um teste que aceitasse todo código diferente de zero aceitaria também uma compilação quebrada. Até terminar a montagem, informe o número da aula. No fim do livro, tire o `01` para exigir os vinte arquivos e verificar todas as etapas. Se faltar algum, o validador avisa antes da primeira compilação.
 
 [Sumário](Sum%C3%A1rio.md) · [Voltar à primeira aula](01%20-%20Uma%20oferta%20que%20sumiu.md)

@@ -16,7 +16,7 @@
 
 ## Prepare a bancada
 
-Se você já percorreu uma lista em C# e fez uma consulta em SQL, pode começar aqui. O [projeto com as vinte etapas](arquivos/esteira.tar.gz) inclui os arquivos para acompanhar, modificar e conferir a solução de cada capítulo. Você precisa de um editor, Bash e Docker com Compose. O primeiro capítulo explica a instalação. O laboratório usa dados inventados. Reserve a prova grande para uma máquina com espaço de sobra. Há uma versão pequena para o estudo diário.
+Se você já percorreu uma lista em C# e fez uma consulta em SQL, pode começar aqui. O [projeto com as vinte etapas](arquivos/esteira.tar.gz) inclui os arquivos para acompanhar, modificar e conferir a solução de cada capítulo. Tenha um editor, Bash e Docker com Compose já instalados. No primeiro capítulo você confere as versões e prepara a bancada. Se quiser escrever cada arquivo, abra a Montagem A pelo link da seção “Prepare a bancada” da aula 1. Ela também está no fim deste sumário. O laboratório usa dados inventados. Reserve a prova grande para uma máquina com espaço de sobra. Há uma versão pequena para o estudo diário.
 
 Quem veio do Radar já dividiu trabalho entre lojas. Agora vamos olhar por dentro do .NET. Acompanharemos a vida de uma oferta na memória, a espera de quem pede um preço e a demora de quem grava o resultado. No fim, você terá de defender uma decisão com medições e com os registros que sobreviveram ao ensaio.
 

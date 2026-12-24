@@ -17,10 +17,10 @@ Cada linha começa no estado anterior. A última coluna indica onde usar o mesmo
 | 05 | Quem ficou com o trabalhador? Saturar um pool de ensaio | Sonda responde ou espera pela liberação | Atendimento |
 | 06 | Até onde ler? Expor uma sequência assíncrona | Ler três e parar, contrastar materialização | Relatórios |
 | 07 | Quando reaproveitar? Servir regras locais | Contar acessos ao caminho lento e validar ValueTask | Catálogo multilíngue |
-| 08 | A desistência chegou ao leitor? Encaminhar token | Interromper depois de três registros | Exportação |
+| 08 | A desistência chegou ao leitor? Encaminhar token | Interromper depois de três registros e durante uma leitura | Exportação |
 | 09 | Como dividir validação? Processar fatias da entrada | Igualdade com o cálculo serial, cauda ímpar | Imagens |
 | 10 | De quem é o total? Coordenar atualizações | Forçar duas leituras do mesmo valor | Vagas |
-| 11 | Quantos lotes admitir? Limitar permissões | Recuperar vaga após exceção | Clientes de banco |
+| 11 | Quantos lotes admitir? Limitar permissões | Contar admissões e recuperar vaga após exceção | Clientes de banco |
 | 12 | E se o destino atrasar? Impor um teto | Segunda publicação pendente contra perda silenciosa | Coleta de sensores |
 | 13 | Quem acorda o produtor? Propagar falha | Encerrar os dois lados e preservar a causa | Conversão de vídeo |
 | 14 | O que está gravado? Importar via COPY | Transação revertida contra confirmação indevida | Boletos |
@@ -28,23 +28,33 @@ Cada linha começa no estado anterior. A última coluna indica onde usar o mesmo
 | 16 | Como ligar as etapas? Usar lotes e pressão no fluxo real | Relatório comparado ao estado do banco | Migração de clientes |
 | 17 | A API pode receber duas cópias? Disputar uma chave | Exclusão e status HTTP | Pedidos repetidos |
 | 18 | Qual recurso esgotou? Coletar contadores, trace e dump | Distinguir retenção de atividade transitória | Incidente de memória |
-| 19 | Como comparar? Produzir o mesmo arquivo e medir pulso | Contagem e latência enquanto a dependência atrasa | Fotos em lote |
+| 19 | Como comparar? Produzir o mesmo arquivo e medir pulso | Leituras da fonte e latência enquanto a dependência atrasa | Fotos em lote |
 | 20 | O fornecedor pode publicar? Interromper, retomar e conferir | Integridade linha a linha contra adulteração com mesma contagem | Decisão em outro domínio |
 
 ## Reconstrução com Docker
 
-Use Bash e Compose v2 ou posterior. Não use um banco de terceiros. O modo de laboratório usa confiança dentro de uma rede interna e reinicializa apenas suas tabelas de treino. O projeto público contém todos os fontes necessários para estudar. A pasta privada guarda também as matrizes, os diagramas Mermaid e a receita de integração.
+Use Bash e Compose v2 ou posterior. Não use um banco de terceiros. O modo de laboratório usa confiança dentro de uma rede interna e reinicializa apenas suas tabelas de treino. O projeto público contém todos os fontes necessários para estudar. Os diagramas Mermaid e a receita de integração ficam aqui na referência.
+
+Na raiz deste projeto, execute o bloco em Bash. Ele sorteia um nome para separar o banco e os arquivos até de outra cópia da mesma aula. Ao sair, remove os volumes e a imagem local dessa bancada. Para estudar e manter o estado entre comandos, siga o sumário em uma pasta própria. Não rode duas aulas com gravação em paralelo no mesmo banco.
 
 ```bash
-export COMPOSE_PROJECT_NAME=esteira_bancada
-docker compose build dev
-docker compose up -d --wait db
-docker compose run --rm -T dev bash montar 01 aula
-docker compose run --rm -T dev bash montar 01 erro
-docker compose run --rm -T dev bash validar
+(
+  set -eu
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="esteira-${id:?}"
+  echo "Ensaio $COMPOSE_PROJECT_NAME"
+  trap 'docker compose down --volumes --rmi local' EXIT
+  docker compose build dev
+  docker compose up -d --wait db
+  docker compose run --rm -T dev bash montar 01 aula
+  codigo=0
+  docker compose run --rm -T dev bash montar 01 erro || codigo=$?
+  test "$codigo" = 42
+  docker compose run --rm -T dev bash validar
+)
 ```
 
-O segundo modo termina com 42. `validar` exige, para cada etapa, sucesso, falha específica e recuperação. O pacote preserva `./m aula NN`, `./m erro NN`, `./m sql`, `./m shell` e `./m dotnet`. Na raiz do acervo execute `bash .github/validar-livro.sh esteira` para comparar manifesto, arquivos, blocos C# e exercícios de fronteira. A cópia do aluno não recebe os scripts de publicação.
+O segundo modo termina com 42. Sem argumentos, `validar` exige as aulas de 01 a 20 antes de compilar a primeira. Para cada etapa cobra sucesso, falha específica e recuperação. No 19, a fonte deve ter entregue de um a quatro lotes na primeira confirmação. No modo com retenção, o contador mede as 24.576 linhas do arquivo original, mesmo que só parte da cópia tenha chegado ao banco. O pacote preserva `./m aula NN`, `./m erro NN`, `./m sql`, `./m shell` e `./m dotnet`. Na raiz do acervo execute `bash .github/validar-livro.sh esteira` para comparar manifesto, arquivos, blocos C# e exercícios de fronteira. A cópia do aluno não recebe os scripts de publicação.
 
 Para regenerar o pacote na pasta deste projeto, use a lista positiva. Não empacote o diretório inteiro.
 

@@ -19,11 +19,13 @@ static partial class Esteira
     {
         using var vagas = new SemaphoreSlim(2, 2);
         var soltar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int entradas = 0;
         async Task Atender(bool recusar)
         {
             await vagas.WaitAsync();
             try
             {
+                Interlocked.Increment(ref entradas);
                 await soltar.Task;
                 if (recusar) throw new IOException("lote recusado");
             }
@@ -35,10 +37,11 @@ static partial class Esteira
         var primeiro = Atender(true);
         var segundo = Atender(false);
         var terceiro = Atender(false);
-        if (vagas.CurrentCount != 0 || terceiro.IsCompleted) throw new Exception("admissão");
+        bool respeitouLimite = entradas == 2 && vagas.CurrentCount == 0 && !terceiro.IsCompleted;
         soltar.SetResult();
         try { await Task.WhenAll(primeiro, segundo, terceiro).WaitAsync(TimeSpan.FromSeconds(5)); }
         catch (IOException e) when (e.Message == "lote recusado") {}
+        if (!respeitouLimite || entradas != 3) throw new Exception("admissão");
         Console.WriteLine($"livres={vagas.CurrentCount}");
         Exigir(primeiro.IsFaulted && terceiro.IsCompletedSuccessfully && vagas.CurrentCount == 2,
                 "permissão perdida");
@@ -46,7 +49,9 @@ static partial class Esteira
 }
 ```
 
-Os dois primeiros atendimentos avançam até o mesmo portão. O terceiro encontra o limite. Ao abrir o portão, exigimos que o primeiro lance uma exceção de entrada e saída. O segundo libera sua vaga e o terceiro consegue terminar, inclusive no modo defeituoso. Justamente por isso, conferir apenas se os três saíram não encontra a perda de capacidade.
+Faça um risco para cada entrada logo após obter a vaga. Usamos `Interlocked.Increment`, visto no capítulo anterior, para que dois riscos não se sobreponham. Antes de abrir o portão deve haver dois. O terceiro atendimento também estaria pendente se tivesse entrado sem permissão e parado no mesmo portão. Por isso olhamos quantos entraram além de conferir se a tarefa terminou.
+
+Os dois primeiros atendimentos avançam até o mesmo portão. O terceiro encontra o limite. Ao abrir o portão, exigimos que o primeiro lance uma exceção de entrada e saída. O segundo libera sua vaga e o terceiro consegue terminar, inclusive no modo defeituoso. Justamente por isso, conferir apenas se os três saíram não encontra a perda de capacidade. No final exigimos três entradas e duas vagas livres. A primeira conta detecta uma entrada que faltou. A segunda detecta uma devolução esquecida.
 
 ```bash
 docker compose run --rm -T dev bash montar 11 aula

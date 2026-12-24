@@ -86,9 +86,44 @@ O relógio de dois segundos é uma saída de emergência do teste. No caminho de
 
 ## E se for a origem a falhar
 
-Inverta a prova. Faça a fonte escrever uma ficha e lançar `new FormatException("linha quebrada")`. Troque o consumidor por uma função que devolve `Task.CompletedTask`. Capture a nova exceção no ensaio e confira quantas fichas foram entregues. Restaure `aulas/13.cs` a partir do bloco C# desta aula antes de prosseguir.
+Inverta a prova em uma cópia de treino de `aulas/13.cs`. Em `Transportar`, troque somente a última linha, `await Task.WhenAll(Enviar(), Receber());`, pelas quatro linhas abaixo. Vamos guardar as duas tarefas para descobrir quem percebeu a falha.
 
-**Leitura do resultado.** `TryComplete(causa)` permite ao destino terminar de ler o que foi enviado e descobrir que a origem falhou. A primeira ficha pode já ter causado um efeito externo. O contrato de [canais assíncronos](https://devblogs.microsoft.com/dotnet/an-introduction-to-system-threading-channels/) ajuda a entender essa diferença entre conclusão e esvaziamento. Se várias operações falharem, guarde a tarefa do conjunto e examine suas exceções para investigação. Capturar uma exceção em `await` não enumera automaticamente todas as causas.
+```cs
+var envio = Enviar();
+var leitura = Receber();
+try { await Task.WhenAll(envio, leitura); }
+finally { Console.WriteLine($"envio={envio.Status} leitura={leitura.Status}"); }
+```
+
+Conserve a assinatura e as chaves externas de `Aula13`. Troque só o corpo pelo trecho abaixo.
+
+```cs
+int vistas = 0;
+async Task Fonte(ChannelWriter<int> canal, CancellationToken token)
+{
+    await canal.WriteAsync(1, token);
+    throw new FormatException("linha quebrada");
+}
+try
+{
+    await Transportar<int>(Fonte, (_, _) =>
+    {
+        vistas++;
+        return Task.CompletedTask;
+    }, default);
+    throw new Exception("falha omitida");
+}
+catch (FormatException e) when (e.Message == "linha quebrada")
+{
+    Console.WriteLine($"vistas={vistas}");
+}
+```
+
+Rode `./m aula 13`. Agora troque apenas `TryComplete(causa)` por `TryComplete()` e repita o comando. Que parte da saída mudou? Em qual das duas execuções o destino saberia que a produção falhou sem consultar a tarefa do produtor?
+
+**Leitura do resultado.** Nos dois casos a contagem é 1 e o envio termina em `Faulted`. O produtor relança a exceção, por isso a captura no chamador funciona nas duas vezes. Olhe para a leitura. Com a causa, ela termina em `Faulted`. Sem a causa, termina em `RanToCompletion`. Restaure o arquivo inteiro pelo primeiro bloco C# da aula e rode `docker compose run --rm -T dev bash validar 13` para recuperar a prova original.
+
+`TryComplete(causa)` permite ao destino terminar de ler o que foi enviado e descobrir que a origem falhou. A primeira ficha pode já ter causado um efeito externo. O contrato de [canais assíncronos](https://devblogs.microsoft.com/dotnet/an-introduction-to-system-threading-channels/) ajuda a entender essa diferença entre conclusão e esvaziamento. Se várias operações falharem, guarde a tarefa do conjunto e examine suas exceções para investigação. Capturar uma exceção em `await` não enumera automaticamente todas as causas.
 
 ## Quem paga pelo pedaço já feito
 

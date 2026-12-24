@@ -75,10 +75,10 @@ static partial class Esteira
         async Task Trabalho()
         {
             using var leitor = File.OpenText(arquivo);
-            using var copia = reter ? new StringReader(await leitor.ReadToEndAsync()) : null;
+            using var entrada = new EntradaMedida(leitor);
+            using var copia = reter ? new StringReader(await entrada.ReadToEndAsync()) : null;
             adiantado = leitor.BaseStream.Position;
-            using var entrada = new EntradaMedida((TextReader?)copia ?? leitor);
-            await Importar(db, 19, origem, entrada, default, marco =>
+            await Importar(db, 19, origem, (TextReader?)copia ?? entrada, default, marco =>
             {
                 if (marco == Tamanho) primeira = entrada.Lidas;
             }, atraso: atraso);
@@ -104,7 +104,9 @@ static partial class Esteira
         if (gravadas != linhas) throw new Exception("resultado incompleto");
         Console.WriteLine($"bytes antes da primeira oferta={adiantado}");
         Console.WriteLine($"linhas lidas na primeira confirmação={primeira}");
-        Exigir(primeira >= Tamanho && primeira < linhas, "leitura integral");
+        if (adiantado == 512L * linhas && primeira != linhas)
+            throw new Exception("contagem da fonte");
+        Exigir(primeira >= Tamanho && primeira <= 4 * Tamanho && primeira < linhas, "leitura integral");
         return adiantado;
     }
 
@@ -125,7 +127,7 @@ static partial class Esteira
 
 A aplicação faz uma visita inicial para que a primeira abertura da conexão HTTP não domine as medidas. Em seguida inicia a importação. O mesmo cliente faz uma requisição por vez e espera cinco milissegundos entre tentativas. Imagine que a última linha chegue ao banco logo depois de o cliente se deitar para esperar. Quem ainda está trabalhando? Em `importaçãoMs` paramos de contar ao voltar de `Importar`. Essa é a duração que usamos para calcular as linhas por segundo, incluindo a abertura do arquivo. Em `observaçãoMs` contamos até o cliente descobrir que acabou, incluindo a última visita e sua pausa. Troque `Delay(5)` por `Delay(100)` e observe a distância entre as duas marcas. Você mudou também a frequência das sondagens, portanto a diferença varia. Restaure os cinco milissegundos. Gerar os dados, preparar o banco e calcular o identificador ficaram de fora.
 
-Uma espera simulada permite isolar o efeito do destino. Como experimento adicional, troque o último argumento de `Medir` de 40 para 0. Quantas linhas por segundo a passagem ganha? Compare amostras, tempo total e o estado dos trabalhadores antes de concluir que a leitura ficou mais eficiente. Preserve a mesma alteração nos dois modos e restaure o valor original.
+Uma espera simulada permite isolar o efeito do destino. Como experimento adicional, troque o último argumento de `Medir` de 40 para 0. Em cada modo, o que muda em `linhas/s`, `importaçãoMs` e `amostras`? Compare também as linhas lidas na primeira confirmação. Remover a espera do destino pode elevar a vazão sem mudar a forma de ler. Com poucas amostras o percentil pode responder a uma só consulta lenta. Esta saída não mede quantos trabalhadores estavam ocupados. Preserve a mesma alteração nos dois modos e restaure o valor original.
 
 ```bash
 docker compose run --rm -T dev bash montar 19 aula
@@ -137,6 +139,8 @@ docker compose run --rm -T dev bash validar 19
 ```
 
 Observe `bytes antes da primeira oferta`. A posição do arquivo é lida antes de entregar o leitor à importação. Na versão que guarda tudo, os 12.582.912 bytes já passaram pelo leitor. Na versão direta, a posição ainda é zero. Aqui essa posição serve para detectar a materialização antecipada, sem ser usada como recibo de negócio. E se o próprio `Importar` chamar `ReadToEndAsync` antes de começar? A posição inicial ainda seria zero. Por isso o segundo contador observa quantas linhas a fonte já entregou na confirmação das primeiras 4.096. Há seis lotes na entrada. Mesmo com um lote em processamento, dois na fila e outro esperando para entrar, não há motivo para já ter pedido os seis. As duas medições se complementam. A contagem cobre as operações de leitura usadas neste ensaio e não inclui o que o sistema operacional trouxe por antecipação. Uma disputa de milissegundos seria uma péssima prova automática de correção.
+
+Para conferir a origem da contagem, desenhe o caminho da versão que retém tudo. O arquivo passa por `EntradaMedida` antes de virar uma cópia na memória. Contamos as quebras de linha desse arquivo, que tem uma por oferta, inclusive na última linha. Mesmo que o importador tenha percorrido apenas parte da cópia, a fonte já entregou **24.576** linhas. No caminho direto, espere de 4.096 a 16.384 na primeira confirmação. Se o contador ficasse depois da cópia, ele esconderia justamente a leitura que queremos detectar.
 
 ## Calcule o percentil
 

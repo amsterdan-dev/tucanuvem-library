@@ -62,10 +62,10 @@ static partial class Esteira
         async Task Trabalho()
         {
             using var leitor = File.OpenText(arquivo);
-            using var copia = reter ? new StringReader(await leitor.ReadToEndAsync()) : null;
+            using var entrada = new EntradaMedida(leitor);
+            using var copia = reter ? new StringReader(await entrada.ReadToEndAsync()) : null;
             adiantado = leitor.BaseStream.Position;
-            using var entrada = new EntradaMedida((TextReader?)copia ?? leitor);
-            await Importar(db, 19, origem, entrada, default, marco =>
+            await Importar(db, 19, origem, (TextReader?)copia ?? entrada, default, marco =>
             {
                 if (marco == Tamanho) primeira = entrada.Lidas;
             }, atraso: atraso);
@@ -91,7 +91,9 @@ static partial class Esteira
         if (gravadas != linhas) throw new Exception("resultado incompleto");
         Console.WriteLine($"bytes antes da primeira oferta={adiantado}");
         Console.WriteLine($"linhas lidas na primeira confirmação={primeira}");
-        Exigir(primeira >= Tamanho && primeira < linhas, "leitura integral");
+        if (adiantado == 512L * linhas && primeira != linhas)
+            throw new Exception("contagem da fonte");
+        Exigir(primeira >= Tamanho && primeira <= 4 * Tamanho && primeira < linhas, "leitura integral");
         return adiantado;
     }
 
