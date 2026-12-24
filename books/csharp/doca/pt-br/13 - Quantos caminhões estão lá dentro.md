@@ -4,7 +4,7 @@ A chefia quer saber quantas vagas de espera restam. Mandar todas as reservas par
 
 Uma visão no PostgreSQL dá um nome à pergunta sobre presença. Ela não guarda uma segunda cópia atualizada por um trabalhador. Cada consulta observa os dados visíveis na sua transação. Ganham-se simplicidade e atualidade. O custo de calcular a pergunta continua nas leituras.
 
-A rota conta linhas da visão. O ensaio toma uma fotografia inicial, mede depois da entrada e de novo depois da saída. Subtrair a primeira quantidade preserva a contribuição da carga H14 quando outras cargas já estão no pátio. Essa diferença só isola H14 se nenhum outro veículo mudar durante a medição.
+A rota conta linhas da visão. O pátio começa vazio nos dois ensaios, isolado e integrado. Guarde as três leituras, antes da entrada, depois da entrada e depois da tentativa de saída. Se a tela somasse um caminhão inexistente a cada leitura, ela mostraria `1,2,1`. Subtrair a primeira leitura produziria `0,1,0` e esconderia o erro. Por isso comparamos os totais da rota.
 
 ### Arquivo `aulas/13Mapa.cs`
 
@@ -24,20 +24,21 @@ public sealed class Mapa() : Etapa(13, "0,1,0", "0,1,1")
     {
         var db = mesa.Db;
         var p = new Pedido(14,"H14","Mar");
-        await Reenvio.Reservar(db,p);
+        Mesa.Exigir(await Reenvio.Reservar(db,p)==201,"reserva");
         var a = await mesa.Http.GetStringAsync("/patio");
-        await Portaria.Mover(db,new Movimento("H14",1,"patio"));
+        Mesa.Exigir(await Portaria.Mover(db,new Movimento(p.Carga,1,"patio"))==204,"entrada");
         var b = await mesa.Http.GetStringAsync("/patio");
-        await Portaria.Mover(db,new Movimento("H14",risco ? 1 : 2,"saiu"));
+        var saida = await Portaria.Mover(db,new Movimento(p.Carga,risco ? 1 : 2,"saiu"));
+        Mesa.Exigir(saida == (risco ? 409 : 204),"versão da saída");
         var c = await mesa.Http.GetStringAsync("/patio");
-        return $"0,{int.Parse(b)-int.Parse(a)},{int.Parse(c)-int.Parse(a)}";
+        return $"{a},{b},{c}";
     }
 }
 ```
 
 ## Antes de conferir
 
-Esperamos uma contribuição de zero, mais um e novamente zero. A versão errada na última mudança deixa uma unidade. Antes de culpar a tela, verifique se a gravação foi aceita. Uma consulta perfeitamente atual pode revelar uma situação operacional incorreta.
+Esperamos zero, um e novamente zero. A versão errada na última mudança deixa uma unidade. Antes de culpar a tela, verifique se a gravação foi aceita. Uma consulta perfeitamente atual pode revelar uma situação operacional incorreta.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 13

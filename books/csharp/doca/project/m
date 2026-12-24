@@ -3,9 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 acao=${1:-ajuda}
 if (($#)); then shift; fi
+if [[ $acao != ajuda ]]; then
+  : "${COMPOSE_PROJECT_NAME:?exporte o nome da bancada antes de usar m}"
+fi
 case "$acao" in
   aula|erro|validar) docker compose run --rm -T dev bash montar "$acao" "$@" ;;
-  api) docker compose run --rm -T --name doca-estudo -p 127.0.0.1:5080:5080 dev bash montar api ;;
+  api) docker compose run --rm -T --name "$COMPOSE_PROJECT_NAME-api" -p 127.0.0.1:5080:5080 dev bash montar api ;;
   dotnet) docker compose run --rm -T dev dotnet "$@" ;;
   shell) docker compose run --rm dev bash "$@" ;;
   sql) docker compose exec -T db psql -U postgres -d doca -v ON_ERROR_STOP=1 "$@" ;;

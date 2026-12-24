@@ -22,7 +22,11 @@ public sealed class Contrato() : Etapa(5, "201,409", "201,201")
         var provas = new List<string>();
         foreach (var caso in casos)
         {
+            Mesa.Exigir(await caso.Executar(new Pedido(7, "CX7", "Lua\0Sul")) == 400,
+                "empresa com caractere nulo");
             var a = await caso.Executar(new Pedido(7, "CX7", "Lua"));
+            Mesa.Exigir(await caso.Executar(new Pedido(7,"VIZ7","Sul")) == 409,
+                "dois caminhões na mesma hora");
             var b = await caso.Executar(new Pedido(8, risco ? "CX8" : "CX7", "Mar"));
             provas.Add($"{a},{b}");
         }

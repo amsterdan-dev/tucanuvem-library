@@ -33,19 +33,19 @@ public sealed class Historico() : Etapa(11, "reservada>patio>saiu", "reservada>p
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db = mesa.Db;
-        await Reenvio.Reservar(db,new Pedido(12,"H12","Mar"));
-        await Portaria.Mover(db,new Movimento("H12",1,"patio"));
-        await Portaria.Mover(db,new Movimento("H12",risco ? 1 : 2,"saiu"));
-        return await db.Ler("""
-            select string_agg(estado,'>' order by versao) from passagem where carga='H12'
-            """);
+        var p = new Pedido(12,"H12","Mar");
+        Mesa.Exigir(await Reenvio.Reservar(db,p)==201,"reserva");
+        Mesa.Exigir(await Portaria.Mover(db,new Movimento(p.Carga,1,"patio"))==204,"entrada");
+        var saida = await Portaria.Mover(db,new Movimento(p.Carga,risco ? 1 : 2,"saiu"));
+        Mesa.Exigir(saida == (risco ? 409 : 204),"versão da saída");
+        return await mesa.Http.GetStringAsync("/historico/H12");
     }
 }
 ```
 
 ## O que observar
 
-A prova espera três palavras. A versão antiga na saída interrompe o caminho em pátio. A ausência da terceira passagem pode indicar uma decisão legitimamente rejeitada. Confira o status da tentativa antes de acusar perda de histórico. As reservas anteriores à instalação do gatilho não ganham um passado automaticamente.
+A prova espera três palavras. A versão antiga na saída interrompe o caminho em pátio. A ausência da terceira passagem pode indicar uma decisão legitimamente rejeitada. Confira o status da tentativa antes de acusar perda de histórico. As reservas anteriores à instalação do gatilho não ganham um passado automaticamente. Lemos o histórico pela mesma rota HTTP do cliente. Em uma bancada persistente, use uma carga nova para observar as três passagens. O mesmo cuidado vale para avisos de saída depois da aula 18.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 11

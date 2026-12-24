@@ -66,7 +66,7 @@ public sealed class Servico() : Etapa(24, "1250", "indisponível")
 
 ## Na bancada
 
-O modo aguardar mantém o filho ocupado para controlar o momento da falha. O cenário interrompido mata o filho antes de aceitar a resposta. Na ausência de resultado válido, a API oferece 503. Cobrar zero tornaria um incidente de disponibilidade em uma decisão de preço. A criação de processos por requisição também exige controle de admissão fora desta bancada. Mantenha o modo de estudo local.
+O modo aguardar mantém o filho ocupado para controlar o momento da falha. O cenário interrompido mata o filho antes de aceitar a resposta. Na ausência de resultado válido, a API oferece 503. Cobrar zero tornaria um incidente de disponibilidade em uma decisão de preço. A criação de processos por requisição também exige controle de admissão fora desta bancada. Mantenha o modo de estudo local. A prova chama `Consultar` e força a interrupção do filho. Não mede a expiração dos oito segundos nem observa o 503 pela rede. Prever o status pela rota e observar uma resposta HTTP são verificações diferentes.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 24

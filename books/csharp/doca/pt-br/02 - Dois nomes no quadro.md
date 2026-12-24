@@ -4,7 +4,7 @@ Bruno recebe a carga A2. Enquanto ainda está ao telefone, a colega da outra mes
 
 Consultar e depois gravar deixa um intervalo em que os dois podem agir. Podemos organizar a fila diante de um único atendente, mas uma segunda instância da aplicação desconheceria essa fila. O banco já recebe as duas escritas. Transformar a disputa em uma restrição lá concentra a decisão num ponto comum.
 
-Bruno pode receber um pedido para a meia-noite ou um pedido que veio sem horário. Por telefone a diferença é óbvia. No JSON, compare `{"hora":0,"carga":"A-0","empresa":"Sol"}` com `{"carga":"A-0","empresa":"Sol"}`. Se aceitarmos o valor padrão de um inteiro, o pedido incompleto pode ocupar a vaga da meia-noite. Que resposta você daria a quem enviou o segundo?
+Bruno pode receber um pedido para a meia-noite ou um pedido que veio sem horário. Por telefone a diferença é óbvia. No JSON, compare `{"hora":0,"carga":"A-0","empresa":"Sol"}` com `{"carga":"A-0","empresa":"Sol"}`. Se aceitarmos o valor padrão de um inteiro, o pedido incompleto pode ocupar a vaga da meia-noite. Que resposta você daria a quem enviou o segundo? O nome da empresa também tem um limite de representação. O caractere de código zero (`\0` no C#) cabe em uma string do programa, mas não em uma coluna `text` do PostgreSQL. O pedido o recusa antes de tentar gravar. Uma letra O ou o algarismo 0 continuam válidos.
 
 `MapPost` associa o pedido HTTP a uma função. O ASP.NET Core precisa montar um `Pedido` antes de chamá-la. No registro de C#, `[property: JsonRequired]` torna obrigatória a presença de `hora` no JSON. A leitura do segundo pedido falha ali com 400. Já o número 24 chega à nossa regra, mas está fora do dia e também recebe 400. Esse detalhe separa a validação do formato da decisão sobre a agenda.
 
@@ -24,7 +24,8 @@ public record Pedido([property: JsonRequired] int Hora, string Carga, string Emp
         codigo.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public bool Valido() => Hora is >= 0 and <= 23 &&
-        CodigoValido(Carga) && !string.IsNullOrWhiteSpace(Empresa);
+        CodigoValido(Carga) && !string.IsNullOrWhiteSpace(Empresa) &&
+        !Empresa.Contains('\0');
 }
 
 public sealed class Reserva() : Etapa(2, "201,409", "201,201")

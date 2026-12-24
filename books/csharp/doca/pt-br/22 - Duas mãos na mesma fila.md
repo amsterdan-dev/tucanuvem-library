@@ -4,7 +4,7 @@ Duas pessoas ajudam a despachar a correspondência atrasada. A primeira está co
 
 Se os avisos são independentes, é mais útil avançar na fila do que garantir ordem global. O PostgreSQL pode bloquear a linha escolhida e fazer outro leitor ignorar linhas bloqueadas. Isso produz uma visão incompleta por escolha. Seria uma péssima consulta de auditoria.
 
-A primeira conexão abre uma transação e segura a ficha A. A segunda usa outra conexão. `for update skip locked` encontra B. O prefixo fila separa essas fichas didáticas das saídas do turno. O método devolve a letra para enxergarmos a escolha. Ele não representa um despachante completo. O bloqueio da segunda conexão acaba quando seu comando termina.
+A primeira conexão abre uma transação e segura a ficha A. A segunda usa outra conexão. `for update skip locked` encontra B. O parâmetro `fila%` separa essas fichas didáticas das saídas do turno. O filtro de tentativas é o mesmo que protege o envio. Se o seletor insistisse em uma ficha que o envio já ignora, ela poderia impedir o avanço da fila. Vamos provar essa situação na próxima aula. O método devolve a letra para enxergarmos a escolha. Ele não representa um despachante completo. O bloqueio da segunda conexão acaba quando seu comando termina.
 
 ### Arquivo `aulas/22Disparador.cs`
 
@@ -12,7 +12,7 @@ A primeira conexão abre uma transação e segura a ficha A. A segunda usa outra
 public sealed class Disparador() : Etapa(22, "B", "-")
 {
     public const string Proxima = """
-        select id from caixa where id like 'fila%' and not entregue
+        select id from caixa where id like $1 and not entregue and tentativas<3
         order by id limit 1 for update skip locked
         """;
 
@@ -22,10 +22,10 @@ public sealed class Disparador() : Etapa(22, "B", "-")
         await db.Mudar("insert into caixa(id,corpo) values ('filaA','{}'),('filaB','{}')");
         await using var c = await db.Abrir();
         await using var t = await c.BeginTransactionAsync();
-        await using var cmd = Banco.Comando(c,Proxima);
+        await using var cmd = Banco.Comando(c,Proxima,"fila%");
         Mesa.Exigir((string?)await cmd.ExecuteScalarAsync()=="filaA","primeiro");
         if (risco) await db.Mudar("update caixa set entregue=true where id='filaB'");
-        return (await db.Ler(Proxima)).Replace("fila","");
+        return (await db.Ler(Proxima,"fila%")).Replace("fila","");
     }
 }
 ```

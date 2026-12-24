@@ -18,7 +18,13 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db = mesa.Db;
-        await db.Mudar("insert into caixa(id,corpo) values ('veneno','{}')");
+        await db.Mudar("""
+            insert into caixa(id,corpo) values
+            ('veneno','{}'),
+            ('venenoB','{"tipo":"saida.v1","id":"venenoB","carga":"B23","instante":"2026-12-20T03:00:00Z"}')
+            """);
+        Task<string> Proxima() => db.Ler(Disparador.Proxima,"veneno%");
+        Mesa.Exigir(await Proxima()=="veneno","primeira ficha");
         await db.Mudar("""
             insert into caixa(id,corpo) values ('tipo','{"instante":[]}')
             """);
@@ -39,9 +45,17 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
         Mesa.Exigir(await db.Ler("select count(*) from destino where id='erro'")=="0",
             "efeito da ficha trocada");
         for (var i=0; i<(risco?2:6); i++) await Tentar(db,"veneno");
-        return await db.Ler("""
-            select tentativas || ',' || case when tentativas < 3 then 1 else 0 end
-            from caixa where id='veneno'
-            """);
+        var vezes = await db.Ler("select tentativas from caixa where id='veneno' and not entregue");
+        var proxima = await Proxima();
+        Mesa.Exigir(proxima is "veneno" or "venenoB","a fila ficou vazia");
+        if (proxima == "venenoB")
+        {
+            await Tentar(db,proxima);
+            Mesa.Exigir(await db.Ler("""
+                select count(*) from caixa join destino using(id)
+                where id='venenoB' and entregue and carga='B23'
+                """)=="1" && await Proxima()=="-","a próxima ficha não foi entregue");
+        }
+        return $"{vezes},{(proxima == "veneno" ? 1 : 0)}";
     }
 }

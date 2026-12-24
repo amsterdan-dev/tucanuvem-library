@@ -13,12 +13,13 @@ public sealed class Mapa() : Etapa(13, "0,1,0", "0,1,1")
     {
         var db = mesa.Db;
         var p = new Pedido(14,"H14","Mar");
-        await Reenvio.Reservar(db,p);
+        Mesa.Exigir(await Reenvio.Reservar(db,p)==201,"reserva");
         var a = await mesa.Http.GetStringAsync("/patio");
-        await Portaria.Mover(db,new Movimento("H14",1,"patio"));
+        Mesa.Exigir(await Portaria.Mover(db,new Movimento(p.Carga,1,"patio"))==204,"entrada");
         var b = await mesa.Http.GetStringAsync("/patio");
-        await Portaria.Mover(db,new Movimento("H14",risco ? 1 : 2,"saiu"));
+        var saida = await Portaria.Mover(db,new Movimento(p.Carga,risco ? 1 : 2,"saiu"));
+        Mesa.Exigir(saida == (risco ? 409 : 204),"versão da saída");
         var c = await mesa.Http.GetStringAsync("/patio");
-        return $"0,{int.Parse(b)-int.Parse(a)},{int.Parse(c)-int.Parse(a)}";
+        return $"{a},{b},{c}";
     }
 }

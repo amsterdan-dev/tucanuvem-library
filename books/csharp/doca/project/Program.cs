@@ -7,6 +7,9 @@ var aulas = typeof(Etapa).Assembly.GetTypes()
     .Where(t => t.BaseType == typeof(Etapa))
     .Select(t => (Etapa)Activator.CreateInstance(t)!)
     .OrderBy(t => t.Numero).ToArray();
+if (args[0] == "validar")
+    Mesa.Exigir(aulas.Select(e => e.Numero).SequenceEqual(Enumerable.Range(1,35)),
+        "a edição exige uma etapa de cada número, de 01 a 35");
 var servir = args[0] == "api";
 var falhar = args[0] == "erro";
 var esquema = servir ? "terminal" : "ensaio_" + Guid.NewGuid().ToString("N");

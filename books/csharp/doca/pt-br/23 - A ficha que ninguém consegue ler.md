@@ -31,7 +31,13 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db = mesa.Db;
-        await db.Mudar("insert into caixa(id,corpo) values ('veneno','{}')");
+        await db.Mudar("""
+            insert into caixa(id,corpo) values
+            ('veneno','{}'),
+            ('venenoB','{"tipo":"saida.v1","id":"venenoB","carga":"B23","instante":"2026-12-20T03:00:00Z"}')
+            """);
+        Task<string> Proxima() => db.Ler(Disparador.Proxima,"veneno%");
+        Mesa.Exigir(await Proxima()=="veneno","primeira ficha");
         await db.Mudar("""
             insert into caixa(id,corpo) values ('tipo','{"instante":[]}')
             """);
@@ -52,10 +58,18 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
         Mesa.Exigir(await db.Ler("select count(*) from destino where id='erro'")=="0",
             "efeito da ficha trocada");
         for (var i=0; i<(risco?2:6); i++) await Tentar(db,"veneno");
-        return await db.Ler("""
-            select tentativas || ',' || case when tentativas < 3 then 1 else 0 end
-            from caixa where id='veneno'
-            """);
+        var vezes = await db.Ler("select tentativas from caixa where id='veneno' and not entregue");
+        var proxima = await Proxima();
+        Mesa.Exigir(proxima is "veneno" or "venenoB","a fila ficou vazia");
+        if (proxima == "venenoB")
+        {
+            await Tentar(db,proxima);
+            Mesa.Exigir(await db.Ler("""
+                select count(*) from caixa join destino using(id)
+                where id='venenoB' and entregue and carga='B23'
+                """)=="1" && await Proxima()=="-","a próxima ficha não foi entregue");
+        }
+        return $"{vezes},{(proxima == "veneno" ? 1 : 0)}";
     }
 }
 ```
@@ -64,7 +78,9 @@ public sealed class Quarentena() : Etapa(23, "3,0", "2,1")
 
 A ficha `outra` contém o identificador `erro`. O ensaio verifica que nenhum efeito com esse código nasceu. Na ficha `colisao` o destino já vinculou a chave à carga B, enquanto o novo aviso descreve A. As duas obrigações precisam continuar em aberto, cada uma com uma tentativa registrada.
 
-O ensaio oferece seis oportunidades à mesma ficha. A partir da terceira falha não há nova leitura elegível. O primeiro número é o contador e o segundo indica elegibilidade pelo limite. Com apenas duas tentativas a ficha permanece na fila. O seletor de laboratório do capítulo anterior precisaria incluir esse limite antes de ser usado aqui.
+O ensaio oferece seis oportunidades à ficha `veneno`, cujo corpo não descreve uma saída. O primeiro número é o contador de tentativas. Para obter o segundo, usamos o seletor do capítulo anterior com `veneno%`. Ele procura entre a ficha defeituosa e `venenoB`, que contém um aviso válido. Antes de começar, a primeira precisa ser `veneno`.
+
+Com duas falhas, a ficha inicial ainda vem primeiro, o que imprime `2,1`. Depois da terceira, o contador para de subir e o seletor devolve `venenoB`. Exigimos seu efeito no destino, sua confirmação e a ausência de outra ficha elegível nesse recorte. Só então aceitamos `3,0`. Em uma cópia, retire `and tentativas<3` apenas de `Disparador.Proxima`. Por que agora aparece `3,1` mesmo que o envio respeite o limite? Reponha o filtro e repita.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 23

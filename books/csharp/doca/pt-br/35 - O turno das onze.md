@@ -81,24 +81,28 @@ A disponibilidade conjunta das condições obrigatórias para iniciar um procedi
 
 ## Abra o portão manualmente
 
-Com os arquivos completos, abra dois terminais na pasta do Doca. Para esta prática vamos deixar o servidor e o cliente HTTP dentro do mesmo contêiner. Assim o endereço local aponta para o próprio contêiner. O nome `doca-estudo` permite encontrá-lo no segundo terminal. Se o modo `./m api` já estiver rodando, encerre-o antes. O banco do modo API sobrevive a reinícios.
+Com os arquivos completos, abra dois terminais na pasta do Doca. Nos dois, exporte `COMPOSE_PROJECT_NAME` com o mesmo nome de estudo anotado na aula 1. Confira com `echo "$COMPOSE_PROJECT_NAME"` em ambos antes de prosseguir. Para esta prática vamos deixar o servidor e o cliente HTTP dentro do mesmo contêiner. Assim o endereço local aponta para o próprio contêiner. O nome `"$COMPOSE_PROJECT_NAME-api"` permite encontrá-lo no segundo terminal. Se o modo `./m api` já estiver rodando, encerre-o antes. O banco do modo API sobrevive a reinícios.
 
 No primeiro terminal, inicie o servidor e deixe-o aberto.
 
 ```bash
-docker compose run --rm -T --name doca-estudo dev bash montar api
+docker compose run --rm -T --name "$COMPOSE_PROJECT_NAME-api" dev bash montar api
 ```
 
-No segundo terminal, espere até que a consulta abaixo responda. Se ela disser `ocupada`, consulte `./m sql -c 'table terminal.agenda'`. Use uma hora livre, com o primeiro intervalo de meia hora também disponível, e uma carga nova em todos os passos. Se preferir um banco separado, encerre o servidor e use o mesmo nome novo de projeto do Compose nos dois terminais.
+No segundo terminal, espere até que a consulta abaixo responda. A mensagem `livre` só descreve a agenda. Outra operação pode ter reservado o guindaste sem marcar uma hora. E a carga CX9 pode estar associada a outra reserva. Confira as três condições mesmo se a agenda disser `livre`.
 
 ```bash
-docker exec doca-estudo curl -i http://127.0.0.1:5080/agenda/14
+docker exec "$COMPOSE_PROJECT_NAME-api" curl -i http://127.0.0.1:5080/agenda/14
+./m sql -c "select hora,carga from terminal.agenda where hora=14 or carga='CX9'"
+./m sql -c "select uso,carga from terminal.equipamento where uso && int4range(840,870,'[)') or carga='CX9'"
 ```
+
+Espere `livre` e zero linhas nas duas consultas. O intervalo começa em 14 × 60 minutos e ocupa a primeira meia hora. Se houver conflito, encerre a API desta prática e crie outra bancada com a receita da aula 1. Use o novo nome nos dois terminais. Volte ao início desta prática sem excluir os dados antigos. Essas leituras orientam a escolha. Só o retorno 201 de `/combo` confirma a reserva conjunta. Se receber 409, pare e refaça as consultas antes de tentar outra vez.
 
 Para poupar digitação, defina a função abaixo no segundo terminal. Ela entrega cada argumento ao `curl` já instalado na imagem do SDK. A função vale só nesta sessão do Bash. Vamos reservar, emitir um crachá fictício, registrar a entrada e a saída e ler a mensagem que o próximo programa receberá.
 
 ```bash
-doca_http() { docker exec doca-estudo curl "$@"; }
+doca_http() { docker exec "$COMPOSE_PROJECT_NAME-api" curl "$@"; }
 doca_http -i -H 'Content-Type: application/json' -d '{"hora":14,"carga":"CX9","empresa":"Lua"}' http://127.0.0.1:5080/combo
 turno=$(./m sql -Atq -c "insert into terminal.cracha values(gen_random_uuid()::text,'portao') returning chave")
 doca_http -i -H "X-Turno: $turno" -H 'Content-Type: application/json' -d '{"carga":"CX9","versao":1,"destino":"patio"}' http://127.0.0.1:5080/operacao
@@ -111,9 +115,9 @@ doca_http -i http://127.0.0.1:5080/eventos/CX9:3
 Espere 201, 204 e 204 nos três envios. O comando `echo` envia o SQL pela entrada padrão do cliente do banco. A opção `-v` fornece a chave em separado, e `:'chave'` faz o cliente tratá-la como texto. Espere `DELETE 1` antes de limpar a variável. Apagar a variável sozinha deixaria a chave válida no banco. A última resposta deve trazer 200 e conter `saida.v1`, `CX9:3`, `CX9` e um instante com deslocamento. Guarde apenas o JSON dessa resposta se quiser cruzar o porto com o projeto Rastro. Para encerrar, rode a sequência abaixo no segundo terminal. O primeiro volta ao prompt. Como usamos `--rm`, a consulta final deve mostrar só o cabeçalho. O volume do banco permanece.
 
 ```bash
-docker stop doca-estudo
+docker stop "$COMPOSE_PROJECT_NAME-api"
 ./m down
-docker ps -a --filter name=doca-estudo
+docker ps -a --filter name="$COMPOSE_PROJECT_NAME-api"
 ```
 
 ## A decisão que fica

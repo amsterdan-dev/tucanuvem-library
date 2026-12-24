@@ -33,7 +33,11 @@ public sealed class Contrato() : Etapa(5, "201,409", "201,201")
         var provas = new List<string>();
         foreach (var caso in casos)
         {
+            Mesa.Exigir(await caso.Executar(new Pedido(7, "CX7", "Lua\0Sul")) == 400,
+                "empresa com caractere nulo");
             var a = await caso.Executar(new Pedido(7, "CX7", "Lua"));
+            Mesa.Exigir(await caso.Executar(new Pedido(7,"VIZ7","Sul")) == 409,
+                "dois caminhões na mesma hora");
             var b = await caso.Executar(new Pedido(8, risco ? "CX8" : "CX7", "Mar"));
             provas.Add($"{a},{b}");
         }
@@ -45,7 +49,7 @@ public sealed class Contrato() : Etapa(5, "201,409", "201,201")
 
 ## Antes de conferir
 
-A primeira chamada ocupa a hora 7. A segunda pede a 8 com a mesma carga. Na variação CX8 tem outra identidade. `Distinct` observa as duas implementações. Se você retirar da lista a comparação de carga, a mensagem será `adaptadores diferentes` e o ensaio parará antes da linha final.
+Antes de comparar os pares, a empresa com `\0` deve receber 400 nos dois caminhos. A reserva válida que vem depois ocupa a hora 7. Quando outra carga pede essa mesma hora, exigimos 409. Remova apenas a comparação de hora da lista em uma cópia e preveja qual controle vai parar. Restaure a condição. O segundo pedido do par impresso pede a hora 8 com a mesma carga. Na variação CX8 tem outra identidade. `Distinct` observa as duas implementações. Se você retirar da lista a comparação de carga, a mensagem será `adaptadores diferentes` e o ensaio parará antes da linha final.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 05

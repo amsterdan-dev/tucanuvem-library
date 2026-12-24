@@ -14,7 +14,15 @@ docker compose version
 mkdir -p aulas
 ```
 
-O primeiro comando precisa mostrar também o servidor. Se aparecer só o cliente, inicie o Docker. Se você já usa o Compose em outro projeto, entre numa pasta própria e confira que não exportou `COMPOSE_PROJECT_NAME` para outro ambiente. Cada ensaio precisa de um banco só dele.
+O primeiro comando precisa mostrar também o servidor. Se aparecer só o cliente, inicie o Docker. Confira o contexto com `docker context show`. Use só o Docker local de estudo. O Compose dá um nome a cada conjunto de serviços, inclusive ao volume do banco. Crie um nome para esta cópia e anote o que aparecer.
+
+```bash
+sufixo=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+export COMPOSE_PROJECT_NAME="doca-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
+```
+
+Em outra janela ou ao retomar, volte à pasta e rode `export COMPOSE_PROJECT_NAME="NOME_ANOTADO"` substituindo o exemplo pelo nome que guardou. Confira com `echo "$COMPOSE_PROJECT_NAME"`. Gere outro identificador apenas para criar uma bancada separada.
 
 O arquivo do projeto escolhe o SDK da Web e a versão do .NET. O Npgsql é o componente que envia comandos SQL ao PostgreSQL e traz o resultado para o C#. Chamamos esse componente de provedor de dados. O segundo arquivo registra quais versões foram resolvidas. A restauração em modo travado interrompe a preparação se a lista de dependências mudar sem revisão.
 
@@ -190,7 +198,7 @@ public sealed class Banco(NpgsqlDataSource fonte)
 }
 ```
 
-O programa descobre as classes que herdam de `Etapa` e aplica as definições de tabelas na ordem das aulas. Um esquema é um espaço de nomes dentro do banco. Cada experiência recebe um nome novo, construído pelo programa. É o único tipo de identificador interpolado aqui. Ao fim, `finally` remove somente esse esquema. Já `api` escolhe `terminal` e o mantém. Não procure no banco permanente as linhas descartadas pelo teste.
+O programa descobre as classes que herdam de `Etapa` e aplica as definições de tabelas na ordem das aulas. Um esquema é um espaço de nomes dentro do banco. Cada experiência recebe um nome novo, construído pelo programa. É o único tipo de identificador interpolado aqui. Ao fim, `finally` remove somente esse esquema. Já `api` escolhe `terminal` e o mantém. Não procure no banco permanente as linhas descartadas pelo teste. Na validação completa verificamos se cada número de 1 a 35 aparece uma única vez entre essas classes. Durante a construção, basta ter os arquivos até a aula que você escolheu.
 
 No ensaio, o servidor Kestrel escolhe uma porta livre na própria máquina do contêiner. A chamada sai pelo cliente HTTP e entra pela rota de verdade. Quando a aula mede uma regra pura, ela pode usar o método diretamente. O último modo executa as provas compatíveis no conjunto montado. `Substitui` identifica os testes de rotas aposentadas, que continuam valendo na sua etapa original.
 
@@ -206,6 +214,9 @@ var aulas = typeof(Etapa).Assembly.GetTypes()
     .Where(t => t.BaseType == typeof(Etapa))
     .Select(t => (Etapa)Activator.CreateInstance(t)!)
     .OrderBy(t => t.Numero).ToArray();
+if (args[0] == "validar")
+    Mesa.Exigir(aulas.Select(e => e.Numero).SequenceEqual(Enumerable.Range(1,35)),
+        "a edição exige uma etapa de cada número, de 01 a 35");
 var servir = args[0] == "api";
 var falhar = args[0] == "erro";
 var esquema = servir ? "terminal" : "ensaio_" + Guid.NewGuid().ToString("N");
@@ -272,6 +283,11 @@ case "$modo" in
   validar|api) limite=99 ;;
   *) exit 2 ;;
 esac
+fontes=(/livro/aulas/*.cs)
+if [[ $modo == validar && ${#fontes[@]} != 35 ]]; then
+  echo "Para validar a edição inteira, complete as 35 aulas. Para uma etapa, use aula NN." >&2
+  exit 3
+fi
 cp /livro/*.cs .
 compilar(){
   dotnet build --no-restore -v:q -clp:ErrorsOnly
@@ -280,7 +296,7 @@ rodar(){
   dotnet bin/Debug/net10.0/Terminal.dll "$@"
 }
 anterior=0
-for fonte in /livro/aulas/*.cs; do
+for fonte in "${fontes[@]}"; do
   nome=${fonte##*/}
   n=${nome:0:2}
   [[ $n =~ ^[0-9]{2}$ ]] && ((10#$n == anterior + 1)) || exit 3
@@ -363,18 +379,17 @@ docker compose run --rm -T dev bash montar aula 01
 Se quiser explorar a ferramenta, rode `docker compose run --rm -T dev dotnet --help`. Para uma sessão interativa use `docker compose run --rm dev bash` sem `-T`. Dentro dela, explore `ls /livro` e `dotnet build --help`. Volte com `exit`. A imagem contém o SDK e a restauração. A cópia compilada pertence à execução que chamou `montar`.
 
 ```bash
-docker compose run --rm -T dev bash montar validar
 docker compose exec -T db psql -U postgres -d doca -v ON_ERROR_STOP=1 -c 'select current_database()'
 docker compose down
 ```
 
-`validar` refaz o caminho disponível, provoca cada divergência e repete a prova saudável. Por fim roda o conjunto atual. A consulta deve mostrar `doca`. `down` remove os serviços e preserva o volume. Na próxima aula `run` iniciará o banco novamente.
+Reserve `validar` para a [conferência final](Montagem%20A%20-%20Confer%C3%AAncia%20e%20retomada.md). Ele exige as 35 aulas e verifica a sequência antes de executar o conjunto integrado. Enquanto monta o projeto, use `aula NN`, `erro NN` e `aula NN` para conferir a etapa atual. A consulta deve mostrar `doca`. `down` remove os serviços e preserva o volume. Na próxima aula `run` iniciará o banco novamente.
 
-O modo persistente é opcional. Se quiser acessar a API pelo computador, use `docker compose run --rm -T --name doca-estudo -p 127.0.0.1:5080:5080 dev bash montar api`. O servidor ocupa o terminal. Em outro terminal, use `docker stop doca-estudo` para encerrá-lo e depois `docker compose down` na pasta do projeto. O script usa `exec` depois de compilar para que o processo .NET receba o sinal de parada. Interromper o cliente do Compose com Ctrl+C pode deixar o serviço ativo.
+O modo persistente é opcional. Se quiser acessar a API pelo computador, use `docker compose run --rm -T --name "$COMPOSE_PROJECT_NAME-api" -p 127.0.0.1:5080:5080 dev bash montar api`. O servidor ocupa o terminal. Em outro terminal, volte à pasta, exporte o mesmo nome anotado e use `docker stop "$COMPOSE_PROJECT_NAME-api"` para encerrá-lo e depois `docker compose down` na pasta do projeto. O script usa `exec` depois de compilar para que o processo .NET receba o sinal de parada. Interromper o cliente do Compose com Ctrl+C pode deixar o serviço ativo.
 
 Abra uma única bancada interativa por vez. Se o nome já estiver em uso, identifique a execução com `docker ps` antes de começar. Encerre apenas a sua. Os ensaios automáticos usam portas internas e nomes próprios. As rotas da prática são abertas, destinadas a dados fictícios. No capítulo final vamos fazer as requisições dentro do Docker, sem publicar a porta.
 
-Agora economize digitação. O script só encaminha argumentos. A forma `"$@"` preserva inclusive um argumento com espaços. Você ainda pode usar a CLI completa e abrir um shell.
+Agora economize digitação. Além de conferir se você exportou o nome, o script encaminha os argumentos. A forma `"$@"` preserva inclusive um argumento com espaços. Você ainda pode usar a CLI completa e abrir um shell.
 
 ### Executável `m`
 
@@ -384,9 +399,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 acao=${1:-ajuda}
 if (($#)); then shift; fi
+if [[ $acao != ajuda ]]; then
+  : "${COMPOSE_PROJECT_NAME:?exporte o nome da bancada antes de usar m}"
+fi
 case "$acao" in
   aula|erro|validar) docker compose run --rm -T dev bash montar "$acao" "$@" ;;
-  api) docker compose run --rm -T --name doca-estudo -p 127.0.0.1:5080:5080 dev bash montar api ;;
+  api) docker compose run --rm -T --name "$COMPOSE_PROJECT_NAME-api" -p 127.0.0.1:5080:5080 dev bash montar api ;;
   dotnet) docker compose run --rm -T dev dotnet "$@" ;;
   shell) docker compose run --rm dev bash "$@" ;;
   sql) docker compose exec -T db psql -U postgres -d doca -v ON_ERROR_STOP=1 "$@" ;;
@@ -405,7 +423,7 @@ chmod +x m
 
 Os testes abrem uma área nova do banco para cada execução. Essa área se chama esquema. Ao sair, o programa remove o esquema temporário, até quando a prova falha. Para inspecionar o que um ensaio gravou, faça a consulta em `Medir` antes de retornar. A API que você deixa aberta para explorar usa o esquema `terminal`. Procurar nele as linhas do teste levaria a uma conclusão errada.
 
-As outras formas curtas são `./m erro 01`, `./m validar`, `./m shell` e `./m api`. Se o sistema de arquivos não conservar o bit de execução, chame `bash m aula 01`. Não misture os arquivos deste percurso com os do pacote de conferência.
+As outras formas curtas são `./m erro 01`, `./m shell` e `./m api`. Se o sistema de arquivos não conservar o bit de execução, chame `bash m aula 01`. Não misture os arquivos deste percurso com os do pacote de conferência.
 
 ## Agora é com você
 

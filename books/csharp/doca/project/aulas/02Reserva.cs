@@ -7,7 +7,8 @@ public record Pedido([property: JsonRequired] int Hora, string Carga, string Emp
         codigo.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public bool Valido() => Hora is >= 0 and <= 23 &&
-        CodigoValido(Carga) && !string.IsNullOrWhiteSpace(Empresa);
+        CodigoValido(Carga) && !string.IsNullOrWhiteSpace(Empresa) &&
+        !Empresa.Contains('\0');
 }
 
 public sealed class Reserva() : Etapa(2, "201,409", "201,201")

@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(33/34) Doca · C · revisão local.** O [parecer de Doca](auditoria-doca-projeto-livro.md) registra as correções, a reconstrução independente de *Arquitetura de software com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(32/34) Frota · C · revisão local.** O [parecer de Frota](auditoria-frota-projeto-livro.md) registra as correções, a reconstrução independente de *Kubernetes para aplicações .NET* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(31/34) Travessa · C · revisão local.** O [parecer de Travessa](auditoria-travessa-projeto-livro.md) registra as correções, a reconstrução independente de *Infraestrutura distribuída no meu Linux* e os limites das provas. Sem envio ao GitHub ou à Railway.
