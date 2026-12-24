@@ -2,7 +2,7 @@
 
 A atendente chama a ficha 27. O servidor responde “chamada”. Bia continua sentada, olhando uma tela que não mudou. A atendente errou o número ou a tela deixou de ouvir?
 
-No exercício anterior sabíamos exatamente os bytes que atravessavam a conexão. Agora queremos descrever uma operação do servidor, `Chamar`, e uma operação do cliente, `Convite`. O [SignalR do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/signalr/introduction?view=aspnetcore-10.0) fornece essa conversa por meio de métodos e escolhe entre transportes compatíveis.
+Na aula 5 cuidamos dos bytes do WebSocket. Na aula 6 organizamos a espera em uma fila na memória. Agora queremos descrever uma operação do servidor, `Chamar`, e uma operação do cliente, `Convite`. O [SignalR do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/signalr/introduction?view=aspnetcore-10.0) fornece essa conversa por meio de métodos e escolhe entre transportes compatíveis.
 
 ## Desenhe duas setas em sentidos diferentes
 

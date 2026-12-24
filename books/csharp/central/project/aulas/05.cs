@@ -2,6 +2,8 @@ using System.Net.WebSockets;
 
 static partial class Central
 {
+    sealed class MensagemGrande : Exception { }
+
     static async Task<string> LerTexto(WebSocket ws, bool erro, CancellationToken ct)
     {
         byte[] parte = new byte[4];
@@ -10,8 +12,8 @@ static partial class Central
         do
         {
             r = await ws.ReceiveAsync(new ArraySegment<byte>(parte), ct);
-            if (r.MessageType != WebSocketMessageType.Text || bytes.Length + r.Count > 512)
-                throw new InvalidDataException();
+            if (r.MessageType != WebSocketMessageType.Text) throw new InvalidDataException();
+            if (bytes.Length + r.Count > 512) throw new MensagemGrande();
             bytes.Write(parte, 0, r.Count);
         } while (!erro && !r.EndOfMessage);
         return new UTF8Encoding(false, true).GetString(bytes.ToArray());
@@ -27,7 +29,13 @@ static partial class Central
         {
             if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
-            string texto = await LerTexto(ws, false, ct);
+            string texto;
+            try { texto = await LerTexto(ws, false, ct); }
+            catch (MensagemGrande)
+            {
+                await ws.CloseAsync(WebSocketCloseStatus.MessageTooBig, "limite de 512 bytes", ct);
+                return;
+            }
             await ws.SendAsync(Encoding.UTF8.GetBytes(texto).AsMemory(), WebSocketMessageType.Text, true, ct);
             await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "fim", ct);
         });
@@ -42,5 +50,23 @@ static partial class Central
         await cliente.CloseAsync(WebSocketCloseStatus.NormalClosure, "recebi", ct);
         Console.WriteLine($"eco={volta}");
         Exigir(volta == "Bia: peça a ficha", "frase cortada");
+
+        string limite = new string('ç', 256);
+        using var exata = new ClientWebSocket();
+        await exata.ConnectAsync(uri.Uri, ct);
+        await exata.SendAsync(Encoding.UTF8.GetBytes(limite).AsMemory(), WebSocketMessageType.Text, true, ct);
+        if (await LerTexto(exata, false, ct) != limite) throw new Exception("recusou 512 bytes");
+        await exata.CloseAsync(WebSocketCloseStatus.NormalClosure, "recebi", ct);
+
+        using var maior = new ClientWebSocket();
+        await maior.ConnectAsync(uri.Uri, ct);
+        byte[] extra = Encoding.UTF8.GetBytes(limite + "!");
+        await maior.SendAsync(extra.AsMemory(0, 256), WebSocketMessageType.Text, false, ct);
+        await maior.SendAsync(extra.AsMemory(256), WebSocketMessageType.Text, true, ct);
+        var fim = await maior.ReceiveAsync(new ArraySegment<byte>(new byte[4]), ct);
+        if (fim.MessageType != WebSocketMessageType.Close || fim.CloseStatus != WebSocketCloseStatus.MessageTooBig)
+            throw new Exception("não recusou 513 bytes");
+        await maior.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "recebi", ct);
+        Console.WriteLine($"eco de 512 bytes, 513 encerrou com {(int)fim.CloseStatus.Value}");
     }
 }

@@ -31,10 +31,11 @@ static partial class Central
         return app;
     }
 
-    static async Task Atualizar(HubConnection c, Tela tela)
+    static async Task<Mensagem[]> Atualizar(HubConnection c, Tela tela)
     {
         var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
         foreach (var m in lote) tela.Receber(m);
+        return lote;
     }
 
     public static async Task Aula12(bool erro, string[] args)
@@ -59,21 +60,27 @@ static partial class Central
         await Atualizar(c, tela);
         await c.InvokeAsync<long>("Dizer", "azul", "b", "Cheguei");
         if (erro) await c.InvokeAsync("Entrar", "azul");
-        try
+        using var espera = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try { await sinais.Reader.ReadAsync(espera.Token); }
+        catch (OperationCanceledException) when (erro && espera.IsCancellationRequested)
         {
-            await sinais.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
-            var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
-            // A leitura terminou no servidor. A tela ainda não aplicou o lote.
-            await c.InvokeAsync<long>("Dizer", "azul", "c", "Preciso de ajuda");
-            await c.InvokeAsync<long>("Dizer", "azul", "d", "Pedido 7");
-            await tres.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            foreach (var m in lote) tela.Receber(m);
-            if (tela.Ate != 2 || !sinais.Reader.TryRead(out _) || sinais.Reader.TryRead(out _))
-                throw new Exception("não agrupou os avisos");
-            await Atualizar(c, tela);
+            if (tela.Ate != 1 || !(await Ler("azul", 1)).SequenceEqual([new Mensagem("azul", 2, "Cheguei")]))
+                throw new Exception("controle da inscrição");
+            Console.WriteLine($"na tela={tela.Visiveis.Count}");
+            throw new Prova("janela na entrada");
         }
-        catch (TimeoutException) { }
+        if (erro) throw new Exception("aviso inesperado antes da entrada");
+        var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
+        // A leitura terminou no servidor. A tela ainda não aplicou o lote.
+        await c.InvokeAsync<long>("Dizer", "azul", "c", "Preciso de ajuda");
+        await c.InvokeAsync<long>("Dizer", "azul", "d", "Pedido 7");
+        await tres.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        foreach (var m in lote) tela.Receber(m);
+        if (tela.Ate != 2 || !sinais.Reader.TryRead(out _) || sinais.Reader.TryRead(out _))
+            throw new Exception("não agrupou os avisos");
+        await Atualizar(c, tela);
         Console.WriteLine($"na tela={tela.Visiveis.Count}");
-        Exigir(tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei","Preciso de ajuda","Pedido 7"]), "janela na entrada");
+        if (!tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei","Preciso de ajuda","Pedido 7"]))
+            throw new Exception("lote incompleto");
     }
 }

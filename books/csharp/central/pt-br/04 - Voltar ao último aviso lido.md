@@ -8,7 +8,7 @@ Na primeira conexão, a central enviou um número no campo `id` de cada evento. 
 
 “Recebi até 1” pede as posições **maiores** que 1. Incluir a posição 1 de novo muda a conversa. Escreva os resultados esperados para quatro entradas. Sem cabeçalho, o exercício começa do zero. Com 1, recebe 2 e 3. Com 3, não há novidades. Com um número negativo, a central rejeita a solicitação.
 
-Em `aulas/04.cs` faça a entrada chegar a uma rota diferente da anterior. A fita já está pronta e a resposta termina depois de entregar o lote. Assim conseguimos comparar os números e os textos que o cliente realmente interpretou. A rota aceita só algarismos decimais no intervalo de 0 a 3. Também testaremos 4 e uma letra. Manter a conexão aberta depois dessa recuperação exige uma passagem cuidadosa para os avisos futuros. Voltaremos a ela no capítulo 12.
+Em `aulas/04.cs` faça a entrada chegar a uma rota diferente da anterior. A fita já está pronta e a resposta termina depois de entregar o lote. Assim conseguimos comparar os números e os textos que o cliente realmente interpretou. A rota aceita só algarismos decimais no intervalo de 0 a 3. Também testaremos 4 e uma letra. Manter a conexão aberta depois dessa recuperação exige uma passagem cuidadosa para os avisos futuros. Aplique o mesmo raciocínio no capítulo 12. Lá faremos a passagem da consulta aos avisos novos por SignalR. Nesta aula a resposta SSE continua sendo um lote finito.
 
 ## Uma linha em branco no meio da mensagem
 

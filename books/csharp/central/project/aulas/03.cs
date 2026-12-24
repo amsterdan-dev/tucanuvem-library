@@ -29,5 +29,11 @@ static partial class Central
                 id == "id: 1" && dado == "data: Onde ficou a caixa?" && fim == "", "evento sem limite");
         }
         finally { liberar.TrySetResult(); }
+        if (await leitor.ReadLineAsync(prazo.Token) != ": pulso" ||
+            await leitor.ReadLineAsync(prazo.Token) != "id: 2" ||
+            await leitor.ReadLineAsync(prazo.Token) != "data: Na portaria." ||
+            await leitor.ReadLineAsync(prazo.Token) != "")
+            throw new Exception("segundo evento incompleto");
+        Console.WriteLine("id: 2 delimitador=True");
     }
 }

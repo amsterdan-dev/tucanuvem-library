@@ -32,7 +32,7 @@ static partial class Central
         var itens = await Ler("azul", erro ? 1 : 0);
         Console.WriteLine($"sinais={sinais.Count} fatos={itens.Length}");
         Exigir(sinais.SequenceEqual(["azul"]) &&
-            itens.Select(m => m.Texto).SequenceEqual(["Antes","Depois"]), "sinal perdido");
+            itens.Select(m => m.Texto).SequenceEqual(["Antes","Depois"]), "cursor adiantado na réplica");
     }
 }
 ```
@@ -46,7 +46,7 @@ docker compose run --rm -T dev bash montar 11 erro
 docker compose run --rm -T dev bash validar 11
 ```
 
-A resposta é `sinais=1 fatos=2`. O defeito desloca o cursor para 1 sem que a tela tenha confirmado essa posição. A consulta termina com um único registro, embora a entrega do sinal tenha funcionado. Um aviso emitido antes da inscrição não fica guardado para o novo ouvinte.
+A resposta é `sinais=1 fatos=2`. O defeito desloca o cursor para 1 sem que a tela tenha confirmado essa posição. Observe `sinais=1 fatos=1` e `FALHA 11 cursor adiantado na réplica`. A consulta termina com um único registro, embora a entrega do sinal tenha funcionado. Um aviso emitido antes da inscrição não fica guardado para o novo ouvinte.
 
 Uma inicialização robusta confirma a inscrição primeiro e consulta o estado em seguida. Notificações que coincidirem com a leitura podem provocar outra consulta. O cursor e a identificação dos itens devem tornar a sobreposição segura. Se a conexão que ouve o banco cair, refaça a inscrição e recupere o que mudou. Uma leitura periódica de reconciliação limita a espera se nenhum aviso posterior vier.
 

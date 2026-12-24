@@ -48,8 +48,12 @@ static partial class Central
         var linhas = await Ler("azul", 0);
         // Primeiro confira a disputa entre as duas intenções.
         Console.WriteLine($"posições={string.Join(",", gravadas)} linhas={linhas.Length}");
+        foreach (var m in linhas) Console.WriteLine($"{m.Posicao} {m.Texto}");
         Exigir(gravadas[0] == gravadas[1] && gravadas[0] != gravadas[2] &&
-               linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "posição duplicada");
+               linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "reenvio com nova chave");
+        if (linhas.Single(m => m.Posicao == gravadas[0]).Texto != "Oi" ||
+            linhas.Single(m => m.Posicao == gravadas[2]).Texto != "Olá")
+            throw new Exception("texto em outra posição");
         try { await Registrar("azul", "a", "Outro texto"); throw new Exception("pedido reaproveitado"); }
         catch (PostgresException e) when (e.SqlState == "23505" &&
                                            e.ConstraintName == "mensagens_sala_pedido_key") { }

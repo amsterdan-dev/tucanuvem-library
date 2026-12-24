@@ -18,7 +18,8 @@ static partial class Central
             await c.StartAsync();
             await c.InvokeAsync("Entrar", "azul");
             await c.InvokeAsync<long>("Dizer", "azul", "a", Historico[0].Texto);
-            await Atualizar(c, tela);
+            var inicial = await Atualizar(c, tela);
+            if (!inicial.SequenceEqual(Historico.Take(1))) throw new Exception("primeira leitura em A");
             await c.SendAsync("Cortar");
             await caiu.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -37,11 +38,17 @@ static partial class Central
         var recebidas = await nova.InvokeAsync<Mensagem[]>("Depois", "azul", erro ? 2L : tela.Ate);
         foreach (var m in recebidas) tela.Receber(m);
         var ate = tela.Ate;
-        await Atualizar(nova, tela);
+        if (erro && (ate != 1 || !recebidas.SequenceEqual([Historico[2]])))
+            throw new Exception("controle do primeiro lote em B");
+        Console.WriteLine($"primeiro lote em B={string.Join(",", recebidas.Select(m => m.Posicao))}");
+        var ajuste = await Atualizar(nova, tela);
+        var esperado = erro ? Historico.Skip(1).Take(2) : Enumerable.Empty<Mensagem>();
+        if (!ajuste.SequenceEqual(esperado)) throw new Exception("lote da reconciliação");
         if (await nova.InvokeAsync<long>("Dizer", "azul", "c", Historico[2].Texto) != 3)
             throw new Exception("pedido repetido em outra posição");
         await avisoB.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Atualizar(nova, tela);
+        if ((await Atualizar(nova, tela)).Length != 0)
+            throw new Exception("reenvio deveria deixar o lote vazio");
         p.Ativa = false;
         bool revogada = await Negada(() => nova.InvokeAsync<Mensagem[]>("Depois", "azul", 0L));
         bool escritaRevogada = await Negada(() =>
@@ -51,8 +58,10 @@ static partial class Central
             !(await Ler("verde", 0)).SequenceEqual(Historico.Skip(3).Take(1)))
             throw new Exception("escrita sem permissão");
         Console.WriteLine($"primeira volta={ate} final={tela.Ate} outra negada={proibida} revogada={revogada}");
-        Exigir(ha.BaseAddress != hb.BaseAddress && proibida && revogada && ate == 3 &&
-            recebidas.SequenceEqual(Historico.Skip(1).Take(2)) &&
-            tela.Visiveis.SequenceEqual(Historico.Take(3)), "troca incompleta");
+        if (ha.BaseAddress == hb.BaseAddress || !proibida || !revogada)
+            throw new Exception("controle da troca de instância");
+        if (!tela.Visiveis.SequenceEqual(Historico.Take(3)))
+            throw new Exception("tela divergente após a reconciliação");
+        Exigir(ate == 3 && recebidas.SequenceEqual(Historico.Skip(1).Take(2)), "troca incompleta");
     }
 }

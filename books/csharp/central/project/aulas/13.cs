@@ -26,6 +26,8 @@ static partial class Central
         var tela = new Tela("azul");
         await Registrar("azul", "a", "Pergunta");
         await Atualizar(c, tela);
+        if (!tela.Visiveis.SequenceEqual([new Mensagem("azul", 1, "Pergunta")]))
+            throw new Exception("pergunta inicial");
         await c.SendAsync("Cortar");
         await voltou.Task.WaitAsync(TimeSpan.FromSeconds(10));
         string atual = await c.InvokeAsync<string>("Ligacao");
@@ -33,7 +35,9 @@ static partial class Central
         await c.InvokeAsync("Entrar", "azul");
         if (!erro) await Atualizar(c, tela);
         Console.WriteLine($"conexão mudou={inicio != atual} visíveis={tela.Visiveis.Count}");
-        Exigir(inicio != atual && tela.Ate == 2, "retorno sem histórico");
+        Exigir(inicio != atual && tela.Visiveis.SequenceEqual([
+            new Mensagem("azul", 1, "Pergunta"), new Mensagem("azul", 2, "Resposta")
+        ]), "retorno sem histórico");
         await c.InvokeAsync<long>("Dizer", "azul", "c", "Ainda está aí?");
         await aviso.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await Atualizar(c, tela);

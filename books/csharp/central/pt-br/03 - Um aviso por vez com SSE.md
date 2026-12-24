@@ -53,6 +53,12 @@ static partial class Central
                 id == "id: 1" && dado == "data: Onde ficou a caixa?" && fim == "", "evento sem limite");
         }
         finally { liberar.TrySetResult(); }
+        if (await leitor.ReadLineAsync(prazo.Token) != ": pulso" ||
+            await leitor.ReadLineAsync(prazo.Token) != "id: 2" ||
+            await leitor.ReadLineAsync(prazo.Token) != "data: Na portaria." ||
+            await leitor.ReadLineAsync(prazo.Token) != "")
+            throw new Exception("segundo evento incompleto");
+        Console.WriteLine("id: 2 delimitador=True");
     }
 }
 ```
@@ -66,9 +72,9 @@ docker compose run --rm -T dev bash montar 03 erro
 docker compose run --rm -T dev bash validar 03
 ```
 
-Observe `id: 1 delimitador=True`. Na contraprova a linha seguinte aos dados é o comentário. O cliente de ensaio inspeciona a fronteira diretamente. Um interpretador SSE completo ignoraria o comentário e continuaria acumulando dados até encontrar uma linha vazia. A instrução que deveria ter chegado agora poderia acabar reunida com a próxima.
+Observe `id: 1 delimitador=True`. Depois de liberar o servidor, o leitor exige o comentário `: pulso`, o identificador 2, a resposta “Na portaria.” e a linha vazia. Só então imprime `id: 2 delimitador=True`. Assim também detectamos um servidor que nunca enviou a resposta. Na contraprova a linha seguinte aos dados é o comentário. O cliente de ensaio inspeciona a fronteira diretamente. Um interpretador SSE completo ignoraria o comentário e continuaria acumulando dados até encontrar uma linha vazia. A instrução que deveria ter chegado agora poderia acabar reunida com a próxima.
 
-Troque o modo de conclusão do cliente pelo padrão e preveja a consequência. O servidor ainda está aguardando `liberar`. O cliente aguarda a conclusão da resposta. Um dos prazos acaba e a leitura falha. Esse ensaio ensina mais do que cronometrar uma execução rápida em que o conteúdo inteiro já estava disponível.
+Na sua cópia de estudo, troque `HttpCompletionOption.ResponseHeadersRead` por `HttpCompletionOption.ResponseContentRead` em `aulas/03.cs` e rode `./m aula 03`. Preveja o que vai acontecer. O servidor ainda está aguardando `liberar`. O cliente aguarda a conclusão da resposta. Nesta bancada o cliente cancela a operação em cinco segundos, antes do limite de dez do servidor. Espere uma exceção de cancelamento, fora da contraprova com código 42. Restaure `ResponseHeadersRead` e repita `./m aula 03` até obter `OK  03`. Esse ensaio ensina mais do que cronometrar uma execução rápida em que o conteúdo inteiro já estava disponível.
 
 ## O que falta em uma instalação pública
 

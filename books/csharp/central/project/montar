@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 n=${1:?etapa}; modo=${2:?modo};shift 2
-[[ "$n" =~ ^[0-9]{2}$ && -f "aulas/$n.cs" ]] || exit 2
+[[ $n =~ ^(0[1-9]|1[0-4])$ ]] || { echo "Escolha uma aula de 01 a 14" >&2; exit 2; }
 [[ $modo == aula || $modo == erro || $modo == preparar ]] || exit 2
 destino=${DESTINO:-$(mktemp -d)}
-mkdir -p "$destino"
+mkdir -p -- "$destino"
+conteudo=$(ls -A -- "$destino")
+[[ -z "$conteudo" ]] || { echo "Escolha uma pasta vazia para DESTINO" >&2; exit 2; }
 cp Central.csproj packages.lock.json Base.cs "$destino"
 for ((i=1;i<=10#$n;i++));do
   printf -v f '%02d' "$i"
+  [[ -s "aulas/$f.cs" ]] || { echo "Falta aulas/$f.cs ou o arquivo está vazio" >&2; exit 2; }
   cp "aulas/$f.cs" "$destino/"
 done
 sed "s/ETAPA/$n/g" Entrada.txt > "$destino/Program.cs"

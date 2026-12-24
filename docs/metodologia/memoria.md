@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(25/34) Central · C · revisão local.** O [parecer de Central](auditoria-central-projeto-livro.md) registra as correções, a reconstrução independente de *Comunicação em tempo real com SignalR, WebSockets e SSE* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(24/34) Placar · C · revisão local.** O [parecer de Placar](auditoria-placar-projeto-livro.md) registra as correções, a reconstrução independente de *Redis avançado e sistemas de cache distribuído* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(23/34) Galeria · C · revisão local.** O [parecer de Galeria](auditoria-galeria-projeto-livro.md) registra as correções, a reconstrução independente de *GraphQL com ASP.NET Core* e os limites das provas. Sem envio ao GitHub ou à Railway.

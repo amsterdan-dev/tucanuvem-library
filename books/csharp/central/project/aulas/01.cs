@@ -10,10 +10,17 @@ static partial class Central
     {
         var vistas = new[] { Historico[0], Historico[0], Historico[2] };
         long ate = 0;
-        foreach (var m in vistas)
+        void Receber(Mensagem m)
+        {
             if (erro || m.Posicao == ate + 1) ate = m.Posicao;
+        }
+        foreach (var m in vistas) Receber(m);
         Console.WriteLine($"recebidas={vistas.Length} lidas até={ate}");
         Exigir(ate == 1, "recibo adiantado");
+        Receber(Historico[1]);
+        Receber(Historico[2]);
+        if (ate != 3) throw new Exception("recibo não avançou na releitura");
+        Console.WriteLine($"após reler 2 e 3={ate}");
         return Task.CompletedTask;
     }
 }

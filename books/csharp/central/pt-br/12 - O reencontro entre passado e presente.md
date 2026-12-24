@@ -46,10 +46,11 @@ static partial class Central
         return app;
     }
 
-    static async Task Atualizar(HubConnection c, Tela tela)
+    static async Task<Mensagem[]> Atualizar(HubConnection c, Tela tela)
     {
         var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
         foreach (var m in lote) tela.Receber(m);
+        return lote;
     }
 
     public static async Task Aula12(bool erro, string[] args)
@@ -74,22 +75,28 @@ static partial class Central
         await Atualizar(c, tela);
         await c.InvokeAsync<long>("Dizer", "azul", "b", "Cheguei");
         if (erro) await c.InvokeAsync("Entrar", "azul");
-        try
+        using var espera = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try { await sinais.Reader.ReadAsync(espera.Token); }
+        catch (OperationCanceledException) when (erro && espera.IsCancellationRequested)
         {
-            await sinais.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
-            var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
-            // A leitura terminou no servidor. A tela ainda não aplicou o lote.
-            await c.InvokeAsync<long>("Dizer", "azul", "c", "Preciso de ajuda");
-            await c.InvokeAsync<long>("Dizer", "azul", "d", "Pedido 7");
-            await tres.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            foreach (var m in lote) tela.Receber(m);
-            if (tela.Ate != 2 || !sinais.Reader.TryRead(out _) || sinais.Reader.TryRead(out _))
-                throw new Exception("não agrupou os avisos");
-            await Atualizar(c, tela);
+            if (tela.Ate != 1 || !(await Ler("azul", 1)).SequenceEqual([new Mensagem("azul", 2, "Cheguei")]))
+                throw new Exception("controle da inscrição");
+            Console.WriteLine($"na tela={tela.Visiveis.Count}");
+            throw new Prova("janela na entrada");
         }
-        catch (TimeoutException) { }
+        if (erro) throw new Exception("aviso inesperado antes da entrada");
+        var lote = await c.InvokeAsync<Mensagem[]>("Depois", "azul", tela.Ate);
+        // A leitura terminou no servidor. A tela ainda não aplicou o lote.
+        await c.InvokeAsync<long>("Dizer", "azul", "c", "Preciso de ajuda");
+        await c.InvokeAsync<long>("Dizer", "azul", "d", "Pedido 7");
+        await tres.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        foreach (var m in lote) tela.Receber(m);
+        if (tela.Ate != 2 || !sinais.Reader.TryRead(out _) || sinais.Reader.TryRead(out _))
+            throw new Exception("não agrupou os avisos");
+        await Atualizar(c, tela);
         Console.WriteLine($"na tela={tela.Visiveis.Count}");
-        Exigir(tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei","Preciso de ajuda","Pedido 7"]), "janela na entrada");
+        if (!tela.Visiveis.Select(m => m.Texto).SequenceEqual(["Oi","Cheguei","Preciso de ajuda","Pedido 7"]))
+            throw new Exception("lote incompleto");
     }
 }
 ```
@@ -103,13 +110,15 @@ docker compose run --rm -T dev bash montar 12 erro
 docker compose run --rm -T dev bash validar 12
 ```
 
+A função `Atualizar` entrega as mensagens à tela e devolve o lote original. O próximo passo precisa da tela preenchida. Na troca de instância da aula 14 também vamos examinar o que chegou pela rede, inclusive as repetições que a tela sabe esconder.
+
 A própria cliente escreve “Cheguei”. O aviso pode chegar antes de a chamada terminar. O canal de uma posição, criado antes da conexão, conserva esse aviso até a leitura. Depois de retirar o sinal, buscamos o lote, mas ainda não o aplicamos à tela. Nesse intervalo chegam “Preciso de ajuda” e “Pedido 7”.
 
-No modo de erro, a nova inscrição só ocorre depois de `Dizer` terminar. O prazo se esgota e `na tela=1` denuncia a janela. Aumentar a espera para dez segundos não cria uma segunda emissão daquele aviso.
+No modo de erro, a nova inscrição só ocorre depois de `Dizer` terminar. Só o modo de erro espera o primeiro aviso até o fim dos dois segundos e trata esse cancelamento como a contraprova. Antes de acusar `janela na entrada`, o programa confirma que “Cheguei” está no diário na posição 2 e que a tela parou na 1. Procure `na tela=1`. Aumentar a espera para dez segundos não cria uma segunda emissão daquele aviso.
 
 ## Troque uma única vez por um ciclo
 
-O `TaskCompletionSource` comprova a chegada dos três sinais no ensaio. As duas últimas mensagens chegaram enquanto a cliente ainda tratava o lote anterior. `TryWrite` encontra espaço uma vez e falha na segunda tentativa. Continuamos com uma consulta pendente. Depois de aplicar o primeiro lote, a tela está na posição 2. Uma nova busca por posição recupera os dois textos, na ordem. Confira `na tela=4`.
+No caminho correto, o `TaskCompletionSource` comprova a chegada dos três avisos no total. Se a espera pelo terceiro exceder cinco segundos, o teste relata o tempo esgotado. A falha não pode ser atribuída à inscrição inicial, pois o primeiro aviso já chegou. As duas últimas mensagens chegaram enquanto a cliente ainda tratava o lote anterior. `TryWrite` encontra espaço uma vez e falha na segunda tentativa. Continuamos com uma consulta pendente. Depois de aplicar o primeiro lote, a tela está na posição 2. Uma nova busca por posição recupera os dois textos, na ordem. Confira `na tela=4`.
 
 Em um consumidor contínuo, uma única rotina pode esperar sinais e aplicar cada lote antes de consultar de novo. A contraprova move a entrada para depois da gravação. Se você a deslocar para depois da consulta, mas ainda antes da gravação, o ensaio também pode passar. Ele só observa a janela quando alguém escreve dentro dela. O canal transporta apenas o pedido de consulta. Se contivesse os textos, descartar o sinal excedente teria perdido a quarta fala. E se nenhum aviso chegar, ainda será preciso consultar o histórico na retomada ou em intervalos previstos.
 

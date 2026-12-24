@@ -33,7 +33,8 @@ static partial class Central
             await c.StartAsync();
             await c.InvokeAsync("Entrar", "azul");
             await c.InvokeAsync<long>("Dizer", "azul", "a", Historico[0].Texto);
-            await Atualizar(c, tela);
+            var inicial = await Atualizar(c, tela);
+            if (!inicial.SequenceEqual(Historico.Take(1))) throw new Exception("primeira leitura em A");
             await c.SendAsync("Cortar");
             await caiu.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -52,11 +53,17 @@ static partial class Central
         var recebidas = await nova.InvokeAsync<Mensagem[]>("Depois", "azul", erro ? 2L : tela.Ate);
         foreach (var m in recebidas) tela.Receber(m);
         var ate = tela.Ate;
-        await Atualizar(nova, tela);
+        if (erro && (ate != 1 || !recebidas.SequenceEqual([Historico[2]])))
+            throw new Exception("controle do primeiro lote em B");
+        Console.WriteLine($"primeiro lote em B={string.Join(",", recebidas.Select(m => m.Posicao))}");
+        var ajuste = await Atualizar(nova, tela);
+        var esperado = erro ? Historico.Skip(1).Take(2) : Enumerable.Empty<Mensagem>();
+        if (!ajuste.SequenceEqual(esperado)) throw new Exception("lote da reconciliação");
         if (await nova.InvokeAsync<long>("Dizer", "azul", "c", Historico[2].Texto) != 3)
             throw new Exception("pedido repetido em outra posição");
         await avisoB.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Atualizar(nova, tela);
+        if ((await Atualizar(nova, tela)).Length != 0)
+            throw new Exception("reenvio deveria deixar o lote vazio");
         p.Ativa = false;
         bool revogada = await Negada(() => nova.InvokeAsync<Mensagem[]>("Depois", "azul", 0L));
         bool escritaRevogada = await Negada(() =>
@@ -66,9 +73,11 @@ static partial class Central
             !(await Ler("verde", 0)).SequenceEqual(Historico.Skip(3).Take(1)))
             throw new Exception("escrita sem permissão");
         Console.WriteLine($"primeira volta={ate} final={tela.Ate} outra negada={proibida} revogada={revogada}");
-        Exigir(ha.BaseAddress != hb.BaseAddress && proibida && revogada && ate == 3 &&
-            recebidas.SequenceEqual(Historico.Skip(1).Take(2)) &&
-            tela.Visiveis.SequenceEqual(Historico.Take(3)), "troca incompleta");
+        if (ha.BaseAddress == hb.BaseAddress || !proibida || !revogada)
+            throw new Exception("controle da troca de instância");
+        if (!tela.Visiveis.SequenceEqual(Historico.Take(3)))
+            throw new Exception("tela divergente após a reconciliação");
+        Exigir(ate == 3 && recebidas.SequenceEqual(Historico.Skip(1).Take(2)), "troca incompleta");
     }
 }
 ```
@@ -84,9 +93,13 @@ docker compose run --rm -T dev bash validar 14
 
 A consulta de histórico pode funcionar mesmo se a nova conexão nunca entrar no grupo. Para separar os dois efeitos, Bia envia a mesma intenção `c` pela réplica B. O histórico continua com três posições azuis. Observe em `Dizer` que o aviso sai também nas repetições. Se você retirar só a entrada em B, a consulta recupera as frases e a espera pelo aviso termina por prazo. Reponha a entrada.
 
+Confira os lotes recebidos além da tela. Em A queremos apenas 1. Na volta por B, o caminho correto recebe 2 e 3. A reconciliação seguinte precisa voltar vazia, assim como a leitura depois do reenvio de `c`. Se uma resposta repetisse a mensagem 3, a tela poderia descartá-la sem que percebêssemos. No modo defeituoso a primeira leitura em B só traz 3 e a reconciliação ainda deve trazer 2 e 3.
+
 Leia `primeira volta=3 final=3 outra negada=True revogada=True`. O primeiro número é o que foi possível exibir **na primeira recuperação**. O segundo vem depois de uma reconciliação adicional. O teste compara ainda o lote bruto recebido da rede antes de confiar na tela.
 
-A contraprova envia 2 como cursor embora Bia só tenha recebido 1. A frase 3 chega e fica na espera. A posição contínua ainda é 1. Uma segunda consulta feita com o marcador verdadeiro recupera a lacuna. A tela final fica idêntica nas duas execuções. A pessoa que dependia da primeira resposta teria ficado esperando sem motivo. É por isso que medimos os dois instantes.
+Procure `primeiro lote em B=2,3` na execução correta e `primeiro lote em B=3` na contraprova. Um lote vazio também deixaria o cursor em 1. Por isso a contraprova verifica a frase recebida antes de aceitar que o teste reproduziu a lacuna.
+
+A contraprova envia 2 como cursor embora Bia só tenha recebido 1. A frase 3 chega e fica na espera. A posição contínua ainda é 1. Uma segunda consulta feita com o marcador verdadeiro recupera a lacuna. A tela final fica idêntica nas duas execuções. Comparamos as três mensagens completas nos dois caminhos, antes de julgar a primeira recuperação. Se o ajuste alterasse uma frase, teríamos um erro inesperado mesmo com o cursor final em 3. O código 42 fica reservado à troca incompleta da primeira leitura. A pessoa que dependia da primeira resposta teria ficado esperando sem motivo. É por isso que medimos os dois instantes.
 
 Bia não consegue ler a sala verde. Isso prova que também não pode escrever ali? Tentamos enviar um texto pela mesma conexão. Depois retiramos seu vínculo com a azul e tentamos escrever outra vez. Exigimos a recusa de permissão nas duas chamadas. Uma desconexão ou um erro qualquer não responde à pergunta. Por fim, lemos as duas salas no banco para conferir que nenhuma mensagem indevida entrou antes de a recusa chegar à tela.
 
@@ -95,7 +108,17 @@ Bia não consegue ler a sala verde. Isso prova que também não pode escrever al
 ```bash
 docker compose exec -T db psql -U postgres -d conversas -v ON_ERROR_STOP=1 -c 'SELECT sala,posicao,texto FROM mensagens ORDER BY sala,posicao'
 ./m sql -c 'SELECT sala,posicao,texto FROM mensagens ORDER BY sala,posicao'
+```
+
+Guarde o resultado antes de repetir o curso. A sequência completa reinicia as tabelas. Confira o nome com `echo "$COMPOSE_PROJECT_NAME"`.
+
+```bash
 docker compose run --rm -T dev bash validar
+```
+
+Confirme a saída com código zero e `RECUPERADA 14`. Se a sequência parar, mantenha a bancada aberta para investigar a primeira divergência. Depois da conferência, encerre os serviços.
+
+```bash
 docker compose down
 ```
 

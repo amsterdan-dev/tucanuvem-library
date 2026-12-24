@@ -39,6 +39,8 @@ static partial class Central
         var tela = new Tela("azul");
         await Registrar("azul", "a", "Pergunta");
         await Atualizar(c, tela);
+        if (!tela.Visiveis.SequenceEqual([new Mensagem("azul", 1, "Pergunta")]))
+            throw new Exception("pergunta inicial");
         await c.SendAsync("Cortar");
         await voltou.Task.WaitAsync(TimeSpan.FromSeconds(10));
         string atual = await c.InvokeAsync<string>("Ligacao");
@@ -46,7 +48,9 @@ static partial class Central
         await c.InvokeAsync("Entrar", "azul");
         if (!erro) await Atualizar(c, tela);
         Console.WriteLine($"conexão mudou={inicio != atual} visíveis={tela.Visiveis.Count}");
-        Exigir(inicio != atual && tela.Ate == 2, "retorno sem histórico");
+        Exigir(inicio != atual && tela.Visiveis.SequenceEqual([
+            new Mensagem("azul", 1, "Pergunta"), new Mensagem("azul", 2, "Resposta")
+        ]), "retorno sem histórico");
         await c.InvokeAsync<long>("Dizer", "azul", "c", "Ainda está aí?");
         await aviso.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await Atualizar(c, tela);
@@ -66,7 +70,7 @@ docker compose run --rm -T dev bash montar 13 erro
 docker compose run --rm -T dev bash validar 13
 ```
 
-A primeira chamada registra a pergunta e confirma a posição 1. A resposta é gravada **depois de o transporte voltar e antes da nova entrada na sala**. Escolhemos esse intervalo porque podemos reproduzi-lo sem disputar milissegundos com a reconexão. O próximo capítulo cobre uma escrita com a cliente totalmente desconectada.
+Antes da queda, o teste exige a pergunta na posição 1. Na volta, comparamos sala, posição e texto das duas falas. Só contar duas linhas deixaria passar uma resposta trocada. A resposta é gravada **depois de o transporte voltar e antes da nova entrada na sala**. Escolhemos esse intervalo porque podemos reproduzi-lo sem disputar milissegundos com a reconexão. O próximo capítulo cobre uma escrita com a cliente totalmente desconectada.
 
 `conexão mudou=True visíveis=2` demonstra a nova ligação e a recomposição do texto. O defeito também reconecta e entra na sala. Sem a releitura, exibe só a pergunta. Se o teste verificasse apenas o evento `Reconnected`, ele passaria nos dois caminhos.
 
@@ -78,7 +82,7 @@ A [configuração do SignalR](https://learn.microsoft.com/en-us/aspnet/core/sign
 
 Em uma aplicação móvel, um período sem rede pode durar horas. Pare as tentativas depois de um orçamento razoável, aguarde uma oportunidade de retorno e espalhe a retomada entre os clientes para evitar uma rajada. Mostre na interface quando o histórico ainda está sendo recomposto. Deixe explícito se um texto digitado aguarda envio, foi aceito ou teve resultado incerto.
 
-Antes de seguir, repita a prova mudando `Ativa` para falso logo antes da nova entrada. A ação segura é recusar a inscrição. Voltar a ter sinal não ressuscita uma autorização que deixou de existir.
+Em uma cópia de estudo, insira `p.Ativa = false;` logo após registrar “Resposta” e antes de chamar `Entrar` novamente. Rode `./m aula 13`. Procure `sem permissão` na exceção do cliente. Remova a linha e repita a aula até obter `posição após o aviso=3`. A ação segura é recusar a inscrição. Voltar a ter sinal não ressuscita uma autorização que deixou de existir.
 
 ---
 

@@ -19,6 +19,8 @@ using System.Net.WebSockets;
 
 static partial class Central
 {
+    sealed class MensagemGrande : Exception { }
+
     static async Task<string> LerTexto(WebSocket ws, bool erro, CancellationToken ct)
     {
         byte[] parte = new byte[4];
@@ -27,8 +29,8 @@ static partial class Central
         do
         {
             r = await ws.ReceiveAsync(new ArraySegment<byte>(parte), ct);
-            if (r.MessageType != WebSocketMessageType.Text || bytes.Length + r.Count > 512)
-                throw new InvalidDataException();
+            if (r.MessageType != WebSocketMessageType.Text) throw new InvalidDataException();
+            if (bytes.Length + r.Count > 512) throw new MensagemGrande();
             bytes.Write(parte, 0, r.Count);
         } while (!erro && !r.EndOfMessage);
         return new UTF8Encoding(false, true).GetString(bytes.ToArray());
@@ -44,7 +46,13 @@ static partial class Central
         {
             if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
-            string texto = await LerTexto(ws, false, ct);
+            string texto;
+            try { texto = await LerTexto(ws, false, ct); }
+            catch (MensagemGrande)
+            {
+                await ws.CloseAsync(WebSocketCloseStatus.MessageTooBig, "limite de 512 bytes", ct);
+                return;
+            }
             await ws.SendAsync(Encoding.UTF8.GetBytes(texto).AsMemory(), WebSocketMessageType.Text, true, ct);
             await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "fim", ct);
         });
@@ -59,6 +67,24 @@ static partial class Central
         await cliente.CloseAsync(WebSocketCloseStatus.NormalClosure, "recebi", ct);
         Console.WriteLine($"eco={volta}");
         Exigir(volta == "Bia: peça a ficha", "frase cortada");
+
+        string limite = new string('ç', 256);
+        using var exata = new ClientWebSocket();
+        await exata.ConnectAsync(uri.Uri, ct);
+        await exata.SendAsync(Encoding.UTF8.GetBytes(limite).AsMemory(), WebSocketMessageType.Text, true, ct);
+        if (await LerTexto(exata, false, ct) != limite) throw new Exception("recusou 512 bytes");
+        await exata.CloseAsync(WebSocketCloseStatus.NormalClosure, "recebi", ct);
+
+        using var maior = new ClientWebSocket();
+        await maior.ConnectAsync(uri.Uri, ct);
+        byte[] extra = Encoding.UTF8.GetBytes(limite + "!");
+        await maior.SendAsync(extra.AsMemory(0, 256), WebSocketMessageType.Text, false, ct);
+        await maior.SendAsync(extra.AsMemory(256), WebSocketMessageType.Text, true, ct);
+        var fim = await maior.ReceiveAsync(new ArraySegment<byte>(new byte[4]), ct);
+        if (fim.MessageType != WebSocketMessageType.Close || fim.CloseStatus != WebSocketCloseStatus.MessageTooBig)
+            throw new Exception("não recusou 513 bytes");
+        await maior.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "recebi", ct);
+        Console.WriteLine($"eco de 512 bytes, 513 encerrou com {(int)fim.CloseStatus.Value}");
     }
 }
 ```
@@ -72,13 +98,13 @@ docker compose run --rm -T dev bash montar 05 erro
 docker compose run --rm -T dev bash validar 05
 ```
 
-A frase inteira deve voltar com o acento. Na contraprova a leitura do cliente termina no primeiro bloco. O servidor recebeu a pergunta inteira e respondeu corretamente. O defeito ficou na última ponta. Mude o tamanho do bloco para três e repita o caminho correto. A quantidade de leituras muda, o resultado precisa ser o mesmo.
+A frase inteira deve voltar com o acento. Na contraprova a leitura do cliente termina no primeiro bloco. O servidor recebeu a pergunta inteira e respondeu corretamente. O defeito ficou na última ponta. Em `LerTexto`, altere apenas a inicialização de `parte` de `new byte[4]` para `new byte[3]`. Rode `./m aula 05`. A quantidade de leituras pode mudar, mas a frase e o limite são os mesmos. Restaure os quatro bytes e rode a aula novamente.
 
 ## A conexão também tem um fim
 
 O método de atendimento permanece ativo enquanto o socket trabalha. Se a rota terminasse e deixasse um escritor usando a conexão em segundo plano, o servidor poderia encerrar a resposta antes do último envio. O [guia do ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/websockets?view=aspnetcore-10.0) mostra essa relação entre a vida da requisição e o WebSocket.
 
-O exercício faz uma troca de texto e fecha de modo cooperativo. A leitora aceita no máximo 512 bytes e rejeita outro tipo de mensagem. Numa implementação geral, trate separadamente o quadro de fechamento, negocie o encerramento para entradas inválidas, propague o cancelamento da requisição e serialize os envios concorrentes a uma conexão. Use WSS, valide a origem esperada em clientes de navegador e autentique a pessoa. A rota de eco isolada não expõe dados de clientes.
+A primeira conexão troca a frase e fecha de modo cooperativo. A execução correta abre outras duas para testar o limite. Cada `ç` ocupa dois bytes em UTF-8. Com 256 deles o eco precisa devolver o texto inteiro. Acrescente uma exclamação e envie em duas partes. As partes cabem isoladamente, mas juntas chegam a 513 bytes. O servidor envia o fechamento `MessageTooBig` e o cliente confirma. Procure `eco de 512 bytes, 513 encerrou com 1009`. O modo defeituoso termina na primeira troca, antes destas provas. A leitora aceita no máximo 512 bytes e rejeita outro tipo de mensagem. Numa implementação geral, trate separadamente o quadro de fechamento, negocie o encerramento para entradas inválidas, propague o cancelamento da requisição e serialize os envios concorrentes a uma conexão. Use WSS, valide a origem esperada em clientes de navegador e autentique a pessoa. A rota de eco isolada não expõe dados de clientes.
 
 Se o atendente passar a enviar áudio, o limite de 512 bytes serve? Primeiro escolha a unidade a tocar e o tempo máximo de espera. Um arquivo longo pede limites e reprodução diferentes de uma frase curta. Nas duas situações a próxima dificuldade será o que fazer quando uma ponta produz mais depressa do que a outra consegue ler.
 

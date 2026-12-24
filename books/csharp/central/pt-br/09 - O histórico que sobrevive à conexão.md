@@ -4,6 +4,8 @@ Duas atendentes respondem ao mesmo tempo. A primeira tenta mandar “Oi”, perd
 
 O texto não identifica a intenção. Duas pessoas podem escrever exatamente a mesma frase. Uma única pessoa pode tentar enviar a mesma solicitação duas vezes. Vamos dar um identificador ao pedido e uma posição ao resultado confirmado.
 
+Confira o nome anotado com `echo "$COMPOSE_PROJECT_NAME"` e verifique `db` com `docker compose ps`. Só prossiga na sua bancada de treinamento. As aulas 9, 11, 12, 13 e 14 recriam os dados das duas salas com `Preparar` a cada execução. Guarde as observações antes de avançar.
+
 ## Separe dois tipos de unicidade
 
 | Chave | Pergunta respondida |
@@ -70,8 +72,12 @@ static partial class Central
         var linhas = await Ler("azul", 0);
         // Primeiro confira a disputa entre as duas intenções.
         Console.WriteLine($"posições={string.Join(",", gravadas)} linhas={linhas.Length}");
+        foreach (var m in linhas) Console.WriteLine($"{m.Posicao} {m.Texto}");
         Exigir(gravadas[0] == gravadas[1] && gravadas[0] != gravadas[2] &&
-               linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "posição duplicada");
+               linhas.Select(m => m.Posicao).SequenceEqual([1L,2L]), "reenvio com nova chave");
+        if (linhas.Single(m => m.Posicao == gravadas[0]).Texto != "Oi" ||
+            linhas.Single(m => m.Posicao == gravadas[2]).Texto != "Olá")
+            throw new Exception("texto em outra posição");
         try { await Registrar("azul", "a", "Outro texto"); throw new Exception("pedido reaproveitado"); }
         catch (PostgresException e) when (e.SqlState == "23505" &&
                                            e.ConstraintName == "mensagens_sala_pedido_key") { }
@@ -89,17 +95,28 @@ docker compose run --rm -T dev bash montar 09 erro
 
 ./m aula 09
 ./m erro 09
-docker compose run --rm -T dev bash validar 09
 ```
 
-As três chamadas concorrem. Os dois pedidos `a` precisam retornar o mesmo número, o `b` precisa retornar outro e o conjunto ordenado deve conter 1 e 2. A ordem de chegada dos participantes pode variar. Na contraprova a repetição ganha outro identificador. Agora o banco registra três intenções válidas. O problema está antes da escrita.
+Pare logo depois do comando de erro, seja ele o completo ou o atalho `./m erro 09`. Não rode a validação ainda. Ela apagaria os dados que queremos inspecionar.
+
+Iniciamos três chamadas sem esperar a anterior terminar. A prova verifica o resultado sem exigir que uma transação tenha esperado pela outra. Os dois pedidos `a` precisam retornar o mesmo número, o `b` precisa retornar outro e o conjunto ordenado deve conter 1 e 2. A ordem de chegada dos participantes pode variar. Na contraprova a repetição ganha outro identificador. Agora o banco registra três intenções válidas. O problema está antes da escrita. Escolha uma das duas formas da consulta a seguir e procure as chaves `a` e `c`, ambas com o texto “Oi”.
 
 ```bash
 docker compose exec -T db psql -U postgres -d conversas -v ON_ERROR_STOP=1 -c 'SELECT sala,posicao,pedido,texto FROM mensagens ORDER BY sala,posicao'
 ./m sql -c 'SELECT sala,posicao,pedido,texto FROM mensagens ORDER BY sala,posicao'
 ```
 
-Ao consultar o banco depois da execução correta, você verá também uma terceira mensagem azul e a primeira verde. A linha `linhas=2` conta o que existia no fim da disputa inicial. Agora tente mandar o pedido `a` com outro texto. Na mesma sala ele precisa esbarrar na restrição do par sala e pedido. Até a posição que a transação tentou reservar volta a ficar disponível para “Depois”. Em outra sala, o mesmo identificador inicia uma conversa diferente.
+Agora valide a aula. A sequência termina com uma execução correta.
+
+```bash
+docker compose run --rm -T dev bash validar 09
+```
+
+Procure `RECUPERADA 09` e repita a consulta anterior antes de avançar para outra aula.
+
+Compare a saída das três passagens com as posições na tabela recuperada. Dois envios de `a` com a mesma intenção recebem a mesma posição. O pedido `b` ocupa a outra. A ordem entre “Oi” e “Olá” pode mudar. No modo defeituoso a nova chave `c` faz “Oi” aparecer duas vezes em posições distintas. Procure `FALHA 09 reenvio com nova chave`.
+
+Ao consultar o banco depois da execução correta, você verá também uma terceira mensagem azul e a primeira verde. A linha `linhas=2` conta o que existia no fim da disputa inicial. Acompanhe agora a tentativa já escrita no bloco `try` de mandar o pedido `a` com outro texto. Na mesma sala ele precisa esbarrar na restrição do par sala e pedido. Até a posição que a transação tentou reservar volta a ficar disponível para “Depois”. Em outra sala, o mesmo identificador inicia uma conversa diferente.
 
 Conferimos o código `23505` e o nome da restrição criada neste esquema. Uma colisão da posição também daria `23505` e teria outra causa. Um servidor exposto ao cliente precisa traduzir o conflito de intenção para uma resposta compreensível sem divulgar detalhes do banco.
 

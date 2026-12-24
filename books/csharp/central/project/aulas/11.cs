@@ -15,6 +15,6 @@ static partial class Central
         var itens = await Ler("azul", erro ? 1 : 0);
         Console.WriteLine($"sinais={sinais.Count} fatos={itens.Length}");
         Exigir(sinais.SequenceEqual(["azul"]) &&
-            itens.Select(m => m.Texto).SequenceEqual(["Antes","Depois"]), "sinal perdido");
+            itens.Select(m => m.Texto).SequenceEqual(["Antes","Depois"]), "cursor adiantado na réplica");
     }
 }
