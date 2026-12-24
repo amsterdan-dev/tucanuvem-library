@@ -39,6 +39,8 @@ static partial class Acervo
         await Novo("palavras", Modelo(!erro));
         var termos = await Tokens("palavras/", "bairro", "Praças praca praça mercado");
         Console.WriteLine(string.Join(" | ", termos));
+        if (erro && !termos.SequenceEqual(["praças", "praca", "praça", "mercado"]))
+            throw new Exception("controle de minúsculas");
         Exigir(termos.Length == 4 && termos.Take(3).Distinct().Count() == 1
             && termos[3] != termos[0], "unir as três grafias");
     }
@@ -58,11 +60,11 @@ docker compose run --rm -T dev bash validar 04
 
 Com o controle simplificado aparecem `praças | praca | praça | mercado`. Na composição completa vemos `prac | prac | prac | mercad`. Três grafias se encontram e uma fica separada.
 
-Faça uma experiência em duas rodadas. Deixe apenas os dois primeiros filtros na configuração nova. As marcas desaparecem, mas a diferença do plural ainda existe. Reintroduza o último filtro. Assim isolamos sua contribuição. Trocar cinco configurações e observar apenas a primeira foto tornaria a explicação bem mais difícil.
+Faça uma experiência em duas rodadas. Na lista da opção `novo`, retire só `, "raiz"`. Rode `./m aula 04` e confira `pracas | praca | praca | mercado` antes da falha `unir as três grafias`. As marcas desaparecem, mas a diferença do plural ainda existe. Reintroduza o último filtro e repita o comando. Assim isolamos sua contribuição. Trocar cinco configurações e observar apenas a primeira foto tornaria a explicação bem mais difícil.
 
 ## Uma palavra que merece respeito
 
-Aplique o teste a nomes de duas escolas distintas que diferem por um acento. É aceitável oferecer ambas em uma sugestão? E preencher automaticamente a matrícula? A mesma comparação pode ser útil para a primeira tarefa e arriscada para a segunda.
+Imagine duas escolas, Sábia e Sabiá. Preserve o teste com quatro palavras. Logo depois de `await Novo("palavras", Modelo(!erro));`, acrescente `Console.WriteLine(string.Join(" | ", await Tokens("palavras/", "bairro", "Sábia Sabiá")));`. Rode `./m aula 04`. Na bancada apareceu `sabi | sabi` antes da sequência original. Retire a impressão adicional. É aceitável oferecer ambas em uma sugestão? E preencher automaticamente a matrícula? A mesma comparação pode ser útil para a primeira tarefa e arriscada para a segunda.
 
 Consulte a [montagem de analisadores personalizados](https://docs.opensearch.org/latest/analyzers/custom-analyzer/) para testar uma variação. Mantenha a lista de contraexemplos. Quando mudarmos o tratamento do texto que já foi gravado, precisaremos reconstruir as pistas antigas. Esse será o principal risco do dia da troca.
 

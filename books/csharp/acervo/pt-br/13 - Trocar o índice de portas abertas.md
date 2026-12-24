@@ -52,7 +52,9 @@ static partial class Acervo
         var fim = await Consultar();
         if (!await Igual(db, "consulta")) throw new Exception("conteúdo incorreto");
         Console.WriteLine($"{inicio} | {string.Join(",", respostas)} | {fim}");
-        Exigir(inicio == "antiga" && fim == "nova" && respostas.All(s => s is "antiga" or "nova"),
+        if (inicio != "antiga" || fim != "nova" || (erro && respostas[^1] != "ausente"))
+            throw new Exception("controle da troca");
+        Exigir(respostas.All(s => s is "antiga" or "nova"),
             "manter o endereço durante a troca");
     }
 }
@@ -67,11 +69,11 @@ docker compose run --rm -T dev bash montar 13 erro
 docker compose run --rm -T dev bash validar 13
 ```
 
-Veja os nomes antes e depois das barras. É possível que todas as oito respostas venham da antiga. O teste não exige uma distribuição específica. Na execução ruim aparece `ausente`. A última chamada já voltou ao normal, o que explica por que uma verificação feita só depois da entrega perderia o incidente.
+Veja os nomes antes e depois das barras. É possível que todas as oito respostas venham da antiga. O teste não exige uma distribuição específica. Na execução ruim aparece `ausente`. A última chamada já voltou ao normal, o que explica por que uma verificação feita só depois da entrega perderia o incidente. A leitura obrigatória ocupa o último lugar na lista das respostas intermediárias. É nela que exigimos `ausente` na experiência com defeito.
 
 ## O que a troca resolve
 
-Troque temporariamente `Preparar(db)` por `Preparar(db, true)`. A cópia sem a revisão 5 ainda encontra o mapa pelo título Ponte. O que mudou foi a descrição. A comparação com o diário deve recusar a candidata antes de mexer no endereço. Reponha o argumento original. Depois da troca, repita a conferência pelo nome de consulta.
+Troque temporariamente `Preparar(db)` por `Preparar(db, true)`. A cópia sem a revisão 5 ainda encontra o mapa pelo título Ponte. O que mudou foi a descrição. O preparo recria as duas gerações e já liga o endereço à antiga. Rode `./m aula 13`. A comparação com o diário interrompe a promoção com “candidata atrasada”, deixando o endereço na antiga. É uma exceção distinta da falha planejada 42. Só avaliamos a disponibilidade entre a leitura inicial e a final da troca, depois da preparação. Reponha o argumento original. Depois da troca, repita a conferência pelo nome de consulta.
 
 A atomicidade aqui pertence à associação entre nome e destino. Uma busca que já resolveu o endereço pode terminar com a edição anterior. Um ponto no tempo aberto pode continuar precisando dela. A troca também não compara as fichas por nós e não coordena uma transação com o PostgreSQL.
 

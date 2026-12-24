@@ -37,7 +37,9 @@ static partial class Acervo
         var fim = await Consultar();
         if (!await Igual(db, "consulta")) throw new Exception("conteúdo incorreto");
         Console.WriteLine($"{inicio} | {string.Join(",", respostas)} | {fim}");
-        Exigir(inicio == "antiga" && fim == "nova" && respostas.All(s => s is "antiga" or "nova"),
+        if (inicio != "antiga" || fim != "nova" || (erro && respostas[^1] != "ausente"))
+            throw new Exception("controle da troca");
+        Exigir(respostas.All(s => s is "antiga" or "nova"),
             "manter o endereço durante a troca");
     }
 }

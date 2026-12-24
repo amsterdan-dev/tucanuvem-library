@@ -31,14 +31,17 @@ static partial class Acervo
             var b = await Pagina(a.Last()!["sort"]);
             var trilha = a.Concat(b).Select(Id).ToArray();
             Console.WriteLine(string.Join(", ", trilha));
+            if (erro && !trilha.SequenceEqual(["F-01", "F-02", "F-02", "M-03"]))
+                throw new Exception("controle do deslocamento");
             Exigir(trilha.SequenceEqual(["F-01", "F-02", "M-03"]),
                 "visitar cada ficha do recorte uma vez");
             var viva = await Pagina(new JsonArray("F-02"), viva: true);
             var inicio = await Pagina(null, viva: true);
+            Console.WriteLine("depois de F-02 no recorte: " + string.Join(", ", b.Select(Id)));
+            Console.WriteLine("depois de F-02 hoje: " + string.Join(", ", viva.Select(Id)));
             if (!viva.Select(Id).SequenceEqual(["M-03", "Z-99"]) ||
                 !inicio.Select(Id).SequenceEqual(["A-00", "F-01"]))
                 throw new Exception("não distinguiu os recortes");
-            Console.WriteLine("depois de F-02 hoje: M-03 e Z-99");
         }
         finally
         {

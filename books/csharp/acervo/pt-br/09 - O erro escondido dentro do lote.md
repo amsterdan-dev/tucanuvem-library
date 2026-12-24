@@ -22,8 +22,10 @@ static partial class Acervo
         var r = await Enviar("POST", "lote/_bulk", lote);
         var acoes = r["items"]!.AsArray().Select(i => i!["index"]!).ToList();
         Console.WriteLine($"erros={r["errors"]} ações={string.Join(",", acoes.Select(a => a["status"]))}");
-        Exigir((bool)r["errors"]! && (int)acoes[0]["status"]! == 201 &&
+        Exigir((bool)r["errors"]! && acoes.Count == 2 &&
+            (int)acoes[0]["status"]! == 201 && (string)acoes[0]["_id"]! == "F-01" &&
             (int)acoes[1]["status"]! == 400 && (string)acoes[1]["_id"]! == "F-02", "lote controle");
+        Console.WriteLine(acoes[1]["error"]?.ToJsonString());
         if (!erro)
         {
             var volta = await Enviar("POST", "lote/_bulk", Par("F-02", bairro[1]));
@@ -33,8 +35,13 @@ static partial class Acervo
         }
         await Enviar("POST", "lote/_refresh");
         var achados = await Buscar("lote", new { version = true });
+        foreach (var h in achados)
+            Console.WriteLine($"{Id(h)} versão={h!["_version"]}");
+        if (erro && (achados.Count != 1 || Id(achados[0]) != "F-01" ||
+            !MesmoConteudo(achados[0]!["_source"], bairro[0])))
+            throw new Exception("controle do lote parcial");
         Exigir(achados.Count == 2 && bairro.Take(2).All(f => achados.Any(h =>
-            Id(h) == f.codigo && (int)h!["_version"]! == 1 && h["_source"]!.Deserialize<Ficha>() == f)),
+            Id(h) == f.codigo && (int)h!["_version"]! == 1 && MesmoConteudo(h["_source"], f))),
             "confirmar cada ação do lote");
     }
 }
@@ -51,9 +58,11 @@ docker compose run --rm -T dev bash validar 09
 
 ## Reconstrua o recibo
 
-A operação HTTP chega ao fim sem lançar exceção. A linha `erros=true ações=201,400` indica que a primeira ficha foi criada e a segunda recusada. Consulte `acoes[1]["error"]` para localizar o campo. Repare apenas a ficha afetada e confira as versões. As duas devem estar em 1.
+A operação HTTP chega ao fim sem lançar exceção. A linha `erros=true ações=201,400` indica que a primeira ficha foi criada e a segunda recusada. Procure `titlo` na impressão de `acoes[1]["error"]`. Repare apenas a ficha afetada e confira as versões nas linhas seguintes. Na execução correta procure `F-01 versão=1` e `F-02 versão=1`, em qualquer ordem.
 
-Por que conferir a versão? Se mandarmos as duas de novo com a ação `index`, o total pode continuar dois mesmo que a primeira tenha sido regravada. Experimente concatenar os dois pares corrigidos na segunda chamada e observe a última condição.
+No modo com defeito, a consulta encontra apenas F-01. Primeiro confira a ficha inteira com `MesmoConteudo`. Se nem a primeira entrou corretamente, perdemos a evidência de sucesso parcial.
+
+Por que conferir a versão? Se mandarmos as duas de novo com a ação `index`, o total pode continuar dois mesmo que a primeira tenha sido regravada. Para isolar esse efeito, acrescente `await Enviar("POST", "lote/_bulk", Par("F-01", bairro[0]));` logo antes de `var volta`. Mantenha a chamada que repara F-02 sozinha. Juntar as ações no mesmo pedido daria dois recibos e `Single()` interromperia a prova antes da leitura. Rode `./m aula 09`. A versão de F-01 passa a 2 e provoca `FALHA 09 confirmar cada ação do lote`. Retire a linha e confirme a recuperação.
 
 Duas fichas em primeira versão ainda podem estar erradas. No reenvio, experimente manter o código F-02 e substituir `bairro[1]` por `bairro[0]`. O identificador recebido parecerá correto. Quem consultar o documento encontrará o retrato da praça onde deveria aparecer o mercado. A prova lê as duas fichas, compara o conteúdo inteiro de cada uma pelo código e exige a versão inicial. Desfaça a troca antes de avançar.
 

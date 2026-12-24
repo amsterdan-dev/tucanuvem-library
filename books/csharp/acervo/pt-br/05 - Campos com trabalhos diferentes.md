@@ -30,6 +30,9 @@ static partial class Acervo
             await Enviar("PUT", $"{nome}/_doc/{f.codigo}", f);
         await Enviar("POST", nome + "/_refresh");
     }
+    static bool MesmoConteudo(JsonNode? fonte, Ficha esperada) =>
+        JsonNode.DeepEquals(fonte, JsonSerializer.SerializeToNode(esperada));
+
     static string Id(JsonNode? hit) => (string)hit!["_id"]!;
 
     public static async Task Aula05(bool erro, string[] args)
@@ -38,10 +41,13 @@ static partial class Acervo
         var chave = erro ? "f-01" : "F-01";
         var lista = await Buscar("campos", new { query = new { term = new { codigo = chave } } });
         Console.WriteLine($"código={chave} total={lista.Count}");
+        if (erro && lista.Count != 0) throw new Exception("controle do código em minúscula");
         Exigir(lista.Count == 1 && Id(lista[0]) == "F-01", "recuperar exatamente F-01");
     }
 }
 ```
+
+Anote os cinco campos de F-01. Ao criar a foto em C#, podemos omitir os últimos dois argumentos. O construtor preenche `tipo` com “foto” e `publico` com `true`. No índice precisamos gravar os cinco. Em `MesmoConteudo` comparamos a árvore JSON recebida com a da ficha completa. Construir outra `Ficha` a partir da resposta antes de comparar poderia disfarçar a ausência de um campo com o valor padrão.
 
 Antes de executar, troque no papel F-01 por f-01. A consulta `term` procura o valor do campo sem aplicar a receita `bairro` da busca textual. Quantas fichas virão?
 
@@ -54,7 +60,7 @@ docker compose run --rm -T dev bash montar 05 erro
 docker compose run --rm -T dev bash validar 05
 ```
 
-Na execução boa, `total=1` e o identificador é F-01. Na outra, `total=0`. Não tente resolver o problema cortando o hífen. F-01 e M-01 perderiam a informação que separa as coleções se sobrasse apenas 01.
+Na execução boa, `total=1` e o identificador é F-01. Na outra, `total=0`. Retire o hífen de F-01 e M-01 no papel. F01 e M01 continuam distintos. Agora guarde só o trecho numérico. As duas coleções passam a disputar o código 01.
 
 ## Proponha uma regra ao arquivo
 

@@ -53,7 +53,9 @@ static partial class Acervo
         if (!erro) await Enviar("POST", "vista/_refresh");
         int depois = (await Buscar("vista", new { })).Count;
         Console.WriteLine($"por id={original["found"]} pesquisa={antes}->{depois}");
-        Exigir((bool)original["found"]! && antes == 0 && depois == 1, "atualizar a vista");
+        if (!(bool)original["found"]! || antes != 0 || (erro && depois != 0))
+            throw new Exception("controle da vista inicial");
+        Exigir(depois == 1, "atualizar a vista");
     }
 }
 ```

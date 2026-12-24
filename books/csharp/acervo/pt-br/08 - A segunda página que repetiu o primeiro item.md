@@ -4,7 +4,7 @@ A atendente confere o catálogo duas fichas de cada vez. Anota F-01 e F-02. Ante
 
 ## Simule com cartões
 
-Ponha as fichas públicas em ordem de código. Você tem F-01, F-02, M-03. Agora acrescente A-00 no começo. A instrução “pule duas” continua correta do ponto de vista aritmético. Ela pula A-00 e F-01.
+Ponha as fichas públicas em ordem de código. Você tem F-01, F-02, M-03. Agora acrescente A-00 no começo. A instrução “pule duas” continua correta do ponto de vista aritmético. Ela pula A-00 e F-01. Ao juntar as páginas do ensaio com deslocamento, procure a sequência F-01, F-02, F-02, M-03. Outra sequência inesperada pede investigação.
 
 ![Pular dois itens na nova lista repete F-02. Continuar após F-02 na lista original entrega somente M-03.](imagens/paginas.png)
 
@@ -52,14 +52,17 @@ static partial class Acervo
             var b = await Pagina(a.Last()!["sort"]);
             var trilha = a.Concat(b).Select(Id).ToArray();
             Console.WriteLine(string.Join(", ", trilha));
+            if (erro && !trilha.SequenceEqual(["F-01", "F-02", "F-02", "M-03"]))
+                throw new Exception("controle do deslocamento");
             Exigir(trilha.SequenceEqual(["F-01", "F-02", "M-03"]),
                 "visitar cada ficha do recorte uma vez");
             var viva = await Pagina(new JsonArray("F-02"), viva: true);
             var inicio = await Pagina(null, viva: true);
+            Console.WriteLine("depois de F-02 no recorte: " + string.Join(", ", b.Select(Id)));
+            Console.WriteLine("depois de F-02 hoje: " + string.Join(", ", viva.Select(Id)));
             if (!viva.Select(Id).SequenceEqual(["M-03", "Z-99"]) ||
                 !inicio.Select(Id).SequenceEqual(["A-00", "F-01"]))
                 throw new Exception("não distinguiu os recortes");
-            Console.WriteLine("depois de F-02 hoje: M-03 e Z-99");
         }
         finally
         {
@@ -84,7 +87,7 @@ A sequência incorreta contém quatro códigos com F-02 repetido. A recuperada t
 
 Coloque duas fichas novas na mesa depois de receber a primeira página. A-00 entra antes do marcador. Z-99 entra depois dele. A consulta com o recorte original ainda termina em M-03. Usando apenas `search_after` na vista atual, recebemos M-03 e Z-99 depois de F-02. Se recomeçarmos a visita hoje, a primeira página passa a mostrar A-00 e F-01.
 
-O código da ficha basta para o marcador da consulta corrente porque essa ordenação tem um campo único. Na visita com PIT, devolvemos ao motor todos os valores de ordenação recebidos. Faça mais uma prova. Retire só a inserção de Z-99. A consulta com marcador deixa de se distinguir da visita com PIT na última página. Reponha a linha.
+O código da ficha basta para o marcador da consulta corrente porque essa ordenação tem um campo único. Na visita com PIT, devolvemos ao motor todos os valores de ordenação recebidos. Faça mais uma prova. Retire só a inserção de Z-99. Em `./m aula 08` confira as duas linhas “depois de F-02”. Ambas terminam em M-03. O programa para com “não distinguiu os recortes”, pois a prova ainda espera Z-99 na consulta de hoje. Reponha a linha, rode de novo e veja Z-99 apenas na página de hoje.
 
 Um relatório que precisa representar o início da conferência justifica manter recursos presos ao recorte. Uma vitrine em constante atualização pode aceitar uma vista mais recente. Libere o identificador com `finally` e estabeleça expiração. Se o recorte vencer, sinalize o reinício. Na API, vincule o marcador ao pedido, à ordem e às permissões e reveja a autorização a cada página.
 

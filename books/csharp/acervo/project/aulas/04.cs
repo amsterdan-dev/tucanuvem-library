@@ -22,6 +22,8 @@ static partial class Acervo
         await Novo("palavras", Modelo(!erro));
         var termos = await Tokens("palavras/", "bairro", "Praças praca praça mercado");
         Console.WriteLine(string.Join(" | ", termos));
+        if (erro && !termos.SequenceEqual(["praças", "praca", "praça", "mercado"]))
+            throw new Exception("controle de minúsculas");
         Exigir(termos.Length == 4 && termos.Take(3).Distinct().Count() == 1
             && termos[3] != termos[0], "unir as três grafias");
     }

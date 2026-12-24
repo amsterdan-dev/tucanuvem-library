@@ -8,7 +8,7 @@ Vamos construir o **Acervo**, uma busca para essa coleção. Hoje temos duas fic
 
 ## Prepare a mesa de trabalho
 
-Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Uma%20%C3%BAnica%20cedilha.md). Ao voltar, mantenha a pasta que criou e comece no bloco do `export`. O download e a extração a seguir são a alternativa pronta.
+Quer escrever também a infraestrutura? Siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20Uma%20%C3%BAnica%20cedilha.md). Ao voltar, mantenha a pasta que criou e comece no bloco que começa com `sufixo=`. O download e a extração a seguir são a alternativa pronta.
 
 Guarde o [pacote de Acervo](arquivos/acervo.tar.gz) como `acervo.tar.gz` em uma pasta vazia. Abra um terminal Bash nesse diretório. Se estiver no Windows, use o Bash do WSL com a integração do Docker habilitada. Separe um editor de texto e Docker com Compose. O SDK e os serviços ficarão nos contêineres. Para construir a bancada pela primeira vez, tenha acesso à internet.
 
@@ -20,17 +20,19 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   tar xzf acervo.tar.gz
 ```
 
-Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
+Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação. Anote o nome impresso. O banco de estudo pertence a essa bancada.
 
 ```bash
-export COMPOSE_PROJECT_NAME=acervo_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="acervo-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db busca
 docker compose ps
 docker compose run --rm -T dev dotnet --version
 ```
 
-O Docker baixa a imagem antes da extração. `--network none` deixa o processo de extração sem rede. `--user` mantém os arquivos editáveis pelo seu usuário. `-v` mostra a pasta ao contêiner e `-w` escolhe onde começar. Se escolheu o pacote, extraia uma segunda cópia para consulta e volte à de estudo. Se montou à mão, use o bloco C# de cada aula como referência e crie o arquivo quando a aula pedir que o abra. Tente resolver o exercício antes de consultar a resposta. Repita a definição de `COMPOSE_PROJECT_NAME` quando abrir outro terminal. Use um nome diferente para cada instalação simultânea.
+O Docker baixa a imagem antes da extração. `--network none` deixa o processo de extração sem rede. `--user` mantém os arquivos editáveis pelo seu usuário. `-v` mostra a pasta ao contêiner e `-w` escolhe onde começar. Se escolheu o pacote, extraia uma segunda cópia para consulta e volte à de estudo. Se montou à mão, use o bloco C# de cada aula como referência e crie o arquivo quando a aula pedir que o abra. Tente resolver o exercício antes de consultar a resposta. Para retomar em outro Bash, volte à pasta e exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Se usou `./m down`, rode `./m up` e confira `db` e `busca` em `docker compose ps`. Gere outro nome só para outra instalação.
 
 A imagem `dev` traz o SDK 10.0.405. O `Dockerfile` restaura as dependências pelas versões do arquivo de trava. `--wait` espera os serviços com teste de saúde ficarem prontos. Se houver falha, confira `docker compose ps` e o serviço indicado. O código de estudo fica montado para leitura em `/livro`. A compilação acontece em uma pasta temporária.
 
@@ -42,7 +44,7 @@ Use a composição numa bancada exclusiva. Ela dispensa autenticação na rede i
 
 Escreva em `aulas/01.cs` uma função que encontre “Praça das Artes” com “praca”. Inclua “Mercado de Flores” como controle. Exija o título com a grafia de origem. Uma solução que devolva as duas fotos seria tão enganosa quanto a tela vazia.
 
-Experimente primeiro comparar as sequências diretamente. Depois separe a base da letra e o sinal, descarte as marcas combinantes deste exemplo e ponha as duas entradas em minúsculas. Faça isso só na hora de comparar.
+Compare primeiro as duas entradas em minúsculas. “Praça” vira “praça”. A inicial já coincide com a de “praca”. Que diferença ainda resta? No segundo ensaio separe a base da letra e o sinal, descarte as marcas combinantes deste exemplo e mantenha a comparação em minúsculas. Faça isso só na hora de comparar.
 
 ```csharp
 static partial class Acervo
@@ -53,10 +55,12 @@ static partial class Acervo
     public static Task Aula01(bool erro, string[] args)
     {
         string[] fichas = ["Praça das Artes", "Mercado de Flores"];
-        string Texto(string s) => erro ? s : Chave(s);
+        string Texto(string s) => erro ? s.ToLowerInvariant() : Chave(s);
         var achados = fichas.Where(f => Texto(f).Contains(Texto("praca"))).ToArray();
         Console.WriteLine($"achados={achados.Length}");
-        Exigir(achados.SequenceEqual([fichas[0]]), "localizar só a praça");
+        if (erro && achados.Length != 0) throw new Exception("controle da cedilha");
+        foreach (var titulo in achados) Console.WriteLine(titulo);
+        Exigir(achados.SequenceEqual(["Praça das Artes"]), "localizar só a praça");
         return Task.CompletedTask;
     }
 }
@@ -68,15 +72,15 @@ docker compose run --rm -T dev bash montar 01 aula
 docker compose run --rm -T dev bash validar 01
 ```
 
-O primeiro ensaio imprime zero e falha. O segundo encontra uma ficha. Na decomposição Unicode usada aqui, `ç` pode ser lido como `c` seguido da cedilha. A função remove a marca e mantém a grafia da ficha no resultado porque o filtro apenas seleciona a string original.
+O primeiro ensaio imprime zero e falha. O segundo encontra uma ficha e imprime “Praça das Artes”. Confira maiúsculas e cedilha. Compare com o título escrito na prova. Se normalizássemos a própria lista e usássemos seu primeiro item como expectativa, a alteração poderia passar despercebida. Na decomposição Unicode usada aqui, `ç` pode ser lido como `c` seguido da cedilha. A função remove a marca e mantém a grafia da ficha no resultado porque o filtro apenas seleciona a string original.
 
-Teste “aca”. Também ocorre dentro da chave de “Praça”. A comparação de pedaços serve ao nosso primeiro pedido e aceita coincidências que ninguém solicitou. Registre esse custo. Além disso, a cada busca transformamos todas as fichas de novo.
+No editor, troque `Texto("praca")` por `Texto("aca")` e rode `docker compose run --rm -T dev bash montar 01 aula`. Procure `achados=1`. Restaure “praca”. O pedaço “aca” também ocorre dentro da chave de “Praça”. A comparação de pedaços serve ao nosso primeiro pedido e aceita coincidências que ninguém solicitou. Registre esse custo. Além disso, a cada busca transformamos todas as fichas de novo.
 
-Em `montar`, veja como são reunidos `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite manter o trabalho anterior na mesma classe. `Entrada.txt` fornece o modelo do programa que chama a aula. `Exigir` acusa um compromisso quebrado com código 42. `validar` exige sucesso, falha pelo motivo previsto e recuperação. Um erro de compilação não satisfaz o teste. Edite um arquivo por vez e guarde os números de dois dígitos.
+Em `montar`, veja como são reunidos `Base.cs` e os arquivos de `aulas` até o número escolhido. `partial` permite manter o trabalho anterior na mesma classe. `Entrada.txt` fornece o modelo do programa que chama a aula. `Exigir` acusa um compromisso quebrado com código 42. `validar` exige sucesso, falha pelo motivo previsto e recuperação. Um erro de compilação não satisfaz o teste. Escolha os comandos completos ou seus atalhos. Um `erro` intencional encerra aquela execução com código 42. Para exercitar a sequência de uma vez, use o comando com `validar` e o número da aula. A forma sem número exige os 14 arquivos e fica para a montagem completa. Edite um arquivo por vez e guarde os números de dois dígitos.
 
 ## Encurte os comandos sem perder a CLI
 
-`run` cria uma execução e `--rm` recolhe o contêiner no fim. `-T` dispensa o terminal interativo. Reúna essa parte no arquivo `m` e use o primeiro argumento para escolher a tarefa. Compare com a solução incluída no pacote. Conheceremos os comandos específicos quando precisarmos deles.
+`run` cria uma execução e `--rm` recolhe o contêiner no fim. `-T` dispensa o terminal interativo. Localize o arquivo `m` que criou na montagem ou recebeu no pacote. Compare com o bloco a seguir e encontre o argumento que escolhe a tarefa. Conheceremos os comandos específicos quando precisarmos deles.
 
 ```bash
 #!/usr/bin/env bash
@@ -109,7 +113,17 @@ docker compose run --rm -T dev dotnet --list-sdks
 docker compose run --rm dev bash
 ```
 
-No terminal do contêiner experimente `DESTINO=/tmp/primeiro bash montar 01 preparar`, `cd /tmp/primeiro` e `dotnet run --no-build -c Release -- aula`. Explore `dotnet build --help`. Saia com `exit` e volte quando quiser com `./m shell`. O conteúdo de `/tmp` se perde ao sair. Para uma alteração permanente use o editor na pasta de estudo. Ao encerrar a sessão, `docker compose down` ou `./m down` preserva os volumes nomeados.
+No terminal do contêiner, a partir de `/livro`, reserve uma pasta vazia só para essa compilação.
+
+```bash
+pasta=$(mktemp -d)
+DESTINO="$pasta" bash montar 01 preparar
+cd "$pasta"
+dotnet run --no-build -c Release -- aula
+cd /livro
+```
+
+Ao repetir o bloco, crie outra pasta. Se `montar` avisar que há arquivos, preserve a compilação anterior e recomece com `mktemp`. Explore `dotnet build --help`. Saia com `exit` e volte quando quiser com `./m shell`. O conteúdo de `/tmp` se perde ao sair. Para uma alteração permanente use o editor na pasta de estudo. Ao encerrar a sessão, `docker compose down` ou `./m down` preserva os volumes nomeados.
 
 ## O teste que falta
 

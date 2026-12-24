@@ -6,10 +6,12 @@ static partial class Acervo
     public static Task Aula01(bool erro, string[] args)
     {
         string[] fichas = ["Praça das Artes", "Mercado de Flores"];
-        string Texto(string s) => erro ? s : Chave(s);
+        string Texto(string s) => erro ? s.ToLowerInvariant() : Chave(s);
         var achados = fichas.Where(f => Texto(f).Contains(Texto("praca"))).ToArray();
         Console.WriteLine($"achados={achados.Length}");
-        Exigir(achados.SequenceEqual([fichas[0]]), "localizar só a praça");
+        if (erro && achados.Length != 0) throw new Exception("controle da cedilha");
+        foreach (var titulo in achados) Console.WriteLine(titulo);
+        Exigir(achados.SequenceEqual(["Praça das Artes"]), "localizar só a praça");
         return Task.CompletedTask;
     }
 }

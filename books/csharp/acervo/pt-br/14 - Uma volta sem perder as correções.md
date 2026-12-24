@@ -47,6 +47,12 @@ static partial class Acervo
         await Copiar(db, "nova", 5, 6);
         if (!erro) await Copiar(db, "antiga", 5, 6);
         bool pronta = await Igual(db, "antiga");
+        if (erro)
+        {
+            var anterior = await Enviar("GET", "antiga/_doc/F-02");
+            if (pronta || (long)anterior["_version"]! != 2 || !MesmoConteudo(anterior["_source"], bairro[1]))
+                throw new Exception("controle da edição da tarde");
+        }
         if (pronta)
         {
             await Registrar(db, 7, bairro[0] with { descricao = "Feira no domingo" });
@@ -91,7 +97,9 @@ docker compose run --rm -T dev bash montar 14 erro
 docker compose run --rm -T dev bash validar 14
 ```
 
-O defeito planejado termina em 42 porque faltou uma revisão para voltar. Isso só é aceitável se a edição nova continuar atendendo com o conteúdo conferido. Desviar a consulta para uma cópia atrasada é outra falha e interrompe a prova antes da comparação esperada.
+O defeito planejado termina em 42 porque faltou uma revisão para voltar. Isso só é aceitável se a edição nova continuar atendendo com o conteúdo conferido. Desviar a consulta para uma cópia atrasada é outra falha e interrompe a prova antes da comparação esperada. Confira também o destino do retorno. Em `antiga`, F-02 ainda deve ter o título “Mercado” e a versão 2.
+
+Aqui há duas recusas diferentes. Em `./m erro 14` falta a revisão 6 em `antiga`. A primeira comparação falha e nem chegamos a `Voltar`. Em `./m aula 14` a revisão 6 chega, mas a revisão 7 entra antes da troca. Só nessa execução correta testamos a recusa dentro de `Voltar` e a recuperação. Como saber se havia um bloqueio durante a decisão?
 
 A segunda conexão pede a permissão de escrita que um `INSERT` precisaria. Usamos `NOWAIT` para saber na hora se teria de esperar. Só aceitamos a recusa `55P03` e desfazemos a tentativa antes de prosseguir. É uma medição de laboratório. O programa em serviço pode dispensar a conexão de teste.
 
@@ -99,7 +107,7 @@ Retire só a linha que pede `SHARE MODE` e rode `./m aula 14`. Mesmo sem outro c
 
 ## Investigue o bloqueio
 
-Execute `./m erro 14` e consulte pelos dois caminhos. Use o endereço interno do próprio serviço.
+O comando `validar 14` já terminou com a recuperação. Execute novamente `./m erro 14` e, depois da falha 42, consulte pelos dois caminhos. Use o endereço interno do próprio serviço.
 
 ```bash
 docker compose exec -T busca curl -fsS http://127.0.0.1:9200/antiga/_doc/F-02
@@ -109,7 +117,7 @@ docker compose exec -T busca curl -fsS http://127.0.0.1:9200/_alias/consulta
 docker compose exec -T busca curl -fsS http://127.0.0.1:9200/consulta/_doc/F-02
 ```
 
-Na falha, `aponta=nova confere=True` significa que o público continua vendo a correção. Faltou preparar o retorno. A aula normal reconstitui o cenário, inclui a entrega que faltava e termina com `aponta=antiga confere=True`. Confira o título e a versão 6 na rota pública da bancada.
+Na falha, `aponta=nova confere=True` significa que o público continua vendo a correção. Faltou preparar o retorno. A aula normal reconstitui o cenário, inclui a entrega que faltava e termina com `aponta=antiga confere=True`. Confira o título “Mercado Municipal” e a versão 6 pelo endereço interno `consulta/_doc/F-02`. Esse acesso direto por identificador verifica o conteúdo pelo alias. A permissão de leitura é aplicada em outro ponto, com `Publicas` na consulta de pesquisa.
 
 ## Planeje um incidente fora da bancada
 
@@ -117,14 +125,21 @@ A ficha do mercado chegou aos dois índices. Parece seguro voltar. Antes da troc
 
 Na bancada, `LOCK TABLE diario IN SHARE MODE` impede novas escritas nessa tabela durante a comparação decisiva e a mudança do endereço. Isso pode fazer um escritor esperar inclusive pela rede. Este exercício tem um operador de publicação e controla a origem das atualizações. O bloqueio não impede que outro processo altere diretamente o motor de busca. Também não torna a operação do motor reversível com um rollback do PostgreSQL. Diante de uma resposta perdida, consulte o endereço efetivo antes de tentar outra troca. Em serviço, coordene os publicadores e meça quanto tempo aceita bloquear a escrita. Registre a última revisão confirmada por destino. Se o formato antigo não puder representar uma correção nova, suspenda a volta até resolver a incompatibilidade. Uma segunda cópia desatualizada oferece uma falsa sensação de proteção.
 
-Para concluir, anote a diferença entre duas promessas. Preservamos o conteúdo das fichas. Ao voltar, também recuperamos as limitações linguísticas da versão anterior. Repita as três buscas sem recriar as fichas e sem mudar os pesos da consulta. A posição zero indica ausência entre as três primeiras respostas. A edição anterior dá `0,1,1` e a nova `1,1,1`. Joana deixa de encontrar a fotografia ao digitar `pracas`. A aula 11 recria outra amostra e varia também os pesos. Usá-la aqui apagaria a diferença entre os dados de então e os da tarde. O relato do incidente precisa mencionar ambos os efeitos.
+Para concluir, anote a diferença entre duas promessas. Preservamos o conteúdo das fichas. Ao voltar, também recuperamos as limitações linguísticas da versão anterior. No fim da execução correta, `Posicoes` já repetiu as três buscas sem recriar as fichas e sem mudar os pesos da consulta. Localize a linha `consulta=0,1,1 nova=1,1,1`. Rodar a aula toda de novo recriaria a bancada. A posição zero indica ausência entre as três primeiras respostas. A edição anterior dá `0,1,1` e a nova `1,1,1`. Joana deixa de encontrar a fotografia ao digitar `pracas`. A aula 11 recria outra amostra e varia também os pesos. Usá-la aqui apagaria a diferença entre os dados de então e os da tarde. O relato do incidente precisa mencionar ambos os efeitos.
+
+Guarde o resultado antes de repetir o curso. A sequência completa reinicia as tabelas. Confira o nome com `echo "$COMPOSE_PROJECT_NAME"`.
 
 ```bash
 docker compose run --rm -T dev bash validar
+```
+
+Confirme a saída com código zero e `RECUPERADA 14`. Se a sequência parar, mantenha a bancada aberta para investigar a primeira divergência. Antes de encerrar os serviços, confira os contêineres em `docker compose ps -a` e compare `echo "$COMPOSE_PROJECT_NAME"` com o nome anotado na aula 1. Se for a sua bancada, encerre os serviços mantendo os volumes.
+
+```bash
 docker compose down
 ```
 
-A validação completa recria os cenários. Para retirar também os volumes da sua bancada descartável, confira o projeto escolhido com `docker compose ps -a` antes de usar `docker compose down --volumes`. Guarde suas alterações na pasta do editor.
+Depois de `down`, os contêineres já foram retirados. Para localizar os volumes, use `docker volume ls --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"`. Guarde suas alterações na pasta do editor. Somente se decidiu descartar também os dados da bancada identificada, use `docker compose down --volumes` com o mesmo nome de projeto.
 
 ---
 

@@ -11,6 +11,10 @@ static partial class Acervo
         var motivo = await Enviar("POST", "ordem/_explain/F-01", corpo);
         foreach (var h in lista) Console.WriteLine($"{Id(h)} nota={h!["_score"]}");
         Console.WriteLine(motivo["explanation"]!["description"]);
-        Exigir((bool)motivo["matched"]! && Id(lista[0]) == "F-01", "pôr o título na frente");
+        if (!lista.Select(Id).Order().SequenceEqual(["C-04", "F-01", "F-02"]))
+            throw new Exception("controle dos três resultados");
+        if (!(bool)motivo["matched"]! || (erro && Id(lista[0]) != "F-02"))
+            throw new Exception("controle da prioridade");
+        Exigir(Id(lista[0]) == "F-01", "pôr o título na frente");
     }
 }

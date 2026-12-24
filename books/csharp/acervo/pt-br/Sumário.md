@@ -14,7 +14,9 @@ Joana procura uma fotografia da praça onde o pai brincava. A casa de memória t
 
 Você vai descobrir como as palavras do pedido encontram as das fichas. Depois terá de mudar essa regra enquanto outras pessoas pesquisam e os responsáveis corrigem informações. Se a mudança der errado, como voltar sem apagar o trabalho da tarde?
 
-**Acervo** é o projeto deste livro. Usaremos uma coleção inventada, independente da biblioteca Tucanuvem. Venha com prática de C# assíncrono, SQL básico e requisições HTTP com JSON. Você precisará de Docker com Compose, Bash e editor. Encontre o pacote e a montagem do laboratório no primeiro capítulo. Reserve espaço para as imagens e memória para um nó de OpenSearch além do banco e da compilação.
+**Acervo** é o projeto deste livro. Usaremos uma coleção inventada, independente da biblioteca Tucanuvem. Venha com prática de C# assíncrono, SQL básico e requisições HTTP com JSON. Você precisará de Docker com Compose, Bash e editor. Encontre o pacote e a montagem do laboratório no primeiro capítulo. Na primeira comparação a função C# trabalha com duas fichas em memória, sem consultar outros serviços. A bancada do curso já inclui o driver Npgsql e o Compose espera os dois serviços das próximas etapas ficarem prontos antes de iniciar `dev`. No PostgreSQL guardaremos o diário de alterações. O OpenSearch manterá um índice, uma cópia organizada para a pesquisa. Um nó é uma instância desse serviço.
+
+Antes de começar, confira o espaço para as imagens e a memória disponível no Docker. A bancada limita esse nó a 1.100 MiB e o contêiner de desenvolvimento a 512 MiB. Reserve memória também para o banco, o Docker e os outros programas.
 
 Experimente antes de ler cada solução. Faça uma previsão, anote a evidência que a derrubaria e provoque o erro. No fim você terá uma prova pequena de qualidade e um ensaio de troca sob consultas reais.
 

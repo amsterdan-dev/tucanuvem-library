@@ -26,9 +26,12 @@ static partial class Acervo
         await Projetar("tempo", atual, 5);
         var antigo = await Projetar("tempo", bairro[0], 3, !erro);
         var lido = await Enviar("GET", "tempo/_doc/F-01");
-        Console.WriteLine($"atraso={antigo["status"]} título={lido["_source"]!["titulo"]}");
+        var resultado = (string?)antigo["result"] ?? antigo["status"]!.ToString();
+        Console.WriteLine($"atraso={resultado} título={lido["_source"]!["titulo"]}");
+        if (erro && (resultado != "updated" || !MesmoConteudo(lido["_source"], bairro[0])))
+            throw new Exception("controle do atraso");
         Exigir((int?)antigo["status"] == 409 && (long)lido["_version"]! == 5 &&
-            lido["_source"]!.Deserialize<Ficha>() == atual, "conservar a versão mais nova");
+            MesmoConteudo(lido["_source"], atual), "conservar a versão mais nova");
     }
 }
 ```
@@ -42,13 +45,13 @@ docker compose run --rm -T dev bash montar 10 erro
 docker compose run --rm -T dev bash validar 10
 ```
 
-O ensaio protegido imprime `atraso=409 título=Praça Nova`. A execução sem a condição termina com “Praça das Artes”. A consulta usa o identificador para inspecionar o documento armazenado. O teste de visibilidade na pesquisa é outra verificação.
+O ensaio protegido imprime `atraso=409 título=Praça Nova`. A execução sem a condição imprime `atraso=updated título=Praça das Artes`. A consulta usa o identificador para inspecionar o documento armazenado. O teste de visibilidade na pesquisa é outra verificação.
 
 ## Um conflito é informação
 
 `Projetar` devolve o corpo do conflito para o chamador decidir. É por isso que a rotina de cópia dos capítulos finais verifica explicitamente se há erro na resposta. O fato de o cliente ter recebido um objeto JSON não encerra a operação.
 
-Substitua o 3 por 5. A igualdade também conflita. Seria seguro ignorar? Peça a versão atual e compare o conteúdo com a mensagem. Se forem iguais, pode ter ocorrido repetição de uma entrega cuja confirmação se perdeu. Se a mesma versão contiver valores diferentes, interrompa o processamento e investigue a origem.
+Na chamada que atribui `antigo`, troque o argumento 3 por 5. Rode `./m aula 10`. O conflito 409 e o sucesso da prova confirmam que “Praça Nova” ficou preservada. Seria seguro ignorar o conflito? Compare `lido["_source"]` com a mensagem recebida, `bairro[0]`. Logo depois de `var lido`, insira `Console.WriteLine(MesmoConteudo(lido["_source"], bairro[0]));` e rode novamente. “Praça das Artes” e “Praça Nova” têm a mesma versão nesta experiência. Você verá `False`. A prova inicial protege a gravação, mas a decisão sobre o reenvio exige investigar essa diferença. Remova a impressão e restaure a versão 3. Na aula 12, `Copiar` automatiza a comparação. Se forem iguais, pode ter ocorrido repetição de uma entrega cuja confirmação se perdeu. Se a mesma versão contiver valores diferentes, interrompa o processamento e investigue a origem.
 
 Pense na exclusão de uma imagem. Se apagarmos também toda memória de sua versão, uma mensagem velha pode tentar recriá-la. Em um arquivo que recebe entregas tardias, planeje o registro de remoção e sua retenção. A experiência deste capítulo só cobre inclusões e substituições.
 

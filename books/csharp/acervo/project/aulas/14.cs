@@ -34,6 +34,12 @@ static partial class Acervo
         await Copiar(db, "nova", 5, 6);
         if (!erro) await Copiar(db, "antiga", 5, 6);
         bool pronta = await Igual(db, "antiga");
+        if (erro)
+        {
+            var anterior = await Enviar("GET", "antiga/_doc/F-02");
+            if (pronta || (long)anterior["_version"]! != 2 || !MesmoConteudo(anterior["_source"], bairro[1]))
+                throw new Exception("controle da edição da tarde");
+        }
         if (pronta)
         {
             await Registrar(db, 7, bairro[0] with { descricao = "Feira no domingo" });

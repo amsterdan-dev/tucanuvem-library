@@ -9,8 +9,10 @@ static partial class Acervo
         var r = await Enviar("POST", "lote/_bulk", lote);
         var acoes = r["items"]!.AsArray().Select(i => i!["index"]!).ToList();
         Console.WriteLine($"erros={r["errors"]} ações={string.Join(",", acoes.Select(a => a["status"]))}");
-        Exigir((bool)r["errors"]! && (int)acoes[0]["status"]! == 201 &&
+        Exigir((bool)r["errors"]! && acoes.Count == 2 &&
+            (int)acoes[0]["status"]! == 201 && (string)acoes[0]["_id"]! == "F-01" &&
             (int)acoes[1]["status"]! == 400 && (string)acoes[1]["_id"]! == "F-02", "lote controle");
+        Console.WriteLine(acoes[1]["error"]?.ToJsonString());
         if (!erro)
         {
             var volta = await Enviar("POST", "lote/_bulk", Par("F-02", bairro[1]));
@@ -20,8 +22,13 @@ static partial class Acervo
         }
         await Enviar("POST", "lote/_refresh");
         var achados = await Buscar("lote", new { version = true });
+        foreach (var h in achados)
+            Console.WriteLine($"{Id(h)} versão={h!["_version"]}");
+        if (erro && (achados.Count != 1 || Id(achados[0]) != "F-01" ||
+            !MesmoConteudo(achados[0]!["_source"], bairro[0])))
+            throw new Exception("controle do lote parcial");
         Exigir(achados.Count == 2 && bairro.Take(2).All(f => achados.Any(h =>
-            Id(h) == f.codigo && (int)h!["_version"]! == 1 && h["_source"]!.Deserialize<Ficha>() == f)),
+            Id(h) == f.codigo && (int)h!["_version"]! == 1 && MesmoConteudo(h["_source"], f))),
             "confirmar cada ação do lote");
     }
 }

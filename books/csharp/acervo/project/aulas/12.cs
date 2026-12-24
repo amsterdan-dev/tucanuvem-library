@@ -6,13 +6,19 @@ static partial class Acervo
     static async Task<List<(int v, Ficha f)>> Ler(NpgsqlConnection db, int ate)
     {
         await using var cmd = Comando(db, """
-            select distinct on (codigo) v, ficha::text from diario
+            select distinct on (codigo) v, ficha::text, codigo from diario
              where v <= $1 order by codigo, v desc
             """, ate);
         await using var dados = await cmd.ExecuteReaderAsync();
         var lista = new List<(int, Ficha)>();
         while (await dados.ReadAsync())
-            lista.Add((dados.GetInt32(0), JsonSerializer.Deserialize<Ficha>(dados.GetString(1))!));
+        {
+            var fonte = JsonNode.Parse(dados.GetString(1))!;
+            var f = fonte.Deserialize<Ficha>()!;
+            if (f.codigo != dados.GetString(2) || !MesmoConteudo(fonte, f))
+                throw new InvalidDataException("ficha inconsistente no diário");
+            lista.Add((dados.GetInt32(0), f));
+        }
         return lista;
     }
     static async Task Copiar(NpgsqlConnection db, string nome, int de, int ate)
@@ -24,7 +30,7 @@ static partial class Acervo
             if ((int?)resposta["status"] == 409)
             {
                 var salvo = await Enviar("GET", $"{nome}/_doc/{f.codigo}");
-                if ((long)salvo["_version"]! != v || salvo["_source"]!.Deserialize<Ficha>() != f)
+                if ((long)salvo["_version"]! != v || !MesmoConteudo(salvo["_source"], f))
                     throw new InvalidDataException("versão ou conteúdo diferente");
             }
             else Exigir(resposta["error"] == null, "versão recusada");
@@ -52,14 +58,15 @@ static partial class Acervo
                 var doc = await Enviar("POST", "_search?allow_partial_search_results=false", corpo);
                 id = (string?)doc["pit_id"] ?? id;
                 var total = doc["hits"]!["total"]!;
-                if ((bool)doc["timed_out"]! || (string?)total["relation"] != "eq" ||
-                    (long)total["value"]! != esperado) return false;
+                if ((bool)doc["timed_out"]! || (string?)total["relation"] != "eq")
+                    throw new InvalidDataException("busca incompleta ou total inexato");
+                if ((long)total["value"]! != esperado) return false;
                 var pagina = doc["hits"]!["hits"]!.AsArray();
                 if (pagina.Count == 0) return faltam.Count == 0;
                 foreach (var item in pagina)
                     if (!faltam.Remove(Id(item), out var linha) ||
                         (long)item!["_version"]! != linha.v ||
-                        item["_source"]!.Deserialize<Ficha>() != linha.f) return false;
+                        !MesmoConteudo(item["_source"], linha.f)) return false;
                 cursor = pagina.Last()!["sort"]!.DeepClone();
             } while (faltam.Count > 0);
             return true;
@@ -81,6 +88,33 @@ static partial class Acervo
         await Copiar(db, "antiga", 4, 5);
         if (!atrasar) await Copiar(db, "nova", 4, 5);
     }
+    static async Task ConferirAusencia(NpgsqlConnection db, string campo)
+    {
+        await Novo("faltante", Modelo());
+        var parcial = JsonSerializer.SerializeToNode(bairro[0])!.AsObject();
+        if (!parcial.Remove(campo)) throw new Exception("campo de controle inexistente");
+        await Enviar("PUT", "faltante/_doc/F-01?version_type=external&version=1", parcial);
+        await Copiar(db, "faltante", 1, 5);
+        if (await Igual(db, "faltante")) throw new Exception("aceitou ficha incompleta");
+        try
+        {
+            await Copiar(db, "faltante", 0, 5);
+            throw new Exception("aceitou repetição incompleta");
+        }
+        catch (InvalidDataException e) when (e.Message == "versão ou conteúdo diferente") { }
+
+        var doc = await Enviar("POST", "faltante/_search?allow_partial_search_results=false", new {
+            query = Publicas(new { match_all = new { } }),
+            aggs = new { fotos = new { filter = new { term = new { tipo = "foto" } } } }
+        });
+        var lista = doc["hits"]!["hits"]!.AsArray();
+        int fotos = (int)doc["aggregations"]!["fotos"]!["doc_count"]!;
+        Console.WriteLine($"sem {campo}: públicas={lista.Count} fotos={fotos}");
+        if ((bool)doc["timed_out"]! || fotos != 1 || lista.Count != (campo == "tipo" ? 3 : 2) ||
+            lista.Any(h => Id(h) == "F-01") != (campo == "tipo"))
+            throw new Exception("efeito da omissão");
+    }
+
     public static async Task Aula12(bool erro, string[] args)
     {
         await using var db = await Abrir();
@@ -93,9 +127,30 @@ static partial class Acervo
         await Projetar("conflito", bairro[0] with { titulo = "Outra praça" }, 1);
         try { await Copiar(db, "conflito", 0, 5); throw new Exception("aceitou conflito"); }
         catch (InvalidDataException e) when (e.Message == "versão ou conteúdo diferente") {}
+        await Novo("revisao", Modelo());
+        await Projetar("revisao", bairro[0], 6);
+        await Copiar(db, "revisao", 1, 5);
+        if (await Igual(db, "revisao")) throw new Exception("aceitou versão diferente");
+        try
+        {
+            await Copiar(db, "revisao", 0, 5);
+            throw new Exception("aceitou repetição de versão diferente");
+        }
+        catch (InvalidDataException e) when (e.Message == "versão ou conteúdo diferente") { }
+        Console.WriteLine("mesma ficha, versão 6 recusada");
+        await ConferirAusencia(db, "publico");
+        await ConferirAusencia(db, "tipo");
         var ok = await Igual(db, "nova");
-        Console.WriteLine($"antiga={await Igual(db,"antiga")} nova={ok}");
-        Exigir(ok && await Igual(db, "antiga"), "alcançar a correção pendente");
+        bool anterior = await Igual(db, "antiga");
+        Console.WriteLine($"antiga={anterior} nova={ok}");
+        if (!anterior) throw new Exception("controle da geração antiga");
+        if (erro)
+        {
+            var ponte = await Enviar("GET", "nova/_doc/M-03");
+            if ((long)ponte["_version"]! != 3 || !MesmoConteudo(ponte["_source"], bairro[2]))
+                throw new Exception("controle da revisão pendente");
+        }
+        Exigir(ok, "alcançar a correção pendente");
 
         await using var ensaio = await db.BeginTransactionAsync();
         await Novo("folhas", Modelo());

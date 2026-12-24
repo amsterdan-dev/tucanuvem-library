@@ -9,6 +9,8 @@ static partial class Acervo
     {
         var termos = await Tokens("", "standard", "PRAÇA-Das Artes!");
         Console.WriteLine(string.Join(" | ", termos));
+        if (erro && !termos.SequenceEqual(["praça", "das", "artes"]))
+            throw new Exception("controle do analisador padrão");
         Exigir(termos.SequenceEqual([erro ? "praca" : "praça", "das", "artes"]),
             "preservar o acento na análise padrão");
     }
