@@ -6,7 +6,7 @@ Antes de executar, responda onde cada fato precisa estar quando a luz voltar. Se
 
 ## Use uma janela diferente da recusa
 
-O primeiro processo grava a etapa da central e o pagamento, depois termina com código 23. Esse código foi escolhido para representar o incidente. Ainda falta avisar à central que pode passar para a emissão. O segundo processo recebe a chave e tenta concluir o trabalho. Ele carrega a mesma aplicação compilada em outra instância do .NET.
+O primeiro processo grava a etapa da central e o pagamento, depois termina com código 23. Esse código foi escolhido para representar o incidente. Ainda falta avisar à central que pode passar para a emissão. O segundo processo recebe a chave e tenta concluir o trabalho. Ele carrega a mesma aplicação compilada em outra instância do .NET. Aqui montamos apenas o ponto de interrupção entre o caixa e a central. Partimos da etapa `cobrar` já decidida. A bancada desta aula não cria nem verifica o quarto. O plantão completo vem na 16.
 
 Abra `Entrada.txt`. O primeiro argumento escolhe o caminho didático e os demais seguem para a aula. Em `aulas/13.cs` montamos a chamada com `ArgumentList`. Cada item permanece um argumento independente. Sem argumentos adicionais, o teste pai prepara o cenário e espera os filhos. Com argumentos, a aula executa apenas o turno solicitado.
 
@@ -36,9 +36,11 @@ static partial class Viagem
                 await Iniciar("caixa", "V7", "pago");
                 Environment.Exit(23);
             }
-            await Iniciar("caixa", args[0], "pago");
-            if (await Estado("caixa", args[0]) == "pago")
-                await Mudar("central", args[0], "cobrar", "embarcar");
+            if (await Estado("central", args[0]) != "cobrar") return;
+            string chave = args.Length == 2 && args[1] == "trocar" ? "V8" : args[0];
+            await Iniciar("caixa", chave, "pago");
+            if (await Estado("caixa", chave) == "pago")
+                await Mudar("central", chave, "cobrar", "embarcar");
             return;
         }
         await Preparar();
@@ -46,15 +48,19 @@ static partial class Viagem
         if (queda != 23 || await Estado("central", "V7") != "cobrar" ||
             await Estado("caixa", "V7") != "pago")
             throw new Exception("queda fora da janela");
-        int novo = await Processo(erro ? "V8" : "V7");
+        if (await Processo("V8") != 0 || await Estado("caixa","V8") != "ausente")
+            throw new Exception("pagamento sem viagem");
+        int novo = await Processo("V7", erro ? "trocar" : "retomar");
         await Iniciar("central", "V9", "cobrar");
         await Iniciar("caixa", "V9", "estornado");
         if (await Processo("V9") != 0 || await Estado("central", "V9") != "cobrar" ||
             await Estado("caixa", "V9") != "estornado") throw new Exception("embarque sem pagamento");
         var fase = await Estado("central", "V7");
         Console.WriteLine($"saídas={queda}/{novo} retomada={fase}");
-        Exigir(queda == 23 && novo == 0 && fase == "embarcar" &&
-               await Estado("caixa", "V7") == "pago" && await Estado("caixa", "V8") == "ausente",
+        if (novo != 0 || await Estado("caixa","V7") != "pago" ||
+            (erro && (fase != "cobrar" || await Estado("caixa","V8") != "pago")))
+            throw new Exception("controle da retomada");
+        Exigir(fase == "embarcar" && await Estado("caixa", "V8") == "ausente",
                "recomeço do zero");
     }
 }
@@ -69,7 +75,11 @@ docker compose run --rm -T dev bash montar 13 erro
 docker compose run --rm -T dev bash validar 13
 ```
 
-Espere `saídas=23/0 retomada=embarcar`. Investigue o caso errado antes de olhar a comparação final. O segundo filho recebe V8. A inserção nessa nova identidade é perfeitamente válida para o caixa. Atualizar a etapa de V8 afeta zero linhas. O processo termina com sucesso técnico e a viagem real continua parada.
+O processo pai e os filhos usam `Entrada.txt`. Um filho que termina normalmente também imprime `OK  13`. Confira a saída do pai e `RECUPERADA 13` na validação. Uma linha de sucesso isolada não basta. Vale o mesmo cuidado no plantão da aula 16.
+
+Espere `saídas=23/0 retomada=embarcar`. O 23 identifica a queda intencional, enquanto o zero é a saída de quem retomou a V7. Antes da retomada, um filho tenta agir por V8. Como não encontra uma cobrança pedida pela central, ele retorna sem criar pagamento.
+
+Na variante defeituosa, o filho verifica a autorização para V7 e troca a chave por V8 depois da conferência. A inserção é válida para o caixa. Atualizar a etapa de V8 afeta zero linhas. O filho termina com sucesso técnico, a V7 continua em `cobrar` e há um pagamento indevido em V8. A queda acidental do filho não reproduziria essa sequência.
 
 ```bash
 docker compose exec -T db psql -U postgres -d viagens -v ON_ERROR_STOP=1 -c 'SELECT * FROM caixa.mov ORDER BY id'
@@ -77,9 +87,9 @@ docker compose exec -T db psql -U postgres -d viagens -v ON_ERROR_STOP=1 -c 'SEL
 ./m sql -c 'SELECT * FROM central.mov ORDER BY id'
 ```
 
-Depois da recuperação procure apenas V7, com o valor pago no caixa e a emissão pendente na central. A preparação reinicia as tabelas quando uma nova execução principal começa. Faça as consultas antes de passar ao próximo exercício.
+Se terminou no erro, execute `./m aula 13` antes de conferir a recuperação. Procure V7 com o valor pago no caixa e a emissão pendente na central, V9 estornada e ainda em `cobrar`, e nenhuma linha de V8. A preparação reinicia as tabelas quando uma nova execução principal começa. Faça as consultas antes de passar ao próximo exercício.
 
-Antes de entregar a viagem ao sucessor, confira os dois lados. O caixa já reconhece o pagamento e a central ainda pede a cobrança. Se o caixa estivesse vazio, o segundo processo poderia pagar pela primeira vez. Veríamos o mesmo embarque no fim, sem ter testado a repetição.
+Antes de entregar a viagem ao sucessor, confira os dois lados. O caixa já reconhece o pagamento e a central ainda pede a cobrança. Se o caixa estivesse vazio, o segundo processo poderia pagar pela primeira vez. Veríamos a mesma etapa `embarcar` no fim, com a emissão ainda pendente, sem ter testado a repetição.
 
 Leve agora a V9 da aula 11 para a retomada. Ela tem um registro no caixa, mas o dinheiro já voltou. O filho encontra a mesma chave e não insere outra linha. Só a leitura do estado distingue o pagamento válido de V7 do estorno de V9. O segundo caso permanece em `cobrar` para reconciliação.
 

@@ -25,10 +25,12 @@ Nina precisa de quarto e poltrona. Uma oferta só pode ser confirmada quando os 
 
 ## Reconstrução e material
 
-Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script privado compara os arquivos e todos os blocos C# com o que o estudante recebe. O laboratório usa somente dados fictícios. Compose 2.20.2 ou posterior inicia PostgreSQL em rede de confiança, RabbitMQ com senha gerada em volume privado e Aspire Dashboard de treino com acesso anônimo. Use apenas os serviços descartáveis em ambiente isolado. Mantenha o painel restrito ao computador local. A preparação de cada ensaio limpa tabelas e filas exclusivas. Para inspecionar no computador local, execute `./m painel` e use `./m down` após abrir a visão de rastros.
+Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e extraia o pacote em uma pasta vazia. O script de validação compara os arquivos e todos os blocos C# com o que o estudante recebe. O laboratório usa somente dados fictícios. Compose 2.20.2 ou posterior inicia PostgreSQL em rede de confiança, RabbitMQ com senha gerada em volume privado e Aspire Dashboard de treino com acesso anônimo. Use apenas os serviços descartáveis em ambiente isolado. Mantenha o painel restrito ao computador local. A preparação de cada ensaio limpa tabelas e filas exclusivas. Para inspecionar no computador local, execute `./m painel` e use `./m down` após abrir a visão de rastros. Anote o nome exibido e mantenha esse terminal. Para retomar a mesma bancada, exporte `COMPOSE_PROJECT_NAME` com o nome anotado. Dê um nome diferente a cada cópia, pois as execuções reiniciam os dados de estudo.
 
 ```bash
-export COMPOSE_PROJECT_NAME=viagem_estudo
+sufixo=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid) || exit 1
+export COMPOSE_PROJECT_NAME="viagem-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
 docker compose build dev
 docker compose up -d --wait db broker painel
 docker compose run --rm -T dev bash montar 01 aula
@@ -53,4 +55,4 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
 
 ## Aula 07 · prazo e desistência
 
-A [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) admite duração e data em Retry-After. A bancada usa uma data fixa no cálculo e 503 com dez segundos indicados em HTTP. O orçamento de seis segundos permite uma chamada nesse caso. Ignorar o cabeçalho gera três chamadas com o mesmo status. O cancelamento ligado ao chamador deve interromper a outra rota na primeira chamada. Isso não estabelece o estado de uma gravação remota.
+A [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) admite duração e data em Retry-After. A bancada usa uma data fixa no cálculo e 503 com dez segundos indicados em HTTP. O orçamento de seis segundos permite uma chamada nesse caso. Os dois modos respeitam o aviso. Para exercitar o defeito extra, substitua `r.Headers.RetryAfter` por `null` em uma cópia. A rota de adiamento recebe três chamadas com o mesmo status. Restaure a leitura do cabeçalho. A falha de `./m erro 07` é insistir depois do 409. O cancelamento ligado ao chamador deve interromper a outra rota na primeira chamada. Isso não estabelece o estado de uma gravação remota.

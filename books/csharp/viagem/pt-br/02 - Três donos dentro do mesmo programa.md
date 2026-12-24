@@ -58,11 +58,16 @@ static partial class Viagem
         try { await Alterar(db, "UPDATE hotel.mov SET estado='livre' WHERE id='V7'"); }
         catch (PostgresException ex) when (ex.SqlState == "42501") { negada = true; }
         Console.WriteLine($"acesso cruzado negado={negada}");
+        if (erro && (negada || await Estado("hotel","V7") != "livre" ||
+                     await Estado("caixa","V7") != "ausente"))
+            throw new Exception("controle da fronteira");
         Exigir(negada && await Estado("hotel", "V7") == "reservado"
                && await Estado("caixa", "V7") == "ausente", "fronteira aberta");
     }
 }
 ```
+
+Use um dos dois pares de comandos, o de `montar` ou o de `./m`. O segundo de cada par deve encerrar com 42. Para conferir tudo de uma vez, use só a última linha com `validar`. Ela termina na recuperação. Essa escolha vale também nos próximos capítulos.
 
 ```bash
 docker compose run --rm -T dev bash montar 02 aula
@@ -75,7 +80,7 @@ docker compose run --rm -T dev bash validar 02
 
 `acesso cruzado negado=True` mostra que o caixa recebeu uma rejeição do banco. A contraprova entrega a mesma tarefa ao administrador e permite a alteração. Observe a diferença entre duas afirmações. O caixa ainda não recebeu pagamento para V7 e a pousada já reservou V7. As duas podem ser verdadeiras no mesmo instante.
 
-Confira a separação com uma sessão administrativa de inspeção.
+Confira a separação com uma sessão administrativa de inspeção. Depois de `./m erro 02`, o administrador já deixou o quarto `livre`. Consulte agora e repita as consultas depois de `./m aula 02`. Na execução correta o hotel mostra `reservado`. Quem escolheu `validar 02` já está nesse ponto. O caixa fica sem registro nos dois casos.
 
 ```bash
 docker compose exec -T db psql -U postgres -d viagens -v ON_ERROR_STOP=1 -c 'SELECT * FROM hotel.mov'

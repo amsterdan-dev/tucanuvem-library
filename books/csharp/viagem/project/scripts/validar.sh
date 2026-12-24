@@ -12,9 +12,9 @@ tar xzf "$pacote" -C "$destino/estudo"
 while read -r item;do cmp "$item" "$destino/estudo/$item";done <"$destino/manifesto"
 test -x "$destino/estudo/m"
 test "$(wc -l <criterios)" = 16
-for arquivo in aulas/??.cs; do
-  n=${arquivo##*/}
-  n=${n%.cs}
+for n in {01..16}; do
+  arquivo="aulas/$n.cs"
+  test -s "$arquivo"
   paginas=(/pt-br/"$n "*.md)
   test "${#paginas[@]}" = 1
   pagina=${paginas[0]}

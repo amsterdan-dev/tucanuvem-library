@@ -87,9 +87,12 @@ static partial class Viagem
         if (!repetida.Aceita || recusada.Aceita || deNovo.Aceita ||
             await Estado("onibus", "V7") != "emitida" || await Estado("onibus", "V8") != "recusada")
             throw new Exception("a decisão mudou");
+        if (!a.Aceita || b.Aceita || a.Motivo != "emitida" || b.Motivo != "sem lugar" ||
+            await Estado("onibus","lotado") != "ausente")
+            throw new Exception("controle da resposta do transporte");
         bool prometeu = erro || b.Aceita;
         Console.WriteLine($"primeira={a.Motivo} segunda={b.Motivo} prometeu={prometeu}");
-        Exigir(a.Aceita && !prometeu && await Estado("onibus", "lotado") == "ausente",
+        Exigir(!prometeu,
                "recusa mal interpretada");
     }
 }

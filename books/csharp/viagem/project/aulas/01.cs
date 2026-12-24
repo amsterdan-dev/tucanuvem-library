@@ -8,9 +8,10 @@ static partial class Viagem
     {
         var incompleta = Avaliar(new(true, false, true), erro);
         Console.WriteLine($"sem poltrona={incompleta}");
-        Exigir(incompleta == "pendente" && Avaliar(new(true, true, true)) == "confirmada"
-            && Avaliar(new(false, true, true)) == "pendente"
-            && Avaliar(new(true, true, false)) == "pendente", "promessa sem assento");
+        if ((erro && incompleta != "confirmada") || Avaliar(new(true,true,true)) != "confirmada" ||
+            Avaliar(new(false,true,true)) != "pendente" || Avaliar(new(true,true,false)) != "pendente")
+            throw new Exception("controle da oferta");
+        Exigir(incompleta == "pendente", "promessa sem assento");
         return Task.CompletedTask;
     }
 }

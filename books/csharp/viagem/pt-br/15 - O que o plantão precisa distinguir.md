@@ -1,20 +1,26 @@
 # 15. O que o plantão precisa distinguir
 
-Na troca do turno, há três fichas sobre a mesa. Uma espera estorno há dezesseis minutos. Outra foi confirmada ontem. A última pediu emissão há dois segundos. Se a equipe começar pela ficha mais velha, vai atender primeiro uma pessoa cuja viagem já foi resolvida.
+Na troca do turno, comece por três fichas sobre a mesa. Uma espera estorno há dezesseis minutos. Outra foi confirmada ontem. A última pediu emissão há dois segundos. Se a equipe começar pela ficha mais velha, vai atender primeiro uma pessoa cuja viagem já foi resolvida.
 
 A primeira decisão do plantão é saber o que ainda exige atenção. A segunda é escolher quanto tempo um caso aberto pode ficar parado antes de chamar alguém.
 
 ## Construa um alarme que não premie o silêncio
 
-Na bancada adotamos quinze minutos como limite de exercício. Uma tentativa recente de embarque ainda está dentro do prazo. Uma pendência de estorno antiga entra na lista. Um estado terminal fica fora independentemente da idade. Um registro aberto sem qualquer indicação de progresso merece investigação.
+Na bancada adotamos quinze minutos como limite de exercício. Medimos o tempo desde o último progresso. Se a viagem avançou há dezesseis minutos e alguém acabou de tentar de novo sem avançar, o alarme ainda deve tocar. Uma pendência de estorno antiga entra na lista. Um estado terminal fica fora independentemente da idade. Um registro aberto sem qualquer indicação de progresso merece investigação.
+
+Acrescente quatro casos de controle. V3 e V4 já terminaram. V5 está exatamente no limite. V6 não tem sinal algum.
 
 | Viagem | Situação | Último progresso | Esperada |
 | --- | --- | --- | --- |
+| V3 | Cancelada | Sem sinal | Não |
+| V4 | Recusada | Sem sinal | Não |
+| V5 | Liberar | 15 minutos | Não |
+| V6 | Cobrar | Sem sinal | Sim |
 | V7 | Estornar | 16 minutos | Sim |
 | V8 | Confirmada | 1 dia | Não |
 | V9 | Embarcar | 2 segundos | Não |
 
-Em `aulas/15.cs` use o relógio do banco para preparar os casos e para comparar os prazos. Ninguém precisa aguardar quinze minutos. A tabela `sinais` representa o último avanço que o coordenador conseguiu confirmar. A junção pela esquerda preserva inclusive o caso sem registro correspondente.
+Em `aulas/15.cs` use o relógio do banco para preparar os casos e para comparar os prazos. Ninguém precisa aguardar quinze minutos. A tabela `sinais` representa o último avanço que o coordenador conseguiu confirmar. A junção pela esquerda preserva inclusive o caso sem registro correspondente. A preparação e a consulta usam uma única transação. Assim, `now()` aponta para o mesmo instante. A condição é estrita e V5 só deve entrar quando ultrapassar quinze minutos.
 
 ```csharp
 static partial class Viagem
@@ -23,14 +29,16 @@ static partial class Viagem
     {
         await Preparar();
         await using var db = await Abrir("central");
+        await using var tx = await db.BeginTransactionAsync();
         await Alterar(db, """
             CREATE TABLE IF NOT EXISTS sinais(id text PRIMARY KEY, ultimo timestamptz);
             TRUNCATE sinais;
-            INSERT INTO mov VALUES ('V7','estornar'),('V8','confirmada'),('V9','embarcar');
+            INSERT INTO mov VALUES ('V7','estornar'),('V8','confirmada'),('V9','embarcar'),
+                ('V6','cobrar'),('V5','liberar'),('V4','recusada'),('V3','cancelada');
             INSERT INTO sinais VALUES
                 ('V7',now()-interval '16 minutes'),
                 ('V8',now()-interval '1 day'),
-                ('V9',now()-interval '2 seconds');
+                ('V9',now()-interval '2 seconds'),('V5',now()-interval '15 minutes');
             """);
         var fila = await Valor(db, """
             SELECT string_agg(m.id,',' ORDER BY m.id)
@@ -39,8 +47,10 @@ static partial class Viagem
                AND ($1=false OR m.estado<>'estornar')
                AND (s.ultimo IS NULL OR s.ultimo < now()-interval '15 minutes')
             """, erro) as string;
+        await tx.CommitAsync();
         Console.WriteLine($"pedem atenção={fila}");
-        Exigir(fila == "V7", "pendência invisível");
+        if (erro && fila != "V6") throw new Exception("controle da fila sem estorno");
+        Exigir(fila == "V6,V7", "pendência invisível");
     }
 }
 ```
@@ -54,11 +64,11 @@ docker compose run --rm -T dev bash montar 15 erro
 docker compose run --rm -T dev bash validar 15
 ```
 
-`pedem atenção=V7` é a resposta inteira. A contraprova retira estornos da consulta. `string_agg` sobre um conjunto vazio produz nulo em SQL. Npgsql entrega `DBNull`. A conversão com `as string` permite que a prova compare a ausência de resultado com a lista esperada. Uma conversão direta que lançasse uma exceção esconderia o motivo comercial da falha.
+`pedem atenção=V6,V7` é a resposta inteira. A contraprova ignora estornos e deixa somente V6. A consulta usa `ORDER BY` para que a ordem não dependa do plano escolhido pelo banco. Se nenhuma viagem precisar de atenção, `string_agg` devolve nulo e a conversão com `as string` resulta em `null`.
 
 ## Teste a omissão mais traiçoeira
 
-Retire a última linha do `INSERT INTO sinais` e termine a anterior com ponto e vírgula. Preserve V9 em `mov`. Execute a aula. Ela imprime `V7,V9` e termina com 42 porque a comparação ainda espera só V7. Troque temporariamente a condição por `fila == "V7,V9"`, rode de novo e confira a aprovação. Restaure a linha e a comparação originais após a experiência. Se uma junção interna fizer V9 desaparecer, a ausência de observação acaba protegendo justamente os casos que mais precisam de atenção. Agora troque o instante do sinal de V7 para dois segundos atrás a cada tentativa malsucedida. O que acontece com a espera da passageira? Ela continua crescendo enquanto o painel parece saudável.
+Depois de guardar uma cópia fora de `aulas`, em `aulas/15.cs` retire apenas `('V9',now()-interval '2 seconds'),` do `INSERT INTO sinais`. Preserve V5 e a linha de V9 em `mov`. Rode `./m aula 15`. A lista muda para `V6,V7,V9` e o programa termina com 42. Ajuste a expectativa para `fila == "V6,V7,V9"` e confira o sucesso. Troque `LEFT JOIN` por `INNER JOIN` e observe que as duas fichas sem sinal desapareceram. Restaure os três trechos antes de continuar.
 
 Por isso o sinal que alimenta o prazo deve representar progresso real. Guarde o último sucesso e a última tentativa em campos distintos. Atualize o primeiro junto com a mudança de estado. A bancada monta um recorte fictício para exercitar a consulta. No fluxo de produção, medir a idade do caso mais antigo por etapa e a quantidade parada por intervalo ajuda a identificar concentração de falhas.
 

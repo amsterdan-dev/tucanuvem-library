@@ -35,15 +35,18 @@ static partial class Viagem
                 op.HttpClientFactory = () => new HttpClient(new Entrega(() => Interlocked.Increment(ref aceitas)));
             }).Build();
         bool ligado;
+        ActivityTraceId rastro;
         using (var raiz = fonte.StartActivity("montar pacote")!)
         {
+            rastro = raiz.TraceId;
             var pai = erro ? new ActivityContext(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(),
                 ActivityTraceFlags.Recorded) : raiz.Context;
             using var reserva = fonte.StartActivity("consultar quarto", ActivityKind.Client, pai)!;
+            Console.WriteLine($"raiz={raiz.SpanId} consulta={reserva.TraceId} pai={reserva.ParentSpanId}");
             ligado = reserva.TraceId == raiz.TraceId && reserva.ParentSpanId == raiz.SpanId;
         }
         if (!provedor.ForceFlush(15000) || aceitas == 0) throw new Exception("sem resposta OTLP");
-        Console.WriteLine($"painel recebeu={aceitas} relação válida={ligado}");
+        Console.WriteLine($"rastro={rastro} respostas OTLP com sucesso={aceitas} relação válida={ligado}");
         Exigir(ligado, "rastro partido");
         return Task.CompletedTask;
     }

@@ -16,24 +16,32 @@ A terceira ordem cria uma tarefa nova. Um publicador precisa buscar o trabalho p
 
 ## Abra o intervalo de propósito
 
-Em `aulas/09.cs` registre a intenção e a reserva na mesma transação. Na primeira passagem, pule a marcação depois de enviar. Na segunda passagem, leia a linha novamente. Acabamos de simular a perda da confirmação local sem derrubar o servidor.
+Em `aulas/09.cs` registre a intenção e a reserva na mesma transação. Na primeira passagem, pule a marcação depois de enviar. Na segunda passagem, leia a linha novamente. Acabamos de simular a perda da confirmação local sem derrubar o servidor. Primeiro interrompa a função depois das duas inserções e antes do `CommitAsync`. Ao sair do bloco a transação pendente é desfeita. Confirme por fora que nem a reserva nem a linha de saída ficaram gravadas. Agora conclua a transação. O próximo corte será depois da publicação, quando os dois registros já sobreviveram.
 
 ```csharp
 static partial class Viagem
 {
-    static async Task ReservarEAnunciar()
+    static async Task ReservarEAnunciar(bool parar = false)
     {
         await using var db = await Abrir("hotel");
-        await Alterar(db, "CREATE TABLE IF NOT EXISTS saida(id text PRIMARY KEY, enviado bool); TRUNCATE saida");
         await using var tx = await db.BeginTransactionAsync();
         await Alterar(db, "INSERT INTO mov VALUES ('V7','reservado')");
         await Alterar(db, "INSERT INTO saida VALUES ('V7',false)");
+        if (parar) return;
         await tx.CommitAsync();
     }
 
     public static async Task Aula09(bool erro, string[] args)
     {
         await Preparar();
+        await using (var teste = await Abrir("hotel"))
+        {
+            await Alterar(teste, "CREATE TABLE IF NOT EXISTS saida(id text PRIMARY KEY, enviado bool); TRUNCATE saida");
+            await ReservarEAnunciar(parar: true);
+            if (await Estado("hotel","V7") != "ausente" ||
+                await Valor(teste,"SELECT count(*) FROM saida") is not 0L)
+                throw new Exception("interrupção deixou parte da reserva");
+        }
         await ReservarEAnunciar();
         const string fila = "viagem.saida";
         await Trocar(fila, async c =>
@@ -59,15 +67,22 @@ static partial class Viagem
                     throw new Exception("sem baixa");
                 await Conferir(true);
             }
+            uint avisos = await c.MessageCountAsync(fila);
+            if (avisos != 2) throw new Exception("quantidade de avisos antes do consumo");
             int efeitos = 0;
             for (int n = 0; n < 2; n++)
             {
                 var aviso = await c.BasicGetAsync(fila, false) ?? throw new Exception("sem aviso");
                 string id = Encoding.UTF8.GetString(aviso.Body.Span);
+                if (id != "V7") throw new Exception("aviso de outra viagem");
                 if (await Iniciar("onibus", erro ? id + n : id, "emitida")) efeitos++;
                 await c.BasicAckAsync(aviso.DeliveryTag, false);
             }
-            Console.WriteLine($"avisos=2 efeitos={efeitos}");
+            if (await c.MessageCountAsync(fila) != 0) throw new Exception("aviso ainda na fila");
+            Console.WriteLine($"avisos={avisos} efeitos={efeitos}");
+            if (erro && (efeitos != 2 || await Estado("onibus","V7") != "ausente" ||
+                         await Estado("onibus","V70") != "emitida" || await Estado("onibus","V71") != "emitida"))
+                throw new Exception("controle das emissões");
             Exigir(efeitos == 1 && await Estado("onibus", "V7") == "emitida", "duas emissões");
         });
     }
@@ -83,13 +98,13 @@ docker compose run --rm -T dev bash montar 09 erro
 docker compose run --rm -T dev bash validar 09
 ```
 
-A fila recebeu duas publicações. Cada uma pode aparecer ao consumidor como uma entrega inicial. `Iniciar` usa a chave da viagem na tabela de emissão. A primeira inclusão produz um efeito, a segunda encontra o mesmo identificador e afeta zero linhas. `avisos=2 efeitos=1` conta exatamente o que o compromisso exige.
+A fila recebeu duas publicações. Cada uma pode aparecer ao consumidor como uma entrega inicial. `Iniciar` usa a chave da viagem na tabela de emissão. A primeira inclusão produz um efeito, a segunda encontra o mesmo identificador e afeta zero linhas. Na linha `avisos=2 efeitos=1`, o primeiro número vem da contagem de mensagens prontas antes do consumo. A prova confere o corpo de ambas, conta as inclusões e verifica que a fila termina sem entregas prontas. Essa medição depende da fila isolada e da ausência de outros consumidores.
 
 No defeito, a posição de leitura vira parte da identidade. Observe como fica fácil gerar dois bilhetes com chaves válidas. A duplicidade está no significado comercial, fora do alcance de uma restrição que compara identificadores diferentes.
 
 ## Ainda falta alguma coisa para o hotel enviar?
 
-A viação pode ter emitido uma só passagem e, mesmo assim, o hotel estar enviando o mesmo pedido para sempre. Abra outra conexão. Antes da primeira publicação e depois do corte, ela vê uma pendência. Depois da segunda publicação, espera a linha de V7 marcada e nenhuma pendência. Comente o bloco que faz o `UPDATE` e confira que `Conferir(true)` denuncia a diferença. Restaure o bloco.
+A viação pode ter emitido uma só passagem e, mesmo assim, o hotel estar enviando o mesmo pedido para sempre. Localize a segunda conexão, `observador`, e siga as chamadas a `Conferir` durante o ensaio. Uma consulta feita só ao final perderia os estados intermediários. Antes da primeira publicação e depois do corte, ela vê uma pendência. Depois da segunda publicação, espera a linha de V7 marcada e nenhuma pendência. Depois de guardar uma cópia fora de `aulas`, em `aulas/09.cs` comente o `if` que faz o `UPDATE` e a linha que lança `sem baixa`. Rode `./m aula 09`. `Conferir(true)` deve interromper a execução com `saída inconsistente`. Restaure as duas linhas e valide a aula novamente.
 
 ## Descubra o limite da chave
 

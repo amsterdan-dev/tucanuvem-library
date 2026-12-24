@@ -53,6 +53,9 @@ static partial class Viagem
         using var b = await http.PutAsync("/quartos/lotado", null);
         var estado = await http.GetStringAsync("/quartos/lotado");
         Console.WriteLine($"{(int)a.StatusCode} {(int)b.StatusCode} {estado}");
+        if (erro && ((int)a.StatusCode != 201 || (int)b.StatusCode != 201 || estado != "reservado" ||
+                     await http.GetStringAsync("/quartos/V7") != "reservado"))
+            throw new Exception("controle da lotação");
         Exigir((int)a.StatusCode == 201 && (int)b.StatusCode == 409 && estado == "ausente"
                && await http.GetStringAsync("/quartos/V7") == "reservado", "reserva inventada");
     }
@@ -68,7 +71,7 @@ docker compose run --rm -T dev bash montar 03 erro
 docker compose run --rm -T dev bash validar 03
 ```
 
-A saída `201 409 ausente` protege o pedido bom e o recusado. Na contraprova a pousada afirma que havia espaço e cria uma reserva indevida. Imagine outra implementação que devolvesse 409 depois de gravar por engano. Qual parte do teste a detectaria? A consulta do estado por uma requisição independente.
+A saída `201 409 ausente` protege o pedido bom e o recusado. Na contraprova a pousada afirma que havia espaço e cria uma reserva indevida. Imagine outra implementação que devolvesse 409 depois de gravar por engano. Qual parte do teste a detectaria? A consulta do estado por uma requisição independente. A reserva repetida com resposta 200 será verificada na aula 04, depois de perder a resposta da primeira chamada.
 
 A função `depois` está vazia por enquanto. Observe a posição exata onde ela será chamada. O banco já decidiu a inclusão. O cliente ainda não recebeu os dados. Essa pequena distância temporal custará uma segunda chamada no próximo capítulo.
 

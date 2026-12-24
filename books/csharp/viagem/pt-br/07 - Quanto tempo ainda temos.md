@@ -8,7 +8,7 @@ Escreva as respostas em duas colunas. A pousada pode voltar sem que o pedido mud
 
 O contrato do teste usa 503 para uma parada transitória e 409 para uma recusa que o cliente não deve repetir automaticamente. Esses significados pertencem à operação estudada. Um conflito de versão em outra API poderia pedir uma leitura nova antes da tentativa seguinte.
 
-Em `aulas/07.cs` limite o atendimento a três tentativas totais ou seis segundos, o que acontecer primeiro. A espera usa o mesmo token do pedido. Assim o tempo entre tentativas também consome a parte da noite que ainda temos.
+Em `aulas/07.cs` limite o atendimento a três tentativas totais ou seis segundos, o que acontecer primeiro. A espera usa o mesmo token do pedido. Assim o tempo entre tentativas também consome a parte da noite que ainda temos. Os seis segundos pertencem a uma chamada de `Tentar`, incluindo suas repetições. Cada rota do ensaio começa com seu próprio orçamento.
 
 ```csharp
 using System.Net.Http.Headers;
@@ -25,11 +25,11 @@ static partial class Viagem
     }
 
     static async Task<int> Tentar(HttpClient http, string caminho, bool erro,
-                                  CancellationToken chamada = default)
+                                  CancellationToken chamada = default, TimeSpan? limite = null)
     {
         var relogio = TimeProvider.System;
         var inicio = relogio.GetTimestamp();
-        var total = TimeSpan.FromSeconds(6);
+        var total = limite ?? TimeSpan.FromSeconds(6);
         using var prazo = CancellationTokenSource.CreateLinkedTokenSource(chamada);
         prazo.CancelAfter(total);
         for (int n = 1; ; n++)
@@ -46,6 +46,17 @@ static partial class Viagem
                 atraso = espera.Value;
             }
             await Task.Delay(atraso, prazo.Token);
+        }
+    }
+
+    sealed class SemResposta : HttpMessageHandler
+    {
+        public int Chamadas { get; private set; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage pedido, CancellationToken ct)
+        {
+            Chamadas++;
+            await Task.Delay(Timeout.Infinite, ct).WaitAsync(TimeSpan.FromSeconds(3));
+            throw new Exception("espera terminou sem cancelamento");
         }
     }
 
@@ -81,6 +92,15 @@ static partial class Viagem
             throw new Exception("desistência ignorada");
         }
         catch (OperationCanceledException) when (passageira.IsCancellationRequested) {}
+        var silencio = new SemResposta();
+        using var lento = new HttpClient(silencio) { Timeout = Timeout.InfiniteTimeSpan };
+        try
+        {
+            await Tentar(lento, "http://exemplo.invalid/", false, limite: TimeSpan.FromMilliseconds(200));
+            throw new Exception("prazo ignorado");
+        }
+        catch (OperationCanceledException) when (silencio.Chamadas == 1) {}
+        Console.WriteLine("prazo esgotado na primeira tentativa");
         var agora = DateTimeOffset.UnixEpoch;
         var aviso = new RetryConditionHeaderValue(agora.AddSeconds(2));
         Exigir(Proxima(1, aviso, agora, TimeSpan.FromSeconds(3)) == TimeSpan.FromSeconds(2) &&
@@ -90,6 +110,8 @@ static partial class Viagem
         Console.WriteLine($"adiadas={adiadas} interrompidas={interrompidas}");
         Exigir(d == 503 && adiadas == 1 && interrompidas == 1, "orçamento ignorado");
         Console.WriteLine($"chamadas={falhas}/{recusas}/{parada}");
+        if (erro && (a != 200 || b != 409 || c != 503 || falhas != 2 || recusas != 3 || parada != 3))
+            throw new Exception("controle das tentativas");
         Exigir(a == 200 && b == 409 && c == 503 && falhas == 2 && recusas == 1 && parada == 3,
                "tentativas sem critério");
     }
@@ -125,7 +147,9 @@ Por que há duas leituras do [`TimeProvider`](https://learn.microsoft.com/dotnet
 
 Em `/desistencia`, o servidor de ensaio dispara o pedido de Nina para parar assim que recebe a primeira tentativa. Ele alcança esse sinal porque os dois papéis vivem no mesmo processo. A fonte ligada propaga tanto a decisão dela quanto o prazo à chamada HTTP e à espera. O cancelamento encerra a espera da agência. Para saber se o fornecedor já gravou algo ainda precisamos do comprovante do capítulo 4.
 
-Repita `./m aula 07` e procure `adiadas=1 interrompidas=1`. Na cópia do estudo, substitua apenas `r.Headers.RetryAfter` por `null` na chamada de `Proxima`. A resposta de `/amanha` permanece 503, mas a contagem vai a três e surge `FALHA 07 orçamento ignorado`. Restaure a leitura do cabeçalho. O teste das datas continua verde durante esse defeito porque ele verifica o cálculo, enquanto a rota verifica se o cálculo recebe a indicação real.
+Agora retire a decisão da passageira da experiência. O manipulador `SemResposta` fica esperando dentro do processo, sem enviar nada à rede. Desativamos o prazo do próprio `HttpClient` e encurtamos o de `Tentar` para 200 milissegundos. Procure `prazo esgotado na primeira tentativa`. Se `CancelAfter` faltar ou se a chamada não repassar o cancelamento, o limite de segurança de três segundos interrompe o teste com `TimeoutException`. Essa exceção indica falha da prova.
+
+Repita `./m aula 07` e procure `adiadas=1 interrompidas=1`. Depois de guardar o original fora de `aulas`, em `aulas/07.cs` substitua apenas `r.Headers.RetryAfter` por `null` na chamada de `Proxima`. A resposta de `/amanha` permanece 503, mas a contagem vai a três e surge `FALHA 07 orçamento ignorado`. Restaure a leitura do cabeçalho. O teste das datas continua verde durante esse defeito porque ele verifica o cálculo, enquanto a rota verifica se o cálculo recebe a indicação real.
 
 ## Além do pequeno laço
 

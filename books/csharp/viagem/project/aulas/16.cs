@@ -18,7 +18,8 @@ static partial class Viagem
             {
                 if (await Avancar(parceiro, args[2], "V7") != "estornar") throw new Exception("recusa");
                 bool indisponivel = false;
-                if (await Compensar(parceiro, "V7", true, semCaixa: () => indisponivel = true) != "estornar"
+                if (await Compensar(parceiro, "V7", true, semCaixa: () =>
+                    { indisponivel = true; return Task.CompletedTask; }) != "estornar"
                     || !indisponivel) throw new Exception("estorno não tentou o caixa");
                 Environment.Exit(27);
             }
@@ -33,15 +34,21 @@ static partial class Viagem
         string primeira = linha.Urls.Single();
         await using (var corte = await Terminal(interromper: true))
         {
-            for (int i = 0; i < 3; i++) await Avancar(hotel, corte.Urls.Single(), "V8");
-            if (await Estado("central", "V8") != "embarcar" ||
+            Grpc.Core.StatusCode? falhaV8 = null;
+            for (int i = 0; i < 3; i++)
+                await Avancar(hotel, corte.Urls.Single(), "V8", semResposta: codigo =>
+                    { falhaV8 = codigo; return Task.CompletedTask; });
+            Console.WriteLine($"emissão de V8 sem resposta={falhaV8}");
+            if (falhaV8 != Grpc.Core.StatusCode.Unavailable ||
+                await Estado("central", "V8") != "embarcar" ||
                 await Estado("onibus", "V8") != "emitida") throw new Exception("emissão incerta");
         }
         await Avancar(hotel, primeira, "V7");
         await Avancar(hotel, primeira, "V7");
         await linha.StopAsync();
         Grpc.Core.StatusCode? motivo = null;
-        var pendente = await Avancar(hotel, primeira, "V7", semResposta: codigo => motivo = codigo);
+        var pendente = await Avancar(hotel, primeira, "V7", semResposta: codigo =>
+            { motivo = codigo; return Task.CompletedTask; });
         if (motivo is not (Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded))
             throw new Exception("sem prova da interrupção");
         Console.WriteLine($"chamada sem resposta={motivo}");
@@ -58,9 +65,10 @@ static partial class Viagem
         string b = await Quadro();
         int retorno = await Processo(erro ? "pular" : "terminar", endereco, destino);
         string c = await Quadro();
-        Exigir(pendente == "embarcar" && falha == 27 && retorno == 0 &&
-               a == "reservado/ausente/pago/embarcar" &&
-               b == "reservado/recusada/pago/estornar" &&
-               c == "livre/recusada/estornado/cancelada", "cancelamento falso");
+        if (pendente != "embarcar" || falha != 27 || retorno != 0 ||
+            a != "reservado/ausente/pago/embarcar" || b != "reservado/recusada/pago/estornar" ||
+            (erro && c != "livre/recusada/pago/cancelada"))
+            throw new Exception("controle do plantão");
+        Exigir(c == "livre/recusada/estornado/cancelada", "cancelamento falso");
     }
 }

@@ -39,6 +39,9 @@ static partial class Viagem
         try { await Alterar(db, "UPDATE hotel.mov SET estado='livre' WHERE id='V7'"); }
         catch (PostgresException ex) when (ex.SqlState == "42501") { negada = true; }
         Console.WriteLine($"acesso cruzado negado={negada}");
+        if (erro && (negada || await Estado("hotel","V7") != "livre" ||
+                     await Estado("caixa","V7") != "ausente"))
+            throw new Exception("controle da fronteira");
         Exigir(negada && await Estado("hotel", "V7") == "reservado"
                && await Estado("caixa", "V7") == "ausente", "fronteira aberta");
     }

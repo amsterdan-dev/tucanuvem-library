@@ -37,7 +37,8 @@ static partial class Viagem
             {
                 if (await Avancar(parceiro, args[2], "V7") != "estornar") throw new Exception("recusa");
                 bool indisponivel = false;
-                if (await Compensar(parceiro, "V7", true, semCaixa: () => indisponivel = true) != "estornar"
+                if (await Compensar(parceiro, "V7", true, semCaixa: () =>
+                    { indisponivel = true; return Task.CompletedTask; }) != "estornar"
                     || !indisponivel) throw new Exception("estorno não tentou o caixa");
                 Environment.Exit(27);
             }
@@ -52,15 +53,21 @@ static partial class Viagem
         string primeira = linha.Urls.Single();
         await using (var corte = await Terminal(interromper: true))
         {
-            for (int i = 0; i < 3; i++) await Avancar(hotel, corte.Urls.Single(), "V8");
-            if (await Estado("central", "V8") != "embarcar" ||
+            Grpc.Core.StatusCode? falhaV8 = null;
+            for (int i = 0; i < 3; i++)
+                await Avancar(hotel, corte.Urls.Single(), "V8", semResposta: codigo =>
+                    { falhaV8 = codigo; return Task.CompletedTask; });
+            Console.WriteLine($"emissão de V8 sem resposta={falhaV8}");
+            if (falhaV8 != Grpc.Core.StatusCode.Unavailable ||
+                await Estado("central", "V8") != "embarcar" ||
                 await Estado("onibus", "V8") != "emitida") throw new Exception("emissão incerta");
         }
         await Avancar(hotel, primeira, "V7");
         await Avancar(hotel, primeira, "V7");
         await linha.StopAsync();
         Grpc.Core.StatusCode? motivo = null;
-        var pendente = await Avancar(hotel, primeira, "V7", semResposta: codigo => motivo = codigo);
+        var pendente = await Avancar(hotel, primeira, "V7", semResposta: codigo =>
+            { motivo = codigo; return Task.CompletedTask; });
         if (motivo is not (Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded))
             throw new Exception("sem prova da interrupção");
         Console.WriteLine($"chamada sem resposta={motivo}");
@@ -77,10 +84,11 @@ static partial class Viagem
         string b = await Quadro();
         int retorno = await Processo(erro ? "pular" : "terminar", endereco, destino);
         string c = await Quadro();
-        Exigir(pendente == "embarcar" && falha == 27 && retorno == 0 &&
-               a == "reservado/ausente/pago/embarcar" &&
-               b == "reservado/recusada/pago/estornar" &&
-               c == "livre/recusada/estornado/cancelada", "cancelamento falso");
+        if (pendente != "embarcar" || falha != 27 || retorno != 0 ||
+            a != "reservado/ausente/pago/embarcar" || b != "reservado/recusada/pago/estornar" ||
+            (erro && c != "livre/recusada/pago/cancelada"))
+            throw new Exception("controle do plantão");
+        Exigir(c == "livre/recusada/estornado/cancelada", "cancelamento falso");
     }
 }
 ```
@@ -98,13 +106,13 @@ Observe `reservado/ausente/pago/embarcar`. A ausência da poltrona é uma inform
 
 ## Mesma dúvida, dois desfechos
 
-V7 chegou com o terminal desligado. V8 chegou a tempo e a viação emitiu a passagem. Simulamos a perda da resposta de negócio de V8 devolvendo `Unavailable` logo após a gravação. A central conserva `embarcar` nas duas situações. Até aqui, ela não dispõe da informação que distingue as duas viagens.
+V7 chegou com o terminal desligado. V8 chegou a tempo e a viação emitiu a passagem. Simulamos a perda da resposta de negócio de V8 devolvendo `Unavailable` logo após a gravação. A central conserva `embarcar` nas duas situações. Até aqui, ela não dispõe da informação que distingue as duas viagens. Confira `emissão de V8 sem resposta=Unavailable`. Essa é a falha que injetamos logo depois de gravar. Encontrar a emissão na viação e a central atrasada, por si só, não revela o motivo da interrupção.
 
 O servidor de substituição está recusando novos pedidos. V7 recebe uma recusa gravada e entra no caminho do estorno. E V8? A viação encontra a emissão anterior pelo identificador da viagem. O quarto continua reservado, o caixa continua pago e a central confirma o embarque. Procure `V8 confirmada pelo recibo anterior` no terminal. Se a viação respondesse só com a disponibilidade do turno atual, Nina poderia receber o dinheiro de volta e ainda ter uma passagem válida.
 
-O quadro e as consultas de conferência abaixo acompanham V7. O teste de V8 usa outra chave e confere os quatro registros separadamente.
+O quadro e as consultas de conferência abaixo acompanham V7. O teste de V8 usa outra chave e confere os quatro registros separadamente. Quem terminou na falha deve esperar o quarto livre e o caixa ainda em `pago`. Registre a divergência e rode `./m aula 16` antes da conferência da recuperação. Se já viu `RECUPERADA 16`, a bancada está no último estado correto. Na falha, a V7 já aparece como `cancelada` e escaparia do alarme da aula 15. Para corrigir esse caso depois do registro seria preciso reconciliar a decisão com o caixa. Reiniciar a aula recria o cenário. A retomada que preserva o histórico acontece entre os filhos, antes do registro final.
 
-Na aula 11 deixamos uma forma de observar o erro gRPC. Agora usamos essa função para distinguir a tentativa sem resposta de uma consulta que só leu a etapa anterior. Na aula 12 abrimos outro ponto de observação para o caixa. Ele indica que a simulação passou pelo ramo de indisponibilidade. O caixa continua sendo uma simulação local e a chamada gRPC atravessa a rede do laboratório.
+Na aula 11 deixamos uma forma de observar o erro gRPC. Agora usamos essa função para distinguir a tentativa sem resposta de uma consulta que só leu a etapa anterior. Na aula 12 abrimos outro ponto de observação para o caixa. Ele indica que a simulação passou pelo ramo de indisponibilidade. O caixa continua sendo uma simulação local e a chamada gRPC entre o filho e o servidor passa pela interface de loopback no mesmo contêiner. Já o PostgreSQL atende em outro contêiner, pelo nome `db`. As duas funções devolvem uma tarefa. Aqui basta registrar a tentativa e devolver `Task.CompletedTask`. A prova exige que os filhos terminem com 27 e zero, respectivamente, e compara também os estados intermediários. Uma queda em outro ponto não comprova o cancelamento falso.
 
 ## Confira o encerramento por outro caminho
 
@@ -117,6 +125,11 @@ A consulta administrativa serve à inspeção final. Se faltar uma linha, a jun�
 
 ```bash
 docker compose run --rm -T dev bash validar
+```
+
+Confirme a saída com código zero e `RECUPERADA 16`. Se a sequência parar, mantenha a bancada aberta para investigar a primeira divergência. Depois da conferência, verifique o nome da sua bancada com `echo "$COMPOSE_PROJECT_NAME"` e encerre os serviços.
+
+```bash
 docker compose -f compose.yaml -f painel.yaml down
 ```
 

@@ -15,7 +15,8 @@ using RabbitMQ.Client;
 
 static partial class Viagem
 {
-    static async Task Trocar(string nome, Func<IChannel, Task> agir)
+    static async Task Trocar(string nome, Func<IChannel, Task> agir,
+                               string? volta = null, uint pendentes = 0)
     {
         var factory = new ConnectionFactory
         {
@@ -26,7 +27,19 @@ static partial class Viagem
         await using var canal = await conexao.CreateChannelAsync(new CreateChannelOptions(true, true));
         await canal.QueueDeclareAsync(nome, durable: true, exclusive: false, autoDelete: false);
         await canal.QueuePurgeAsync(nome);
-        await agir(canal);
+        Prova? falha = null;
+        try { await agir(canal); }
+        catch (Prova e) { falha = e; }
+        await canal.CloseAsync();
+        await using var leitor = await conexao.CreateChannelAsync();
+        for (int i = 0; i < 3; i++)
+        {
+            if (await leitor.MessageCountAsync(nome) != 0 ||
+                (volta != null && await leitor.MessageCountAsync(volta) != pendentes))
+                throw new Exception("entrega pendente após fechar o canal");
+            if (i < 2) await Task.Delay(100);
+        }
+        if (falha != null) throw falha;
     }
 
     static async Task Enviar(IChannel c, string fila, string texto) =>
@@ -44,6 +57,8 @@ static partial class Viagem
             else await c.BasicNackAsync(a.DeliveryTag, false, true);
             var b = await c.BasicGetAsync(fila, false);
             Console.WriteLine($"voltou={b?.Redelivered == true}");
+            if (Encoding.UTF8.GetString(a.Body.Span) != "V7" || a.Redelivered || (erro && b is not null))
+                throw new Exception("controle da primeira entrega");
             Exigir(b is not null && b.Redelivered && Encoding.UTF8.GetString(b.Body.Span) == "V7",
                    "confirmação antecipada");
             await c.BasicAckAsync(b!.DeliveryTag, false);
@@ -67,7 +82,15 @@ docker compose run --rm -T dev bash validar 08
 
 O consumidor de teste busca uma entrega por vez. Para representar uma falha antes do efeito, devolve a primeira com `BasicNackAsync` e pede nova entrega. O corpo precisa continuar sendo V7. A indicação de reentrega acompanha a segunda tentativa. No caminho defeituoso, o consumidor confirmou cedo demais. Ao buscar novamente, a fila não tem mais o pedido.
 
-Mude apenas o último argumento da rejeição para `false`. A mensagem voltará? Não por esse caminho. Sem uma política adicional de encaminhamento, podemos terminar sem uma entrega recuperável. Uma fila que recebe mensagens problemáticas exige acompanhamento e ferramentas para decidir sobre cada caso. Recolocar indefinidamente uma mensagem inválida na fila principal pode consumir toda a capacidade do serviço.
+Uma fila com zero mensagens prontas ainda pode ter uma entrega nas mãos de alguém. `Trocar` fecha o canal do consumidor. Se ele esqueceu a confirmação final, o intermediário pode devolver a mensagem à fila. Outro canal consulta a contagem três vezes, com pausas de 100 ms, sem limpar a fila de novo. É uma observação curta em uma fila isolada. Ela não garante o que acontecerá depois, nem identifica cada confirmação em um sistema com vários consumidores.
+
+Por isso `Trocar` guarda a falha didática `Prova` até conferir a fila. Se ainda houver trabalho onde esperávamos zero, o ensaio para por outro motivo. Até a falha de propósito precisa ocorrer nas condições combinadas.
+
+Guarde uma cópia de `08.cs` fora de `aulas`. Em `aulas/08.cs`, comente só a linha que chama `BasicAckAsync` com `b!.DeliveryTag`. Rode `./m aula 08`. Mesmo com `voltou=True`, procure `entrega pendente após fechar o canal`. Restaure a linha.
+
+Ainda em `aulas/08.cs`, mude apenas o último argumento de `BasicNackAsync` para `false`. Rode `./m aula 08` e procure `voltou=False` e `FALHA 08 confirmação antecipada`. Por que a mesma mensagem de falha? O teste percebe que faltou a reentrega. No modo `erro` houve uma confirmação antes da hora. Na alteração manual houve uma rejeição sem reposição. Duas decisões diferentes produziram o mesmo sintoma.
+
+Restaure `true` e confira `RECUPERADA 08` com `docker compose run --rm -T dev bash validar 08`. `Trocar` limpa a fila e o programa envia outra V7. A mensagem descartada na execução anterior continua perdida. Sem uma política adicional de encaminhamento, podemos terminar sem uma entrega recuperável. Uma fila que recebe mensagens problemáticas exige acompanhamento e ferramentas para decidir sobre cada caso. Recolocar indefinidamente uma mensagem inválida na fila principal pode consumir toda a capacidade do serviço.
 
 ## Um detalhe que o balcão torna óbvio
 

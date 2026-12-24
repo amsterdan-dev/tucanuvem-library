@@ -34,6 +34,9 @@ static partial class Viagem
         using var depois = await agencia.GetAsync("/viagens/V7");
         bool nome = (await Dns.GetHostAddressesAsync("db")).Length > 0;
         Console.WriteLine($"{antes} sem destino={(int)depois.StatusCode} DNS={nome}");
+        if (erro && (antes != "quarto=reservado" || !nome || (int)depois.StatusCode != 200 ||
+                     await depois.Content.ReadAsStringAsync() != "reservado"))
+            throw new Exception("controle do destino");
         Exigir(antes == "quarto=reservado" && (int)depois.StatusCode == 503 && nome,
                "destino adivinhado");
     }

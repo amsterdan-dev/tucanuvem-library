@@ -16,4 +16,9 @@ provar(){
   echo "RECUPERADA $n"
 }
 if (($#));then for n in "$@";do provar "$n";done
-else for origem in aulas/??.cs;do n=${origem##*/};provar "${n%.cs}";done;fi
+else
+  for n in {01..16}; do
+    [[ -s "aulas/$n.cs" ]] || { echo "Falta aulas/$n.cs" >&2; exit 1; }
+  done
+  for n in {01..16}; do provar "$n"; done
+fi

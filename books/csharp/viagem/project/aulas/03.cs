@@ -30,6 +30,9 @@ static partial class Viagem
         using var b = await http.PutAsync("/quartos/lotado", null);
         var estado = await http.GetStringAsync("/quartos/lotado");
         Console.WriteLine($"{(int)a.StatusCode} {(int)b.StatusCode} {estado}");
+        if (erro && ((int)a.StatusCode != 201 || (int)b.StatusCode != 201 || estado != "reservado" ||
+                     await http.GetStringAsync("/quartos/V7") != "reservado"))
+            throw new Exception("controle da lotação");
         Exigir((int)a.StatusCode == 201 && (int)b.StatusCode == 409 && estado == "ausente"
                && await http.GetStringAsync("/quartos/V7") == "reservado", "reserva inventada");
     }

@@ -1,18 +1,26 @@
 static partial class Viagem
 {
-    static async Task ReservarEAnunciar()
+    static async Task ReservarEAnunciar(bool parar = false)
     {
         await using var db = await Abrir("hotel");
-        await Alterar(db, "CREATE TABLE IF NOT EXISTS saida(id text PRIMARY KEY, enviado bool); TRUNCATE saida");
         await using var tx = await db.BeginTransactionAsync();
         await Alterar(db, "INSERT INTO mov VALUES ('V7','reservado')");
         await Alterar(db, "INSERT INTO saida VALUES ('V7',false)");
+        if (parar) return;
         await tx.CommitAsync();
     }
 
     public static async Task Aula09(bool erro, string[] args)
     {
         await Preparar();
+        await using (var teste = await Abrir("hotel"))
+        {
+            await Alterar(teste, "CREATE TABLE IF NOT EXISTS saida(id text PRIMARY KEY, enviado bool); TRUNCATE saida");
+            await ReservarEAnunciar(parar: true);
+            if (await Estado("hotel","V7") != "ausente" ||
+                await Valor(teste,"SELECT count(*) FROM saida") is not 0L)
+                throw new Exception("interrupção deixou parte da reserva");
+        }
         await ReservarEAnunciar();
         const string fila = "viagem.saida";
         await Trocar(fila, async c =>
@@ -38,15 +46,22 @@ static partial class Viagem
                     throw new Exception("sem baixa");
                 await Conferir(true);
             }
+            uint avisos = await c.MessageCountAsync(fila);
+            if (avisos != 2) throw new Exception("quantidade de avisos antes do consumo");
             int efeitos = 0;
             for (int n = 0; n < 2; n++)
             {
                 var aviso = await c.BasicGetAsync(fila, false) ?? throw new Exception("sem aviso");
                 string id = Encoding.UTF8.GetString(aviso.Body.Span);
+                if (id != "V7") throw new Exception("aviso de outra viagem");
                 if (await Iniciar("onibus", erro ? id + n : id, "emitida")) efeitos++;
                 await c.BasicAckAsync(aviso.DeliveryTag, false);
             }
-            Console.WriteLine($"avisos=2 efeitos={efeitos}");
+            if (await c.MessageCountAsync(fila) != 0) throw new Exception("aviso ainda na fila");
+            Console.WriteLine($"avisos={avisos} efeitos={efeitos}");
+            if (erro && (efeitos != 2 || await Estado("onibus","V7") != "ausente" ||
+                         await Estado("onibus","V70") != "emitida" || await Estado("onibus","V71") != "emitida"))
+                throw new Exception("controle das emissões");
             Exigir(efeitos == 1 && await Estado("onibus", "V7") == "emitida", "duas emissões");
         });
     }

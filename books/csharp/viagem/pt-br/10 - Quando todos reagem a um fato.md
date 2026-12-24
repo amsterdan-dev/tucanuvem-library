@@ -27,6 +27,12 @@ static partial class Viagem
         return await Alterar(db, "UPDATE mov SET estado=$3 WHERE id=$1 AND estado=$2", id, de, para) == 1;
     }
 
+    static async Task<bool> LiberarQuarto(string id)
+    {
+        if (await Mudar("hotel", id, "reservado", "livre")) return true;
+        return await Estado("hotel", id) == "livre";
+    }
+
     static async Task Reagir(IChannel canal, string fila, Func<string, Task> reagir)
     {
         var aviso = await canal.BasicGetAsync(fila, false) ?? throw new Exception("sem evento");
@@ -47,16 +53,25 @@ static partial class Viagem
             await Reagir(c, saida, async id =>
             {
                 await Iniciar("onibus", id, "recusada");
+                if (await Estado("onibus", id) != "recusada") throw new Exception("decisão incompatível");
                 await Enviar(c, volta, id);
             });
             if (!erro) await Reagir(c, volta, async id =>
             {
-                await Mudar("hotel", id, "reservado", "livre");
+                if (!await LiberarQuarto(id)) throw new Exception("recusa sem reserva conciliada");
             });
-        });
+            var aguardando = await c.MessageCountAsync(volta);
+            Console.WriteLine($"recusas na fila={aguardando}");
+            if (aguardando != (erro ? 1u : 0u)) throw new Exception("controle da fila de recusa");
+        }, volta, erro ? 1u : 0u);
         var quarto = await Estado("hotel", "V7");
         Console.WriteLine($"poltrona=recusada quarto={quarto}");
+        if (erro && (quarto != "reservado" || await Estado("onibus","V7") != "recusada"))
+            throw new Exception("controle da recusa");
         Exigir(quarto == "livre" && await Estado("onibus", "V7") == "recusada", "quarto esquecido");
+        if (await LiberarQuarto("V8") || !await LiberarQuarto("V7") ||
+            await Estado("hotel", "V7") != "livre")
+            throw new Exception("quarto ausente ou já liberado");
     }
 }
 ```
@@ -70,9 +85,11 @@ docker compose run --rm -T dev bash montar 10 erro
 docker compose run --rm -T dev bash validar 10
 ```
 
-No caminho correto, `poltrona=recusada quarto=livre`. Na contraprova o segundo aviso fica na fila sem ser atendido. A viação pode indicar sucesso no processamento da recusa, o intermediário pode ter confirmado a publicação e a pousada pode continuar com o quarto reservado. A consistência entre as duas visões depende de o segundo passo acontecer.
+No caminho correto, `poltrona=recusada quarto=livre`. Na contraprova o segundo aviso fica na fila sem ser atendido. A viação pode indicar sucesso no processamento da recusa, o intermediário pode ter confirmado a publicação e a pousada pode continuar com o quarto reservado. A consistência entre as duas visões depende de o segundo passo acontecer. O quarto reservado também seria possível se a viação jamais tivesse enviado a recusa. Por isso conferimos a fila de volta antes de fechar o canal. Espere `recusas na fila=1` no erro e zero depois do consumo. Essa contagem de mensagens prontas vale para a fila isolada desta prova, sem outros consumidores. Confira a fila no instante da falha. Ao reiniciar a aula, `Preparar` reinicia as tabelas e a bancada esvazia as duas filas. A execução seguinte demonstra a reação a uma nova recusa. Em serviço seria necessário tratar a recusa que já estava pendente.
 
-`Mudar` contém uma condição de estado anterior. Repetir a liberação não transforma uma reserva livre em uma nova reserva. Experimente chamar a mesma mudança duas vezes e observar o retorno booleano. A segunda tentativa deve afetar zero linhas. Antes de interpretar zero como sucesso, confira o estado. Uma linha ausente também produz zero.
+Nesta chamada, `Mudar` só troca `reservado` por `livre`. Na repetição, o banco atualiza zero linhas. O que aconteceria se o quarto nunca tivesse sido reservado? Também seriam zero linhas. `LiberarQuarto` consulta o estado quando a atualização não muda nada. Aceita o quarto já livre e recusa o ausente. A viação também confere sua decisão antes de publicar a recusa. Em `Reagir`, uma exceção na reação interrompe o caminho antes da confirmação da entrega.
+
+Siga V7 depois de `Trocar`. A prova exige o quarto livre antes de repetir a liberação. Inverta mentalmente os passos. Uma segunda chamada poderia fazer o trabalho que o consumidor esqueceu. Só depois da prova testamos V8 ausente e V7 já livre. Ao fechar o canal, esperamos a fila de ida vazia e uma recusa na volta apenas no modo `erro`.
 
 ## A conta das novas setas
 

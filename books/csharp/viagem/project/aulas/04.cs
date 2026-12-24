@@ -12,12 +12,17 @@ static partial class Viagem
         bool perdeu = false;
         try { using var r = await http.PutAsync("/quartos/V7", null); }
         catch (HttpRequestException) { perdeu = true; }
+        var antes = await Estado("hotel","V7");
+        Console.WriteLine($"antes da repetição={antes}");
         var chave = erro ? "V8" : "V7";
         using var repetida = await http.PutAsync("/quartos/" + chave, null);
         await using var db = await Abrir("hotel");
         long n = (long)(await Valor(db, "SELECT count(*) FROM mov"))!;
         Console.WriteLine($"perda={perdeu} visitas={visitas} reservas={n}");
-        Exigir(perdeu && visitas == 2 && (int)repetida.StatusCode == 200 && n == 1,
+        if (!perdeu || visitas != 2 || await Estado("hotel","V7") != "reservado" ||
+            (erro && (antes != "reservado" || (int)repetida.StatusCode != 201 || n != 2 || await Estado("hotel","V8") != "reservado")))
+            throw new Exception("controle da repetição");
+        Exigir(antes == "reservado" && (int)repetida.StatusCode == 200 && n == 1,
                "reserva repetida");
     }
 }
