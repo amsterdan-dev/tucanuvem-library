@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd /work
+if (( $# )); then
+    [[ $# == 1 && $1 =~ ^(0[1-9]|1[0-2])$ ]] || exit 2
+    exec python3 scripts/etapas.py etapas --etapa "$1"
+fi
 work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
 python3 scripts/etapas.py "$work"
-if (( $# )); then
-    [[ $# == 1 && $1 =~ ^(0[1-9]|1[0-2])$ ]] || exit 2
-    mkdir -p etapas
-    mkdir "etapas/$1"
-    cp -R "$work/$1/." "etapas/$1/"
-    echo "Etapa $1 em etapas/$1"
-    exit 0
-fi
 
 export DOTNET_CLI_UI_LANGUAGE=en
 negative() {
@@ -50,6 +46,11 @@ for n in {01..12}; do
             sed -i 's/ || who.Org != paper.Org//' src/Arquivo/Permissions.cs
             negative ReadingTests 'Expected: NotFound' ;;
         04)
+            cp src/Arquivo/Cabinet.cs "$work/leitura"
+            sed -i '/return Results.Ok(new { paper.Id, paper.Title });/i\            if (paper.Guest == Actor.From(user)?.Id) return Results.NotFound();' src/Arquivo/Cabinet.cs
+            negative SharingTests 'Expected: OK'
+            cp "$work/leitura" src/Arquivo/Cabinet.cs
+            dotnet test --project tests/Checks --filter-class SharingTests --minimum-expected-tests 3
             cp src/Arquivo/Changes.cs "$work/edicao"
             sed -i 's/return Results.Conflict();/return Results.NotFound();/' src/Arquivo/Changes.cs
             negative SharingTests 'Expected: Conflict'
@@ -59,7 +60,7 @@ for n in {01..12}; do
             negative SharingTests 'Assert.Equal() Failure' ;;
         05)
             sed -i 's/ValidationInterval = TimeSpan.Zero/ValidationInterval = TimeSpan.FromMinutes(30)/' src/Arquivo/Accounts.cs
-            negative RecoveryTests 'Expected: Unauthorized' ;;
+            negative RecoveryTests 'Actual:   OK' ;;
         06)
             sed -i '/using var second =/i\        using var other = lab.Browser();\n        using var orphan = await other.Post("/conta/fator", new Factor(app.ComputeTotp()));\n        Assert.Equal(HttpStatusCode.Unauthorized, orphan.StatusCode);' tests/Checks/FactorTests.cs
             dotnet test --project tests/Checks --filter-class FactorTests --minimum-expected-tests 1 ;;
@@ -74,11 +75,11 @@ for n in {01..12}; do
             sed -i 's/context.TraceIdentifier, route,/"fixo", route,/' src/Arquivo/Trail.cs
             negative TrailTests 'Assert.True() Failure'
             cp "$work/rastro" src/Arquivo/Trail.cs
-            sed -i 's/context.TraceIdentifier, route,/context.Request.QueryString.Value, route,/' src/Arquivo/Trail.cs
-            negative TrailTests 'Assert.False() Failure'
+            sed -i 's/context.TraceIdentifier, route,/context.Request.QueryString.ToString(), route,/' src/Arquivo/Trail.cs
+            negative TrailTests 'Marcador no registro (consulta)'
             cp "$work/rastro" src/Arquivo/Trail.cs
             sed -i 's/context.TraceIdentifier, route,/context.Request.Headers.Authorization.ToString(), route,/' src/Arquivo/Trail.cs
-            negative TrailTests 'Assert.False() Failure'
+            negative TrailTests 'Marcador no registro (cabeçalho)'
             cp "$work/rastro" src/Arquivo/Trail.cs
             dotnet test --project tests/Checks --filter-class TrailTests --minimum-expected-tests 1 ;;
     esac

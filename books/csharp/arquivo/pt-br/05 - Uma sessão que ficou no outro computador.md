@@ -132,11 +132,11 @@ public class RecoveryTests
         using var retry = await fresh.Post("/conta/redefinir", reset);
         Assert.Equal(HttpStatusCode.BadRequest, retry.StatusCode);
         using var expired = await old.GetAsync("/eu", ct);
-        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
         using var previous = await fresh.Post("/conta/entrar", ana);
         Assert.Equal(HttpStatusCode.Unauthorized, previous.StatusCode);
         using var success = await fresh.Post("/conta/entrar", updated);
         Assert.Equal(HttpStatusCode.NoContent, success.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
     }
 }
 ```
@@ -154,7 +154,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class Recove
 
 Na cópia de estudo, ajuste o intervalo do marcador para trinta minutos. Execute o caso imediatamente e procure a asserção sobre `expired`. Volte ao intervalo zero e confirme os doze casos.
 
-**Resposta comentada.** O intervalo longo permite que o cliente antigo seja aceito antes da próxima verificação. Já a senha antiga não serve para criar uma sessão nova. São acontecimentos diferentes. Se a pessoa apenas sair de um dispositivo sem redefinir a senha, não prometa que um tíquete copiado em outro lugar foi revogado por esse gesto.
+**Resposta comentada.** A leitura com o cliente antigo ocorre antes das duas tentativas de entrada. Guardamos a resposta e só conferimos o status de `expired` no fim. Assim, quando essa asserção falha, o teste já verificou a recusa da senha anterior e a aceitação da nova. O intervalo longo permite que o cliente antigo seja aceito antes da próxima verificação. Já a senha antiga não serve para criar uma sessão nova. São acontecimentos diferentes. Se a pessoa apenas sair de um dispositivo sem redefinir a senha, não prometa que um tíquete copiado em outro lugar foi revogado por esse gesto.
 
 ## Quando observar o outro computador
 

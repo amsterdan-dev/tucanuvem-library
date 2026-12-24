@@ -56,14 +56,28 @@ def write(path, data):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) == 4 and sys.argv[2] == '--etapa':
+        for key, data in reconstruct():
+            if key == sys.argv[3]:
+                dest = Path(sys.argv[1]) / key
+                if dest.exists():
+                    raise SystemExit(f'Destino já existe: {dest}')
+                write(dest, data)
+                print(f'Etapa {key} em {dest}')
+                raise SystemExit(0)
+        raise SystemExit('Informe uma etapa de 01 a 12.')
     stages = dict(reconstruct())
     for name, data in stages['12'].items():
         if (root / name).read_text(encoding='utf-8') != data:
             raise ValueError('Referência diferente do livro em ' + name)
     for folder in ['src/Arquivo', 'tests/Checks']:
-        for source in (root / folder).glob('*.cs'):
-            if folder + '/' + source.name not in stages['12']:
-                raise ValueError('Fonte sem capítulo em ' + source.name)
+        base = root / folder
+        for source in base.rglob('*.cs'):
+            if source.relative_to(base).parts[0] in ('bin', 'obj'):
+                continue
+            name = source.relative_to(root).as_posix()
+            if name not in stages['12']:
+                raise ValueError('Fonte sem capítulo em ' + name)
     print(len(stages['12']), 'arquivos conferidos com a referência.')
     if len(sys.argv) == 2:
         for key, data in stages.items():

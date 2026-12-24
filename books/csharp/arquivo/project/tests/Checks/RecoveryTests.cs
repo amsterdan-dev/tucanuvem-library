@@ -29,10 +29,10 @@ public class RecoveryTests
         using var retry = await fresh.Post("/conta/redefinir", reset);
         Assert.Equal(HttpStatusCode.BadRequest, retry.StatusCode);
         using var expired = await old.GetAsync("/eu", ct);
-        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
         using var previous = await fresh.Post("/conta/entrar", ana);
         Assert.Equal(HttpStatusCode.Unauthorized, previous.StatusCode);
         using var success = await fresh.Post("/conta/entrar", updated);
         Assert.Equal(HttpStatusCode.NoContent, success.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
     }
 }

@@ -216,13 +216,18 @@ try {
   await request(access.ana, share, 204, { guest: 'leo' })
   step = 'formulário incompleto'
   await request(access.ana, share, 400, {})
+  step = 'leitura com convite'
   assert.deepEqual(await request(access.leo, '', 200), [school])
+  assert.deepEqual(await request(access.leo, '/1', 200), school)
   assert.deepEqual(await request(access.leo, '/exportar', 200), [])
+  step = 'edição com convite'
   await request(access.leo, edit, 204, { title: 'Revisada' })
   assert.deepEqual(await request(access.ana, '/1', 200), { id: 1, title: 'Revisada' })
+  assert.deepEqual(await request(access.leo, '/1', 200), { id: 1, title: 'Revisada' })
   step = 'revogação'
   await request(access.rui, share, 204, { guest: null })
   assert.deepEqual(await request(access.ana, '/1', 200), { id: 1, title: 'Revisada' })
+  step = 'tentativa tardia'
   await request(access.leo, edit, 404, { title: 'Tardia' })
   await request(access.leo, '/1', 404)
   assert.deepEqual(await request(access.leo, '', 200), [])
@@ -238,7 +243,7 @@ try {
 
 A primeira experiência com cada pessoa apresenta de propósito o ID token à API do laboratório. A resposta esperada é 401. Em seguida enviamos apenas o access token. O leitor já conhece os documentos esperados e pode julgar a coleção inteira. As quatro entradas usam contextos de navegador separados para impedir que a sessão do provedor identifique a pessoa anterior.
 
-Depois que Ana concede o convite, envie `{}`. O pedido incompleto deve receber `400` e Leo ainda consegue ler. Mais tarde, Rui manda `{"guest":null}`. Agora há uma decisão explícita de retirar o acesso. Nas três leituras feitas por Ana, confira o título após a edição, após a revogação e após a tentativa tardia. Qual é a primeira em que os dados saem do esperado?
+Depois que Ana concede o convite, envie `{}`. O pedido incompleto deve receber `400` e Leo ainda consegue ler. Mais tarde, Rui manda `{"guest":null}`. Agora há uma decisão explícita de retirar o acesso. Nas três leituras feitas por Ana, confira o título após a edição, após a revogação e após a tentativa tardia. O título deve continuar como `Revisada` nas três leituras. Se a edição recusada de Leo alterasse a ata mesmo devolvendo 404, qual dessas leituras revelaria o erro? Anote o valor de `step` que apareceria no diagnóstico e explique por que conferir só o status da gravação deixaria esse erro passar.
 
 Na última parte, o cliente de Leo não pede outro token. O convite chega, a edição funciona e a retirada passa a valer para o próximo pedido. A identidade permaneceu a mesma. A decisão que mudou dependia do registro consultado no banco.
 
@@ -308,7 +313,22 @@ A imagem inclui o Chromium e as bibliotecas de cliente. A primeira construção 
 # Máquina
 (
   set -eu
-  dc() { docker compose -p "arquivo-pessoas-$$" -f compose.lab.yaml -f compose.id.yaml "$@"; }
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="arquivo-pessoas-${id:?}"
+  echo "Ensaio $project"
+  dc() {
+      local args=(-p "$project" -f compose.lab.yaml -f compose.id.yaml)
+      if [[ -z ${ARQUIVO_REDE:-} ]]; then
+          docker compose "${args[@]}" "$@"
+          return
+      fi
+      [[ $ARQUIVO_REDE =~ ^10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/2[4-8]$ ]] || {
+          echo 'Confira ARQUIVO_REDE' >&2
+          return 2
+      }
+      printf 'networks:\n  default:\n    ipam:\n      config:\n        - subnet: "%s"\n' "$ARQUIVO_REDE" |
+          docker compose "${args[@]}" -f - "$@"
+  }
   trap 'dc down --volumes --rmi local' EXIT
   dc build init api client browser
   dc run --rm -T init
@@ -321,8 +341,6 @@ A imagem inclui o Chromium e as bibliotecas de cliente. A primeira construção 
 **Em `scripts/federation.sh`, substitua**
 
 ```bash
-dc() { docker compose -p "arquivo-id-$$" -f compose.lab.yaml -f compose.id.yaml "$@"; }
-trap 'dc down --volumes --rmi local' EXIT
 dc build init api client
 dc run --rm -T init
 dc up -d issuer api
@@ -332,8 +350,6 @@ dc run --rm -T client bash /proof/service.sh
 **Por**
 
 ```bash
-dc() { docker compose -p "arquivo-id-$$" -f compose.lab.yaml -f compose.id.yaml "$@"; }
-trap 'dc down --volumes --rmi local' EXIT
 dc build init api client browser
 dc run --rm -T init
 dc up -d issuer api

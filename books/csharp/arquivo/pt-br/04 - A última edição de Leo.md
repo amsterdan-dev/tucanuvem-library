@@ -148,7 +148,8 @@ Copie a sequência abaixo e cubra a coluna da revisão. Escreva em que ponto voc
 | --- | --- | --- | ---: |
 | Bia recebe a recusa | Ata da escola | Ninguém | 0 |
 | Ana tenta convidar Bia | Ata da escola | Ninguém | 0 |
-| Ana envia um formulário sem o campo do convidado | Ata da escola | Leo | 1 |
+| Ana convida Leo e recebe 204 | Ata da escola | Leo | 1 |
+| Ana envia um formulário sem o campo do convidado e recebe 400 | Ata da escola | Leo | 1 |
 | Leo já foi convidado e tenta convidar Rui | Ata da escola | Leo | 1 |
 | Leo edita | Revisada | Leo | 2 |
 | Ana retira o convite | Revisada | Ninguém | 3 |
@@ -224,8 +225,18 @@ public class SharingTests
             Assert.Equal(guest, stored.Guest);
             Assert.Equal(revision, stored.Revision);
         }
+        async Task CheckReading(HttpStatusCode status, string? title = null)
+        {
+            using var result = await leo.GetAsync("/documentos/1", ct);
+            Assert.Equal(status, result.StatusCode);
+            if (title == null) return;
+            var doc = JsonNode.Parse(await result.Content.ReadAsStringAsync(ct))!;
+            Assert.Equal(1, doc["id"]!.GetValue<int>());
+            Assert.Equal(title, doc["title"]!.GetValue<string>());
+        }
         const string share = "/documentos/1/convite";
         const string edit = "/documentos/1/titulo";
+        await CheckReading(HttpStatusCode.NotFound);
         await Expect(bia, edit, new Rename("Outra"), HttpStatusCode.NotFound);
         await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("bia"), HttpStatusCode.BadRequest);
@@ -233,14 +244,17 @@ public class SharingTests
         await Expect(ana, share, new Invite("leo"), HttpStatusCode.NoContent);
         await Expect(ana, share, new { }, HttpStatusCode.BadRequest);
         await CheckPaper("Ata da escola", "leo", 1);
+        await CheckReading(HttpStatusCode.OK, "Ata da escola");
         Assert.Single(JsonNode.Parse(await leo.GetStringAsync("/documentos", ct))!.AsArray());
         Assert.Equal("[]", await leo.GetStringAsync("/documentos/exportar", ct));
         await Expect(leo, share, new Invite("rui"), HttpStatusCode.NotFound);
         await CheckPaper("Ata da escola", "leo", 1);
         await Expect(leo, edit, new Rename("Revisada"), HttpStatusCode.NoContent);
         await CheckPaper("Revisada", "leo", 2);
+        await CheckReading(HttpStatusCode.OK, "Revisada");
         await Expect(ana, share, new Invite(null), HttpStatusCode.NoContent);
         await CheckPaper("Revisada", null, 3);
+        await CheckReading(HttpStatusCode.NotFound);
         await Expect(leo, edit, new Rename("Tardia"), HttpStatusCode.NotFound);
         Assert.Equal("[]", await leo.GetStringAsync("/documentos", ct));
         await CheckPaper("Revisada", null, 3);
@@ -326,6 +340,8 @@ public class SharingTests
     }
 }
 ```
+
+Antes de seguir, imagine que Leo vê a ata na lista mas não consegue abrir o documento. Qual teste detectaria isso? `CheckReading` consulta o documento individual. Ele espera 404 antes do convite, 200 com o título original durante a concessão, 200 com o novo título depois da edição e 404 depois da revogação.
 
 A primeira história mantém três clientes separados. Cada um tem seus cookies. Ao final esperamos três mudanças, a concessão, a correção e a retirada. Uma sessão nova do EF lê o estado gravado. Se o servidor alterar a linha e só então devolver 404, o status sozinho pode enganar.
 

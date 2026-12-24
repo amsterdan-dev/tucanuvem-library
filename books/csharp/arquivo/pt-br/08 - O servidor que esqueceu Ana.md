@@ -183,11 +183,30 @@ fi
 
 `-c` grava o estado do cliente e `-b` o lê. O cabeçalho antifalsificação entra por arquivo, e o corpo de login entra pela entrada padrão. O cliente registra apenas o nome da instância e o status. Esperamos a prontidão com consultas de leitura antes de emitir o pedido sensível.
 
+Cada execução lê um identificador aleatório em um contêiner sem rede. O nome impresso separa os recursos descartáveis da bancada de desenvolvimento. A função `dc` usa o mesmo nome em todos os comandos. O vetor `args` guarda as opções comuns e `"$@"` repassa os argumentos de cada chamada.
+
+Deixe `ARQUIVO_REDE` sem valor para o Docker escolher a sub-rede. Se a máquina já esgotou as faixas automáticas, peça uma sub-rede livre em `10.0.0.0/8`, com prefixo entre 24 e 28. Exporte essa faixa apenas no terminal do ensaio. A função confere o formato e envia ao Compose uma configuração adicional usando `-f -`, que lê a entrada padrão. A escolha de uma faixa livre continua sendo sua. Os próximos exercícios com o provedor usam a mesma alternativa.
+
 ```bash
 # Máquina, na raiz
 (
   set -eu
-  dc() { docker compose -p "arquivo-aula-$$" -f compose.lab.yaml "$@"; }
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="arquivo-aula-${id:?}"
+  echo "Ensaio $project"
+  dc() {
+      local args=(-p "$project" -f compose.lab.yaml)
+      if [[ -z ${ARQUIVO_REDE:-} ]]; then
+          docker compose "${args[@]}" "$@"
+          return
+      fi
+      [[ $ARQUIVO_REDE =~ ^10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/2[4-8]$ ]] || {
+          echo 'Confira ARQUIVO_REDE' >&2
+          return 2
+      }
+      printf 'networks:\n  default:\n    ipam:\n      config:\n        - subnet: "%s"\n' "$ARQUIVO_REDE" |
+          docker compose "${args[@]}" -f - "$@"
+  }
   trap 'dc down --volumes --rmi local' EXIT
   dc build init seed api replica solo client
   dc run --rm -T init
@@ -209,7 +228,22 @@ O nome com `-p` separa o ensaio da bancada. O primeiro servidor emite a sessão 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-dc() { docker compose -p "arquivo-cluster-$$" -f compose.lab.yaml "$@"; }
+id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+project="arquivo-cluster-${id:?}"
+echo "Ensaio $project"
+dc() {
+    local args=(-p "$project" -f compose.lab.yaml)
+    if [[ -z ${ARQUIVO_REDE:-} ]]; then
+        docker compose "${args[@]}" "$@"
+        return
+    fi
+    [[ $ARQUIVO_REDE =~ ^10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/2[4-8]$ ]] || {
+        echo 'Confira ARQUIVO_REDE' >&2
+        return 2
+    }
+    printf 'networks:\n  default:\n    ipam:\n      config:\n        - subnet: "%s"\n' "$ARQUIVO_REDE" |
+        docker compose "${args[@]}" -f - "$@"
+}
 trap 'dc down --volumes --rmi local' EXIT
 dc build init seed api replica solo client
 dc run --rm -T init

@@ -63,6 +63,8 @@ Cada par na tabela é equivalente. Execute uma coluna por vez. Os scripts de orq
 ./m federation
 ```
 
+Os scripts imprimem o nome exclusivo de cada ensaio. Por padrão o Docker escolhe a rede. Se o pool estiver esgotado, use `ARQUIVO_REDE` só no comando de integração, com uma sub-rede disponível em `10.0.0.0/8` e prefixo de 24 a 28. Por exemplo, use `ARQUIVO_REDE=10.253.246.224/28 ./m cluster` apenas se essa faixa estiver livre. A opção também vale para `./m federation`.
+
 Ambas as provas constroem a imagem Release. Os volumes com certificados, chaves e credenciais aleatórias nascem em projetos Compose separados. O inicializador prepara permissões e os servidores rodam com usuário sem privilégios. O certificado vale um dia. O laboratório de Keycloak usa uma configuração de desenvolvimento sem portas publicadas no computador. A primeira partida pode levar mais de um minuto. A sondagem do provedor admite novas tentativas por até seis minutos. Exija a última mensagem de sucesso e verifique o código de saída de cada script.
 
 A rotina `cluster` compara a chave de proteção de dados com a do primeiro servidor. O nome TLS e o host do cookie continuam sendo `api`. A rotina `federation` espera que o cliente de serviço possa ler apenas a escola, receba 403 ao escrever e mantenha o título intacto. O Chromium precisa concluir a matriz de Ana, Leo, Rui e Bia. Observe a revogação mantendo o token de Leo.
@@ -77,7 +79,8 @@ Mantenha `../pt-br` ao lado do projeto. O reconstrutor lê apenas os marcadores 
 # Máquina, em project/
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="arquivo-editorial-$$"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="arquivo-editorial-${id:?}"
   trap 'docker compose down --volumes --rmi local' EXIT
   docker compose run --rm --build --no-deps -T \
     -v .:/work:ro -v ../pt-br:/pt-br:ro dev bash scripts/validar.sh
@@ -91,8 +94,8 @@ Para cada etapa, o script compila com avisos tratados como erros e exige o míni
 | 01 | 2 | Remover a exceção pública muda a prontidão para 401 |
 | 02 | 4 | A conta pendente não entra. Confirmá-la muda o resultado para 204 |
 | 03 | 8 | Retirar a fronteira organizacional permite a consulta individual indevida |
-| 04 | 11 | O formulário incompleto não revoga o convite. A edição suspensa recebe 409 e a nova tentativa recebe 404 |
-| 05 | 12 | A espera pela validação do marcador mantém uma sessão antiga utilizável |
+| 04 | 11 | O formulário incompleto não revoga o convite. Leo lê o documento individual com o convite e recebe 404 antes e depois. A edição suspensa recebe 409 e a nova tentativa recebe 404 |
+| 05 | 12 | O teste verifica a entrada com cada senha antes de julgar a resposta da sessão antiga. Com o intervalo longo a sessão ainda recebe 200 |
 | 06 | 13 | Um segundo cliente não pode terminar uma entrada iniciada no primeiro |
 | 07 | 17 | A aprovação indevida da porta 9443 surge na resposta de CORS |
 | 08 | 17 e rede | A instância sem as mesmas chaves recusa o cookie |
@@ -103,7 +106,7 @@ Para cada etapa, o script compila com avisos tratados como erros e exige o míni
 
 ## Recupere um capítulo
 
-Escolha de `01` a `12`. O exemplo recupera a sétima etapa. O diretório de destino precisa ser novo para preservar o que o estudante já editou.
+Escolha de `01` a `12`. O exemplo recupera a sétima etapa e exige os seus 17 testes. Se mudar o número, use o mínimo da linha correspondente na tabela. A recuperação lê os capítulos até o escolhido mesmo que você tenha editado a referência. A prova integral continua comparando todos os arquivos. O diretório de destino precisa ser novo para preservar o que o estudante já editou.
 
 ```bash
 # Máquina, em project/
@@ -115,7 +118,7 @@ docker compose exec dev bash
 ```bash
 # dev
 cd etapas/07
-dotnet test --project tests/Checks --minimum-expected-tests 16
+dotnet test --project tests/Checks --minimum-expected-tests 17
 exit
 ```
 

@@ -32,8 +32,18 @@ public class SharingTests
             Assert.Equal(guest, stored.Guest);
             Assert.Equal(revision, stored.Revision);
         }
+        async Task CheckReading(HttpStatusCode status, string? title = null)
+        {
+            using var result = await leo.GetAsync("/documentos/1", ct);
+            Assert.Equal(status, result.StatusCode);
+            if (title == null) return;
+            var doc = JsonNode.Parse(await result.Content.ReadAsStringAsync(ct))!;
+            Assert.Equal(1, doc["id"]!.GetValue<int>());
+            Assert.Equal(title, doc["title"]!.GetValue<string>());
+        }
         const string share = "/documentos/1/convite";
         const string edit = "/documentos/1/titulo";
+        await CheckReading(HttpStatusCode.NotFound);
         await Expect(bia, edit, new Rename("Outra"), HttpStatusCode.NotFound);
         await CheckPaper("Ata da escola", null, 0);
         await Expect(ana, share, new Invite("bia"), HttpStatusCode.BadRequest);
@@ -41,14 +51,17 @@ public class SharingTests
         await Expect(ana, share, new Invite("leo"), HttpStatusCode.NoContent);
         await Expect(ana, share, new { }, HttpStatusCode.BadRequest);
         await CheckPaper("Ata da escola", "leo", 1);
+        await CheckReading(HttpStatusCode.OK, "Ata da escola");
         Assert.Single(JsonNode.Parse(await leo.GetStringAsync("/documentos", ct))!.AsArray());
         Assert.Equal("[]", await leo.GetStringAsync("/documentos/exportar", ct));
         await Expect(leo, share, new Invite("rui"), HttpStatusCode.NotFound);
         await CheckPaper("Ata da escola", "leo", 1);
         await Expect(leo, edit, new Rename("Revisada"), HttpStatusCode.NoContent);
         await CheckPaper("Revisada", "leo", 2);
+        await CheckReading(HttpStatusCode.OK, "Revisada");
         await Expect(ana, share, new Invite(null), HttpStatusCode.NoContent);
         await CheckPaper("Revisada", null, 3);
+        await CheckReading(HttpStatusCode.NotFound);
         await Expect(leo, edit, new Rename("Tardia"), HttpStatusCode.NotFound);
         Assert.Equal("[]", await leo.GetStringAsync("/documentos", ct));
         await CheckPaper("Revisada", null, 3);

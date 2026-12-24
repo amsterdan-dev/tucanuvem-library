@@ -136,10 +136,10 @@ public class TrailTests
         Assert.True(observed);
         bool Found(string marker) =>
             sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
-        Assert.False(Found(queryMarker));
-        Assert.False(Found(bodyMarker));
-        Assert.False(Found(headerMarker));
-        Assert.False(Found(cookieMarker));
+        Assert.False(Found(queryMarker), "Marcador no registro (consulta)");
+        Assert.False(Found(bodyMarker), "Marcador no registro (corpo)");
+        Assert.False(Found(headerMarker), "Marcador no registro (cabeçalho)");
+        Assert.False(Found(cookieMarker), "Marcador no registro (cookie)");
         var traces = entries.Select(line => line.Split(' ')[1]).ToArray();
         Assert.True(traces.All(t => !string.IsNullOrWhiteSpace(t)));
         Assert.True(traces[0] != traces[1]);
@@ -171,7 +171,7 @@ Usamos quatro marcadores inventados. Dois viajam na consulta da URL e no corpo. 
 
 `Events` conserva as mensagens do evento procurado. `Lines` recebe mensagens de todos os eventos capturados e também valores textuais quando o provedor recebe pares de nome e valor. Isso importa quando um coletor guarda campos que o console não exibe. Se usássemos o mesmo marcador nos quatro lugares, saberíamos que algum dado apareceu, mas não de qual parte do pedido veio. A linha da asserção que falhou indica onde começar a investigação. Não envie uma senha real na URL. As asserções recebem apenas valores booleanos para não despejar a coleção inteira em caso de falha.
 
-Se o provedor de log deixar de funcionar, também não encontrará o marcador. É por isso que primeiro exigimos duas linhas com a rota e o 401, uma por tentativa. Depois procuramos vazamentos. Se todas as linhas trouxessem o mesmo identificador, seria impossível separar as duas recusas. Confira se os dois identificadores estão preenchidos e são diferentes. A prova cobre as mensagens formatadas e os valores de texto capturados nessa forma de registro, nesse processo e nessas chamadas. Um proxy, um exportador de rastreamento, uma exceção e um agente de monitoramento merecem verificações próprias. O middleware atual não gera evento se o próximo componente interromper o fluxo com uma exceção.
+Se o provedor de log deixar de funcionar, também não encontrará o marcador. É por isso que primeiro exigimos duas linhas com a rota e o 401, uma por tentativa. Depois procuramos vazamentos. As mensagens fixas identificam o canal que falhou sem repetir os dados recebidos. Se falhar a verificação de consulta, por exemplo, procure a origem do dado na montagem do evento. Se todas as linhas trouxessem o mesmo identificador, seria impossível separar as duas recusas. Confira se os dois identificadores estão preenchidos e são diferentes. A prova cobre as mensagens formatadas e os valores de texto capturados nessa forma de registro, nesse processo e nessas chamadas. Um proxy, um exportador de rastreamento, uma exceção e um agente de monitoramento merecem verificações próprias. O middleware atual não gera evento se o próximo componente interromper o fluxo com uma exceção.
 
 ```bash
 # Máquina
@@ -183,7 +183,7 @@ docker compose exec dev dotnet test --project tests/Checks --filter-class TrailT
 
 ## Exercício · Torne a falha observável
 
-Em uma cópia descartável de `Trail.cs` substitua somente `context.TraceIdentifier` por `context.Request.QueryString.Value` na chamada de log. Rode a classe de teste com o marcador fictício. Remova a alteração antes de continuar.
+Em uma cópia descartável de `Trail.cs` substitua somente `context.TraceIdentifier` por `context.Request.QueryString.ToString()` na chamada de log. Rode a classe de teste com o marcador fictício. Remova a alteração antes de continuar.
 
 **Resposta comentada.** A linha com o resultado da entrada continua presente. A verificação de `queryMarker` detecta o marcador da consulta. Omitir todos os registros faria a verificação de `observed` falhar. A solução é projetar a lista de campos permitidos e testar essa decisão. A [orientação da OWASP sobre logs](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) oferece critérios para ampliar a revisão.
 

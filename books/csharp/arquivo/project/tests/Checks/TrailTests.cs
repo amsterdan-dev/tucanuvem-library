@@ -46,10 +46,10 @@ public class TrailTests
         Assert.True(observed);
         bool Found(string marker) =>
             sink.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal));
-        Assert.False(Found(queryMarker));
-        Assert.False(Found(bodyMarker));
-        Assert.False(Found(headerMarker));
-        Assert.False(Found(cookieMarker));
+        Assert.False(Found(queryMarker), "Marcador no registro (consulta)");
+        Assert.False(Found(bodyMarker), "Marcador no registro (corpo)");
+        Assert.False(Found(headerMarker), "Marcador no registro (cabeçalho)");
+        Assert.False(Found(cookieMarker), "Marcador no registro (cookie)");
         var traces = entries.Select(line => line.Split(' ')[1]).ToArray();
         Assert.True(traces.All(t => !string.IsNullOrWhiteSpace(t)));
         Assert.True(traces[0] != traces[1]);
