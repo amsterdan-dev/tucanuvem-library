@@ -120,17 +120,28 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [[ $# == 1 && $1 =~ ^(azul|verde)$ ]] || exit 2
 ./m palco exec -T porta sh /rota.sh "$1"
-for tentativa in {1..8}; do
-  if [[ $(./m https https://oficina.test:8443/versao) == "$1" ]]; then
-    echo "ativo=$1"
-    exit 0
-  fi
-  sleep 1
-done
-exit 21
+./m palco run --rm --no-deps -T cliente sh -ec '
+  cor() {
+    curl -fsS --max-time 3 --cacert /publica/raiz.crt -H "X-Grupo: $1" \
+      https://oficina.test:8443/versao
+  }
+  for i in 1 2 3 4 5 6 7 8; do
+    if controle=$(cor controle) && piloto=$(cor piloto) &&
+       [ "$controle" = "$1" ] && [ "$piloto" = "$1" ]; then
+      echo "ativo=$1"
+      exit 0
+    fi
+    sleep 1
+  done
+  exit 21
+' sh "$1"
 ```
 
-Cada tentativa usa um novo processo cliente. O limite de oito tentativas evita rodar sem fim se o destino estiver incorreto. Não corresponde a oito segundos exatos, pois iniciar os contêineres e completar as requisições também leva tempo. O retorno 21 indica que não conseguimos comprovar o destino dentro desse orçamento. Nesse caso trate o estado como desconhecido e consulte a porta antes de tomar outra decisão.
+Cada tentativa usa duas conexões novas no mesmo contêiner cliente. O primeiro `sh` inicia o interpretador. O segundo, depois do texto do programa, ocupa `$0`. Assim a cor pedida fica em `$1`. Dentro de `cor`, `$1` é o grupo da chamada.
+
+Por que testar dois grupos se queremos um destino só? Nesta aula o NGINX atende `controle` e `piloto` na mesma cor. No próximo capítulo vamos poder separar os grupos. Imagine que só o piloto esteja na verde. Uma consulta comum já responderia azul antes do recuo. Para anunciar `ativo=azul`, exija que a consulta do piloto também volte à azul.
+
+As oito tentativas limitam a espera. Cada chamada a `curl` pode levar até três segundos e há uma pausa entre tentativas. O código 20 indica uma recusa ao conferir o destino antes da troca. O retorno 21 indica que não conseguimos confirmar as duas rotas depois da ordem de recarga. Nesse caso trate o estado como desconhecido e confira os dois grupos antes de tomar outra decisão.
 
 ```bash
 # Máquina A

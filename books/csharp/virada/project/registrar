@@ -14,5 +14,8 @@ ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}'
   done)
 [[ $ref =~ ^127\.0\.0\.1:[0-9]+/oficina@sha256:[a-f0-9]{64}$ ]] || exit 3
 docker pull "$ref" >&2
-test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$(docker image inspect --format '{{.Id}}' "$origem")"
+obtida=$(docker image inspect --format '{{.Id}}' "$ref")
+esperada=$(docker image inspect --format '{{.Id}}' "$origem")
+test -n "$obtida"
+test "$obtida" = "$esperada"
 echo "$ref"

@@ -3,10 +3,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [[ $# == 1 && $1 =~ ^(1|25)$ ]] || exit 2
 ./m palco up -d --wait --wait-timeout 75 verde
+cliente=
+recuar() {
+  local codigo=$?
+  trap - EXIT
+  ./m trocar azul || echo "ATENÇÃO: recuo não confirmado" >&2
+  if [[ -n $cliente ]]; then wait "$cliente" || true; fi
+  exit "$codigo"
+}
+trap recuar EXIT
 ./m trocar verde
 ./m fiscal demorar &
 cliente=$!
-trap './m trocar azul >/dev/null || true; wait "$cliente" || true' EXIT
 ocupados() { ./m palco exec -T porta wget -q -O - http://verde:8080/ocupados; }
 for i in {1..60}; do
   if [[ $(ocupados) == 1 ]]; then break; fi

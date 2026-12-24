@@ -221,6 +221,8 @@ Leia primeiro `Carga`. O laço executa dois pedidos e espera o par antes de inic
 
 O diretório de sinais é montado para leitura. Quando aparece `fim`, seu conteúdo indica a cor que deveria estar ativa. A carga exige três pares adicionais atendidos nesse destino. O limite de seiscentas iterações protege contra um coordenador que nunca sinaliza. Não é uma garantia de duração máxima em segundos.
 
+O usuário que grava o sinal na máquina pode ser diferente do que lê no contêiner. Com `umask 077`, o novo arquivo nasce acessível apenas ao dono. Antes do `mv`, permita a leitura do arquivo `proximo` com `chmod 644`. Ele contém somente a cor. A pasta de relatórios continua privada e o contêiner recebe só a subpasta de sinais. O nome final aparece depois de gravar o conteúdo e ajustar a permissão.
+
 Há uma armadilha na contagem. Troque o identificador de uma recusa por outro válido que ninguém usou. O total continua igual, e a consulta das reservas aceitas não encontra a troca. Quem pode dizer qual pedido saiu do cliente?
 
 Antes de enviar, escrevemos `TENTATIVA` com identificador, cliente e horário. A resposta `PEDIDO` precisa retirar exatamente essa tentativa do conjunto de pendências, inclusive para um `503`. Se alguém retirar só uma resposta, sobra uma pendência. Se inventar uma resposta com outro identificador, ela chega sem tentativa. Usamos nomes fictícios sem espaços, uma limitação deste formato de ensaio.
@@ -383,7 +385,8 @@ grep -qx 'EM CURSO' "$pasta/carga"
       https://oficina.test:8443/versao
   }
   for i in 1 2 3 4 5 6 7 8; do
-    if [ "$(cor controle)" = azul ] && [ "$(cor piloto)" = verde ]; then
+    if controle=$(cor controle) && piloto=$(cor piloto) &&
+       [ "$controle" = azul ] && [ "$piloto" = verde ]; then
       echo "rotas confirmadas"
       exit 0
     fi
@@ -401,6 +404,7 @@ case "$codigo" in
 esac
 ./m trocar "$destino"
 echo "$destino" > "$pasta/sinais/proximo"
+chmod 644 "$pasta/sinais/proximo"
 mv "$pasta/sinais/proximo" "$pasta/sinais/fim"
 wait "$pid"
 pid=
@@ -487,6 +491,8 @@ echo "$?"
 
 Com o mesmo código da candidata, a segunda passagem registrou `controle=0/10 piloto=0/10`, 62 aceitos, 62 linhas e nenhuma recusa. A decisão foi verde e o retorno foi zero. A disputa final de Bia e Caio deve continuar produzindo exatamente um 201, um 409 e uma repetição 200.
 
+Anote a pasta e o identificador dessa rodada verde. Depois, para conferir a leitura do sinal com uma máscara restritiva, rode `(umask 077; ./m virar canario)`. A máscara vale apenas dentro dos parênteses. Espere outra decisão verde com retorno zero. Cada rodada começa pela azul e cria uma oficina separada. Mantenha juntos os dados de uma mesma execução ao fazer a próxima prova.
+
 ## Tente enganar a contagem
 
 Use a saída da rodada **verde**. Quando o terminal pedir, cole somente o caminho exibido depois de `evidências=` e depois o UUID exibido na linha `oficina=` da mesma execução. Use apenas os arquivos que acabou de gerar na sua bancada.
@@ -535,7 +541,7 @@ echo "$?"
 
 **Resposta comentada.** Na troca, procure `Resposta sem tentativa correspondente` e retorno 27. No ensaio que remove uma linha, espere `Total de pedidos divergente` e retorno 27. A trilha completa deve passar com zero. Esse zero atesta que a auditoria da rodada confere. A decisão da rodada continua sendo recuar. Se a própria fonte mentir sobre quantos pedidos fez e omitir as mesmas linhas, o teste pode ser enganado. Guarde evidências independentes quando essa garantia for necessária.
 
-Ao terminar, se desejar voltar ao início, execute `./m trocar azul`. Para suspender os serviços use `./m palco down`. Isso preserva os volumes, mas uma nova partida da porta assume azul e a porta publicada do registro pode mudar. Guarde a referência aprovada e os relatórios. Remova apenas os arquivos temporários da sua execução quando terminar a análise.
+Ao terminar, se desejar voltar ao início, execute `./m trocar azul`. Para encerrar o palco use `./m palco down`. Se reabriu a bancada de estudo, encerre-a separadamente com `./m down`. Isso preserva os volumes, mas uma nova partida da porta assume azul e a porta publicada do registro pode mudar. Guarde a referência aprovada e os relatórios. Remova apenas os arquivos temporários da sua execução quando terminar a análise.
 
 ## Sua decisão de plantão
 
@@ -544,6 +550,8 @@ A análise mostrou zero erros na amostra verde, mas faltou uma reserva aceita na
 ### Depois da tentativa
 
 Eu conteria a exposição, confirmaria a volta à versão compatível e preservaria as duas trilhas. Primeiro verificaria a oficina consultada, o horário, a base de destino e a completude do registro. Depois localizaria o identificador divergente e reconciliaria a intenção antes de repetir qualquer operação. Ver mais sucessos não explica o desaparecimento de uma gravação confirmada.
+
+O retorno 27 informa que a conferência falhou. Para localizar uma ausência, use o mesmo identificador de oficina das duas trilhas. Separe as linhas `PEDIDO` terminadas em 201 e compare o segundo campo de cada uma com a coluna `pedido` da consulta de `Auditar`. Uma chave só no recibo indica qual gravação investigar. Na função, essas são as chaves ainda em `aceitos.Keys` depois de ler todas as linhas. Se o código sair antes do resumo, confira também as linhas extras e, para cada chave comum, o cliente, o instante em UTC e o canal. Por exemplo, uma resposta azul deve corresponder ao canal `balcao` e uma verde ao canal `web`. Faça a comparação sem alterar a agenda.
 
 Às 18h, Bia precisa saber se pode levar a bicicleta no sábado. A identificação da imagem explica quem atendeu. O recibo permite repetir sem duplicar. A linha na agenda confirma o efeito. Quando as três peças concordam, você consegue responder à pergunta que abriu o plantão e mostrar de onde veio a resposta.
 

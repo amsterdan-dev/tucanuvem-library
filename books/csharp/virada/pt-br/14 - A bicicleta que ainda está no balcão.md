@@ -378,25 +378,42 @@ Na Máquina A use Bash e execute o bloco abaixo em conjunto. O `&` inicia o clie
 
 ```bash
 # Máquina A
-./m trocar verde
-docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml run --rm --no-deps -T fiscal demorar &
-cliente=$!
-for i in {1..60}; do
-  if [[ $(docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml exec -T porta wget -q -O - http://verde:8080/ocupados) == 1 ]]; then break; fi
-  sleep 0.2
-done
-./m trocar azul
-docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml exec -T porta wget -q -O - http://verde:8080/ocupados
-docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml stop -t 25 verde
-wait "$cliente"
+(
+  set -e
+  cliente=
+  trap './m trocar azul || echo "ATENÇÃO: recuo não confirmado" >&2
+        if [[ -n $cliente ]]; then wait "$cliente" || true; fi' EXIT
+  ./m trocar verde
+  docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml run --rm --no-deps -T fiscal demorar &
+  cliente=$!
+  ocupados() {
+    docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml exec -T porta wget -q -O - http://verde:8080/ocupados
+  }
+  for i in {1..60}; do
+    if [[ $(ocupados) == 1 ]]; then break; fi
+    sleep 0.2
+  done
+  test "$(ocupados)" = 1
+  ./m trocar azul
+  total=$(ocupados)
+  echo "ocupados=$total"
+  test "$total" = 1
+  docker compose -p "${COMPOSE_PROJECT_NAME:-virada}-palco" -f compose.palco.yaml stop -t 25 verde
+  trap - EXIT
+  wait "$cliente"
+)
 echo "$?"
 ```
 
-Observe o contador logo depois da troca. Ele ainda deve valer 1. Se aparecer zero, confira o prazo da preparação e a conexão do cliente. Uma interrupção antes do sinal invalida a medição. Repita a montagem e guarde o resultado da nova rodada. Ao terminar, espere `primeira=201` e uma linha com `azul 200`, com o cliente devolvendo zero.
+Os parênteses isolam o ensaio. Com `set -e`, a falha da troca ou de um dos dois testes interrompe a sequência antes de parar a verde. O `trap` tenta voltar à azul ao sair e aguarda o cliente se ele chegou a iniciar. A parada normal cancela esse tratamento com `trap - EXIT`, pois a azul já foi confirmada.
+
+Observe o contador logo depois da troca. Procure `ocupados=1`. Se aparecer zero, confira o prazo da preparação e a conexão do cliente. Uma interrupção antes do sinal invalida a medição. Repita a montagem e guarde o resultado da nova rodada. Ao terminar, espere `primeira=201` e uma linha com `azul 200`, com o cliente devolvendo zero.
 
 ## Force o prazo a vencer
 
-O roteiro abaixo testa os dois lados com as mesmas condições. Falha cedo se perder a janela de observação. O tratamento de saída tenta deixar a porta na azul em caso de interrupção da preparação.
+O roteiro abaixo testa os dois lados com as mesmas condições. Falha cedo se perder a janela de observação. Uma falha de confirmação pode devolver 21 quando a porta já mudou de cor. Por isso, prepare o recuo antes de pedir a verde. Se a preparação falhar, a função de saída tenta voltar à azul, avisa se não conseguir confirmar o recuo e conserva o código da falha original. Só espere o cliente quando ele já tiver iniciado.
+
+A confirmação das duas rotas também consome tempo. Se os quarenta segundos de espera pelo sinal acabarem antes da parada, o contador volta a zero. Descarte essa medição. O atalho remove o tratamento de saída após confirmar a azul e parar a verde. A partir desse ponto o resultado vem do cliente.
 
 **Arquivo `drenar`**
 
@@ -406,10 +423,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [[ $# == 1 && $1 =~ ^(1|25)$ ]] || exit 2
 ./m palco up -d --wait --wait-timeout 75 verde
+cliente=
+recuar() {
+  local codigo=$?
+  trap - EXIT
+  ./m trocar azul || echo "ATENÇÃO: recuo não confirmado" >&2
+  if [[ -n $cliente ]]; then wait "$cliente" || true; fi
+  exit "$codigo"
+}
+trap recuar EXIT
 ./m trocar verde
 ./m fiscal demorar &
 cliente=$!
-trap './m trocar azul >/dev/null || true; wait "$cliente" || true' EXIT
 ocupados() { ./m palco exec -T porta wget -q -O - http://verde:8080/ocupados; }
 for i in {1..60}; do
   if [[ $(ocupados) == 1 ]]; then break; fi

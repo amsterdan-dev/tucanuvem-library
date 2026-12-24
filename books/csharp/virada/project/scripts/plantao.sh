@@ -48,18 +48,38 @@ docker run --rm --network none "$VERDE" versao verde
 antes=$(./m palco ps -q azul)
 test -n "$antes"
 ./m ambiente aplicar
-test "$antes" = "$(./m palco ps -q azul)"
+depois=$(./m palco ps -q azul)
+test "$antes" = "$depois"
 esperar 60 ./m https https://porta:8443/origem
 ./m https https://oficina.test:8443/origem | grep '^https '
 ./m palco exec -T db psql -X -U postgres -d oficina -v ON_ERROR_STOP=1 < db/expandir.sql
 ./m palco up -d --wait --wait-timeout 75 verde
 ./m fiscal ponte http://azul:8080 http://verde:8080
 ./m fiscal ponte http://verde:8080 http://azul:8080
+# Simule um recuo que ainda não chegou aos processos do NGINX.
+./m palco exec -T porta sh /rota.sh canario
+for i in {1..8}; do
+  if piloto=$(./m https --max-time 3 -H "X-Grupo: piloto" https://oficina.test:8443/versao) &&
+     [[ $piloto == verde ]]; then break; fi
+  sleep 1
+done
+test "$piloto" = verde
+test "$(./m https --max-time 3 https://oficina.test:8443/versao)" = azul
+sed '/^\.\/m palco exec -T porta sh /d' trocar > "$dir/sem-recarga"
+esperar 21 bash -s -- azul < "$dir/sem-recarga"
+./m trocar azul
+# Simule a perda da confirmação logo depois de mudar para verde.
+sed '/^\.\/m trocar verde$/a exit 21' drenar > "$dir/sem-confirmacao"
+esperar 21 bash -c 'source "$1" 25' ./drenar "$dir/sem-confirmacao" </dev/null
+for grupo in controle piloto; do
+  cor=$(./m https --max-time 3 -H "X-Grupo: $grupo" https://oficina.test:8443/versao)
+  test "$cor" = azul
+done
 esperar 24 ./m drenar 1
 ./m drenar 25
 esperar 20 ./m trocar verde
 ./m palco up -d --wait --wait-timeout 75 verde
-esperar 23 ./m virar defeito | tee "$dir/recuo"
+(umask 077; esperar 23 ./m virar defeito) | tee "$dir/recuo"
 grep -x 'decisão=azul' "$dir/recuo"
 
 perto=$(sed -n 's/^evidências=//p' "$dir/recuo")
@@ -77,7 +97,7 @@ esperar 27 auditar < "$dir/recusa-trocada" | grep 'Resposta sem tentativa corres
 cat "$dir/completa" "$perto/amostra" > "$dir/repetida"
 esperar 27 auditar < "$dir/repetida"
 auditar < "$dir/completa"
-./m virar canario | tee "$dir/promocao"
+(umask 077; ./m virar canario) | tee "$dir/promocao"
 grep -x 'decisão=verde' "$dir/promocao"
 pasta=$(sed -n 's/^evidências=//p' "$dir/promocao")
 oficina=$(sed -n 's/^oficina=//p' "$dir/promocao")

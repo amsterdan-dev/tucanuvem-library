@@ -215,16 +215,20 @@ As versões devem ser azul no controle e verde no piloto. Confirme `controle=0/1
 # Máquina A
 ./m medir 2
 echo "$?"
-./m palco exec -T porta sh /rota.sh defeito
-./m medir 10
+./m trocar azul &&
+  ./m palco exec -T porta sh /rota.sh defeito &&
+  ./m medir 10
 echo "$?"
-./m trocar azul
-./m palco exec -T porta sh /rota.sh canario
-./m medir 10
+./m trocar azul &&
+  ./m palco exec -T porta sh /rota.sh canario &&
+  ./m medir 10
+echo "$?"
 ./m trocar azul
 ```
 
-A primeira tentativa deve recusar a amostra com 22. Na segunda, observamos `controle=0/10 piloto=10/10` e retorno 23. Os dez pedidos da verde receberam 503 antes da inserção. A recarga limpa voltou a produzir zero erros nos dois grupos. A última troca deixa a porta apontada para a azul.
+Por que voltar à azul entre ensaios? O canário limpo e a falha simulada distribuem as mesmas cores. Se medíssemos durante a troca direta, poderíamos confundir a configuração anterior com a nova. Ao passar primeiro pela azul nos dois grupos, uma medição adiantada encontra o piloto na cor errada e devolve 22. Nesse caso, confira a conclusão da recarga e repita a amostra de dez pares. O `&&` interrompe cada sequência se a troca falhar.
+
+A primeira tentativa, com apenas dois pares, deve recusar a amostra com 22. Na segunda, observamos `controle=0/10 piloto=10/10` e retorno 23. Os dez pedidos da verde receberam 503 antes da inserção. A recarga limpa voltou a produzir zero erros nos dois grupos. A última troca deixa a porta apontada para a azul.
 
 ## Sua vez
 

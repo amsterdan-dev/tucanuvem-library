@@ -20,10 +20,12 @@ testar() {
   fi
   nome=$(grep -Eo 'virada-ci-[0-9a-f-]{36}' "$log" | head -1) || test -n "$nome"
   test -n "$nome"
-  test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$nome")"
-  test -z "$(docker network ls -q --filter "label=com.docker.compose.project=$nome")"
-  test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$nome")"
-  if docker image inspect "$nome:rc1" >/dev/null 2>&1; then exit 1; fi
+  local volumes redes containers imagens
+  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$nome")
+  redes=$(docker network ls -q --filter "label=com.docker.compose.project=$nome")
+  containers=$(docker ps -aq --filter "label=com.docker.compose.project=$nome")
+  imagens=$(docker image ls -q "$nome:rc1")
+  test -z "$volumes$redes$containers$imagens"
   echo "CI $codigo e limpeza conferidos"
 }
 testar 13 bash ci rc1 rc2

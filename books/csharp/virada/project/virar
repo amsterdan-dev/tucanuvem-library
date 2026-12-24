@@ -35,7 +35,8 @@ grep -qx 'EM CURSO' "$pasta/carga"
       https://oficina.test:8443/versao
   }
   for i in 1 2 3 4 5 6 7 8; do
-    if [ "$(cor controle)" = azul ] && [ "$(cor piloto)" = verde ]; then
+    if controle=$(cor controle) && piloto=$(cor piloto) &&
+       [ "$controle" = azul ] && [ "$piloto" = verde ]; then
       echo "rotas confirmadas"
       exit 0
     fi
@@ -53,6 +54,7 @@ case "$codigo" in
 esac
 ./m trocar "$destino"
 echo "$destino" > "$pasta/sinais/proximo"
+chmod 644 "$pasta/sinais/proximo"
 mv "$pasta/sinais/proximo" "$pasta/sinais/fim"
 wait "$pid"
 pid=

@@ -101,10 +101,20 @@ Procure `entrada pronta` e zero. Se a porta estiver de pé, mas o destino antigo
 
 ```bash
 # Máquina A
-antes=$(./m palco ps -q azul)
-./m ambiente aplicar
-test "$antes" = "$(./m palco ps -q azul)"
+(
+  set -e
+  antes=$(./m palco ps -q azul)
+  test -n "$antes"
+  ./m ambiente aplicar
+  depois=$(./m palco ps -q azul)
+  test "$antes" = "$depois"
+)
 echo "$?"
+```
+
+Somente com retorno zero, continue na mesma máquina. Os parênteses limitam o efeito de `set -e` à prova. Sem a primeira verificação, duas respostas vazias poderiam parecer o mesmo contêiner. Se falhar, inspecione o estado com `./m palco ps` e recupere a azul antes de repetir.
+
+```bash
 ./m palco stop azul
 ./m ambiente plano
 ./m ambiente aplicar

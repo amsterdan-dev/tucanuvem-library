@@ -94,11 +94,14 @@ ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}'
   done)
 [[ $ref =~ ^127\.0\.0\.1:[0-9]+/oficina@sha256:[a-f0-9]{64}$ ]] || exit 3
 docker pull "$ref" >&2
-test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$(docker image inspect --format '{{.Id}}' "$origem")"
+obtida=$(docker image inspect --format '{{.Id}}' "$ref")
+esperada=$(docker image inspect --format '{{.Id}}' "$origem")
+test -n "$obtida"
+test "$obtida" = "$esperada"
 echo "$ref"
 ```
 
-O script consulta a porta a cada vez e recusa outro destino. O progresso vai para a saída de erro para que a saída padrão contenha uma única referência. A expressão regular rejeita valores vazios e múltiplas linhas. O script também confere que a imagem obtida corresponde à que acabamos de oferecer nesse mecanismo Docker. O ensaio pressupõe um único escritor local. Em uma equipe, use uma referência exclusiva por execução, confira o digest devolvido pela publicação e aplique uma política de imutabilidade.
+O script consulta a porta a cada vez e recusa outro destino. O progresso vai para a saída de erro para que a saída padrão contenha uma única referência. A expressão regular rejeita valores vazios e múltiplas linhas. O script lê em comandos separados o ID da imagem recuperada e o ID da imagem oferecida ao registro. Se uma consulta falhar, o Bash interrompe a execução antes da comparação. Comparar duas saídas vazias poderia sugerir igualdade sem identificar imagem alguma. O ensaio pressupõe um único escritor local. Em uma equipe, use uma referência exclusiva por execução, confira o digest devolvido pela publicação e aplique uma política de imutabilidade.
 
 **Em `m`, substitua**
 

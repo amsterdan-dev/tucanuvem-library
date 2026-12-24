@@ -138,6 +138,8 @@ Procure `direta=http 127.0.0.1 autorizada=https 192.0.2.8` e retorno zero ao fim
 
 Em uma cópia de treino retire apenas `opcoes.KnownIPNetworks.Clear();` e repita. A rede de loopback permanece autorizada pelo padrão e as duas leituras passam a indicar HTTPS. A prova devolve 28 antes de disputar um horário. Restaure a linha e repita. A próxima experiência verifica outra parte da decisão. Ainda precisamos saber o que a porta faz com os campos que recebe.
 
+Depois de recuperar o retorno zero, encerre o banco de estudo com `./m down` na raiz. Esse comando preserva os volumes. A próxima experiência terá um banco próprio no palco.
+
 ## Monte a entrada
 
 **Arquivo `infra/nginx.conf`**
