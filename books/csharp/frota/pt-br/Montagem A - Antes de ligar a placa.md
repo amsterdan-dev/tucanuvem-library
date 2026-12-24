@@ -9,8 +9,7 @@ Um letreiro responde no seu próprio endereço. Isso demonstra que o passageiro 
 Use Bash, um editor e Docker com Compose para contêineres Linux. No Windows, use o Bash do WSL integrado ao Docker. A primeira construção precisa de internet. Parta de uma pasta nova, sem arquivos de outra edição. Se `mkdir` avisar que o nome já existe, escolha outro. Entre na pasta que acabou de criar.
 
 ```bash
-mkdir frota
-cd frota
+mkdir frota && cd frota
 docker context show
 docker version
 docker compose version
@@ -35,7 +34,7 @@ Crie as pastas `aulas` e `k8s`. Primeiro use a tabela para buscar os blocos comp
 | [capítulo 12](12%20-%20Uma%20r%C3%A9plica%20desaparece%20durante%20a%20viagem.md) | `shell` | `trafego` |
 | [capítulo 13](13%20-%20A%20vers%C3%A3o%20que%20n%C3%A3o%20consegue%20entrar.md) | `shell` | `entrega` |
 
-Em cada um dos 14 capítulos copie o único bloco `sh` em `aulas/NN`, com dois algarismos e sem extensão, de `aulas/01` até `aulas/14`. Se preferir ir aos poucos, salve esse bloco antes de rodar a respectiva aula. Preserve os espaços iniciais dos manifestos YAML. A estrutura depende deles.
+Em cada um dos 14 capítulos copie o único bloco `sh` em `aulas/NN`, com dois algarismos e sem extensão, de `aulas/01` até `aulas/14`. Para executar a conferência estática do fim da montagem, complete primeiro todos os arquivos. Se quiser montar os exercícios aos poucos, adie essa conferência até ter os 14. No primeiro caso, volte às aulas para estudar cada um dos blocos que transcreveu. Preserve os espaços iniciais dos manifestos YAML. A estrutura depende deles.
 
 ## O que entra na compilação
 
@@ -149,8 +148,10 @@ n=${1:?aula}
 modo=${2:-aula}
 [[ $n =~ ^(0[1-9]|1[0-4])$ && ( $modo == erro || $modo == aula ) ]] || exit 2
 export KUBECONFIG=/cliente/entrada
-[[ $(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}') == https://no:6443 ]]
-[[ $(kubectl --request-timeout=10s get nodes -o name) == node/estacao ]]
+servidor=$(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}')
+[[ $servidor == https://no:6443 ]]
+no=$(kubectl --request-timeout=10s get nodes -o name)
+[[ $no == node/estacao ]]
 k(){
   if [[ $1 == get ]]; then
     kubectl --request-timeout=10s -n default "$@"
@@ -246,8 +247,10 @@ done
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-frota_estudo}
 acao=${1:-help}
+if [[ $acao != help ]]; then
+  : "${COMPOSE_PROJECT_NAME:?exporte o nome da sua bancada}"
+fi
 if (($#)); then shift; fi
 dev(){ docker compose run --rm -T dev "$@"; }
 case "$acao" in
@@ -310,10 +313,10 @@ Inspecione a composição e peça ao Bash do SDK que leia a sintaxe de cada rote
 docker compose config --quiet
 docker run --rm --network none -v "$PWD:/livro:ro" -w /livro \
   mcr.microsoft.com/dotnet/sdk:10.0.405 \
-  bash -ec 'for f in empacotar ensaio validar m trafego entrega aulas/??; do bash -n "$f"; done'
+  bash -ec 'for f in empacotar ensaio validar m trafego entrega aulas/{01..14}; do bash -n "$f"; done'
 ```
 
-A leitura sem erro não diz se há uma réplica pronta. Volte ao [capítulo 1](01%20-%20Uma%20placa%20para%20v%C3%A1rios%20ve%C3%ADculos.md) no `export`. No ambiente descartável, observe o 404 da rota errada antes de aceitar `RECUPERADA 01`. Se a proteção contra outro contexto interromper a execução, confira o ambiente escolhido. Mantenha as proteções. Depois de completar as 14 aulas, compare a validação inteira com o atalho.
+A leitura sem erro não diz se há uma réplica pronta. Volte ao [capítulo 1](01%20-%20Uma%20placa%20para%20v%C3%A1rios%20ve%C3%ADculos.md) no `export`. No ambiente descartável, observe o 404 da rota errada antes de aceitar `RECUPERADA 01`. Confira `docker context show` por conta própria em cada terminal antes de iniciar. O atalho exige o nome do projeto. O ensaio confere o endereço interno do Kubernetes e o nome do nó. Nenhuma dessas verificações seleciona a máquina Docker para você. Mantenha as proteções. Depois de completar as 14 aulas, escolha um dos dois comandos equivalentes para a validação inteira.
 
 ```bash
 docker compose run --rm -T dev bash validar

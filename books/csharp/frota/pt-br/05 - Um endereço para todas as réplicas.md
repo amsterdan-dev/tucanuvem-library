@@ -22,14 +22,16 @@ Há três números envolvidos. Dentro da rede do cluster a porta de serviço é 
 
 ## Observe os dois lados
 
+As observações a seguir partem da bancada da aula 04. Se encerrou com `./m down`, volte à pasta, confira o contexto e restaure o nome de estudo conforme a aula 1. Rode `./m up` e `./m aula 04`. Espere `RECUPERADA 04` antes de continuar.
+
 ```bash
 docker compose run --rm -T dev kubectl apply -f k8s/placa.yaml
 docker compose run --rm -T dev kubectl get service placa
-docker compose run --rm -T dev curl -fsS http://no:30080/placa
+docker compose run --rm -T dev curl -fsS --connect-timeout 2 --max-time 4 --retry 5 --retry-connrefused --retry-delay 1 http://no:30080/placa
 ./m k get pods -l app=linha -o wide
 ```
 
-O nome `no` é resolvido pelo Docker. Compare a última parte da resposta com a coluna de nomes dos pods. A resposta pode sair repetidamente da mesma instância. Um serviço de rede não promete alternar os nomes na ordem em que você lê a lista.
+O nome `no` é resolvido pelo Docker. Compare a última parte da resposta com a coluna de nomes dos pods. A resposta pode sair repetidamente da mesma instância. Um serviço de rede não promete alternar os nomes na ordem em que você lê a lista. A criação do Service pode terminar antes de o caminho de rede estar pronto. O cliente repete por alguns segundos. Se ainda falhar, confira as réplicas e os destinos como na aula 6 antes de atribuir o erro à porta.
 
 Escreva `aulas/05`. A função `base` aplica configuração, Deployment e Service e espera duas cópias prontas. Compare a porta sem atendimento com a declarada.
 

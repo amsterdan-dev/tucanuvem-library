@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
-printf '%s\n' LICENSE-CODE.txt Dockerfile .dockerignore empacotar Frota.csproj packages.lock.json Program.cs compose.yaml m ensaio validar entrega trafego aulas/?? k8s/*.yaml | sort
+printf '%s\n' LICENSE-CODE.txt Dockerfile .dockerignore empacotar Frota.csproj packages.lock.json Program.cs compose.yaml m ensaio validar entrega trafego aulas/{01..14} k8s/{config,isolado,linha,placa}.yaml | sort

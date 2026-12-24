@@ -1,13 +1,18 @@
 base
 p=$(destinos | head -n 1)
 antes=$(reinicios "$p")
+echo "Marcador de estudo em $p"
+trap 'k exec "$p" -- rm -f /tmp/espera || echo "Confira o marcador no pod $p" >&2' EXIT
 k exec "$p" -- touch /tmp/espera
 esperar contar 1
 ativa=$(destinos)
 [[ -n $ativa && $ativa != "$p" && $ativa != *$'\n'* && $(reinicios "$p") == "$antes" ]]
+kubectl --request-timeout=10s get --raw \
+  "/api/v1/namespaces/default/pods/$p:8080/proxy/vivo" >/dev/null
 registrar "réplica viva fora da escala de atendimento"
 esperar responde Praia
 k exec "$p" -- rm -f /tmp/espera
+trap - EXIT
 estavel 2
 [[ $(reinicios "$p") == "$antes" ]]
 destinos

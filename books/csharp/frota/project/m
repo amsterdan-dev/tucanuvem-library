@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-frota_estudo}
 acao=${1:-help}
+if [[ $acao != help ]]; then
+  : "${COMPOSE_PROJECT_NAME:?exporte o nome da sua bancada}"
+fi
 if (($#)); then shift; fi
 dev(){ docker compose run --rm -T dev "$@"; }
 case "$acao" in

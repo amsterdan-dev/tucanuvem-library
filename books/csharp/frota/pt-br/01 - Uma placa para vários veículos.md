@@ -26,10 +26,11 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
 Com a pasta pronta por qualquer dos dois caminhos, dê um nome à instalação.
 
 ```bash
-export COMPOSE_PROJECT_NAME=frota_estudo
+export COMPOSE_PROJECT_NAME="frota-$(cat /proc/sys/kernel/random/uuid)"
+echo "$COMPOSE_PROJECT_NAME"
 ```
 
-A imagem é obtida antes da extração. Somente a pasta de trabalho fica montada nesse contêiner de extração. O processo recebe seus identificadores de usuário e grupo para que você possa editar os arquivos. Se baixou o pacote, faça uma segunda extração em outra pasta para consulta. Repita o `export` no início de cada terminal. Escolha um nome exclusivo se mantiver dois laboratórios.
+A imagem é obtida antes da extração. Somente a pasta de trabalho fica montada nesse contêiner de extração. O processo recebe seus identificadores de usuário e grupo para que você possa editar os arquivos. Se baixou o pacote, faça uma segunda extração em outra pasta para consulta. Anote o nome que apareceu. O comando acima gera um nome novo para a primeira instalação. Para retomar, volte à pasta e use `export COMPOSE_PROJECT_NAME=nome-anotado`, substituindo o exemplo pelo nome que guardou. Em toda janela, confirme primeiro o contexto local descartável com `docker context show`. Depois confira a bancada com `echo "$COMPOSE_PROJECT_NAME"` e `docker compose ps -a` antes de continuar. O atalho `./m` recusa operações sem o nome. Se encerrou com `down --volumes`, o estado anterior foi descartado e é preciso subir uma bancada nova.
 
 Preserve uma cópia dos arquivos que você montou ou extraiu. Mesmo antes de estudar `compose.yaml` na segunda aula, precisamos dele para o primeiro ensaio. O executor `ensaio` e os manifestos em `k8s` também vêm prontos. A cada aula, refaça o arquivo indicado dentro dessa estrutura. A aula 6 abre as funções de verificação que já usamos e a aula 7 explica a origem do valor `Praia`.
 
@@ -58,6 +59,8 @@ await app.RunAsync();
 Os dois caminhos auxiliares devolvem sucesso ou falha para quem supervisiona o programa. Deixe os arquivos de marcação ausentes por enquanto. A aplicação escuta a porta 8080 em todas as interfaces do próprio contêiner.
 
 ## Prepare e observe
+
+Se partiu de uma pasta vazia, salve o bloco `sh` abaixo em `aulas/01` antes de executar os comandos. Escolha as chamadas completas ou os atalhos. Rode uma linha de cada vez. Pare ao primeiro erro inesperado. A chamada com `erro` repete a experiência e devolve 42 depois de comprovar o defeito e recuperar. Para conferir, rode `echo "$?"` imediatamente após essa chamada. Uma falha de conexão ou compilação não conta. `validar 01` repete a aula e deve terminar com zero.
 
 Abra `Dockerfile` e `compose.yaml` antes de seguir. A montagem compila o código e reserva a imagem de execução. O nó é o único serviço privilegiado. Ele não publica portas nem recebe o socket do Docker ou pastas do computador. A credencial administrativa é criada para o laboratório e compartilhada com o cliente por volume próprio. Não a copie nem a mostre em logs. A rede de execução é interna. O capítulo seguinte explica a montagem por dentro.
 
@@ -97,8 +100,10 @@ Crie o arquivo `m` comparando com o incluído no pacote. O atalho separa a açã
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-frota_estudo}
 acao=${1:-help}
+if [[ $acao != help ]]; then
+  : "${COMPOSE_PROJECT_NAME:?exporte o nome da sua bancada}"
+fi
 if (($#)); then shift; fi
 dev(){ docker compose run --rm -T dev "$@"; }
 case "$acao" in

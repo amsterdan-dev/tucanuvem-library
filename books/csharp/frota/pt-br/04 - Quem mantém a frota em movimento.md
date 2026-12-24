@@ -87,7 +87,11 @@ Monte `aulas/04`. Peça uma única cópia e aguarde a convergência. Compare o q
 k apply -f k8s/config.yaml -f k8s/linha.yaml
 k scale deployment/linha --replicas=1
 k rollout status deployment/linha --timeout=140s
-disponiveis(){ [[ $(k get deployment linha -o jsonpath='{.status.availableReplicas}') == "$1" ]]; }
+disponiveis(){
+  local quantidade
+  quantidade=$(k get deployment linha -o jsonpath='{.status.availableReplicas}') || return 1
+  [[ $quantidade == "$1" ]]
+}
 esperar disponiveis 1
 registrar "uma réplica disponível para uma meta de duas"
 k scale deployment/linha --replicas=2

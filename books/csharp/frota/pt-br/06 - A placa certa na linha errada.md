@@ -4,6 +4,8 @@ A porta está certa. A equipe vê dois processos prontos. A placa, porém, está
 
 ## Faça a pergunta que falta
 
+As observações a seguir partem da bancada da aula 05. Se encerrou com `./m down`, volte à pasta, confira o contexto e restaure o nome de estudo conforme a aula 1. Rode `./m up` e `./m aula 05`. Espere `RECUPERADA 05` antes de continuar.
+
 Na bancada, o serviço escolhe pods com `app: linha`. O rótulo é uma associação por valor. Não há uma ligação automática com a palavra “linha” no nome de um arquivo. Uma mudança pequena no seletor pode deixar o serviço sem candidatos.
 
 O resultado dessa seleção é publicado em objetos chamados [EndpointSlices](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/). Eles descrevem destinos e condições, inclusive se o endereço está pronto para uso. Em um serviço grande pode haver vários desses objetos. Uma verificação que lê apenas o primeiro pode contar mal.
@@ -27,8 +29,10 @@ n=${1:?aula}
 modo=${2:-aula}
 [[ $n =~ ^(0[1-9]|1[0-4])$ && ( $modo == erro || $modo == aula ) ]] || exit 2
 export KUBECONFIG=/cliente/entrada
-[[ $(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}') == https://no:6443 ]]
-[[ $(kubectl --request-timeout=10s get nodes -o name) == node/estacao ]]
+servidor=$(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}')
+[[ $servidor == https://no:6443 ]]
+no=$(kubectl --request-timeout=10s get nodes -o name)
+[[ $no == node/estacao ]]
 k(){
   if [[ $1 == get ]]; then
     kubectl --request-timeout=10s -n default "$@"

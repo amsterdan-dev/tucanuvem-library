@@ -3,8 +3,8 @@ bloquear(){
   novo(){
     candidato=$(k get pods -l app=linha \
       -o custom-columns='N:.metadata.name,V:.spec.containers[0].env[0].value,S:.status.containerStatuses[0].started,R:.status.containerStatuses[0].ready' \
-      --no-headers | awk '$2=="ruim" && $3=="true" && $4=="false" {print $1;exit}')
-    [[ -n $candidato ]]
+      --no-headers | awk '$2=="ruim" && $3=="true" && $4=="false" {print $1}') || return 1
+    [[ -n $candidato && $candidato != *$'\n'* ]]
   }
   esperar novo
   k logs "$candidato" | grep 'Praia ruim'
@@ -22,8 +22,10 @@ bloquear(){
 }
 voltar(){
   k rollout undo deployment/linha
+  if [[ $n == 14 ]]; then touch "$trilha/mudanca"; fi
   estavel 2
-  [[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}') == v1 ]]
+  edicao=$(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}')
+  [[ $edicao == v1 ]]
   sumiu(){
     local nome
     nome=$(k get pod "$candidato" -o name --ignore-not-found) || return 1

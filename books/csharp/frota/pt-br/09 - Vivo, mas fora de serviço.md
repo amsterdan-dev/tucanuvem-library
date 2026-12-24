@@ -18,13 +18,18 @@ Escolha um dos destinos prontos e anote o número de reinícios. O programa vê 
 base
 p=$(destinos | head -n 1)
 antes=$(reinicios "$p")
+echo "Marcador de estudo em $p"
+trap 'k exec "$p" -- rm -f /tmp/espera || echo "Confira o marcador no pod $p" >&2' EXIT
 k exec "$p" -- touch /tmp/espera
 esperar contar 1
 ativa=$(destinos)
 [[ -n $ativa && $ativa != "$p" && $ativa != *$'\n'* && $(reinicios "$p") == "$antes" ]]
+kubectl --request-timeout=10s get --raw \
+  "/api/v1/namespaces/default/pods/$p:8080/proxy/vivo" >/dev/null
 registrar "réplica viva fora da escala de atendimento"
 esperar responde Praia
 k exec "$p" -- rm -f /tmp/espera
+trap - EXIT
 estavel 2
 [[ $(reinicios "$p") == "$antes" ]]
 destinos
@@ -39,7 +44,7 @@ docker compose run --rm -T dev bash ensaio 09 erro
 ./m validar 09
 ```
 
-O conjunto de prontos deve cair para um e deixar o outro pod disponível. A placa continua respondendo. Ao retirar a marcação o primeiro volta à lista sem mudar a contagem de reinícios. Uma conexão estabelecida antes da retirada pode ter outro destino. Para escoar trabalho longo, combine essa estratégia com término gracioso.
+O conjunto de prontos deve cair para um e deixar o outro pod disponível. A placa continua respondendo. Ao retirar a marcação o primeiro volta à lista sem mudar a contagem de reinícios. Uma conexão estabelecida antes da retirada pode ter outro destino. Para escoar trabalho longo, combine essa estratégia com término gracioso. Durante a retirada, o roteiro consulta `/vivo` diretamente pelo proxy da API do Kubernetes com o nome do pod. A chamada precisa ter sucesso antes de remover o marcador. Só comparar a contagem de reinícios permitiria confundir uma sonda saudável com uma sonda que ainda não falhou vezes suficientes para reiniciar o processo. Se a execução parar no meio, a rotina de saída tenta retirar `/tmp/espera`. Em uma parada abrupta ela pode não rodar. Confira o nome impresso e `./m k get pods -l app=linha`. Apenas no pod do ensaio que você identificou, verifique `./m k exec NOME -- ls /tmp/espera`. Se a marca continuar, use `./m k exec NOME -- rm -f /tmp/espera`. Troque `NOME` pelo nome anotado. Espere as duas réplicas prontas antes de repetir. A primeira etapa espera por elas e falharia antes de chegar à limpeza.
 
 ## Que dependência entra na prontidão?
 

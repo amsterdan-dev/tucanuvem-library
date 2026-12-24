@@ -19,6 +19,8 @@ Acompanhe o valor até `Program.cs`. A variável de ambiente é fornecida quando
 
 ## Planeje duas fotografias
 
+As observações a seguir partem da bancada da aula 05. Se encerrou com `./m down`, volte à pasta, confira o contexto e restaure o nome de estudo conforme a aula 1. Rode `./m up` e `./m aula 05`. Espere `RECUPERADA 05` antes de continuar.
+
 Na primeira, fotografe a chave atual do ConfigMap e o texto do atendimento. Na segunda repita as duas leituras depois de substituir os pods. A previsão é que no intervalo entre as fotos a configuração diga Museu e a resposta diga Praia.
 
 ```bash
@@ -31,7 +33,8 @@ Em `aulas/07` altere apenas o valor do objeto. Verifique o desencontro, solicite
 ```sh
 base
 k patch configmap itinerario --type=merge -p '{"data":{"linha":"Museu"}}'
-[[ $(k get configmap itinerario -o jsonpath='{.data.linha}') == Museu ]]
+configurada=$(k get configmap itinerario -o jsonpath='{.data.linha}')
+[[ $configurada == Museu ]]
 responde Praia
 conferir_placas 2 Praia
 registrar "a placa manteve Praia após mudar a configuração"
@@ -52,7 +55,20 @@ docker compose run --rm -T dev bash ensaio 07 erro
 ./m validar 07
 ```
 
-Depois de alterar apenas o ConfigMap, exigimos Praia nas duas réplicas originais. Depois do reinício, `estavel 2 Museu` consulta o serviço e cada réplica pronta. A última etapa faz o caminho inverso. Se a primeira placa já mudou e a segunda continua antiga, um único pedido ao serviço poderia aprovar a troca cedo demais.
+Depois de alterar apenas o ConfigMap, exigimos Praia nas duas réplicas prontas consultadas. A prova compara as respostas e não registra as identidades antes da troca. Depois do reinício, `estavel 2 Museu` consulta o serviço e cada réplica pronta. A última etapa faz o caminho inverso. Se a primeira placa já mudou e a segunda continua antiga, um único pedido ao serviço poderia aprovar a troca cedo demais.
+
+## Se parou enquanto a placa dizia Museu
+
+Ao recomeçar, `base` reaplica o arquivo de Praia, mas um pod que recebeu Museu por variável de ambiente pode continuar a mostrá-lo. Se a espera expirar, confira o nome da bancada, o nó de estudo e `./m k get configmap itinerario -o yaml`. Só se a alteração pendente for a da aula, restaure a configuração e peça novas cópias.
+
+```bash
+./m k apply -f k8s/config.yaml
+./m k rollout restart deployment/linha
+./m k rollout status deployment/linha --timeout=150s
+./m k get pods -l app=linha
+```
+
+Espere duas cópias prontas. Consulte cada uma com `./m k get --raw /api/v1/namespaces/default/pods/NOME:8080/proxy/placa`, trocando `NOME` pelo respectivo nome. Com as duas respostas `Praia v1 NOME`, repita `./m aula 07`. Se a substituição parar, veja os eventos e a prontidão antes de tentar outra vez.
 
 ## Essa troca pode mostrar duas linhas?
 

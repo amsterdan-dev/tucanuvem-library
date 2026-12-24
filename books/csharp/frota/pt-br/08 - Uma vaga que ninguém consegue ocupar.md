@@ -25,7 +25,8 @@ responde Praia
 registrar "o novo pod não cabe no nó"
 k rollout undo deployment/linha
 estavel 2
-[[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}') == 25m ]]
+cpu=$(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')
+[[ $cpu == 25m ]]
 ```
 
 ```bash

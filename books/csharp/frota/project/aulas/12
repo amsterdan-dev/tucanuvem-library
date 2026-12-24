@@ -26,15 +26,22 @@ if motivo=$(expulsar 2>&1); then
   exit 1
 fi
 grep -qi 'disruption budget' <<< "$motivo" || { echo "$motivo" >&2; exit 1; }
-[[ $(destinos) == "$antes" ]]
+apos_recusa=$(destinos)
+[[ $apos_recusa == "$antes" ]]
 echo "Manutenção recusada pelo orçamento com as duas réplicas presentes"
+printf 'Motivo confirmado pelo filtro de disruption budget. Destinos originais\n%s\n' "$antes"
 k delete pdb viagem
 iniciar
+[[ $(<"$trilha/iniciais") == "$antes" ]]
 expulsar >/dev/null
+touch "$trilha/mudanca"
 k wait --for=delete "pod/$retirado" --timeout=90s
 registrar "perdemos o pod $retirado"
 estavel 2
-depois=$(destinos)
-[[ $depois != *"$retirado"* && $depois != "$antes" ]]
-echo "$depois"
 concluir
+depois=$(<"$trilha/finais")
+preservado=$(grep -Fxv "$retirado" <<< "$antes")
+[[ -n $preservado && $preservado != *$'\n'* ]]
+if grep -Fxq "$retirado" <<< "$depois"; then exit 1; fi
+grep -Fxq "$preservado" <<< "$depois"
+echo "$depois"

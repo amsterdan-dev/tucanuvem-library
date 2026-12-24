@@ -26,16 +26,26 @@ Um terminal de ônibus mantém uma placa com a próxima linha. Quem chega não p
 Leia o [sumário](../pt-br/Sum%C3%A1rio.md) e o primeiro capítulo antes de executar. Docker em Linux x86-64 de estudo descartável com cgroups v2, pelo menos duas CPUs disponíveis ao Docker, Bash, Compose e editor. O nó K3s requer contêiner privilegiado, com acesso elevado ao kernel e a dispositivos. Não execute em máquinas compartilhadas nem em produção. Não copie a credencial local para fora do volume. Sem pastas do computador no nó, sem socket Docker e sem publicação de portas. O cliente tem acesso administrativo apenas ao cluster próprio. O processo de implantação da API não requer root nos pods. Revise os fontes antes de subir.
 
 ```bash
-export COMPOSE_PROJECT_NAME=frota_estudo
-docker compose build no dev
-docker compose up -d --wait no
-docker compose run --rm -T dev kubectl get nodes
-docker compose run --rm -T dev bash ensaio 01 aula
-docker compose run --rm -T dev bash validar
-docker compose down --volumes
+export COMPOSE_PROJECT_NAME="frota-$(cat /proc/sys/kernel/random/uuid)"
+echo "$COMPOSE_PROJECT_NAME"
+docker compose build no dev &&
+  docker compose up -d --wait no &&
+  docker compose run --rm -T dev kubectl get nodes &&
+  docker compose run --rm -T dev bash ensaio 01 aula &&
+  docker compose run --rm -T dev bash validar
 ```
 
+Anote o nome exibido. Ao abrir outra janela, volte à pasta e exporte `COMPOSE_PROJECT_NAME` com esse mesmo valor. Se a sequência falhar, investigue antes de encerrar. Para descartar, confira o nome, `docker compose ps -a` e os volumes com a etiqueta `com.docker.compose.project` correspondente. Só depois de decidir descartar os dados da sua bancada use `docker compose down --volumes`.
+
 A operação é sequencial. O programa mora em `Program.cs`, os manifestos em `k8s` e os experimentos em `aulas`. O cliente preserva `./m dotnet`, `./m shell` e `./m k`. `./m aula NN` requer a observação do defeito e sua resolução, sem pular o erro. `./m erro NN` devolve 42 após reproduzir o defeito e restabelecer o estado. O validador editorial compara cada arquivo do pacote e os blocos com o código das experiências, manifestos, aplicação e rotinas de tráfego e entrega. Exercita o código de saída na primeira aula e as 14 sequências completas na cópia extraída. As imagens são construídas com os mesmos fontes conferidos. Um nó novo leva alguns minutos até encerrar todos os casos. Se interromper o laboratório, encerre-o com a mesma composição e o mesmo nome de projeto. Um reinício a partir da extração limpa é preferível à reutilização de uma bancada abandonada no meio de uma troca.
+
+A verificação abaixo compara o pacote e os exemplos e exercita o coletor em um contêiner sem rede. Ela dispensa o nó privilegiado. Para as provas de substituição e de roteamento, reserve a bancada completa.
+
+```bash
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v "$PWD:/livro:ro" -v "$PWD/../pt-br:/pt-br:ro" -w /livro \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 bash scripts/validar.sh --sem-cluster
+```
 
 Na raiz do acervo execute `bash .github/validar-livro.sh frota` para usar a receita isolada de integração. Para formar o pacote em `project`, copie apenas os fontes listados.
 
@@ -45,6 +55,8 @@ docker run --rm --network none --user "$(id -u):$(id -g)" \
   mcr.microsoft.com/dotnet/sdk:10.0.405 bash -eco pipefail \
   'bash scripts/arquivos | tar --mtime=@0 --owner=0 --group=0 --numeric-owner -T - -cf - | gzip -n > /saida/frota.tar.gz'
 ```
+
+Na aula 9, a sonda direta confirma vida no pod retirado. Nas aulas 12 e 14, pelo menos uma leitura completa precisa começar e terminar com sucesso entre a aceitação da mudança e o fim da verificação de estabilidade. A janela inicia com a expulsão aceita na 12 e com a ordem de reversão aceita na 14. A coleta vazia nesse intervalo é inconclusiva. O critério se soma aos limites históricos abaixo. Na 12, a réplica não expulsa deve permanecer entre os dois destinos finais. Na 14, os nomes dos dois destinos precisam permanecer os mesmos.
 
 ## Parecer técnico e pedagógico de 19/12/2026
 

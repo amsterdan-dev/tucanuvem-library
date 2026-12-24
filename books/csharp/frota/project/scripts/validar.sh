@@ -12,7 +12,7 @@ mkdir "$d/estudo"
 tar xzf "$pacote" -C "$d/estudo"
 while read -r f; do cmp "$f" "$d/estudo/$f"; done < "$d/lista"
 test -x "$d/estudo/m"
-for f in m ensaio validar entrega trafego empacotar aulas/??; do bash -n "$f"; done
+for f in m ensaio validar entrega trafego empacotar aulas/{01..14}; do bash -n "$f"; done
 for n in {01..14}; do
   arquivos=(/pt-br/"$n "*.md)
   [[ ${#arquivos[@]} == 1 ]]
@@ -28,6 +28,16 @@ for par in 01:csharp:Program.cs 02:yaml:compose.yaml 03:yaml:k8s/isolado.yaml 04
   awk -v a='```'"$lang" '$0==a{on=1;next} /^```$/{on=0} on' /pt-br/"$n "*.md >"$d/aux"
   diff -u "$f" "$d/aux"
 done
+# Os dois roteiros aparecem também na montagem. Confira as cópias das aulas.
+for par in 01:m 06:ensaio; do
+  n=${par%:*}
+  awk '/^#!\/usr\/bin\/env bash$/{on=1} /^```$/{on=0} on' /pt-br/"$n "*.md >"$d/repetido"
+  diff -u "${par#*:}" "$d/repetido"
+done
+if [[ ${1:-} == --sem-cluster ]]; then
+  echo "Pacote, trechos e coletor conferidos sem cluster."
+  exit 0
+fi
 cd "$d/estudo"
 ret=0
 bash ensaio 01 erro || ret=$?

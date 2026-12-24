@@ -20,8 +20,8 @@ bloquear(){
   novo(){
     candidato=$(k get pods -l app=linha \
       -o custom-columns='N:.metadata.name,V:.spec.containers[0].env[0].value,S:.status.containerStatuses[0].started,R:.status.containerStatuses[0].ready' \
-      --no-headers | awk '$2=="ruim" && $3=="true" && $4=="false" {print $1;exit}')
-    [[ -n $candidato ]]
+      --no-headers | awk '$2=="ruim" && $3=="true" && $4=="false" {print $1}') || return 1
+    [[ -n $candidato && $candidato != *$'\n'* ]]
   }
   esperar novo
   k logs "$candidato" | grep 'Praia ruim'
@@ -39,8 +39,10 @@ bloquear(){
 }
 voltar(){
   k rollout undo deployment/linha
+  if [[ $n == 14 ]]; then touch "$trilha/mudanca"; fi
   estavel 2
-  [[ $(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}') == v1 ]]
+  edicao=$(k get deployment linha -o jsonpath='{.spec.template.spec.containers[0].env[0].value}')
+  [[ $edicao == v1 ]]
   sumiu(){
     local nome
     nome=$(k get pod "$candidato" -o name --ignore-not-found) || return 1
@@ -70,7 +72,7 @@ docker compose run --rm -T dev bash ensaio 13 erro
 ./m validar 13
 ```
 
-O comando `rollout status` espera cinco segundos depois que encontramos a candidata. Se ele terminar com sucesso, nossa previsão falhou. Esperamos a mensagem de tempo esgotado, duas unidades atendendo e ausência do nome ruim nos destinos prontos.
+O comando `rollout status` espera cinco segundos depois que encontramos a candidata. Se ele terminar com sucesso, nossa previsão falhou. Esperamos a mensagem de tempo esgotado, duas unidades atendendo e ausência do nome ruim nos destinos prontos. A marca de mudança em `voltar` é usada só no capítulo 14, quando o coletor está ativo. Na aula 13 ainda vamos conferir os destinos e as respostas diretamente. O registro e o estado `started=true` com `ready=false` documentam a candidata iniciada e indisponível. A previsão do 503 vem do código da aplicação. O roteiro não lê diretamente essa resposta no pod candidato. Se a execução parar antes de retirar a edição ruim, siga [a recuperação manual da aula 14](14%20-%20Reverter%20sob%20tr%C3%A1fego.md#se-interrompeu-antes-do-recuo) antes de repetir. O teste `novo` roda dentro do laço de espera. Ele devolve falha explicitamente quando o comando falha ou traz mais de uma candidata. Só uma resposta bem-sucedida e sem ambiguidade permite continuar.
 
 ## Qual relógio venceu?
 

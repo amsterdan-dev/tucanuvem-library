@@ -83,7 +83,8 @@ k get nodes
 errado=$(k get nodes -l kubernetes.io/hostname=outra -o name)
 [[ -z $errado ]]
 registrar "o seletor não encontrou o nó"
-[[ $(k get nodes -l kubernetes.io/hostname=estacao -o name) == node/estacao ]]
+no=$(k get nodes -l kubernetes.io/hostname=estacao -o name)
+[[ $no == node/estacao ]]
 k wait --for=condition=Ready node/estacao --timeout=60s
 ```
 

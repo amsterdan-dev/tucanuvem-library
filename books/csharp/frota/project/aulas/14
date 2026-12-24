@@ -6,6 +6,8 @@ bloquear
 destinos
 voltar
 concluir
+cmp "$trilha/iniciais" "$trilha/finais"
+echo 'A reversão preservou os dois destinos originais.'
 k rollout history deployment/linha
 ultima=$(placa)
 pertence "$ultima" Praia "$(<"$trilha/finais")"

@@ -4,8 +4,10 @@ n=${1:?aula}
 modo=${2:-aula}
 [[ $n =~ ^(0[1-9]|1[0-4])$ && ( $modo == erro || $modo == aula ) ]] || exit 2
 export KUBECONFIG=/cliente/entrada
-[[ $(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}') == https://no:6443 ]]
-[[ $(kubectl --request-timeout=10s get nodes -o name) == node/estacao ]]
+servidor=$(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}')
+[[ $servidor == https://no:6443 ]]
+no=$(kubectl --request-timeout=10s get nodes -o name)
+[[ $no == node/estacao ]]
 k(){
   if [[ $1 == get ]]; then
     kubectl --request-timeout=10s -n default "$@"

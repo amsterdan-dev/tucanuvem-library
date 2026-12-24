@@ -18,6 +18,8 @@ p=$(destinos | head -n 1)
 antes=$(reinicios "$p")
 uid=$(k get pod "$p" -o jsonpath='{.metadata.uid}')
 [[ -n $uid ]]
+echo "Marcador de estudo em $p"
+trap 'k exec "$p" -- rm -f /tmp/travado || echo "Confira o marcador no pod $p" >&2' EXIT
 k exec "$p" -- touch /tmp/travado
 reiniciou(){
   local atual
@@ -25,12 +27,14 @@ reiniciou(){
   (( atual > antes ))
 }
 esperar reiniciou
-registrar "a sonda de vida forçou outro processo"
+registrar "o processo reiniciou após a marca de falha de vida"
 limpar(){ k exec "$p" -- rm -f /tmp/travado; }
 esperar limpar
+trap - EXIT
 k wait --for=condition=Ready "pod/$p" --timeout=120s
 estavel 2
-[[ $(k get pod "$p" -o jsonpath='{.metadata.uid}') == "$uid" ]]
+atual=$(k get pod "$p" -o jsonpath='{.metadata.uid}')
+[[ $atual == "$uid" ]]
 depois=$(reinicios "$p")
 (( depois > antes ))
 echo "Mesmo pod $p, reinícios de $antes para $depois"
@@ -47,9 +51,9 @@ docker compose run --rm -T dev bash ensaio 10 erro
 
 ## Por que retirar a marca depois?
 
-O caminho `/tmp` pertence aqui a um volume `emptyDir` ligado ao ciclo do pod. Seu conteúdo sobrevive à troca de contêiner dentro do mesmo pod. O teste retira a marca depois de detectar o reinício. Deixá-la para o processo novo poderia provocar outro ciclo, agora de falha da inicialização.
+O caminho `/tmp` pertence aqui a um volume `emptyDir` ligado ao ciclo do pod. Seu conteúdo sobrevive à troca de contêiner dentro do mesmo pod. O teste retira a marca depois de detectar o reinício. Deixá-la para o processo novo poderia provocar outro ciclo, agora de falha da inicialização. O roteiro imprime o nome do pod e tenta limpar a marca se for interrompido. Antes de repetir, siga a conferência da aula 9 para o pod identificado, usando `/tmp/travado` em lugar de `/tmp/espera`. Se não houver tempo para executar um comando entre reinícios, guarde as evidências e refaça somente a bancada descartável como no capítulo 1.
 
-Na bancada observamos o mesmo identificador e uma transição de zero para um reinício. Em execuções repetidas, o número pode começar maior. A prova compara o valor com o início da própria execução.
+Na bancada observamos o mesmo identificador e uma transição de zero para um reinício. Em execuções repetidas, o número pode começar maior. A prova compara o valor com o início da própria execução. O contador e o identificador demonstram o reinício no mesmo pod. Para atribuir a causa, confronte o horário com os eventos de falha da sonda e os registros da execução anterior.
 
 ```bash
 docker compose run --rm -T dev kubectl get pods -l app=linha
