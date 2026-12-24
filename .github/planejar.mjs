@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { readerRevision } from './revisao-leitor.mjs'
+import { deliveryReader } from './revisao-leitor.mjs'
 
 // Última instalação feita pelo Console. Uma nova instalação manual exige um
 // par confirmado, nunca HEAD^, o commit do push anterior ou uma base estimada.
@@ -32,7 +32,8 @@ export function plan(state, reader, head) {
 if (import.meta.main) {
   const live = await fetch('https://tucanuvem.up.railway.app/_acervo', {redirect:'error', signal:AbortSignal.timeout(15000)})
   if (!live.ok) throw new Error('Não foi possível consultar a edição ativa')
-  const result = plan(await live.json(), readerRevision(), process.env.GITHUB_SHA)
+  const state = await live.json()
+  const result = plan(state, deliveryReader(state.reader), process.env.GITHUB_SHA)
   console.log('Leitor confirmado no GitHub e na Railway', result.reader)
   for (const [key,value] of Object.entries(result)) appendFileSync(process.env.GITHUB_OUTPUT,key+'='+value+'\n')
   console.log('Livros desde a última ativação',result.folders)

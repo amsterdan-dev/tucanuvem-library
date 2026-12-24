@@ -170,7 +170,7 @@ git diff --cached --check
 
 ### Validação completa
 
-O [workflow](.github/workflows/acervo.yml) fixa o SHA da main do leitor no início de cada execução. Na entrega automática, a Railway precisa confirmar o mesmo SHA. A raiz deste repositório não tem `package.json`. Escolha a opção disponível.
+O [workflow](.github/workflows/acervo.yml) fixa o SHA da main do leitor no início de cada execução. A entrega automática fixa o SHA em produção após confirmar que é a main ou um ancestral que difere apenas nos caminhos de documentação e testes ignorados pela Railway. A raiz deste repositório não tem `package.json`. Escolha a opção disponível.
 
 1. **Só o acervo, sem acesso ao leitor.** Faça as verificações locais. Para uma conferência completa, use a revisão pública do leitor indicada no item 3.
 2. **Leitor já clonado ao lado.** Compare `git -C ../tucanuvem rev-parse HEAD` com o resultado de `node .github/revisao-leitor.mjs`. Use `../tucanuvem/m validar` e `../tucanuvem/m validar --livro pasta`. Para ensaiar o envio do catálogo, execute `../tucanuvem/m publicar-livros --simular`.

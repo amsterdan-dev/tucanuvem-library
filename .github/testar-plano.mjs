@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { plan } from './planejar.mjs'
-import { readerRevision } from './revisao-leitor.mjs'
+import { deliveryReader, readerRevision } from './revisao-leitor.mjs'
 
 const old = process.cwd()
 const temp = mkdtempSync(join(tmpdir(),'acervo-plano-'))
@@ -13,7 +13,7 @@ try {
   const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
   git('init','-q')
   function commit(file) {
-    mkdirSync(file.slice(0,file.lastIndexOf('/')),{recursive:true})
+    if (file.includes('/')) mkdirSync(file.slice(0,file.lastIndexOf('/')),{recursive:true})
     writeFileSync(file,file)
     git('add','--',file)
     git('-c','user.name=Teste','-c','user.email=teste@example.invalid','-c','commit.gpgSign=false','commit','-qm','Teste')
@@ -49,6 +49,31 @@ try {
   assert.equal(updated.reader,nextReader)
   assert.equal(updated.folders,plan({...live,source:next},reader,moved).folders)
   assert.equal(plan({...live,reader:nextReader,source:moved},nextReader,moved).folders, '[]')
+  const local = (cmd, args, options) => {
+    if (args[0] === 'fetch') {
+      assert.equal(args[3], 'https://github.com/amsterdan-dev/tucanuvem.git')
+      args[3] = temp
+    }
+    return execFileSync(cmd, args, options)
+  }
+  const offline = () => { throw new Error('sem rede') }
+  assert.equal(deliveryReader(reader, reader, offline), reader)
+  assert.equal(deliveryReader(live.source, docs, local), live.source)
+  assert.throws(() => deliveryReader(docs, live.source, local), /Railway/)
+  assert.throws(() => deliveryReader(live.source, docs, offline), /Railway/)
+  assert.throws(() => deliveryReader('main', docs, offline), /inválida/)
+  const site = commit('src/site.ts')
+  const tests = commit('tests/novo.test.mjs')
+  const skill = commit('.agents/skills/exemplo/SKILL.md')
+  const readme = commit('README.md')
+  assert.equal(deliveryReader(site, tests, local), site)
+  assert.equal(deliveryReader(site, skill, local), site)
+  assert.equal(deliveryReader(site, readme, local), site)
+  assert.throws(() => deliveryReader(moved, skill, local), /Railway/)
+  git('mv','src/site.ts','docs/site.ts')
+  const renamed = commit('docs/renomeado.md')
+  assert.throws(() => deliveryReader(site, renamed, local), /Railway/)
+  assert.throws(() => deliveryReader(renamed, commit('public/texto.md'), local), /Railway/)
   console.log('Plano incremental conferido')
 } finally {
   process.chdir(old)
