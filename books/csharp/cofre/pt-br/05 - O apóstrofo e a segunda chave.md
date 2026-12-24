@@ -201,6 +201,8 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    var umAMais = System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', 512) + "a"));
+    await Http(ana, "POST", "/validar", 422, "byte excedente", umAMais, ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
     var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
     await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);

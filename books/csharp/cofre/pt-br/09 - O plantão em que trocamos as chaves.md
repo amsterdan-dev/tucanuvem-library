@@ -245,6 +245,8 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    var umAMais = System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', 512) + "a"));
+    await Http(ana, "POST", "/validar", 422, "byte excedente", umAMais, ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
     var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
     await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
@@ -280,15 +282,17 @@ try
     var ausente = await Http(bia, "GET", $"/documentos/{Guid.NewGuid()}", 404, "ausente");
     Exigir(alheio == ausente && alheio.Length == 0, "mesma resposta");
     using var leitura = await ana.GetAsync(rota);
-    Exigir(leitura.IsSuccessStatusCode && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
+    Exigir(leitura.StatusCode == System.Net.HttpStatusCode.OK && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
     Exigir(leitura.Content.Headers.ContentType?.MediaType == "text/plain" &&
         leitura.Content.Headers.ContentDisposition?.DispositionType == "attachment" &&
-        leitura.Headers.GetValues("X-Content-Type-Options").Single() == "nosniff" &&
-        leitura.Headers.CacheControl?.NoStore == true, "saida");
+        leitura.Headers.TryGetValues("X-Content-Type-Options", out var opcoes) &&
+        opcoes.SequenceEqual(new[] { "nosniff" }) &&
+        leitura.Headers.CacheControl is { Private: true, NoStore: true }, "saida");
     await Http(ana, "POST", "/documentos", 400, "campo gravacao", extra, ta);
     await Http(ana, "POST", "/documentos", 400, "texto duplo gravacao", duplo, ta);
     await Http(ana, "POST", "/documentos", 400, "origem gravacao", bom);
     await Http(ana, "POST", "/documentos", 422, "tamanho gravacao", Corpo(513), ta);
+    await Http(ana, "POST", "/documentos", 422, "byte excedente gravacao", umAMais, ta);
     Exigir(await banco.Contar() == (1L, 0L) && await objetos.Contar() == 1, "recusas");
     async Task<int> Disputar()
     {

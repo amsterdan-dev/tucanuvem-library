@@ -8,7 +8,7 @@ Marque no desenho do primeiro capítulo onde o byte é medido. Primeiro passam c
 
 ## Escolha o contrato mais estreito que resolve o caso
 
-A cooperativa só precisa de declarações de texto. Um arquivo multimídia exigiria outro projeto de validação, isolamento e distribuição. Em `aulas/04/Recibo.cs` escreva a declaração do tipo, com os atributos do arquivo, antes de implementar seu predicado.
+A cooperativa só precisa de declarações de texto. Um arquivo multimídia exigiria outro projeto de validação, isolamento e distribuição. Em `aulas/04/Recibo.cs`, leia primeiro a declaração do tipo e seus atributos. Depois examine o predicado. Os dois já fazem parte do arquivo completo.
 
 ```csharp
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -46,7 +46,7 @@ Em `aulas/04/Program.cs`, procure `duplo`. O teste envia o JSON escrito à mão.
 docker compose run --rm -T dev bash montar 04 aula
 ```
 
-Procure `regra texto duplo esperado 400 obtido 204` e saída 42. Esse 204 demonstra que o pedido passou. A prévia não devolve o texto, portanto o código sozinho não identifica qual valor venceu. Restaure `false` e repita. Quando abrirmos a rota de gravação, enviaremos os mesmos bytes com a ficha válida e contaremos os registros e objetos que restaram.
+Procure `regra texto duplo esperado 400 obtido 204` e saída 42. Esse 204 demonstra que o pedido passou. A prévia não devolve o texto, portanto o código sozinho não identifica qual valor venceu. Restaure `false` em `aulas/01/Base.cs` e repita a aula 04. Repor apenas a pasta 04 deixaria a alteração ativa. Quando abrirmos a rota de gravação, enviaremos os mesmos bytes com a ficha válida e contaremos os registros e objetos que restaram.
 
 ## Faça duas contas à mão
 
@@ -55,7 +55,8 @@ Procure `regra texto duplo esperado 400 obtido 204` e saída 42. Esse 204 demons
 | Entrada em `Texto` | Conta | Decisão depois da leitura do JSON |
 | --- | --- | --- |
 | 512 cópias de `á` | 512 × 2 = 1.024 | Cabe |
-| 513 cópias | 513 × 2 = 1.026 | Excede |
+| 512 cópias de `á` e um `a` | 512 × 2 + 1 = 1.025 | Excede |
+| 513 cópias de `á` | 513 × 2 = 1.026 | Excede |
 | Uma linha só com espaços | Pequena | Falta informação |
 
 No transporte, a mesma letra pode viajar representada por uma sequência JSON escapada. Por isso o Kestrel em `Base.cs` tem uma barreira separada de 16.384 bytes no corpo. Ela atua antes que um campo enorme consuma a memória destinada à leitura normal. Em um serviço exposto, alinhe esse orçamento ao do proxy e considere tempo, cabeçalhos e número de requisições. Veja como a [OWASP trata o recebimento de arquivos](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html). Para um PDF, verificar somente a extensão deixaria sem resposta o problema do conteúdo ativo.
@@ -82,15 +83,17 @@ Agora procure `quebra no corpo`. Um texto pode ocupar duas linhas. Um título qu
 
 ## Oficina de fronteiras
 
-A prova de 513 letras saltou de 1.024 para 1.026 bytes. Imagine que uma implementação aceite até 1.025. Crie um caso que revele esse erro e acrescente-o depois de `Corpo(513)` no programa da aula 04. Use uma letra de um byte para não saltar a fronteira.
+O caso `umAMais` acrescenta um único `a` ao lote de 512 letras `á`. Se a regra aceitasse até 1.025 bytes, o caso de 513 letras ainda receberia 422. O novo caso receberia 204 e a prova pararia em `regra byte excedente esperado 422 obtido 204`.
+
+Agora investigue o erro oposto. Alguém decide recusar qualquer texto com mais de 512 unidades UTF-16. Qual texto válido essa decisão barraria? Escreva uma prova logo depois da chamada que usa `Corpo(513)`. Use apenas a letra `a` e ocupe todos os bytes disponíveis.
 
 ```csharp
-var vizinho = new Recibo("via", new string('á', 512) + "a");
+var vizinho = new Recibo("via", new string('a', 1024));
 var json = System.Text.Json.JsonSerializer.Serialize(vizinho);
-await Http(ana, "POST", "/validar", 422, "primeiro byte excedente", json, ta);
+await Http(ana, "POST", "/validar", 204, "mil e vinte e quatro letras", json, ta);
 ```
 
-Repita com `./m aula 04`. Agora mude provisoriamente o limite na sua cópia de `Recibo.cs` para 1.025. Espere que só o novo vizinho denuncie o erro. Restaure 1.024 antes de avançar.
+Repita com `./m aula 04`. O cliente envia 1.024 letras de um byte e espera 204. Na sua cópia de `Recibo.cs`, acrescente `Texto.Length <= 512 &&` antes de `Encoding.UTF8.GetByteCount(Texto) <= 1024`. A nova prova deve acusar `regra mil e vinte e quatro letras esperado 204 obtido 422`. Desfaça a restrição adicional e repita a aula. O lote de 512 letras acentuadas e o de 1.024 letras simples devem caber.
 
 ## Decida o que mostrar a Bia
 
@@ -99,6 +102,8 @@ Uma versão mobile conta cada tecla para mostrar o espaço restante. Dê um exem
 **Comentário.** Um emoji ou uma colagem inteira em um gesto desmonta a contagem de teclas. Meça a codificação do conteúdo atual, apresente o orçamento em bytes, explique a divergência e preserve o rascunho. Cortar silenciosamente pode alterar o valor de uma declaração. O servidor mantém a palavra final. Um texto aceito ainda precisa atravessar SQL sem que um apóstrofo mude a conversa.
 
 ## Arquivos da etapa
+
+As quatro comparações de título e quebra de linha são específicas desta aula. Ao trocar `Program.cs`, você mantém a regra em `Recibo.cs`, mas a aula 10 sozinha não repete essas quatro provas. Para repeti-las no fim, use `./m validar`.
 
 Tente prever o resultado para 1.025 bytes. Localize o ponto em que a margem de dois bytes muda a resposta.
 
@@ -165,6 +170,8 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    var umAMais = System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', 512) + "a"));
+    await Http(ana, "POST", "/validar", 422, "byte excedente", umAMais, ta);
     string Limite(string titulo, string texto) =>
         System.Text.Json.JsonSerializer.Serialize(new Recibo(titulo, texto));
     await Http(ana, "POST", "/validar", 204, "titulo exato",

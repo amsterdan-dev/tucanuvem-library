@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $1 =~ ^(0[1-9]|10)$ && -d aulas/$1 ]] || exit 2
+[[ $# -ge 1 && $# -le 2 && $1 =~ ^(0[1-9]|10)$ ]] || exit 2
+[[ $# == 1 || $2 == aula || $2 == erro ]] || exit 2
 destino=${DESTINO:-/tmp/cofre}
-if [[ -e "$destino/Program.cs" ]]; then echo "Use um destino vazio." >&2; exit 2; fi
 mkdir -p "$destino"
+if [[ -n $(find "$destino" -mindepth 1 -print -quit) ]]; then
+    echo "Use um destino vazio." >&2
+    exit 2
+fi
 cp Cofre.csproj packages.lock.json "$destino/"
-for aula in aulas/??; do
+for n in {01..10}; do
+    aula=aulas/$n
+    [[ -s $aula/Program.cs ]] || { echo "Falta $aula/Program.cs" >&2; exit 2; }
     cp "$aula"/*.cs "$destino/"
     [[ $aula != aulas/$1 ]] || break
 done

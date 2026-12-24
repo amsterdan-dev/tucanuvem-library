@@ -44,6 +44,8 @@ Pelo atalho, `./m aula 08` executa a mesma prova. Procure `OK 08 · cota 201 e 4
 
 A comparação ordena os status. O par esperado é 201 e 409. Um terceiro envio recebe 409. Restam dois documentos, dois objetos e um evento porque a primeira linha veio da preparação direta. O ensaio permite sobreposição, mas o escalonador pode executar parte do trabalho em série. Os resultados não demonstram sozinhos que houve espera no banco em toda execução.
 
+Leia o estado `2/2/1` na ordem documentos, objetos e eventos. O código agrupa os dois números que vêm do PostgreSQL. Por isso `banco.Contar() == (2L, 1L)` confere documentos e eventos. O número do meio vem de `objetos.Contar() == 2`.
+
 Execute `./m erro 08`. Na cópia, o limite subiu para três. Duas respostas de sucesso agora violam `regra ultima vaga` de maneira observável mesmo que os pedidos corram em série. Volte com `./m aula 08`. Esse defeito testa a cota. Para medir contenção de verdade, instrumente o instante da trava e segure a primeira transação em um ambiente separado.
 
 ## Oficina de contabilidade
@@ -197,6 +199,8 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    var umAMais = System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', 512) + "a"));
+    await Http(ana, "POST", "/validar", 422, "byte excedente", umAMais, ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
     var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
     await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
@@ -232,15 +236,17 @@ try
     var ausente = await Http(bia, "GET", $"/documentos/{Guid.NewGuid()}", 404, "ausente");
     Exigir(alheio == ausente && alheio.Length == 0, "mesma resposta");
     using var leitura = await ana.GetAsync(rota);
-    Exigir(leitura.IsSuccessStatusCode && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
+    Exigir(leitura.StatusCode == System.Net.HttpStatusCode.OK && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
     Exigir(leitura.Content.Headers.ContentType?.MediaType == "text/plain" &&
         leitura.Content.Headers.ContentDisposition?.DispositionType == "attachment" &&
-        leitura.Headers.GetValues("X-Content-Type-Options").Single() == "nosniff" &&
-        leitura.Headers.CacheControl?.NoStore == true, "saida");
+        leitura.Headers.TryGetValues("X-Content-Type-Options", out var opcoes) &&
+        opcoes.SequenceEqual(new[] { "nosniff" }) &&
+        leitura.Headers.CacheControl is { Private: true, NoStore: true }, "saida");
     await Http(ana, "POST", "/documentos", 400, "campo gravacao", extra, ta);
     await Http(ana, "POST", "/documentos", 400, "texto duplo gravacao", duplo, ta);
     await Http(ana, "POST", "/documentos", 400, "origem gravacao", bom);
     await Http(ana, "POST", "/documentos", 422, "tamanho gravacao", Corpo(513), ta);
+    await Http(ana, "POST", "/documentos", 422, "byte excedente gravacao", umAMais, ta);
     Exigir(await banco.Contar() == (1L, 0L) && await objetos.Contar() == 1, "recusas");
     async Task<int> Disputar()
     {

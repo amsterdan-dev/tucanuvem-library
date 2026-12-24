@@ -47,7 +47,7 @@ Se a rota devolvesse sempre 404, Bia não perceberia a diferença. Ana perceberi
 
 ## Oficina de representação
 
-Em `Program.cs` da aula 07, o teste de saída verifica que o navegador recebe um anexo. Torne explícita também a escolha de nome. No cabeçalho `Content-Disposition`, procure a propriedade `FileName`. O nome pode vir entre aspas. Retire só as aspas das extremidades antes de comparar com `recibo.txt`. Depois de “saida”, acrescente a comparação.
+Em `Program.cs` da aula 07, o cliente HTTP confere a resposta do servidor. Ele exige 200 e o texto esperado. Um 201 com o mesmo corpo deve falhar em `regra leitura`. A ausência de `nosniff` ou de uma das duas diretivas de cache deve falhar em `regra saida`. O cliente lê a disposição de anexo no cabeçalho. Só um teste com navegador poderia mostrar como ele lida com o download. Torne explícita também a escolha de nome. No cabeçalho `Content-Disposition`, procure a propriedade `FileName`. O nome pode vir entre aspas. Retire só as aspas das extremidades antes de comparar com `recibo.txt`. Depois de “saida”, acrescente a comparação.
 
 ```csharp
 var nome = leitura.Content.Headers.ContentDisposition?.FileName?.Trim('"');
@@ -142,6 +142,8 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    var umAMais = System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', 512) + "a"));
+    await Http(ana, "POST", "/validar", 422, "byte excedente", umAMais, ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
     var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
     await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
@@ -177,11 +179,12 @@ try
     var ausente = await Http(bia, "GET", $"/documentos/{Guid.NewGuid()}", 404, "ausente");
     Exigir(alheio == ausente && alheio.Length == 0, "mesma resposta");
     using var leitura = await ana.GetAsync(rota);
-    Exigir(leitura.IsSuccessStatusCode && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
+    Exigir(leitura.StatusCode == System.Net.HttpStatusCode.OK && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
     Exigir(leitura.Content.Headers.ContentType?.MediaType == "text/plain" &&
         leitura.Content.Headers.ContentDisposition?.DispositionType == "attachment" &&
-        leitura.Headers.GetValues("X-Content-Type-Options").Single() == "nosniff" &&
-        leitura.Headers.CacheControl?.NoStore == true, "saida");
+        leitura.Headers.TryGetValues("X-Content-Type-Options", out var opcoes) &&
+        opcoes.SequenceEqual(new[] { "nosniff" }) &&
+        leitura.Headers.CacheControl is { Private: true, NoStore: true }, "saida");
     Console.WriteLine("OK 07 · 401, dois 404 e download reservado");
 }
 catch (InvalidOperationException e) when (e.Message.StartsWith("regra "))

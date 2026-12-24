@@ -86,6 +86,8 @@ O projeto diz o que pedimos ao NuGet. A trava registra as versões resolvidas, i
 
 A fase `dev` prepara o SDK e o cache. É possível começar com um só capítulo. A fase `build` chama a etapa 10 e só será usada na entrega, depois de guardar todas as etapas. Observe como a última imagem recebe só o programa publicado.
 
+Em `/tmp/cache` ficam o projeto e a trava. O primeiro `dotnet restore` baixa os pacotes para a pasta global do NuGet do usuário `app`. É esse mesmo usuário que vai montar as aulas. O parâmetro `--source /tmp/cache` no montador indica uma fonte local. Os pacotes da versão travada já precisam estar na pasta global. Se mudar o projeto ou a trava, reconstrua a imagem com `docker compose build dev` antes de repetir a aula.
+
 ### Arquivo `.dockerignore`
 
 ```text
@@ -189,17 +191,25 @@ volumes:
 
 Crie `aulas/01`. Em cada capítulo, abra “Arquivos da etapa” pelo índice da página e salve só os arquivos ali identificados. Os recortes explicativos da aula servem para leitura. O montador copia os arquivos C# em ordem, substituindo nomes repetidos. A etapa 02 herda `Base.cs` da 01 e troca `Program.cs`. Tente prever quais versões a etapa 03 herdará.
 
+Para montar a aula 03, por exemplo, você precisa de `Program.cs` nas três primeiras pastas. Se faltar a segunda, retome os arquivos da aula 02. Dentro de uma mesma sessão, o destino `/tmp/cofre` precisa estar vazio. Para outra montagem, peça uma pasta nova com `DESTINO=$(mktemp -d) bash montar 03 aula` ou abra outro contêiner. Preserve sua pasta de estudo.
+
 ### Arquivo `montar`
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $1 =~ ^(0[1-9]|10)$ && -d aulas/$1 ]] || exit 2
+[[ $# -ge 1 && $# -le 2 && $1 =~ ^(0[1-9]|10)$ ]] || exit 2
+[[ $# == 1 || $2 == aula || $2 == erro ]] || exit 2
 destino=${DESTINO:-/tmp/cofre}
-if [[ -e "$destino/Program.cs" ]]; then echo "Use um destino vazio." >&2; exit 2; fi
 mkdir -p "$destino"
+if [[ -n $(find "$destino" -mindepth 1 -print -quit) ]]; then
+    echo "Use um destino vazio." >&2
+    exit 2
+fi
 cp Cofre.csproj packages.lock.json "$destino/"
-for aula in aulas/??; do
+for n in {01..10}; do
+    aula=aulas/$n
+    [[ -s $aula/Program.cs ]] || { echo "Falta $aula/Program.cs" >&2; exit 2; }
     cp "$aula"/*.cs "$destino/"
     [[ $aula != aulas/$1 ]] || break
 done
@@ -218,23 +228,49 @@ fi
 
 O modo de erro aplica a alteração do arquivo `defeito` na cópia temporária. A mensagem identifica a regra e o código 42 identifica uma recusa prevista. Compare com uma falha de compilação. Ela impede a prova de acontecer. Guarde a execução completa de `validar` para depois da etapa 10.
 
+Antes de iniciar, o verificador procura `Program.cs` e `defeito` nas dez pastas numeradas. Se uma delas faltar, ele informa o caminho e sai com 2. Depois compara a linha inteira do erro. Na aula 02, por exemplo, `regra sessao` sinaliza que a leitura de Ana divergiu. Se fosse `regra sessao bia`, o ensaio teria errado de pessoa, ainda que o código também fosse 42.
+
+Na recuperação, o programa precisa sair com zero e imprimir a linha que começa por `OK` e o número da aula. Se a execução em modo de erro der `OK`, confira se o trecho procurado pelo `defeito` daquela aula ainda aparece exatamente como foi escrito. Uma substituição sem correspondência pode terminar sem mudar o arquivo.
+
 ### Arquivo `validar`
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-regras=('' 'pulso' 'sessao' 'ficha trocada' 'bytes' 'escopo SQL' 'objeto recuperado' 'outra pessoa' 'ultima vaga' 'rotacao' 'compensacao')
-for pasta in aulas/??; do
-    n=${pasta##*/}
+regras=(
+    ''
+    'pulso esperado 204 obtido 200'
+    'sessao'
+    'ficha trocada esperado 400 obtido 204'
+    'bytes esperado 422 obtido 204'
+    'escopo SQL'
+    'objeto recuperado'
+    'outra pessoa esperado 404 obtido 200'
+    'ultima vaga'
+    'rotacao'
+    'compensacao'
+)
+for n in {01..10}; do
+    for item in Program.cs defeito; do
+        [[ -s aulas/$n/$item ]] || { echo "Falta aulas/$n/$item" >&2; exit 2; }
+    done
+done
+for n in {01..10}; do
     log=$(mktemp)
     rc=0
     DESTINO=$(mktemp -d) bash montar "$n" erro > "$log" 2>&1 || rc=$?
-    if [[ $rc != 42 ]] || ! grep -Fq "regra ${regras[10#$n]}" "$log"; then
+    if [[ $rc != 42 ]] || ! grep -Fxq "regra ${regras[10#$n]}" "$log"; then
         cat "$log"
         exit 1
     fi
     echo "VERMELHO $n · ${regras[10#$n]}"
-    DESTINO=$(mktemp -d) bash montar "$n" aula
+    if ! DESTINO=$(mktemp -d) bash montar "$n" aula > "$log" 2>&1 ||
+       ! grep -q "^OK $n · " "$log"; then
+        echo "Confira a recuperação da aula $n" >&2
+        cat "$log"
+        exit 1
+    fi
+    cat "$log"
 done
 ```
 
@@ -309,7 +345,8 @@ Quando as dez pastas estiverem prontas, execute a sequência inteira e confira u
 
 ```bash
 docker compose run --rm -T dev bash validar
-./m validar
 ```
+
+Você também pode usar `./m validar` no lugar desse comando. Escolha uma das formas. Cada execução já monta vinte cópias, duas por aula.
 
 [Sumário](Sum%C3%A1rio.md) · [Voltar à primeira aula](01%20-%20A%20porta%20que%20responde.md)

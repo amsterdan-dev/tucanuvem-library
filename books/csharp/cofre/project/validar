@@ -1,15 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
-regras=('' 'pulso' 'sessao' 'ficha trocada' 'bytes' 'escopo SQL' 'objeto recuperado' 'outra pessoa' 'ultima vaga' 'rotacao' 'compensacao')
-for pasta in aulas/??; do
-    n=${pasta##*/}
+regras=(
+    ''
+    'pulso esperado 204 obtido 200'
+    'sessao'
+    'ficha trocada esperado 400 obtido 204'
+    'bytes esperado 422 obtido 204'
+    'escopo SQL'
+    'objeto recuperado'
+    'outra pessoa esperado 404 obtido 200'
+    'ultima vaga'
+    'rotacao'
+    'compensacao'
+)
+for n in {01..10}; do
+    for item in Program.cs defeito; do
+        [[ -s aulas/$n/$item ]] || { echo "Falta aulas/$n/$item" >&2; exit 2; }
+    done
+done
+for n in {01..10}; do
     log=$(mktemp)
     rc=0
     DESTINO=$(mktemp -d) bash montar "$n" erro > "$log" 2>&1 || rc=$?
-    if [[ $rc != 42 ]] || ! grep -Fq "regra ${regras[10#$n]}" "$log"; then
+    if [[ $rc != 42 ]] || ! grep -Fxq "regra ${regras[10#$n]}" "$log"; then
         cat "$log"
         exit 1
     fi
     echo "VERMELHO $n · ${regras[10#$n]}"
-    DESTINO=$(mktemp -d) bash montar "$n" aula
+    if ! DESTINO=$(mktemp -d) bash montar "$n" aula > "$log" 2>&1 ||
+       ! grep -q "^OK $n · " "$log"; then
+        echo "Confira a recuperação da aula $n" >&2
+        cat "$log"
+        exit 1
+    fi
+    cat "$log"
 done

@@ -10,7 +10,7 @@ Antes de procurar uma opção de configuração, separe duas perguntas. A primei
 
 CSRF é a falsificação de uma requisição entre sites aproveitando credenciais que o navegador pode anexar automaticamente. As condições variam com o método, o tipo de conteúdo, a origem e as regras de cookies. Em nosso caso o JSON e `SameSite.Strict` já restringem cenários. Vamos impor ainda uma regra explícita a cada operação que muda o estado.
 
-Releia `aulas/02/Identidade.cs`, agora em `Login` e `Origem`. Em `aulas/03/Program.cs` acrescente a ação de confirmação conforme o arquivo desta etapa.
+Releia `aulas/02/Identidade.cs`, agora em `Login` e `Origem`. Em `aulas/03/Program.cs` localize a ação de confirmação. Se você salvou o arquivo completo, a rota já está lá. Use este recorte para conferir o encadeamento.
 
 ```csharp
 app.MapPost("/confirmar", () => Results.NoContent())
@@ -45,7 +45,7 @@ docker compose run --rm -T dev bash montar 03 aula
 
 Pelo atalho, `./m aula 03` executa a mesma prova. Procure `OK 03 · CSRF e duas origens` e saída zero.
 
-O cliente de bancada vê o corpo das duas leituras. Ele envia `Origin` e inspeciona `Access-Control-Allow-Origin` sem impor regras de navegador. Para a origem permitida, confira o valor exato. Para a outra, confira a ausência. Isso prova a configuração de resposta no GET. Faltam a política efetiva de um navegador, o envio real entre sites e a negociação de outros métodos.
+O cliente de bancada recebe uma resposta para cada origem. Ele envia `Origin` e inspeciona `Access-Control-Allow-Origin` sem impor regras de navegador. Para a origem permitida, confira o valor exato. Para a outra, confira a ausência. Esse trecho exige um status de sucesso e compara o cabeçalho de origem nas duas respostas ao GET. Ele não compara o corpo delas nem verifica o cabeçalho de permissão de credenciais. Faltam a política efetiva de um navegador, o envio real entre sites e a negociação de outros métodos.
 
 ## Oficina de origem
 

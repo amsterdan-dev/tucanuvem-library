@@ -46,6 +46,8 @@ A aula 8 contou os aceites de Ana. Uma fila única para todas as pessoas também
 3. Com Ana parada, Bia envia a nota. Ativamos a falha conhecida depois da escrita do objeto. Bia recebe `503` e Ana ainda aguarda. **Neste ensaio o erro de Bia é evidência de que ela avançou.** Uma fila geral presa atrás de Ana impediria Bia de chegar a esse ponto.
 4. O `finally` libera a trava mesmo se a verificação falhar. Agora a resposta de Ana deve confirmar que a cota já estava completa. Procure `Ana esperou, Bia chegou ao ponto de compensação`. O experimento mede essas duas identidades num banco isolado. Ele não estabelece justiça na fila nem garante que pessoas diferentes jamais compartilhem um valor de hash.
 
+Há dois relógios no ensaio. O fiscal tem até cinco segundos para observar a espera. Se não a vir, procure `regra espera individual`. Já a chamada de Bia usa `WaitAsync` com dez segundos. Uma `TimeoutException` nessa chamada interrompe o ensaio e não equivale à recusa prevista com saída 42. Antes de interpretar os totais, confirme que Bia recebeu 503 e que o programa registrou a chegada à compensação.
+
 ## Refaça o plantão
 
 Primeiro veja o defeito. `./m erro 10` omite a retirada do objeto na montagem temporária. Procure `regra compensacao` e saída 42. Os números do banco continuam certos. O terceiro objeto é a diferença que uma prova só de status perderia. Os recursos exclusivos da execução são liberados ao encerrar a bancada. A medição acontece antes da limpeza.
@@ -77,11 +79,15 @@ No programa da aula 10, procure `vencedor`. As duas entregas de Ana disputam a s
 
 Agora procure `originais`. Antes da falha, lemos os identificadores no banco e no depósito. Em `trocados` simulamos a substituição de um número só numa cópia em memória. `SetEquals` recusa a troca mesmo com a mesma quantidade. Depois do 503 exigimos os dois números originais em ambos os serviços. Depois do 201 acrescentamos exatamente o número que Bia recebeu.
 
-Essa prova ainda aceitaria um texto alterado sob o mesmo número. Por isso também abrimos a via de Bia e comparamos o texto. E há um limite de escala. O depósito do ensaio cabe numa resposta de listagem. Num inventário maior precisaríamos percorrer todas as páginas e definir como lidar com mudanças durante a contagem.
+Mesmo com os números certos, alguém poderia ter substituído o texto sob um deles. Imagine que a via vencedora de Ana agora diga “outra via”. Quais conjuntos mudariam?
+
+**Resposta comentada.** Os conjuntos seriam idênticos. Para distinguir os dois estados, `ConferirViasDeAna` relê os dois textos e consulta os títulos em nome de Ana. Fazemos isso logo após a compensação e novamente depois do 201 de Bia. Se aparecer `regra vias preservadas compensacao`, examine os recibos logo depois do 503. Se aparecer `regra vias preservadas retomada`, a primeira comparação passou. Investigue a gravação que devolveu 201. Também abrimos a via de Bia e comparamos o texto.
+
+Há um limite de escala. O depósito do ensaio cabe numa resposta de listagem. Num inventário maior precisaríamos percorrer todas as páginas e definir como lidar com mudanças durante a contagem.
 
 ## Oficina de conciliação
 
-Há três documentos, três objetos e dois aceites. Mesmo com esses totais, um aceite poderia estar em nome de uma pessoa errada. E se você também precisasse comprovar o instante em que o aceite aconteceu? Escolha uma propriedade que possa provar com o esquema atual. Depois da asserção “paridade”, acrescente uma verificação por documento, além da contagem da tabela.
+Há três documentos, três objetos e dois aceites. Mesmo com esses totais, um aceite poderia estar em nome de uma pessoa errada. E se você também precisasse comprovar o instante em que o aceite aconteceu? Escolha uma propriedade que possa provar com o esquema atual. Logo depois da asserção “inventario final” e antes da consulta de auditoria, verifique quem recebeu o aceite do novo documento de Bia.
 
 ```csharp
 await using var reciboBia = banco.Fonte.CreateCommand(
@@ -90,7 +96,11 @@ reciboBia.Parameters.AddWithValue(novo);
 Exigir(await reciboBia.ExecuteScalarAsync() as string == "bia", "aceite individual");
 ```
 
-Rode `./m aula 10`. A chave primária garante no máximo um evento por documento. O valor encontrado revela o titular registrado. A questão do prazo continua aberta, pois a tabela não grava horário. Uma boa revisão também identifica perguntas que o esquema tornou impossíveis de responder.
+Rode `./m aula 10`. A chave primária garante no máximo um evento por documento. O valor encontrado revela o titular registrado. A consulta geral que vem depois também detectaria uma atribuição errada. A vantagem da consulta individual antes dela é indicar qual documento investigar.
+
+Na sua cópia de `aulas/10/Deposito.cs`, troque temporariamente `evento.Parameters.AddWithValue(dona);` por `evento.Parameters.AddWithValue("ana");`. Repita a aula. A quantidade de eventos continua correta, mas a prova deve parar em `regra aceite individual`. Restaure a linha e confira a recuperação com `./m aula 10`.
+
+A questão do prazo continua aberta, pois a tabela não grava horário. Uma boa revisão também identifica perguntas que o esquema tornou impossíveis de responder.
 
 ## Reconstrua desde o balcão vazio
 
@@ -264,6 +274,8 @@ try
     string Corpo(int n) => System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', n)));
     await Http(ana, "POST", "/validar", 204, "exato", Corpo(512), ta);
     await Http(ana, "POST", "/validar", 422, "bytes", Corpo(513), ta);
+    var umAMais = System.Text.Json.JsonSerializer.Serialize(new Recibo("via", new string('á', 512) + "a"));
+    await Http(ana, "POST", "/validar", 422, "byte excedente", umAMais, ta);
     await Http(ana, "POST", "/validar", 400, "campo", extra, ta);
     var duplo = """{"titulo":"via","texto":"lote 31","texto":"lote 32"}""";
     await Http(ana, "POST", "/validar", 400, "texto duplo", duplo, ta);
@@ -299,15 +311,17 @@ try
     var ausente = await Http(bia, "GET", $"/documentos/{Guid.NewGuid()}", 404, "ausente");
     Exigir(alheio == ausente && alheio.Length == 0, "mesma resposta");
     using var leitura = await ana.GetAsync(rota);
-    Exigir(leitura.IsSuccessStatusCode && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
+    Exigir(leitura.StatusCode == System.Net.HttpStatusCode.OK && await leitura.Content.ReadAsStringAsync() == "lote 31 recebido", "leitura");
     Exigir(leitura.Content.Headers.ContentType?.MediaType == "text/plain" &&
         leitura.Content.Headers.ContentDisposition?.DispositionType == "attachment" &&
-        leitura.Headers.GetValues("X-Content-Type-Options").Single() == "nosniff" &&
-        leitura.Headers.CacheControl?.NoStore == true, "saida");
+        leitura.Headers.TryGetValues("X-Content-Type-Options", out var opcoes) &&
+        opcoes.SequenceEqual(new[] { "nosniff" }) &&
+        leitura.Headers.CacheControl is { Private: true, NoStore: true }, "saida");
     await Http(ana, "POST", "/documentos", 400, "campo gravacao", extra, ta);
     await Http(ana, "POST", "/documentos", 400, "texto duplo gravacao", duplo, ta);
     await Http(ana, "POST", "/documentos", 400, "origem gravacao", bom);
     await Http(ana, "POST", "/documentos", 422, "tamanho gravacao", Corpo(513), ta);
+    await Http(ana, "POST", "/documentos", 422, "byte excedente gravacao", umAMais, ta);
     Exigir(await banco.Contar() == (1L, 0L) && await objetos.Contar() == 1, "recusas");
     async Task<(int Status, Guid Id, string Texto)> Disputar(string texto)
     {
@@ -405,6 +419,14 @@ try
 
     Exigir(originais.SetEquals(await Documentos()) &&
         originais.SetEquals(await objetos.Identificadores()), "mesmos dois documentos");
+    async Task ConferirViasDeAna(string etapa)
+    {
+        Exigir(await objetos.Ler(id) == "lote 31 recebido" &&
+            await objetos.Ler(vencedor.Id) == vencedor.Texto &&
+            await banco.Titulo(id, "ana") == "D'Ávila" &&
+            await banco.Titulo(vencedor.Id, "ana") == "segunda via", "vias preservadas " + etapa);
+    }
+    await ConferirViasDeAna("compensacao");
     var resposta = await Http(bia, "POST", "/documentos", 201, "retomada", textoBia, tb);
     Exigir(await banco.Contar() == (3L, 2L) && await objetos.Contar() == 3, "aceite de bia");
     var novo = System.Text.Json.JsonSerializer.Deserialize<Guid>(resposta);
@@ -412,6 +434,7 @@ try
     var finais = new HashSet<Guid>(originais) { novo };
     Exigir(finais.Count == 3 && finais.SetEquals(await Documentos()) &&
         finais.SetEquals(await objetos.Identificadores()), "tres documentos esperados");
+    await ConferirViasDeAna("retomada");
     var caminho = $"/documentos/{novo}";
     Exigir(await Http(bia, "GET", caminho, 200, "propria via") == "<tabela> e recibo", "texto fiel");
     await Http(ana, "GET", caminho, 404, "inverso");

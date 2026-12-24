@@ -6,7 +6,7 @@ Guarde sua resposta. Vamos acender uma luz verde verdadeira e descobrir exatamen
 
 ## Desenhe antes de instalar
 
-Em uma folha, escreva quatro nomes, cliente, API, banco e depósito. Ligue o cliente só à API. Ligue a API aos outros dois. Desenhe uma linha entre cada par. Sempre que um dado atravessar uma linha, pergunte quem o escolheu e quem vai acreditar nele.
+Em uma folha, escreva quatro nomes, cliente, API, banco e depósito. Desenhe só três ligações. Ligue o cliente à API, a API ao banco e a API ao depósito. Sempre que um dado atravessar uma linha, pergunte quem o escolheu e quem vai acreditar nele.
 
 | Dado | Quem oferece | Quem pode decidir |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Usaremos a [lista de riscos de APIs da OWASP](https://api-security.owasp.org/edi
 
 ## Monte a bancada
 
-Para construir sem baixar arquivos, siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20O%20recibo%20e%20a%20oficina.md). Depois de salvar a primeira etapa, retome em “Abra `compose.yaml`”, já dentro de `cofre/`. A extração abaixo é a alternativa pronta.
+Para escrever o laboratório sem baixar o pacote do estudante, siga a [montagem a partir de uma pasta vazia](Montagem%20A%20-%20O%20recibo%20e%20a%20oficina.md). Depois de salvar a primeira etapa, retome em “Abra `compose.yaml`”, já dentro de `cofre/`. A extração abaixo é a alternativa pronta.
 
 Crie uma pasta vazia e salve nela o [pacote do estudante](arquivos/cofre.tar.gz) como `cofre.tar.gz`. No Bash dessa pasta, confira Docker e Compose. Em Linux, a montagem usa seu identificador para que você possa editar o que sair do contêiner. No Windows use o Bash do WSL integrado ao Docker.
 
@@ -70,13 +70,15 @@ Se escolheu o pacote, reserve a pasta extraída para as comparações e crie uma
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD:/guia:ro" -v "$PWD/../minha-versao:/destino" \
   -w /guia mcr.microsoft.com/dotnet/sdk:10.0.405 bash -ec '
-    cp -r .dockerignore Dockerfile Cofre.csproj packages.lock.json compose.yaml m montar validar s3 /destino/
+    cp -r LICENSE-CODE.txt .dockerignore Dockerfile Cofre.csproj packages.lock.json compose.yaml m montar validar s3 /destino/
     mkdir -p /destino/aulas
     cp -r aulas/01 /destino/aulas/
   '
 ```
 
-Entre com `cd ../minha-versao` e use outro nome livre com `export COMPOSE_PROJECT_NAME=cofre_autoria_01`. Refaça a construção dos serviços e a chamada anterior. Quando uma aula nova começar, monte só a próxima pasta numerada com os blocos da página ou copie essa pasta do pacote, preservando as que já escreveu. Leia primeiro a tarefa de oficina. Substitua o trecho proposto pela sua solução e só depois compare com o gabarito. Se quiser repetir o mesmo passo, restaure apenas a pasta daquele número.
+Se você criou a cópia do pacote, entre com `cd ../minha-versao` e use outro nome livre com `export COMPOSE_PROJECT_NAME=cofre_autoria_01`. Refaça a construção dos serviços e a chamada anterior.
+
+**Nos dois percursos**, continue na sua pasta de trabalho. Quando uma aula nova começar, monte só a próxima pasta numerada com os blocos da página ou copie essa pasta do pacote, preservando as que já escreveu. Leia primeiro a tarefa de oficina. Substitua o trecho proposto pela sua solução e só depois compare com o gabarito. Para repetir uma experiência, desfaça as mudanças nos arquivos que você alterou. Se editou uma etapa anterior, lembre-se de restaurá-la também. Na aula 4, por exemplo, a regra de JSON está em `aulas/01/Base.cs`.
 
 O montador percorre as pastas até a indicada e sobrepõe o programa principal. Uma mudança que você fez no `Program.cs` anterior precisa ser portada explicitamente para o seguinte se desejar conservá-la. Já `Base.cs` continua ativo nas etapas posteriores. O `packages.lock.json` fixa versões e hashes do NuGet para que duas montagens usem o mesmo conjunto de bibliotecas. Uma troca intencional de dependência pede gerar e revisar outro arquivo de bloqueio. O perfil `entrega` exige as dez etapas.
 
@@ -108,7 +110,7 @@ esac
 docker compose run --rm -T dev bash montar 01 aula
 ```
 
-Com o atalho construído acima, `./m aula 01` executa a mesma prova. Procure `OK 01 · TLS local e pulso 204` e saída zero.
+O atalho que você escreveu, `./m-local aula 01`, executa a mesma prova. Compare com `./m aula 01` da bancada. Mantenha `m-local` como exercício separado dos 38 arquivos do laboratório. Procure `OK 01 · TLS local e pulso 204` e saída zero.
 
 Agora mude uma peça na cópia temporária, sem editar os originais. O arquivo `defeito` troca 204 por 200. Ambos indicam sucesso em HTTP. Nosso contrato é mais específico.
 

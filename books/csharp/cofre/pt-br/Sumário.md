@@ -15,7 +15,7 @@ No projeto **Cofre**, vamos sentar nas duas mesas. Primeiro abriremos o mesmo en
 
 ## Para acompanhar
 
-É útil já ter criado uma rota em C#, usado `async` e lido um `SELECT`. Com editor, Bash e Docker com Compose, baixe o [laboratório completo por etapas](arquivos/cofre.tar.gz). O capítulo 1 começa numa pasta vazia. Use apenas os dados fictícios do exercício. O servidor fica dentro do contêiner.
+É útil já ter criado uma rota em C#, usado `async` e lido um `SELECT`. Use um editor, Bash e Docker com Compose. Para escrever cada arquivo em uma pasta vazia, comece pela Montagem A, na seção “Montagem sem o pacote” no fim deste sumário. Para começar com os exemplos prontos, baixe o [laboratório completo por etapas](arquivos/cofre.tar.gz) e siga o capítulo 1. Nos dois caminhos, reserve acesso à internet para a primeira construção. Use apenas os dados fictícios do exercício. O servidor fica dentro do contêiner.
 
 O desafio é decidir se **um recibo de texto** pode circular entre pessoas. O armazenamento S3 é simulado. O curso distingue proteção de dados, autenticação, decisão de acesso e continuidade. O laboratório termina com um parecer sobre o que ainda faltaria para expor o serviço.
 
