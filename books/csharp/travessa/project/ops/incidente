@@ -1,7 +1,7 @@
 #!/bin/bash
 source "$(dirname "$0")/base"
 inventario(){
-  sql db02 -c "SELECT json_build_array(i.id,i.nome,c.nome,r.chave,r.nome,r.categoria)
+  sql db02 -c "SELECT json_build_array(i.id,i.nome,c.nome,encode(sha256(i.arquivo),'hex'),r.chave,r.nome,r.categoria)
     FROM patio.itens i JOIN patio.categorias c ON c.id=i.categoria
     LEFT JOIN patio.recibos r ON r.id=i.id ORDER BY i.id,r.chave"
 }
@@ -39,7 +39,12 @@ case "$1" in
   dc up -d --no-deps --force-recreate web02
   ambas app02 ready
   esperar app01;esperar app02
-  http / -f | grep -q 'Pintar a travessa'
+  http / -f | pagina_util
+  for i in 1 2;do
+    v=$(awk -F= -v nome="V$i" 'BEGIN{v="v1"} $1==nome{v=$2} END{print v}' "$D/versoes")
+    [[ $v == v1 || $v == v2 ]]
+    executar cliente curl -fsS --max-time 5 "http://127.0.0.1:300$i/" | pagina_util "$v" "app0$i"
+  done
   inventario > "$D/depois.incidente"
   cmp "$D/antes.incidente" "$D/depois.incidente"
   test "$(sql db02 -c 'SELECT count(*) FROM patio.recibos r LEFT JOIN patio.itens i ON i.id=r.id LEFT JOIN patio.categorias c ON c.id=i.categoria WHERE i.id IS NULL OR i.nome IS DISTINCT FROM r.nome OR c.nome IS DISTINCT FROM r.categoria')" = 0

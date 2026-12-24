@@ -33,12 +33,18 @@ Data Protection usa um *key ring*, conjunto de chaves que inclui versões antiga
 
 ## Mude uma variável por vez
 
+Em alguns blocos daqui em diante, os parênteses abrem um Bash separado. Com `set -euo pipefail` uma falha na sequência interrompe aquele bloco. Isso evita que uma consulta posterior esconda um erro do roteiro. A janela original permanece disponível para investigar. A expansão `${LAB:?defina a bancada principal}` interrompe o bloco antes de alterar qualquer coisa se a janela estiver sem o nome da bancada. Confirme que exportou o nome anotado no capítulo 1.
+
 Abra `ops/sessao`. Ele repete o percurso anterior, sobe o serviço de cache, altera `REDIS` em `.estado/oficina/versoes` para `127.0.0.1:6379` e recria apenas as APIs. Agora a implementação da mesma interface guarda o estado no Redis. Essa troca provoca uma pausa. Faça o ensaio uma vez, ainda com o cache inicial, depois da prova manual.
 
 ```bash
-# A
-bash ops/sessao
-./m lab dc exec -T cache redis-cli DBSIZE
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A
+  bash ops/sessao
+  ./m lab dc exec -T cache redis-cli DBSIZE
+)
 ```
 
 O script exige os dois resultados e restaura a rotação. Antes da mudança app02 recusou por falta de registro. Depois as duas devolveram `Bia 200`. Criamos **outra** sessão após a troca. Não transferimos sessões antigas. `DBSIZE` conta chaves sem vazar valores. O Redis local escuta só no loopback isolado e não persiste os dados. Ao reiniciar a instância você pode perder visitas, mesmo com as tarefas intactas.
@@ -47,7 +53,7 @@ Adicione `sessao) exec bash ops/sessao "$@" ;;` ao despacho de `caderno/m` e `se
 
 ## E nas VMs?
 
-Montagens chamadas `anel` em máquinas distintas são pastas distintas. A partir de um conjunto novo de pacotes da mesma geração, suba app01 primeiro e faça um POST para gerar o anel. Antes de abrir app02, replique uma fotografia das chaves por um canal autorizado. Mantenha app02 fora de rotação durante a troca. Para esse ensaio curto, use duas VMs novas, sem visitas que precise preservar.
+Montagens chamadas `anel` em máquinas distintas são pastas distintas. Use o perfil padrão e prepare duas novas VMs de aplicação com os demais nós e pacotes da mesma geração, sem os processos do capítulo 4 ocupando os endereços. Em R de cada aplicação repita a verificação de UID do capítulo 3 e a criação de `anel` com `install -d -m 700 -o 1654 -g 1654 anel`, ajustando os números ao UID e GID conferidos. Suba `api web` somente em app01 e faça um POST em `/api/sessao` pela entrada para gerar o anel. Antes de abrir app02, replique uma fotografia das chaves por um canal autorizado. Mantenha app02 fora de rotação durante a troca. Mantenha API e web de app02 paradas até a cópia terminar. Use só visitas fictícias que possam ser descartadas.
 
 ```bash
 # H, perfil padrão, autenticação e sudo previamente conferidos nos dois convidados
@@ -57,6 +63,8 @@ ssh -i ~/.ssh/travessa oficina@10.77.40.21 'sudo -n tar -C /srv/travessa/anel -c
 ```
 
 O comando exige sudo não interativo autorizado para o exercício. Se o seu usuário exige senha, faça a exportação pelo console para um arquivo restrito e transfira pelo SSH antes de importar localmente com sudo. Confira UID e modos em ambos os destinos. Não habilite privilégios globais só para o tubo. Os dois pacotes de aplicação devem trazer o mesmo certificado de proteção. Essa fotografia vale para um ensaio curto. Não mantém rotação distribuída. Uma implantação durável requer armazenamento de chaves compartilhado protegido e escritores coordenados.
+
+Agora em R de app02 execute `docker compose up -d api web`. Com os dois nós UP, repita a alternância pela entrada da VM usando o controle de lb01 do capítulo 4. Antes de ligar o Redis, espere `registro 401`. Se obtiver `selo 401`, confira o anel antes de continuar.
 
 Em R de db01 use `docker compose up -d cache`. O arquivo `redis.conf` gerado restringe a interface e usa uma senha descartável. Em R de cada aplicação, acrescente ao `.env` uma linha `REDIS=10.77.40.31:6379`, uma vez, e use `docker compose up -d api`. O processo lê o segredo já montado. Refaça a alternância com o controle da entrada, `curl --resolve` e a CA de H. O tráfego interno do exercício depende de isolamento. O cache também precisa de proteção de transporte em rede não confiável.
 
@@ -71,7 +79,7 @@ Faça a investigação sem copiar valores de cookies para registros ou chamados.
 | `selo` nos dois nós | O navegador enviou o cookie? O endereço era HTTPS e o caminho começava com `/api` no limite de segmento? O prazo passou? |
 | `selo` só depois de trocar de nó | As duas aplicações têm acesso ao mesmo conjunto de chaves, nome de aplicação e propósito de proteção? |
 | `registro` em um nó e nome no outro, dentro do prazo | Os dois consultam o mesmo armazenamento, com o mesmo prefixo? |
-| Falha de conexão ao armazenamento | Como o sistema reage à indisponibilidade de uma dependência comum? Uma falha de acesso ao cache não prova que a sessão expirou. |
+| Falha de conexão ao armazenamento | Como o sistema reage à indisponibilidade de uma dependência comum? Uma falha de acesso ao cache não prova que a sessão expirou. Se a conexão ao Redis falhar ou a espera expirar no acesso à sessão, a API registra 503 antes de atualizar os contadores. O cliente externo pode esgotar o prazo do proxy primeiro. |
 
 `Secure` restringe o envio a canal seguro. `HttpOnly` protege o valor da leitura direta por JavaScript, mas o navegador ainda pode enviar o cookie em uma requisição iniciada por código. `SameSite=Strict` restringe contextos entre sites. O caminho delimita quando enviar o cookie. Nenhuma dessas opções verifica que a visitante é Bia. O exemplo cria deliberadamente o mesmo nome sem autenticar ninguém.
 
@@ -87,6 +95,7 @@ O mesmo raciocínio vale para anexos. O pequeno arquivo do Pátio fica em `bytea
 # A, objeto fictício em uma tarefa própria
 (
   set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
   ./m lab rota app02 drain
   trap './m lab rota app02 ready' EXIT
   recibo=$(./m lab http /api/itens -f -H 'Content-Type: application/json' \

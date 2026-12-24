@@ -13,5 +13,7 @@ arq=/var/lib/postgresql/fluxo
 printf '%s:%s:*:fluxo:%s\n' "$ORIGEM" "$PORTA" "$(cat /run/lab/copia)" > "$arq"
 chown postgres:postgres "$arq"
 chmod 600 "$arq"
-exec gosu postgres pg_basebackup -w -D "$PGDATA" -R -X stream --checkpoint=fast \
+gosu postgres pg_basebackup -w -D "$PGDATA" -R -X stream --checkpoint=fast \
   -d "host=$ORIGEM port=$PORTA user=fluxo passfile=$arq application_name=$NO"
+test -s "$PGDATA/PG_VERSION"
+test -f "$PGDATA/standby.signal"

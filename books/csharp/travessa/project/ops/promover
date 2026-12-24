@@ -73,9 +73,11 @@ if [[ $modo == surpresa ]];then
   test "$perdidos" = 1
   test "$(existe db02 isolado)" = 0
   # Decisão explícita de reconciliação da única tarefa fictícia.
-  lote isolado
+  lote isolado reconciliados
   test "$(existe db02 isolado)" = 1
-  test "$(tail -1 "$D/confirmados")" = "{\"id\":$(item db02 isolado)} isolado"
+  conferir_lista "$D/confirmados" "$modo"
+  test "$(wc -l < "$D/reconciliados")" = 1
+  test "$(cat "$D/reconciliados")" = "{\"id\":$(item db02 isolado)} isolado"
 else test "$perdidos" = 0;fi
 duplicar retorno 5433
 atingir "$(lsn db02)" retorno

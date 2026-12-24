@@ -10,7 +10,7 @@ Comece em A no laboratório `oficina` com as duas APIs saudáveis depois da prom
 # A
 export LAB=oficina
 ./m lab estado
-docker exec -i travessa-oficina-cliente-1 curl -fsS \
+docker exec -i "travessa-${LAB:?defina a bancada principal}-cliente-1" curl -fsS \
   http://127.0.0.1:8081/api/pronta http://127.0.0.1:8082/api/pronta
 bash ops/entrada
 ```
@@ -65,7 +65,7 @@ journalctl -u keepalived -n 20 --no-pager
 ip -br addr
 ```
 
-O script de saúde verifica a porta local por HTTPS usando o nome verdadeiro e a CA do laboratório. Com `fall 2` e `rise 2` uma verificação isolada não basta para trocar de estado. Sem peso explícito, uma falha persistente do script monitorado tira a instância da disputa. A rota escolhida passa pela API viva. Na falta de todas as APIs, os dois pares podem perder essa sonda. É uma escolha deliberada que merece revisão se você quiser servir páginas estáticas durante queda do banco.
+O script de saúde verifica a porta local por HTTPS usando o nome verdadeiro e a CA do laboratório. Com `fall 2` e `rise 2` uma verificação isolada não basta para trocar de estado. Sem peso explícito, uma falha persistente do script monitorado tira a instância da disputa. A rota escolhida passa pela API viva. O HAProxy só envia esse pedido a APIs aprovadas por `/api/pronta`. Se o banco ficar inacessível, ambas as APIs podem estar vivas e ainda assim sair da rotação. Nesse caso os dois balanceadores podem falhar na sonda e o IP .9 ficar sem dono, mesmo com a troca de anúncios funcionando. É uma escolha deliberada que merece revisão se você quiser servir páginas estáticas durante queda do banco.
 
 ## Dois ensaios separados
 

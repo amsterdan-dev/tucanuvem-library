@@ -30,8 +30,8 @@ provar app01
 echo 'Seis respostas públicas da API em app01'
 viu=0
 for n in {1..6};do
-  html=$(http / -f | sed -E 's/<!--[^>]*-->//g')
-  if [[ $html == *'Web v1 · API v1 · app02'* && $html == *'Pintar a travessa'* ]];then viu=1;break;fi
+  html=$(http / -f)
+  if pagina_util v1 app02 <<< "$html";then viu=1;break;fi
 done
 test "$viu" = 1
 echo 'A página ainda leu a tarefa pela dupla de app02'
@@ -40,7 +40,7 @@ test "$(http /api/pronta -o /dev/null -w '%{http_code}')" = 503
 for porta in 8081 8082;do
   executar cliente curl -fsS --max-time 5 "http://127.0.0.1:$porta/api/pronta" | grep -Fq '"app":"tarefas"'
 done
-http / -f | grep -Fq 'Pintar a travessa'
+http / -f | pagina_util
 echo 'Entrada da API em 503, duas prontidões internas e HTML preservados'
 repor
 trap - EXIT

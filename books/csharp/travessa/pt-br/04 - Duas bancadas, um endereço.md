@@ -12,7 +12,9 @@ docker compose -p "travessa-$LAB" --env-file "$D/versoes" -f compose.yaml up -d 
 docker exec -i "travessa-$LAB-controle-1" node /lb/controle.mjs show stat
 ```
 
-`bash ops/lab duplicar` ou `./m lab duplicar` reúne a ativação e a espera pelos dois destinos de app02. A espera pede uma linha para a API e outra para a web, ambas em `UP`. Se contássemos apenas dois sinais verdes, a mesma linha da API repetida duas vezes poderia esconder a ausência da web. `./m lab estado` repete a leitura. Procure quatro linhas em `UP`. As duas últimas colunas indicam sessões correntes e sessões acumuladas. Acumulado pode reiniciar ao recriar a entrada. Na VM siga a mesma instalação de app01 em app02. Use a mesma versão de imagens e o próprio IP. O endereço `BANCO` continua apontando para db01.
+`bash ops/lab duplicar` ou `./m lab duplicar` reúne a ativação e a espera pelos dois destinos de app02. A espera pede uma linha para a API e outra para a web, ambas em `UP`. Se contássemos apenas dois sinais verdes, a mesma linha da API repetida duas vezes poderia esconder a ausência da web. `./m lab estado` repete a leitura. Procure quatro linhas em `UP`. As duas últimas colunas indicam sessões correntes e sessões acumuladas. Acumulado pode reiniciar ao recriar a entrada. No perfil padrão das VMs, siga a instalação de app01 em app02, com as mesmas versões e o próprio IP. `BANCO` continua apontando para db01, em .31.
+
+No perfil compacto o banco já está em app02 (.22) e a entrada em app01 (.21). Preserve os pacotes e o banco existentes. Em app02, prepare `anel` conforme o capítulo 3 e inicie apenas `api web`. Confira nos dois nós que `BANCO` aponta para .22. Para os exercícios que pedem máquinas independentes, como a réplica e a promoção, siga a trilha Docker ou use o perfil padrão em uma instalação separada.
 
 ![Uma entrada distribui pedidos entre duas versões da página e da API que compartilham o banco de tarefas.](imagens/desenho-04.png)
 
@@ -65,7 +67,7 @@ Em A, depois de duplicar, com ambas as duplas ainda em v1 e antes de trocar algo
 bash ops/caminhos
 ```
 
-Leia `ops/caminhos`. O roteiro começa exigindo que os dois destinos apareçam em seis tentativas. Em cada resposta confronta o servidor escolhido pela frente, o cabeçalho que a API escreveu e a identidade no corpo. Depois usa `rota api app02 drain`. A função em `ops/base` entrega `set server api/app02 state drain` à interface de controle. Nesse cenário sem afinidade, os seis novos pedidos da API vão a app01. Uma página vinda de app02 continua a mostrar a tarefa. A última etapa drena a outra API por alguns instantes.
+Leia `ops/caminhos`. O roteiro começa exigindo que os dois destinos apareçam em seis tentativas. Em cada resposta confronta o servidor escolhido pela frente, o cabeçalho que a API escreveu e a identidade no corpo. Depois usa `rota api app02 drain`. A função em `ops/base` entrega `set server api/app02 state drain` à interface de controle. Nesse cenário sem afinidade, os seis novos pedidos da API vão a app01. Uma página vinda de app02 continua a mostrar a tarefa. A última etapa drena a outra API por alguns instantes. Como distinguir as APIs quando ambas dizem v1? Antes de renderizar, a web compara o campo `no` devolvido pela API interna com o próprio `NO`. Se web02 consultar a API de app01, você verá `Lista indisponível`. A revisão sozinha deixaria o engano passar.
 
 ```text
 Seis respostas públicas da API em app01
@@ -104,15 +106,17 @@ Leia os demais relógios separadamente. `timeout connect 500ms` limita a abertur
 
 ```bash
 # A, meça as duas políticas com o mesmo perfil de trabalho
+./m lab estado
 ./m lab carga lenta
 ./m lab estado
 bash ops/lab algoritmo leastconn
+./m lab estado
 ./m lab carga lenta
 ./m lab estado
 ./m lab algoritmo roundrobin
 ```
 
-`/api/espera` adiciona 350 ms de espera SQL controlada. Compare a diferença dos contadores antes e depois de cada amostra. O comando de troca materializa uma cópia da configuração e recria **só** lb01. Clientes podem observar uma pausa. No teste com leastconn houve 16 e 15 atendimentos nas APIs. Como a duração de trabalho era quase uniforme, esse equilíbrio não identifica por si só qual política estava em uso. Confira também o arquivo em `.estado/oficina/haproxy.cfg`.
+`/api/espera` adiciona 350 ms de espera SQL controlada. Espere as quatro linhas em UP. Compare a diferença dos contadores antes e depois de cada amostra. Recomece a contagem ao mudar de política, pois a entrada será recriada. O comando de troca materializa uma cópia da configuração e recria **só** lb01. Clientes podem observar uma pausa. No teste com leastconn houve 16 e 15 atendimentos nas APIs. Como a duração de trabalho era quase uniforme, esse equilíbrio não identifica por si só qual política estava em uso. Confira também o arquivo em `.estado/oficina/haproxy.cfg`.
 
 ## Aprenda a retirar sem matar
 

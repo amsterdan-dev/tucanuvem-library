@@ -117,13 +117,13 @@ import { createFileRoute } from '@tanstack/solid-router'
 import { createServerFn } from '@tanstack/solid-start'
 import { createSignal, For, Show } from 'solid-js'
 
-type Lista = {app:string, revisao:string, itens:{id:number,nome:string,categoria:string,anexo:boolean}[]}
+type Lista = {app:string, no:string, revisao:string, itens:{id:number,nome:string,categoria:string,anexo:boolean}[]}
 const carregar = createServerFn({method:'GET'}).handler(async () => {
   const r = await fetch(process.env.API_INTERNA + '/api/itens', {signal:AbortSignal.timeout(4000)})
   if (!r.ok) throw new Error('Falha ao consultar itens')
   const lista: Lista = await r.json()
-  if (lista.app !== process.env.APP) throw new Error('Destino incorreto')
-  return {...lista, web: process.env.REVISAO ?? 'local', bancada: process.env.NO ?? 'local'}
+  if (lista.app !== process.env.APP || lista.no !== (process.env.NO ?? 'app01')) throw new Error('Destino incorreto')
+  return {...lista, web: process.env.REVISAO ?? 'local', bancada: lista.no}
 })
 export const Route = createFileRoute('/')({
   loader: () => carregar(),

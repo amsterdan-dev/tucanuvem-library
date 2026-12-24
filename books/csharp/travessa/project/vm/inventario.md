@@ -15,7 +15,7 @@ Faixa ilustrativa `10.77.40.0/24`, rede libvirt `travessa-lab` sem encaminhament
 | travessa-lb02 | lb02 | 10.77.40.11 | 1 e 1 GiB | Extensão de entrada, mesmas portas de lb01 |
 | — | IP virtual | 10.77.40.9 | Sem VM própria | HTTPS 8443 na entrada que detém o endereço |
 
-Ubuntu Server 24.04 LTS, usuário `oficina` com sudo, acesso SSH 22 TCP somente de .1 em todos os convidados. VRRP usa protocolo IP 112 apenas entre os dois balanceadores. Disco virtual individual inicial de 20 GiB, com margem adicional no banco para cópias e WAL. As duas extensões são temporárias e independentes. No perfil compacto, duas VMs de 2 vCPUs e 2 GiB cada. app01 acumula lb01 e app02 acumula db01. A origem do balanceamento passa a .21. A carga VM do k6 aponta para .10 no padrão.
+Ubuntu Server 24.04 LTS, usuário `oficina` com sudo, acesso SSH 22 TCP somente de .1 em todos os convidados. VRRP usa protocolo IP 112 apenas entre os dois balanceadores. Disco virtual individual inicial de 20 GiB, com margem adicional no banco para cópias e WAL. Antes de retirar uma extensão, identifique o escritor atual. Após a promoção, db02 é o primário. Mantenha-o ligado. Para ensaiar lb02 com cinco convidados, prefira fazer o teste de entrada antes da promoção. No perfil compacto, duas VMs de 2 vCPUs e 2 GiB cada. app01 acumula lb01 e app02 acumula db01. A origem do balanceamento passa a .21. A carga VM do k6 aponta para .10 no padrão.
 
 ## Registro a preencher por máquina
 

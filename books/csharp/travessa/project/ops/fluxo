@@ -17,11 +17,12 @@ atingir(){
   return 1
 }
 lote(){
-  local recibo
+  local recibo arquivo=${2:-confirmados}
+  [[ $arquivo == confirmados || $arquivo == reconciliados ]] || return 2
   recibo=$(http /api/itens -f -H 'Content-Type: application/json' -H "Idempotency-Key: $1" \
     -d "{\"nome\":\"$1\",\"categoria\":\"Esmalte\"}")
   [[ $recibo =~ ^\{\"id\":[1-9][0-9]*\}$ ]] || return 1
-  printf '%s %s\n' "$recibo" "$1" >> "$D/confirmados"
+  printf '%s %s\n' "$recibo" "$1" >> "$D/$arquivo"
 }
 item(){
   [[ $2 =~ ^(verniz|seco|forno|isolado)$ ]] || return 2

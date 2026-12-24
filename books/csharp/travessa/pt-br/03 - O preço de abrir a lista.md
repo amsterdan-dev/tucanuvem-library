@@ -64,14 +64,15 @@ A ilha é um contêiner sem rede externa que mantém um espaço de rede Linux. O
 
 ```bash
 # A
-bash ops/lab http / -f | grep -o 'Pintar a travessa'
+bash ops/lab http / -f | sed -E 's/<!--[^>]*-->//g' | grep -Fo '<strong>Pintar a travessa</strong>'
+./m lab pagina
 ./m lab http /api/itens -i
 ./m lab http /api/itens -i -H 'Content-Type: application/json' \
   -d '{"nome":"Conferir a borda","categoria":"Esmalte"}'
 bash ops/lab sql db01 -c 'SELECT i.id,i.nome,c.nome FROM patio.itens i JOIN patio.categorias c ON i.categoria=c.id ORDER BY i.id'
 ```
 
-`ops/http` injeta a autoridade, o destino privado e o prazo. O cliente curl não executa JavaScript. Encontrar a tarefa no HTML prova a renderização no servidor, SSR. O 201 deve trazer um ID que reaparece no SQL. Anote `X-Pedido` para localizar a operação nos logs. O log da leitura dentro da renderização é outra requisição. No cadastro, campos vazios causam 400. Tente uma categoria de espaços e verifique que a contagem permanece a mesma.
+`ops/http` injeta a autoridade, o destino privado e o prazo. O cliente curl não executa JavaScript. O texto pode existir só nos dados de um script. Procure o nome dentro de `strong` na lista entregue pelo servidor, antes da execução de JavaScript. É a evidência de renderização no servidor, SSR, que buscamos nesta página. `./m lab pagina` também exige o título e imprime o rodapé com as versões e o nó. O 201 deve trazer um ID que reaparece no SQL. Anote `X-Pedido` para localizar a operação nos logs. O log da leitura dentro da renderização é outra requisição. No cadastro, campos vazios causam 400. Tente uma categoria de espaços e verifique que a contagem permanece a mesma.
 
 ## Cronometre a mesma sequência
 
@@ -152,7 +153,7 @@ docker run --rm --network host -e PERFIL=vm -e ROTA=api -e SSL_CERT_FILE=/ca.crt
   grafana/k6:2.4.0 run --quiet /ler.js
 ```
 
-O gerador disputa CPU com a entrada. Esse detalhe faz parte do resultado. Acrescente `construir iniciar http sql carga dc` à ajuda de `lab` no caderno. A implementação que repassa `"$@"` continua atendendo às opções novas.
+O gerador disputa CPU com a entrada. Esse detalhe faz parte do resultado. Acrescente `construir iniciar http sql pagina carga dc` à ajuda de `lab` no caderno. A implementação que repassa `"$@"` continua atendendo às opções novas.
 
 ## Versões e fontes
 

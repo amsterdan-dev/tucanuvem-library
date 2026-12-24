@@ -15,14 +15,20 @@ A seta de métricas mostra a origem dos dados. Prometheus inicia a consulta. A A
 O perfil essencial funciona sem a pilha de observação. Em máquinas com pouca memória siga só os logs, os contadores e a seção de conexões. Em A use `./m lab dc logs --tail 25 lb01 api01 api02` e `./m lab sql db02 < db/estado.sql`. Se tiver margem, depois do capítulo 10 ligue a extensão com a execução abaixo. Faça antes uma leitura de `docker stats --no-stream`.
 
 ```bash
-# A, após promover db02 e recuperar a entrada
-bash ops/observar
-docker stats --no-stream $(docker ps -q --filter label=com.docker.compose.project=travessa-oficina)
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, após promover db02 e recuperar a entrada
+  bash ops/observar
+  ids=$(docker ps -q --filter "label=com.docker.compose.project=travessa-$LAB")
+  test -n "$ids"
+  docker stats --no-stream $ids
+)
 ```
 
-O primeiro comando inicia Jaeger, Prometheus e Grafana. `OTEL_EXPORTER_OTLP_ENDPOINT` passa a apontar para `http://127.0.0.1:4317` e as APIs são recriadas. Essa é uma alteração de ambiente feita com uma pausa deliberada. `api/Program.cs` registra a instrumentação de ASP.NET Core, a fonte de atividades `Npgsql` e o exportador. `AddService` distingue app01 e app02. O cliente pede `/api/espera`, recolhe `X-Pedido` e aguarda a exportação. `ops/medir.mjs` busca pelo ID na API local do Jaeger e exige atividade com atributos de banco.
+O comando `bash ops/observar` inicia Jaeger, Prometheus e Grafana. Se a seleção dos contêineres falhar ou vier vazia, o bloco para antes de pedir estatísticas. Sem os IDs, a medição incluiria outras aplicações. `OTEL_EXPORTER_OTLP_ENDPOINT` passa a apontar para `http://127.0.0.1:4317` e as APIs são recriadas. Essa é uma alteração de ambiente feita com uma pausa deliberada. `api/Program.cs` registra a instrumentação de ASP.NET Core, a fonte de atividades `Npgsql` e o exportador. `AddService` distingue app01 e app02. O cliente pede `/api/espera`, recolhe `X-Pedido` e aguarda a exportação. `ops/medir.mjs` busca pelo ID na API local do Jaeger e exige atividade com atributos de banco. O teste compara `X-No` com `X-Replica` e exige o mesmo `X-Pedido` no log do HAProxy e na linha de GET 200 da API indicada. Se um elo faltar, a prova para.
 
-No exemplo medido, o mesmo ID apareceu em quatro lugares.
+No exemplo medido, o ID ligou o pedido ao trace. O código da consulta ajuda a interpretar o tempo do banco.
 
 | Evidência | Observação |
 | --- | --- |
@@ -45,15 +51,17 @@ patio_conexoes
 up
 ```
 
-São cinco expressões independentes. A primeira conserva `le`, o limite superior cumulativo de cada balde do histograma. Primeiro calcula a taxa por série, depois agrega e estima o quantil. A segunda conta 5xx por segundo gerados pela API. Uma pane antes dela pode deixar essa taxa em zero. A terceira procura mudanças no instante de início. A quarta inclui sessões ociosas do pool e a própria consulta. A quinta mede o sucesso da coleta. No ensaio, ambas as coletas estavam em 1. Use em A uma leitura direta para examinar os pontos sem abrir o painel.
+São cinco expressões independentes. A primeira conserva `le`, o limite superior cumulativo de cada balde do histograma. Primeiro calcula a taxa por série, depois agrega e estima o quantil. A segunda conta 5xx por segundo gerados pela API. Uma pane antes dela pode deixar essa taxa em zero. A terceira procura mudanças no instante de início. A quarta conta as conexões com o banco e a conta atuais, separadas pelo nome de aplicação de cada nó. Inclui sessões ociosas do pool e a própria consulta. Sem o filtro de `application_name`, duas APIs com o mesmo login mostrariam o total em duplicidade. A quinta mede o sucesso da coleta. No ensaio, ambas as coletas estavam em 1. Use em A uma leitura direta para examinar os pontos sem abrir o painel.
 
 ```bash
 # A
-docker exec -i travessa-oficina-cliente-1 curl -fsSG \
+docker exec -i "travessa-${LAB:?defina a bancada principal}-cliente-1" curl -fsSG \
   --data-urlencode 'query=patio_conexoes' http://127.0.0.1:9090/api/v1/query
 ```
 
 Espere algumas coletas antes de interpretar taxas e pelo menos uma janela cheia para decidir com base nos cinco minutos. Os rótulos representam aplicações. Identificadores individuais pertencem aos logs e traces. Transformar cada ID em série cria consumo crescente de memória. O backend de traces é efêmero. A retenção do Prometheus está limitada a duas horas no ensaio. Proteja painéis e traces. Atributos e consultas podem revelar dados de negócio.
+
+Após `./m observar`, rode `./m lab carga api` e `./m lab carga web`. O roteiro automático faz as duas medições se a observação estiver ligada. Verifique que as leituras úteis continuam passando. Para atribuir uma diferença de tempo à coleta, mantenha a mesma versão, dados e topologia e compare execuções próximas com e sem a coleta. A comparação histórica a seguir investiga outra pergunta.
 
 ## Compare o que foi mantido constante
 
@@ -73,10 +81,14 @@ Uma primeira dupla de medições do HTML tinha p95 de 12,73 e 15,21 ms. Outra de
 Cada instância tem pool de até quatro conexões. O login admite doze. Esse teto inclui cópias antigas que ainda não devolveram as conexões. Se o limite fosse menor que a soma dos clientes ativos, a nova réplica poderia ficar viva mas sem condições de atender. Em A, com db02 como único primário, execute a prova curta. Ela funciona sem observação também.
 
 ```bash
-# A, somente bancada descartável após o capítulo 9
-bash ops/limite
-./m lab sql db02 -c "SELECT rolconnlimit FROM pg_roles WHERE rolname='app_tarefas'"
-./m lab estado
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, somente bancada descartável após o capítulo 9
+  bash ops/limite
+  ./m lab sql db02 -c "SELECT rolconnlimit FROM pg_roles WHERE rolname='app_tarefas'"
+  ./m lab estado
+)
 ```
 
 Parar o contêiner e retirar o destino da rotação são dois acontecimentos. O que significa receber 503 enquanto o HAProxy ainda pode escolher a segunda API parada? Esse resultado, sozinho, não diz nada sobre a cota do banco. Por isso esperamos `api app02 DOWN` e exigimos uma resposta de `app01` antes de mudar o limite.

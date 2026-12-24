@@ -66,6 +66,12 @@ app.Use(async (ctx, proximo) =>
         ctx.Response.StatusCode = 503;
         app.Logger.LogWarning("Base indisponível {Pedido}", id);
     }
+    catch (Exception e) when (!ctx.Response.HasStarted && ctx.Request.Path == "/api/sessao"
+        && e is StackExchange.Redis.RedisException or TimeoutException)
+    {
+        ctx.Response.StatusCode = 503;
+        app.Logger.LogWarning("Cache indisponível {Pedido}", id);
+    }
     finally
     {
         var duracao = Stopwatch.GetElapsedTime(inicio);
@@ -126,7 +132,7 @@ app.MapGet("/metricas", async (NpgsqlDataSource db, CancellationToken ct) =>
 {
     await using var cmd = db.CreateCommand("""
         SELECT count(*) FROM pg_stat_activity
-        WHERE datname=current_database() AND usename=current_user
+        WHERE datname=current_database() AND usename=current_user AND application_name=current_setting('application_name')
         """);
     return Results.Text(sinais.Texto((long)(await cmd.ExecuteScalarAsync(ct))!), "text/plain; version=0.0.4");
 });

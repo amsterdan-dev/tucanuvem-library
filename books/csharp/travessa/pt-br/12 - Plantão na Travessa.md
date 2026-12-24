@@ -10,17 +10,22 @@ Um *playbook* do Ansible é uma lista de instruções para um conjunto de máqui
 
 ![O inventário e o nome dos pacotes orientam a verificação antes da cópia. Repetir a execução revela mudanças inesperadas.](imagens/desenho-12.png)
 
-Em A, use a bancada principal depois de verificar que db02 é o único primário. A preparação de VM do capítulo 3 estava em outro terminal, com outro nome. Aqui gere o conjunto padrão no laboratório `oficina`. São seis diretórios. É possível ensaiar até as extensões sem ligar nenhuma delas.
+Em A, use a bancada principal depois de verificar que db02 é o único primário. A preparação de VM do capítulo 3 estava em outro terminal, com outro nome. Aqui gere o conjunto padrão no laboratório `oficina`. São seis diretórios. É possível ensaiar até as extensões sem ligar nenhuma delas. Se `.estado/oficina/pacotes` já contém o conjunto padrão completo, pule `bash vm/pacotes padrao`. O comando cria uma pasta nova. Se houver apenas os dois destinos do perfil compacto, `./m configurar` interrompe o ensaio antes da cópia. Preserve o material da VM e prepare outra bancada padrão.
 
 ```bash
-# A
+# A, nas duas formas
 export LAB=oficina
-D="$PWD/.estado/$LAB"
+export D="$PWD/.estado/$LAB"
+```
+
+Para usar o atalho, depois dessas duas linhas vá direto a `bash ops/configurar`. Para fazer à mão, continue abaixo.
+
+```bash
 bash vm/pacotes padrao
 mkdir -m 700 "$D/instalado"
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$PWD/ansible:/obra:ro" -v "$D/pacotes:/origem:ro" \
-  -v "$D/instalado:/destino" travessa-oficina-controle:v1 \
+  -v "$D/instalado:/destino" "travessa-${LAB:?defina a bancada principal}-controle:v1" \
   -i inventario.ini --forks 1 aplicar.yml
 ```
 
@@ -40,6 +45,7 @@ O segundo comando reúne preparação se necessária, duas aplicações e compar
 
 ```bash
 # A
+export D="$PWD/.estado/${LAB:?defina a bancada principal}"
 printf 'rascunho\n' > "$D/instalado/app01/no.novo"
 mv "$D/instalado/app01/no.novo" "$D/instalado/app01/no"
 bash ops/configurar
@@ -48,6 +54,8 @@ bash ops/configurar
 Na primeira aplicação apenas app01 deve exigir cópia. Na segunda, nenhuma. Um arquivo extra sem equivalente na origem pode permanecer, pois copiar não limpa o diretório. É por isso que comparamos também as árvores. Usar `--check` no lugar de aplicar ajuda a prever mudanças, mas comandos podem ser pulados nesse modo. Na prova com `--limit app01 --check` a verificação final foi pulada. Nunca troque o teste de leitura real por essa previsão.
 
 ## Levar a configuração a um convidado novo
+
+Esta primeira instalação pressupõe o perfil padrão inicial do capítulo 3 em um conjunto separado, antes de qualquer promoção. O pacote aponta para db01 (.31). No R de db01 rode `docker compose exec -T banco psql -X -U postgres -d tarefas -c 'SELECT pg_is_in_recovery(), current_setting($$transaction_read_only$$)'`. Exija `f` e `off` e confirme no inventário que db01 é o único escritor autorizado. Se db02 foi promovido, preserve aquele conjunto. Não reutilize este pacote nele. A prontidão por leitura também pode passar em um seguidor.
 
 Em H, escolha um app01 **novo**, isolado, já preparado conforme os capítulos 2 e 3, com o diretório do usuário, o pacote app01 e as imagens carregadas. Não sobrescreva uma máquina que já possui dados ou anel de chaves.
 
@@ -79,16 +87,20 @@ Repita a aplicação e confira zero mudanças. Só o pacote daquele nó ficou ac
 
 ## Plantão sem consultar o gabarito
 
-Volte a A. Não abra o script do incidente nem leia a seção seguinte por enquanto. Garanta que não há outro gerador fazendo gravações. Anote o horário UTC, o número de tarefas, o estado dos destinos e uma amostra de leitura. Execute a preparação e só então comece a contar o seu tempo de resposta.
+Volte a A. Não abra o script do incidente nem leia a seção seguinte por enquanto. Garanta que não há outro gerador fazendo gravações. Anote o horário UTC, o número de tarefas, o estado dos destinos e uma amostra de leitura. Exija a mensagem `Incidente pronto para investigar` e a última hora UTC do bloco antes de começar a contar seu tempo de resposta.
 
 ```bash
-# A, oficina
-date -u
-./m lab sql db02 -c 'SELECT count(*) FROM patio.itens'
-./m lab estado
-./m lab http / -f -o /dev/null -w '%{http_code}\n'
-bash ops/incidente iniciar
-date -u
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, oficina
+  date -u
+  ./m lab sql db02 -c 'SELECT count(*) FROM patio.itens'
+  ./m lab estado
+  ./m lab http / -f -o /dev/null -w '%{http_code}\n'
+  bash ops/incidente iniciar
+  date -u
+)
 ```
 
 **Chamado.** Quem entra na oficina não consegue abrir a lista. Há trabalho já confirmado e a equipe quer saber se deve digitá-lo de novo.
@@ -113,30 +125,61 @@ Leia os pares de grupo e servidor. Na web, app01 saiu da rotação por decisão 
 
 ```bash
 # A
-docker exec -i travessa-oficina-cliente-1 curl -fsS http://127.0.0.1:8082/api/pronta
-docker exec -i travessa-oficina-cliente-1 curl -fsS http://127.0.0.1:8082/api/itens
-docker exec -i travessa-oficina-web02-1 node -e 'console.log(process.env.APP,process.env.API_INTERNA)'
+docker exec -i "travessa-${LAB:?defina a bancada principal}-cliente-1" curl -fsS http://127.0.0.1:8082/api/pronta
+docker exec -i "travessa-${LAB:?defina a bancada principal}-cliente-1" curl -fsS http://127.0.0.1:8082/api/itens
+docker exec -i "travessa-${LAB:?defina a bancada principal}-web02-1" node -e 'console.log(process.env.APP,process.env.API_INTERNA)'
 ```
 
 ### Quando começar a contar
 
 Durante a troca, a porta de web02 pode ficar fechada por um instante. A entrada pode devolver 503 mesmo se, logo em seguida, a página funcionar. Se você parar no primeiro 503, como saberá se viu a pane ou só a partida do processo?
 
-O roteiro exige três observações juntas. O Node já responde diretamente com a página `Lista indisponível`, a sonda já retirou web02 da rotação (`DOWN`) e a entrada continua devolvendo 503. Teste com `docker exec -i travessa-oficina-cliente-1 curl -s http://127.0.0.1:3002/`. Aqui interessa o corpo da resposta, inclusive quando o código indica erro. Volte à entrada e compare as duas páginas. Quem escreveu cada uma? A página que cita a lista vem do Node. A recusa de encaminhar a chamada sem destino disponível vem do HAProxy.
+Em outra janela A, volte à raiz do projeto e selecione a mesma bancada. Comece esta amostragem enquanto a falha persiste. Na primeira janela, só depois de decidir como intervir, execute a recuperação. Interrompa a amostragem com Ctrl+C quando os quatro destinos estiverem de volta.
+
+```bash
+export LAB=oficina
+while true; do
+  date -u +%FT%T.%3NZ
+  if ./m lab pagina; then
+    echo 'HTML útil'
+  else
+    echo 'Sem leitura útil'
+  fi
+  ./m lab estado
+  date -u +%FT%T.%3NZ
+  sleep 1
+done
+```
+
+Anote o primeiro intervalo com HTML útil e o primeiro com as linhas de API e web dos dois nós em UP. O segundo pode vir depois do primeiro. O intervalo inclui a duração das consultas. O relógio após `recuperar` sozinho dá apenas um limite superior para a volta do serviço.
+
+O roteiro exige três observações juntas. O Node já responde diretamente com a página `Lista indisponível`, a sonda já retirou web02 da rotação (`DOWN`) e a entrada continua devolvendo 503. Teste com `docker exec -i "travessa-${LAB:?defina a bancada principal}-cliente-1" curl -s http://127.0.0.1:3002/`. Aqui interessa o corpo da resposta, inclusive quando o código indica erro. Volte à entrada e compare as duas páginas. Quem escreveu cada uma? A página que cita a lista vem do Node. A recusa de encaminhar a chamada sem destino disponível vem do HAProxy.
 
 O processo web02 esperava `catalogo` e recebeu `tarefas`. A guarda de `web/src/routes/index.tsx` interrompe a renderização se a identidade da lista divergir. Desabilitar a guarda exibiria conteúdo de um destino que o programa não reconhece. O arquivo temporário `desvio.yaml` em `.estado/oficina` explica a origem. A configuração habitual do Compose contém o valor correto. A divergência derrubou a única web em rotação.
 
 ```bash
 # A
-bash ops/incidente recuperar
-date -u
-./m lab estado
-./m lab http / -f | grep -o 'Pintar a travessa'
-./m lab sql db02 -c 'SELECT count(*) FROM patio.itens'
-./m lab sql retorno -c 'SELECT pg_is_in_recovery(),count(*) FROM patio.itens'
+(
+  : "${LAB:?defina a bancada principal}"
+  bash ops/incidente recuperar
+)
 ```
 
-O procedimento devolve a primeira bancada à rotação antes de recriar apenas web02 com o arquivo original. Aguarda as sondas, verifica o HTML, compara o inventário anterior, linha por linha, e procura recibos órfãos ou com nome ou categoria divergente. O inventário registra o número, o nome, a categoria e os dados do recibo em ordem estável. Mantenha a bancada sem outras escritas entre as duas leituras. Uma inclusão legítima também alteraria o resultado. Os bytes dos anexos têm uma prova separada na aula 7. Verifique se o seguidor já alcançou o primário como no capítulo 8. Quantidades iguais sozinhas não detectariam a substituição de uma tarefa por outra. Guarde também o resultado da comparação de recibos do capítulo 9.
+Antes de qualquer outro comando, confira a saída com `echo "$?"`. Exija código zero e a mensagem `HTML, quantidade e recibos conferidos`. Se faltar um dos dois, preserve o inventário anterior e, se já existir, o posterior e investigue o primeiro erro. Uma leitura pública posterior sozinha não confirma a recuperação. Depois do sucesso, faça a conferência independente.
+
+```bash
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  date -u
+  ./m lab estado
+  ./m lab pagina
+  ./m lab sql db02 -c 'SELECT count(*) FROM patio.itens'
+  ./m lab sql retorno -c 'SELECT pg_is_in_recovery(),count(*) FROM patio.itens'
+)
+```
+
+O procedimento devolve a primeira bancada à rotação antes de recriar apenas web02 com o arquivo original. Aguarda as sondas, verifica o HTML da entrada e o de cada servidor diretamente nas portas 3001 e 3002, compara o inventário anterior, linha por linha, e procura recibos órfãos ou com nome ou categoria divergente. O inventário registra o número, o nome, a categoria, o SHA-256 do anexo quando existe e os dados do recibo em ordem estável. Mantenha a bancada sem outras escritas entre as duas leituras. Uma inclusão legítima também alteraria o resultado. Assim, trocar um anexo por outro do mesmo tamanho altera o inventário. Na aula 7, a comparação dos bytes também verifica o caminho de download nas duas APIs. Verifique se o seguidor já alcançou o primário como no capítulo 8. Quantidades iguais sozinhas não detectariam a substituição de uma tarefa por outra. Guarde também o resultado da comparação de recibos do capítulo 9. Uma leitura pública pode passar por app01 enquanto app02 ainda entrega uma lista incompleta. Por isso cada porta precisa mostrar a tarefa e o rodapé do seu nó com a revisão configurada.
 
 ### Relatório desta reprodução
 

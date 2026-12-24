@@ -116,6 +116,17 @@ INSERT INTO patio.itens(nome,categoria) VALUES ('Pintar a travessa',1);
 BEGIN;
 SET LOCAL lock_timeout='2s';
 ALTER TABLE patio.itens ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'ateliê';
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM information_schema.columns
+    WHERE table_schema='patio' AND table_name='itens' AND column_name='origem'
+      AND data_type='text' AND is_nullable='NO'
+      AND column_default=(quote_literal('ateliê') || '::text')
+  ) THEN
+    RAISE EXCEPTION 'origem precisa ser text NOT NULL com valor padrão ateliê';
+  END IF;
+END $$;
 COMMIT;
 ```
 
@@ -145,15 +156,17 @@ arq=/var/lib/postgresql/fluxo
 printf '%s:%s:*:fluxo:%s\n' "$ORIGEM" "$PORTA" "$(cat /run/lab/copia)" > "$arq"
 chown postgres:postgres "$arq"
 chmod 600 "$arq"
-exec gosu postgres pg_basebackup -w -D "$PGDATA" -R -X stream --checkpoint=fast \
+gosu postgres pg_basebackup -w -D "$PGDATA" -R -X stream --checkpoint=fast \
   -d "host=$ORIGEM port=$PORTA user=fluxo passfile=$arq application_name=$NO"
+test -s "$PGDATA/PG_VERSION"
+test -f "$PGDATA/standby.signal"
 ```
 
 ### Arquivo `db/estado.sql`
 
 ```sql
 SELECT pg_is_in_recovery(), pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn();
-SELECT application_name,state,sync_state,sent_lsn,flush_lsn,replay_lsn,
+SELECT application_name,state,sync_state,sent_lsn,write_lsn,flush_lsn,replay_lsn,
        pg_wal_lsn_diff(sent_lsn,replay_lsn) AS bytes_atras
 FROM pg_stat_replication;
 SELECT count(*),sum(size) AS bytes FROM pg_ls_waldir();
@@ -383,6 +396,12 @@ app.Use(async (ctx, proximo) =>
         ctx.Response.StatusCode = 503;
         app.Logger.LogWarning("Base indisponível {Pedido}", id);
     }
+    catch (Exception e) when (!ctx.Response.HasStarted && ctx.Request.Path == "/api/sessao"
+        && e is StackExchange.Redis.RedisException or TimeoutException)
+    {
+        ctx.Response.StatusCode = 503;
+        app.Logger.LogWarning("Cache indisponível {Pedido}", id);
+    }
     finally
     {
         var duracao = Stopwatch.GetElapsedTime(inicio);
@@ -443,7 +462,7 @@ app.MapGet("/metricas", async (NpgsqlDataSource db, CancellationToken ct) =>
 {
     await using var cmd = db.CreateCommand("""
         SELECT count(*) FROM pg_stat_activity
-        WHERE datname=current_database() AND usename=current_user
+        WHERE datname=current_database() AND usename=current_user AND application_name=current_setting('application_name')
         """);
     return Results.Text(sinais.Texto((long)(await cmd.ExecuteScalarAsync(ct))!), "text/plain; version=0.0.4");
 });

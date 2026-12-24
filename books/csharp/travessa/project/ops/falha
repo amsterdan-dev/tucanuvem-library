@@ -8,12 +8,18 @@ leitura=$!
 sleep 1
 inicio=$(date -u +%s%3N)
 dc kill -s SIGKILL api01
+detectado=
 for i in {1..30};do
-  if estado show stat|grep -q '^api app01 DOWN ';then break;fi
+  if linha=$(estado show stat | grep '^api app01 DOWN ');then
+    detectado=$(date -u +%s%3N)
+    echo "$linha"
+    break
+  fi
   sleep 0.2
 done
-estado show stat|grep '^api app01 DOWN '
-echo "detecção observada até $(( $(date -u +%s%3N) - inicio )) ms"
+test -n "$detectado"
+echo "UTC em ms, antes do corte=$inicio primeiro DOWN observado=$detectado"
+echo "detecção observada até $((detectado-inicio)) ms"
 wait "$leitura"
 awk '{falhou=(NF!=4 || $2!="200" || $4!="0"); f+=falhou}
      END{print NR,"tentativas",f+0,"falhas"; if(NR!=42 || falhou)exit 1}' "$D/tempos"

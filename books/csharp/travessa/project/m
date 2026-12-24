@@ -13,7 +13,7 @@ dev() {
     -v "$PWD/$pasta:/work" -w /work "$imagem" "$@"
 }
 case "$acao" in
- help) echo "lab preparar|construir|iniciar|duplicar|estado|carga|http|sql|dc|algoritmo|rota|parar"
+ help) echo "lab preparar|construir|iniciar|duplicar|estado|pagina|carga|http|sql|dc|algoritmo|rota|parar"
        echo "caminhos sessao falha rodada replica promover entrada observar limite configurar incidente roteiro dotnet npm shell" ;;
  lab|caminhos|sessao|falha|rodada|replica|promover|entrada|observar|limite|configurar|incidente|roteiro) exec bash "ops/$acao" "$@" ;;
  dotnet) dev api mcr.microsoft.com/dotnet/sdk:10.0.405 dotnet "$@" ;;

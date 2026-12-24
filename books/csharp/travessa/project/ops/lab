@@ -22,12 +22,13 @@ case "$acao" in
   dc up -d api01 web01 lb01
   esperar app01
   http /api/pronta -fi
-  http / -f | grep -q 'Pintar a travessa'
+  http / -f | pagina_util
   echo ' HTML conferido' ;;
  duplicar)
   dc up -d api02 web02
   esperar app02
   estado show stat ;;
+ pagina) http / -f | pagina_util ;;
  carga)
   case "${1:-api}" in api|web|lenta) ;; *) exit 2;; esac
   dc run --rm -T -e "ROTA=${1:-api}" carga run --quiet /carga/ler.js ;;
@@ -39,9 +40,10 @@ case "$acao" in
   sed "s/balance roundrobin/balance $1/g" lb/haproxy.cfg > "$D/novo"
   chmod 444 "$D/novo"; mv "$D/novo" "$D/haproxy.cfg"
   dc up -d --no-deps --force-recreate lb01
-  esperar app01 ;;
+  esperar app01
+  esperar app02 ;;
  parar)
   test -f "$D/versoes"
   dc down -v --remove-orphans ;;
- *) echo 'preparar construir iniciar duplicar estado carga [api|web|lenta] http sql dc algoritmo rota parar' ;;
+ *) echo 'preparar construir iniciar duplicar estado pagina carga [api|web|lenta] http sql dc algoritmo rota parar' ;;
 esac

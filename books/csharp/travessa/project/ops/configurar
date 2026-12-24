@@ -1,6 +1,12 @@
 #!/bin/bash
 source "$(dirname "$0")/base"
 test -d "$D/pacotes" || bash vm/pacotes padrao
+for n in lb01 lb02 db01 db02 app01 app02;do
+  if [[ ! -s "$D/pacotes/$n/no" ]];then
+    echo 'Configuração exige os seis destinos do perfil padrao. Use uma nova bancada.' >&2
+    exit 2
+  fi
+done
 mkdir -p "$D/instalado"
 aplicar(){
   docker run --rm --network none -e ANSIBLE_REMOTE_TEMP=/tmp/remoto --user "$(id -u):$(id -g)" -v "$PWD/ansible:/obra:ro" \

@@ -30,7 +30,11 @@ if ((etapa<9));then exit 0;fi
 if ((etapa<10));then exit 0;fi
 ./m entrada
 if ((etapa<11));then exit 0;fi
-if [[ ${OBS:-1} == 1 ]];then ./m observar; fi
+if [[ ${OBS:-1} == 1 ]];then
+  ./m observar
+  ./m lab carga api
+  ./m lab carga web
+fi
 ./m limite
 if ((etapa<12));then exit 0;fi
 ./m configurar

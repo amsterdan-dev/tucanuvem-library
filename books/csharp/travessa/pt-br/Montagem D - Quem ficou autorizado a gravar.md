@@ -24,6 +24,15 @@ test "$(sql db02 -c 'SELECT pg_get_wal_replay_pause_state()')" = paused
 lote verniz
 alvo=$(lsn db01)
 test "$(existe db01 verniz)" = 1
+recebido=f
+for z in {1..100};do
+  recebido=$(sql db02 -c "SELECT pg_last_wal_receive_lsn()>='$alvo'::pg_lsn
+                             AND pg_last_wal_replay_lsn()<'$alvo'::pg_lsn")
+  if [[ $recebido == t ]];then break;fi
+  sleep 0.25
+done
+test "$recebido" = t
+echo 'WAL recebido, replay ainda atrás do alvo'
 test "$(existe db02 verniz)" = 0
 sql db01 < db/estado.sql
 sql db02 -c "SELECT pg_wal_lsn_diff('$alvo',pg_last_wal_replay_lsn())"
@@ -68,11 +77,12 @@ atingir(){
   return 1
 }
 lote(){
-  local recibo
+  local recibo arquivo=${2:-confirmados}
+  [[ $arquivo == confirmados || $arquivo == reconciliados ]] || return 2
   recibo=$(http /api/itens -f -H 'Content-Type: application/json' -H "Idempotency-Key: $1" \
     -d "{\"nome\":\"$1\",\"categoria\":\"Esmalte\"}")
   [[ $recibo =~ ^\{\"id\":[1-9][0-9]*\}$ ]] || return 1
-  printf '%s %s\n' "$recibo" "$1" >> "$D/confirmados"
+  printf '%s %s\n' "$recibo" "$1" >> "$D/$arquivo"
 }
 item(){
   [[ $2 =~ ^(verniz|seco|forno|isolado)$ ]] || return 2
@@ -173,9 +183,11 @@ if [[ $modo == surpresa ]];then
   test "$perdidos" = 1
   test "$(existe db02 isolado)" = 0
   # Decisão explícita de reconciliação da única tarefa fictícia.
-  lote isolado
+  lote isolado reconciliados
   test "$(existe db02 isolado)" = 1
-  test "$(tail -1 "$D/confirmados")" = "{\"id\":$(item db02 isolado)} isolado"
+  conferir_lista "$D/confirmados" "$modo"
+  test "$(wc -l < "$D/reconciliados")" = 1
+  test "$(cat "$D/reconciliados")" = "{\"id\":$(item db02 isolado)} isolado"
 else test "$perdidos" = 0;fi
 duplicar retorno 5433
 atingir "$(lsn db02)" retorno
@@ -272,6 +284,12 @@ ansible_remote_tmp=/tmp/remoto
 #!/bin/bash
 source "$(dirname "$0")/base"
 test -d "$D/pacotes" || bash vm/pacotes padrao
+for n in lb01 lb02 db01 db02 app01 app02;do
+  if [[ ! -s "$D/pacotes/$n/no" ]];then
+    echo 'Configuração exige os seis destinos do perfil padrao. Use uma nova bancada.' >&2
+    exit 2
+  fi
+done
 mkdir -p "$D/instalado"
 aplicar(){
   docker run --rm --network none -e ANSIBLE_REMOTE_TEMP=/tmp/remoto --user "$(id -u):$(id -g)" -v "$PWD/ansible:/obra:ro" \
@@ -320,13 +338,15 @@ cat /tmp/recibo;echo
 
 Antes de olhar o roteiro completo, escreva qual observação você faria se uma de cada dez visitas falhasse. O roteiro costura os ensaios com um limite de capítulo. A opção de surpresa altera o que você deve esperar da promoção.
 
+Para investigar o plantão do capítulo 12 sem antecipar a solução, transcreva o próximo arquivo agora e deixe a leitura comentada para depois do seu diagnóstico.
+
 ### Executável `ops/incidente`
 
 ```bash
 #!/bin/bash
 source "$(dirname "$0")/base"
 inventario(){
-  sql db02 -c "SELECT json_build_array(i.id,i.nome,c.nome,r.chave,r.nome,r.categoria)
+  sql db02 -c "SELECT json_build_array(i.id,i.nome,c.nome,encode(sha256(i.arquivo),'hex'),r.chave,r.nome,r.categoria)
     FROM patio.itens i JOIN patio.categorias c ON c.id=i.categoria
     LEFT JOIN patio.recibos r ON r.id=i.id ORDER BY i.id,r.chave"
 }
@@ -364,7 +384,12 @@ case "$1" in
   dc up -d --no-deps --force-recreate web02
   ambas app02 ready
   esperar app01;esperar app02
-  http / -f | grep -q 'Pintar a travessa'
+  http / -f | pagina_util
+  for i in 1 2;do
+    v=$(awk -F= -v nome="V$i" 'BEGIN{v="v1"} $1==nome{v=$2} END{print v}' "$D/versoes")
+    [[ $v == v1 || $v == v2 ]]
+    executar cliente curl -fsS --max-time 5 "http://127.0.0.1:300$i/" | pagina_util "$v" "app0$i"
+  done
   inventario > "$D/depois.incidente"
   cmp "$D/antes.incidente" "$D/depois.incidente"
   test "$(sql db02 -c 'SELECT count(*) FROM patio.recibos r LEFT JOIN patio.itens i ON i.id=r.id LEFT JOIN patio.categorias c ON c.id=i.categoria WHERE i.id IS NULL OR i.nome IS DISTINCT FROM r.nome OR c.nome IS DISTINCT FROM r.categoria')" = 0
@@ -450,12 +475,16 @@ alterar OTEL_EXPORTER_OTLP_ENDPOINT http://127.0.0.1:4317
 dc up -d --no-deps api01 api02
 sleep 4
 esperar app01;esperar app02
-id=$(http /api/espera -fi | tr -d '\r'|awk 'tolower($1)=="x-pedido:"{print $2}')
+resposta=$(http /api/espera -fi | tr -d '\r')
+no=$(awk 'tolower($1)=="x-no:"{print $2}' <<< "$resposta")
+[[ $no == app01 || $no == app02 ]]
+test "$(awk 'tolower($1)=="x-replica:"{print $2}' <<< "$resposta")" = "$no"
+id=$(awk 'tolower($1)=="x-pedido:"{print $2}' <<< "$resposta")
 [[ $id =~ ^[0-9a-f]{32}$ ]]
 sleep 4
 executar controle node /ops/medir.mjs "$id"
 docker logs "$p-lb01-1" 2>&1|grep -F "$id" |tail -1
-for i in 1 2;do docker logs "$p-api0$i-1" 2>&1 |grep -F "$id" || :;done
+docker logs "$p-api${no#app}-1" 2>&1 |grep -F "$id $no GET 200 " |tail -1
 executar grafana sh -c 'curl -fsS --retry 6 --retry-delay 2 --retry-connrefused -u "admin:$(cat /run/grafana)" http://127.0.0.1:3300/api/dashboards/uid/travessa'|grep -o '"uid":"travessa"'
 echo 'Painel encontrado'
 ```
@@ -495,7 +524,11 @@ if ((etapa<9));then exit 0;fi
 if ((etapa<10));then exit 0;fi
 ./m entrada
 if ((etapa<11));then exit 0;fi
-if [[ ${OBS:-1} == 1 ]];then ./m observar; fi
+if [[ ${OBS:-1} == 1 ]];then
+  ./m observar
+  ./m lab carga api
+  ./m lab carga web
+fi
 ./m limite
 if ((etapa<12));then exit 0;fi
 ./m configurar

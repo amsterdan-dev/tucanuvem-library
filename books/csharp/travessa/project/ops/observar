@@ -5,11 +5,15 @@ alterar OTEL_EXPORTER_OTLP_ENDPOINT http://127.0.0.1:4317
 dc up -d --no-deps api01 api02
 sleep 4
 esperar app01;esperar app02
-id=$(http /api/espera -fi | tr -d '\r'|awk 'tolower($1)=="x-pedido:"{print $2}')
+resposta=$(http /api/espera -fi | tr -d '\r')
+no=$(awk 'tolower($1)=="x-no:"{print $2}' <<< "$resposta")
+[[ $no == app01 || $no == app02 ]]
+test "$(awk 'tolower($1)=="x-replica:"{print $2}' <<< "$resposta")" = "$no"
+id=$(awk 'tolower($1)=="x-pedido:"{print $2}' <<< "$resposta")
 [[ $id =~ ^[0-9a-f]{32}$ ]]
 sleep 4
 executar controle node /ops/medir.mjs "$id"
 docker logs "$p-lb01-1" 2>&1|grep -F "$id" |tail -1
-for i in 1 2;do docker logs "$p-api0$i-1" 2>&1 |grep -F "$id" || :;done
+docker logs "$p-api${no#app}-1" 2>&1 |grep -F "$id $no GET 200 " |tail -1
 executar grafana sh -c 'curl -fsS --retry 6 --retry-delay 2 --retry-connrefused -u "admin:$(cat /run/grafana)" http://127.0.0.1:3300/api/dashboards/uid/travessa'|grep -o '"uid":"travessa"'
 echo 'Painel encontrado'

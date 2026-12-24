@@ -28,17 +28,21 @@ Abra `db/copiar`. O script exige um diretório vazio, cria um arquivo de senha r
 Na bancada escolha a prova automatizada a seguir. Nas VMs use a montagem manual que vem depois. Não inicialize o secundário antes da cópia.
 
 ```bash
-# A, uma vez por estado inicial
-bash ops/replica
-./m lab sql db01 < db/estado.sql
-./m lab sql db02 -c 'SELECT pg_is_in_recovery(), pg_is_wal_replay_paused()'
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, uma vez por estado inicial
+  bash ops/replica
+  ./m lab sql db01 < db/estado.sql
+  ./m lab sql db02 -c 'SELECT pg_is_in_recovery(), pg_is_wal_replay_paused()'
+)
 ```
 
 O roteiro chama `pg_basebackup -w -D "$PGDATA" -R -X stream --checkpoint=fast` com uma origem fixa. `-w` não pede senha interativa. `-R` cria o sinal de standby e grava os parâmetros de conexão para a recuperação. `-X stream` recebe o WAL necessário à cópia em paralelo. O checkpoint rápido antecipa trabalho de disco. Compare o impacto antes de escolhê-lo em uma instância ocupada. Com duas conexões de replicação simultâneas, confirme a capacidade em `max_wal_senders`. O script inicializa db02 e exige `pg_is_in_recovery()` verdadeiro. Se vier falso, retire o novo processo e confira origem, volume e `standby.signal` antes de qualquer gravação.
 
 ## Uma leitura deliberadamente velha
 
-Em `ops/replica`, antes do cadastro, `pg_wal_replay_pause()` solicita uma pausa. Esperamos `pg_get_wal_replay_pause_state()` retornar `paused`. Só então a API recebe `verniz` e confirma a operação. Consultamos a tabela de recibos em **conexões novas** para não confundir atraso com uma transação antiga que já possuía sua própria visão dos dados.
+Em `ops/replica`, antes do cadastro, `pg_wal_replay_pause()` solicita uma pausa. Esperamos `pg_get_wal_replay_pause_state()` retornar `paused`. Só então a API recebe `verniz` e confirma a operação. Consultamos a tabela de recibos em **conexões novas** para não confundir atraso com uma transação antiga que já possuía sua própria visão dos dados. O roteiro marca um alvo no diário depois da escrita. Ainda na pausa, exige que `pg_last_wal_receive_lsn()` tenha atingido esse alvo e `pg_last_wal_replay_lsn()` continue abaixo dele. Procure `WAL recebido, replay ainda atrás do alvo`. Se o receptor não chegar a tempo, a prova falha e a rotina de saída tenta liberar o replay.
 
 A contagem no primário foi um e na cópia zero. Em uma execução o primário informou `streaming`, `async` e uma diferença de 1.696 bytes entre posição enviada e reaplicada. O receptor já podia ter persistido bytes suficientes e ainda devolver a versão antiga. A diferença em bytes inclui outras atividades. Dividi-la pelo tamanho médio de uma tarefa não mede quantos clientes seriam afetados.
 
@@ -93,14 +97,19 @@ No perfil padrão ligue apenas agora a VM db02. Use o pacote correspondente, a m
 ```bash
 # R, somente db02 nova sem banco inicializado
 docker compose run --rm -T --no-deps --entrypoint sh \
-  -e ORIGEM=10.77.40.31 -e PORTA=5432 -e NO=db02 banco /copiar
-docker compose up -d banco
+  -e ORIGEM=10.77.40.31 -e PORTA=5432 -e NO=db02 banco /copiar &&
+  docker compose up -d banco
+```
+
+O script só termina com sucesso se a cópia concluir e houver `PG_VERSION` e `standby.signal` no diretório de dados. Se falhar, pare e preserve a evidência. Pular direto para a partida pode inicializar um banco gravável em um volume vazio. Só confira a réplica depois do sucesso.
+
+```bash
 # Espere o log indicar que a base aceita conexões de leitura.
 docker compose logs --tail 12 banco
 docker compose exec -T banco psql -X -U postgres -d tarefas -c 'SELECT pg_is_in_recovery()'
 ```
 
-Em R de db01 use `docker compose exec -T banco psql -X -U postgres -d tarefas < estado.sql`. Repita a pausa e a retomada em db02 pelo psql administrativo, com uma tarefa fictícia criada pela entrada. Na bancada a porta da cópia é 5433. Em máquinas separadas ambas usam 5432.
+Exija `t` em `pg_is_in_recovery()`. Se o nó indicar `f`, mantenha-o fora do tráfego e pare o exercício. Em R de db01 use `docker compose exec -T banco psql -X -U postgres -d tarefas < estado.sql`. Repita a pausa e a retomada em db02 pelo psql administrativo, com uma tarefa fictícia criada pela entrada. Na bancada a porta da cópia é 5433. Em máquinas separadas ambas usam 5432.
 
 ### Quem pode ler todo o banco?
 

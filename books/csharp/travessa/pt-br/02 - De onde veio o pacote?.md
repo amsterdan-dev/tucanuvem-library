@@ -115,7 +115,7 @@ A bancada já pode fazer a contraprova. A CA dura sete dias e o certificado do s
 
 ```bash
 # A
-docker run --rm --network none -v "$PWD/.estado/oficina:/lab:ro" \
+docker run --rm --network none -v "$PWD/.estado/${LAB:?defina a bancada principal}:/lab:ro" \
   mcr.microsoft.com/dotnet/sdk:10.0.405 openssl verify -CAfile /lab/ca.crt \
   -verify_hostname travessa.test /lab/site.crt
 ```

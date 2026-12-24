@@ -91,7 +91,7 @@
       }
     },
     {
-      "title": "Sessões da aplicação",
+      "title": "Sessões PostgreSQL por nó da API",
       "type": "timeseries",
       "id": 4,
       "gridPos": {

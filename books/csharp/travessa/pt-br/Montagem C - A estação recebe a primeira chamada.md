@@ -222,6 +222,16 @@ estado(){ executar controle node /lb/controle.mjs "$@"; }
 rota(){ estado set server "$1/$2" state "$3"; }
 ambas(){ for b in web api;do rota "$b" "$1" "$2" || return 1;done; }
 http(){ executar cliente bash /ops/http "$@"; }
+pagina_util(){
+  local html
+  html=$(sed -E 's/<!--[^>]*-->//g') || return 1
+  [[ $html == *'<h1>Tarefas</h1>'* && $html == *'<strong>Pintar a travessa</strong>'* ]] || return 1
+  if [[ $# == 2 ]];then
+    grep -Fo "<footer>Web v1 · API $1 · $2</footer>" <<< "$html"
+  else
+    grep -Eo '<footer>Web v1 · API v[12] · app0[12]</footer>' <<< "$html"
+  fi
+}
 esperar(){
   local n=$1 x
   for x in {1..40};do
@@ -309,12 +319,13 @@ case "$acao" in
   dc up -d api01 web01 lb01
   esperar app01
   http /api/pronta -fi
-  http / -f | grep -q 'Pintar a travessa'
+  http / -f | pagina_util
   echo ' HTML conferido' ;;
  duplicar)
   dc up -d api02 web02
   esperar app02
   estado show stat ;;
+ pagina) http / -f | pagina_util ;;
  carga)
   case "${1:-api}" in api|web|lenta) ;; *) exit 2;; esac
   dc run --rm -T -e "ROTA=${1:-api}" carga run --quiet /carga/ler.js ;;
@@ -326,11 +337,12 @@ case "$acao" in
   sed "s/balance roundrobin/balance $1/g" lb/haproxy.cfg > "$D/novo"
   chmod 444 "$D/novo"; mv "$D/novo" "$D/haproxy.cfg"
   dc up -d --no-deps --force-recreate lb01
-  esperar app01 ;;
+  esperar app01
+  esperar app02 ;;
  parar)
   test -f "$D/versoes"
   dc down -v --remove-orphans ;;
- *) echo 'preparar construir iniciar duplicar estado carga [api|web|lenta] http sql dc algoritmo rota parar' ;;
+ *) echo 'preparar construir iniciar duplicar estado pagina carga [api|web|lenta] http sql dc algoritmo rota parar' ;;
 esac
 ```
 
@@ -414,8 +426,8 @@ provar app01
 echo 'Seis respostas públicas da API em app01'
 viu=0
 for n in {1..6};do
-  html=$(http / -f | sed -E 's/<!--[^>]*-->//g')
-  if [[ $html == *'Web v1 · API v1 · app02'* && $html == *'Pintar a travessa'* ]];then viu=1;break;fi
+  html=$(http / -f)
+  if pagina_util v1 app02 <<< "$html";then viu=1;break;fi
 done
 test "$viu" = 1
 echo 'A página ainda leu a tarefa pela dupla de app02'
@@ -424,7 +436,7 @@ test "$(http /api/pronta -o /dev/null -w '%{http_code}')" = 503
 for porta in 8081 8082;do
   executar cliente curl -fsS --max-time 5 "http://127.0.0.1:$porta/api/pronta" | grep -Fq '"app":"tarefas"'
 done
-http / -f | grep -Fq 'Pintar a travessa'
+http / -f | pagina_util
 echo 'Entrada da API em 503, duas prontidões internas e HTML preservados'
 repor
 trap - EXIT
@@ -474,12 +486,18 @@ leitura=$!
 sleep 1
 inicio=$(date -u +%s%3N)
 dc kill -s SIGKILL api01
+detectado=
 for i in {1..30};do
-  if estado show stat|grep -q '^api app01 DOWN ';then break;fi
+  if linha=$(estado show stat | grep '^api app01 DOWN ');then
+    detectado=$(date -u +%s%3N)
+    echo "$linha"
+    break
+  fi
   sleep 0.2
 done
-estado show stat|grep '^api app01 DOWN '
-echo "detecção observada até $(( $(date -u +%s%3N) - inicio )) ms"
+test -n "$detectado"
+echo "UTC em ms, antes do corte=$inicio primeiro DOWN observado=$detectado"
+echo "detecção observada até $((detectado-inicio)) ms"
 wait "$leitura"
 awk '{falhou=(NF!=4 || $2!="200" || $4!="0"); f+=falhou}
      END{print NR,"tentativas",f+0,"falhas"; if(NR!=42 || falhou)exit 1}' "$D/tempos"
@@ -582,7 +600,7 @@ conferir_anexo(){
 
 trocar(){
   local i=$1 v=$2 n=app0$1
-  local acao=drain
+  local acao=drain grupo
   # Após o 503 a candidata permanece fora. Não dependemos da saúde
   # dela para repor a versão anterior. Ainda exigimos zero sessões.
   if [[ $v == v1 ]];then acao=maint;fi
@@ -606,8 +624,7 @@ trocar(){
     local pagina
     if executar cliente curl -fs --max-time 2 "http://127.0.0.1:808$i/api/pronta" | grep -Fq "\"revisao\":\"$v\"" &&
        pagina=$(executar cliente curl -fs --max-time 3 "http://127.0.0.1:300$i/") &&
-       grep -Fq 'Pintar a travessa' <<< "$pagina" &&
-       sed -E 's/<!--[^>]*-->//g' <<< "$pagina" | grep -Fo "Web v1 · API $v · $n";then
+       pagina_util "$v" "$n" <<< "$pagina";then
        ok=1;break
     fi
     sleep 0.5
@@ -616,11 +633,17 @@ trocar(){
     executar cliente curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:808$i/api/pronta"|grep -q 503 || return 2
     return 3
   fi
-  ambas "$n" ready || exit 1
-  esperar "$n" || exit 1
-  http /api/pronta -f
+  # Se a injeção de falha não funcionou, não libere a candidata.
+  if [[ $v == defeito ]];then return 2;fi
+  if ambas "$n" ready && esperar "$n" && http /api/pronta -f;then return 0;fi
+  # A liberação pode ter sido parcial. Tente retirar as duas rotas.
+  for grupo in web api;do
+    rota "$grupo" "$n" drain || echo "Confira o controle de $grupo/$n" >&2
+  done
+  estado show stat >&2 || :
+  return 2
 }
-# Erros imprevistos interrompem o script mantendo o destino retirado.
+# Na interrupção, confira a retirada e as sessões antes de qualquer intervenção.
 antes=$(docker inspect -f '{{.Id}}' "$p-api02-1")
 esperar app01
 esperar app02

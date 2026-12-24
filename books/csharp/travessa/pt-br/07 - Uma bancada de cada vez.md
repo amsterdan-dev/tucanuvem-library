@@ -7,13 +7,19 @@ Bia está enviando o desenho da travessa. A equipe quer instalar uma versão nov
 Uma publicação gradual, *rolling deployment*, substitui uma réplica por vez. A vantagem aqui é reutilizar duas máquinas. A desvantagem é operar temporariamente com metade da capacidade e permitir versões diferentes ao mesmo tempo. Antes de começar, rode a carga de leitura com os dois nós. Drene app02, repita e restaure. Compare erros e prazo aceito pela oficina. Se uma réplica não sustenta a demanda esperada, adie ou acrescente capacidade.
 
 ```bash
-# A, duas aplicações v1 saudáveis
-./m lab estado
-./m lab carga api
-./m lab rota app02 drain
-./m lab carga api
-./m lab rota app02 ready
-./m lab estado
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, duas aplicações v1 saudáveis
+  ./m lab estado
+  ./m lab carga api
+  trap './m lab rota app02 ready' EXIT
+  ./m lab rota app02 drain
+  ./m lab carga api
+  ./m lab rota app02 ready
+  trap - EXIT
+  ./m lab estado
+)
 ```
 
 Mesmo sem erro sob três chegadas por segundo, o ensaio só autoriza concluir algo sobre esse intervalo de carga. Coloque no registro a imagem anterior, o nó que vai mudar e qual evidência impede passar ao segundo. Escolhemos duas barreiras, uma sonda direta com a revisão esperada e um HTML que realmente contém a tarefa.
@@ -32,12 +38,12 @@ A troca gradual economiza infraestrutura. Com dois ambientes completos, chamados
 
 ## Prepare o banco para os dois programas
 
-`db/expandir.sql` abre uma transação, limita a espera pela trava a dois segundos e adiciona uma coluna `origem` com valor padrão. A v1 especifica as colunas que usa. Ao inserir sem o campo recebe o padrão. O JSON continua reconhecível pela web anterior. Aqui v2 muda a identificação da revisão e preserva o contrato. Isso isola o efeito da troca. A candidata `defeito` consegue iniciar e responde à vivacidade, mas devolve 503 em `/api/pronta`.
+`db/expandir.sql` abre uma transação, limita a espera pela trava a dois segundos e adiciona uma coluna `origem` com valor padrão. A v1 especifica as colunas que usa. Ao inserir sem o campo recebe o padrão. O JSON continua reconhecível pela web anterior. Aqui v2 muda a identificação da revisão e preserva o contrato. Isso isola o efeito da troca. A candidata `defeito` consegue iniciar e responde à vivacidade, mas devolve 503 em `/api/pronta`. Se `origem` já existir, `IF NOT EXISTS` sozinho aceita até uma coluna que permite nulos. Dentro da transação confira em `information_schema.columns` as três exigências da oficina, texto, `NOT NULL` e o padrão literal `ateliê`. A rodada para se alguma delas falhar.
 
 ```bash
 # A, inspecione a versão anterior
 ./m lab sql db01 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='patio' AND table_name='itens'"
-docker inspect -f '{{.Id}} {{.Config.Image}}' travessa-oficina-api02-1
+docker inspect -f '{{.Id}} {{.Config.Image}}' "travessa-${LAB:?defina a bancada principal}-api02-1"
 ```
 
 Expandir o esquema antes de depender dele permite voltar ao executável anterior. Se fosse necessário renomear, adicionaríamos o novo campo, manteríamos os dois durante a transição, migraríamos os valores e só retiraríamos o antigo quando ninguém ainda dependesse dele. Uma remoção precoce torna o rollback da imagem insuficiente. Uma migração que expirou esperando trava exige diagnóstico antes de tentar de novo.
@@ -68,31 +74,52 @@ Suponha que a porta da primeira API mostre v2 e web01 consulte a segunda, ainda 
 A versão desejada fica em `.estado/oficina/versoes`. O comando `docker compose up -d --no-deps api01` sob o projeto da bancada recria apenas o serviço cuja imagem mudou. A web permanece na versão inicial. Durante a drenagem, uma leitura pela entrada pode cair no vizinho e nos enganar. Por isso o script pergunta à porta interna correta e confere a revisão que respondeu.
 
 ```bash
-# A, use outra janela para acompanhar o HAProxy
-bash ops/rodada
-./m lab sql db01 -c 'SELECT origem,count(*) FROM patio.itens GROUP BY origem'
-./m lab estado
-for i in {1..6}; do ./m lab http /api/pronta -f; echo; done
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, use outra janela para acompanhar o HAProxy
+  bash ops/rodada
+  ./m lab sql db01 -c 'SELECT origem,count(*) FROM patio.itens GROUP BY origem'
+  ./m lab estado
+  for i in {1..6}; do ./m lab http /api/pronta -f; echo; done
+)
 ```
 
 Procure `Envio observado em app01`, a confirmação 204 e três linhas `Anexo idêntico nas duas APIs`. O roteiro exige que a candidata falhe especificamente com 503 e que a identidade de api02 permaneça intacta. Recua a primeira para v1, valida, instala a v2 boa em app01, faz uma leitura no período misto e, agora sim, atualiza app02. A prova de publicação completa termina com as duas APIs em v2. Uma mensagem de candidata recusada no meio é parte do teste. Uma interrupção antes de chegar à segunda bancada não é sucesso.
 
-Se algo diferente acontecer, em A use `./m lab dc ps -a`, `./m lab dc logs --tail 30 api01` e `./m lab estado`. Com a réplica removida da rotação, edite no Zed apenas `V1=v1` no arquivo de versões. A seguir, confirme a resposta da bancada antes de reabrir a rota.
+Se algo diferente acontecer, em A use `./m lab dc ps -a`, `./m lab dc logs --tail 30 api01` e `./m lab estado`. A candidata de teste deve falhar. Mesmo que ela responda 200, o roteiro interrompe a troca antes de liberá-la. Se a falha ocorrer ao devolver outra versão à rotação, o roteiro tenta drenar de novo as duas rotas. Confira as duas linhas de app01. Para o recuo, use o controle do capítulo 4 com `state maint` em web/app01 e api/app01 e aguarde MAINT com zero sessões nas duas linhas. Se não conseguir confirmar, pare. Com a réplica removida da rotação, edite no Zed apenas `V1=v1` no arquivo de versões. A seguir, confirme a resposta da bancada antes de reabrir a rota. Aguarde a inicialização. A primeira consulta deve devolver 200, `app01` e `v1`. Se não devolver, mantenha o nó retirado. Só execute o segundo bloco se o primeiro terminar com sucesso.
 
 ```bash
 # A, recuperação de app01 apenas se foi interrompida
-./m lab dc up -d --no-deps api01
-docker exec -i travessa-oficina-cliente-1 curl -fi http://127.0.0.1:8081/api/pronta
-docker exec -i travessa-oficina-cliente-1 curl -fsS http://127.0.0.1:3001/ | grep -o 'Pintar a travessa'
-./m lab rota app01 ready
-./m lab estado
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  cliente="travessa-${LAB:?defina a bancada principal}-cliente-1"
+  ./m lab dc up -d --no-deps api01
+  pronta=$(docker exec -i "$cliente" curl --retry 8 --retry-delay 1 --retry-connrefused \
+    --max-time 3 -fsS -w '\n%{http_code}' http://127.0.0.1:8081/api/pronta)
+  grep -Fx '200' <<< "$pronta"
+  grep -Fo '"no":"app01"' <<< "$pronta"
+  grep -Fo '"revisao":"v1"' <<< "$pronta"
+  pagina=$(docker exec -i "$cliente" curl --max-time 4 -fsS http://127.0.0.1:3001/)
+  limpa=$(sed -E 's/<!--[^>]*-->//g' <<< "$pagina")
+  grep -Fo '<h1>Tarefas</h1>' <<< "$limpa"
+  grep -Fo '<strong>Pintar a travessa</strong>' <<< "$limpa"
+  grep -Fo '<footer>Web v1 · API v1 · app01</footer>' <<< "$limpa"
+)
 ```
 
-Aguarde a inicialização antes das consultas e só recoloque quando os resultados corresponderem à versão escolhida. Em seguida repita pela entrada. Se um cliente já gravou dados que a versão anterior interpreta de outro modo, determine primeiro a compatibilidade. No caderno adicione `rodada) exec bash ops/rodada "$@" ;;` e anuncie `rodada`.
+Confira o código, o nó, a revisão, o título, a tarefa e o rodapé da v1. Se algum faltar ou o bloco terminar com erro, pare. Depois de confirmar a causa, repita a conferência com a bancada ainda em manutenção.
+
+```bash
+./m lab rota app01 ready && ./m lab estado
+```
+
+Espere as duas linhas de app01 em UP, repita `./m lab estado` até confirmar e só então repita a leitura pela entrada com `./m lab pagina`. Se uma das rotas falhar, drene ambas, confira a retirada e investigue antes de prosseguir. Se um cliente já gravou dados que a versão anterior interpreta de outro modo, determine primeiro a compatibilidade. No caderno adicione `rodada) exec bash ops/rodada "$@" ;;` e anuncie `rodada`.
 
 ## Repita nas máquinas
 
-Em R de db01 execute `docker compose exec -T banco psql -X -U postgres -d tarefas -v ON_ERROR_STOP=1 < expandir.sql`. No lb01 retire primeiro web/app01 e depois api/app01 pelo controle do capítulo 4. Guarde o número de sessões antes de prosseguir. Em R de app01 edite `REVISAO=defeito` em `.env` e aplique `docker compose up -d --no-deps api`. Em R de lb01 consulte `curl -i http://10.77.40.21:8080/api/pronta` e compare com `/api/viva`. Volte a `REVISAO=v1`, recrie e valide. Reproduza a passagem boa com `v2`, espere UP e acompanhe o nó vizinho. Nunca inicie o segundo passo se restar uma dúvida sobre o primeiro.
+Em R de db01 execute `docker compose exec -T banco psql -X -U postgres -d tarefas -v ON_ERROR_STOP=1 < expandir.sql`. No lb01 retire primeiro web/app01 e depois api/app01 pelo controle do capítulo 4. Em `show stat`, exija as duas linhas de app01 em DRAIN e zero sessões correntes. Se o estado ou a contagem não corresponder, pare. Em R de app01 edite `REVISAO=defeito` em `.env` e aplique `docker compose up -d --no-deps api`. Em R de lb01 consulte `curl -i http://10.77.40.21:8080/api/pronta` e compare com `/api/viva`. Confirme 503 na prontidão e 200 na vivacidade. Em lb01 passe os dois destinos de app01 para `maint` e confirme MAINT sem sessões. Em app01 volte a `REVISAO=v1` e recrie a API. Em lb01 confirme diretamente a prontidão e a página de `10.77.40.21:3000` com a tarefa e o rodapé da v1. Devolva `api/app01` e `web/app01` a `ready`, espere UP nas duas linhas e leia pela entrada. Drene novamente para v2. Repita a verificação com `Web v1 · API v2 · app01` e aguarde os dois UP após `ready` antes de passar ao vizinho. Nunca inicie o segundo passo se restar uma dúvida sobre o primeiro.
 
 *Blue-green* mantém dois conjuntos completos e troca o destino de entrada. Facilita o recuo do tráfego e custa capacidade simultânea. Um canário começa com uma parcela limitada dos usuários, mede erros e latência por versão e compara com o controle. Duas réplicas de peso igual enviariam aproximadamente metade da carga para a candidata. Isso pode ser exposição demais. Nenhuma dessas estratégias resolve automaticamente compatibilidade dos dados compartilhados.
 

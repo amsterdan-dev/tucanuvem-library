@@ -16,6 +16,16 @@ estado(){ executar controle node /lb/controle.mjs "$@"; }
 rota(){ estado set server "$1/$2" state "$3"; }
 ambas(){ for b in web api;do rota "$b" "$1" "$2" || return 1;done; }
 http(){ executar cliente bash /ops/http "$@"; }
+pagina_util(){
+  local html
+  html=$(sed -E 's/<!--[^>]*-->//g') || return 1
+  [[ $html == *'<h1>Tarefas</h1>'* && $html == *'<strong>Pintar a travessa</strong>'* ]] || return 1
+  if [[ $# == 2 ]];then
+    grep -Fo "<footer>Web v1 · API $1 · $2</footer>" <<< "$html"
+  else
+    grep -Eo '<footer>Web v1 · API v[12] · app0[12]</footer>' <<< "$html"
+  fi
+}
 esperar(){
   local n=$1 x
   for x in {1..40};do

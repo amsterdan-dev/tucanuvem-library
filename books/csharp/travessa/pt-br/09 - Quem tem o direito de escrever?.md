@@ -31,13 +31,17 @@ Se a divisão já aconteceu, suspenda gravações, preserve ambas as linhas do t
 Use a bancada após o capítulo 8, com a réplica em recuperação, o replay liberado e a tarefa `verniz` presente nas duas bases. O cliente guarda fora dos volumes do banco o corpo de cada confirmação e a chave que enviou. As provas deste capítulo comparam esse conjunto marcado, não o histórico inteiro de pedidos humanos.
 
 ```bash
-# A, janela principal
-./m lab sql db01 -c 'SELECT pg_is_in_recovery()'
-./m lab sql db02 -c 'SELECT pg_is_in_recovery(),pg_is_wal_replay_paused()'
-bash ops/promover planejada
-cat .estado/oficina/confirmados
-./m lab sql db02 -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
-./m lab sql retorno -c 'SELECT pg_is_in_recovery()'
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A, janela principal
+  ./m lab sql db01 -c 'SELECT pg_is_in_recovery()'
+  ./m lab sql db02 -c 'SELECT pg_is_in_recovery(),pg_is_wal_replay_paused()'
+  bash ops/promover planejada
+  cat ".estado/${LAB:?defina a bancada principal}/confirmados"
+  ./m lab sql db02 -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
+  ./m lab sql retorno -c 'SELECT pg_is_in_recovery()'
+)
 ```
 
 Antes de gravar, `ops/promover` procura a confirmação de `verniz` no arquivo do cliente e compara o ID com o da tarefa em db01. Se o recibo sumiu, continuar destruiria uma parte da prova. O roteiro acrescenta `seco`, confere também esse novo par e espera a réplica. Depois inicia o relógio, interrompe as aplicações e marca uma posição após a última escrita. Não há outros escritores autorizados na ilha. O script só segue quando a cópia alcança esse ponto. Depois de desligar e remover db01, pede `pg_promote(true,30)`. Os argumentos solicitam espera por até 30 segundos. Exija retorno verdadeiro e `pg_is_in_recovery()` falso antes de conectar as aplicações.
@@ -48,21 +52,24 @@ Na passagem integral de revisão, 5.003 ms separaram o início da parada e a gra
 
 ## A experiência que precisa de outro banco
 
-Não podemos usar o novo primário como se ainda fosse a réplica original. Abra outro terminal, defina outro nome e reconstrua até o capítulo 8. Se a memória estiver curta, conclua os capítulos restantes da primeira bancada, registre os dados e encerre-a antes. A segunda sequência começa com imagens e volumes próprios.
+Não podemos usar o novo primário como se ainda fosse a réplica original. Abra outro terminal, defina outro nome e reconstrua até o capítulo 8. Se a memória estiver curta, conclua os capítulos restantes da primeira bancada, registre os dados e encerre-a antes. A segunda sequência começa com imagens e volumes próprios. O percurso automático pula os cadastros extras dos capítulos 3 e 5. Compare os recibos marcados. As duas bancadas podem terminar com quantidades e IDs diferentes.
 
 ```bash
 # A, outra execução independente, na mesma raiz do anexo
 export LAB=particao
-bash ops/roteiro 08
-bash ops/promover surpresa
-cat .estado/particao/confirmados
-./m lab sql db02 -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
-./m lab sql retorno -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
+bash ops/roteiro 08 &&
+  bash ops/promover surpresa &&
+  cat ".estado/$LAB/confirmados" &&
+  cat ".estado/$LAB/reconciliados" &&
+  ./m lab sql db02 -c 'SELECT id,chave FROM patio.recibos ORDER BY id' &&
+  ./m lab sql retorno -c 'SELECT id,chave FROM patio.recibos ORDER BY id'
 ```
+
+Se o roteiro falhar, a sequência com `&&` para ali. Se já houver uma bancada com esse nome, preserve-a e escolha outro nome novo. Não promova uma bancada anterior para continuar a tentativa.
 
 A prova começa com uma tarefa que sabemos estar nos dois discos. No secundário, `ALTER SYSTEM` substitui `primary_conninfo` por um endereço de loopback sem transmissor. Depois da recarga o teste espera o primário deixar de listar conexões de replicação. Essa alteração está limitada ao servidor descartável. No capítulo 8 apenas interrompemos a aplicação dos registros. A cópia ainda recebia WAL e poderia aplicá-lo ao promover. Aqui interrompemos o recebimento antes de gravar.
 
-O cliente envia `isolado`, recebe sucesso e registra o ID. O script prova presença em db01 e ausência em db02 **antes** da queda abrupta. Derruba db01, verifica a parada, remove o processo e só então promove. O novo primário aceita `forno`. Verifique o relatório emitido antes da reconciliação. Dos quatro recibos marcados, um precisa divergir. Se todos aparecerem, o experimento não provou a perda que pretendia demonstrar.
+O cliente envia `isolado`, recebe sucesso e registra o ID. O script prova presença em db01 e ausência em db02 **antes** da queda abrupta. Derruba db01, verifica a parada, remove o processo e só então promove. O novo primário aceita `forno`. Verifique o relatório emitido antes da reconciliação. Dos quatro recibos marcados, um precisa divergir. Se todos aparecerem, o experimento não provou a perda que pretendia demonstrar. Compare os dois arquivos depois da execução. `confirmados` preserva quatro linhas, inclusive o primeiro ID de `isolado`. `reconciliados` guarda só o comprovante da nova gravação autorizada. Misturar os dois contaria a mesma tarefa duas vezes na lista original.
 
 Na execução integral da surpresa, voltamos a gravar após 10.537 ms contados da interrupção. O teste leu os quatro recibos e apontou uma divergência, `isolado`. Isso inclui a identificação de uma gravação confirmada que o seguidor não recebeu. O tempo até recuperar a escrita não inclui a reconciliação posterior.
 
@@ -109,7 +116,7 @@ A diferença de 210 ms entre essas duas execuções isoladas ensina pouco sobre 
 
 Criamos o volume novo `retorno` em 5434, copiamos db02 com `pg_basebackup` e exigimos que o seguidor alcance um novo marco. A promoção pode ter criado uma linha do tempo diferente. Conectar o antigo diretório gravável como se fosse uma réplica saudável pode perder dados ou impedir a partida. Preserve evidências e compare as histórias. `pg_rewind` pode ser uma alternativa sob requisitos como checksums ou `wal_log_hints` habilitados previamente, WAL necessário disponível e configuração compatível. Para estes dados pequenos, uma reconstrução completa é mais simples de explicar e testar.
 
-Em A, `./m lab sql db02 < db/estado.sql` deve mostrar `retorno` em streaming. Para encerrar a segunda bancada use `LAB=particao ./m lab parar`. Nos capítulos seguintes volte ao terminal com `LAB=oficina`. A linha de comando `./m promover planejada` ou `./m promover surpresa` é uma alternativa de passagem única. Atualize o caderno com `promover) exec bash ops/promover "$@" ;;`.
+Em A, `./m lab sql db02 < db/estado.sql` deve mostrar `retorno` em streaming. Só após a conclusão da experiência, na segunda janela, confira `echo "$LAB"`, `./m lab dc ps -a` e os volumes de `travessa-$LAB`. Se quiser descartar esses dados, use `./m lab parar` nessa janela. Nos capítulos seguintes volte ao terminal com `LAB=oficina`. A linha de comando `./m promover planejada` ou `./m promover surpresa` é uma alternativa de passagem única. Atualize o caderno com `promover) exec bash ops/promover "$@" ;;`.
 
 ## A mesma decisão entre convidados
 

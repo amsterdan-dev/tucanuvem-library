@@ -60,15 +60,16 @@ Para reconstruir **em vez da sequência manual**, comece com nome novo. O númer
 ```bash
 # A, ensaio curto da troca inesperada em outro projeto
 export LAB=particao
-bash ops/roteiro 09 surpresa
-./m lab sql db02 < db/estado.sql
-./m lab dc ps
-./m lab parar
+bash ops/roteiro 09 surpresa &&
+  ./m lab sql db02 < db/estado.sql &&
+  ./m lab dc ps
 ```
 
-`./m roteiro 09 surpresa` é a forma curta. Para reproduzir a troca planejada, em uma terceira bancada use `LAB=inteira ./m roteiro 12 planejada`. Com pouca RAM, `OBS=0 LAB=leve ./m roteiro 12 planejada` pula somente Jaeger, Prometheus e Grafana. Desligue a anterior primeiro. Uma atribuição antes de um comando altera só aquele comando. Para inspecionar ou parar depois, indique o mesmo nome, por exemplo `LAB=leve ./m lab dc ps` e `LAB=leve ./m lab parar`.
+Se a preparação recusar o nome, pare. Não encerre a bancada anterior para liberar o nome. Só depois de uma execução concluída, confira `echo "$LAB"`, `./m lab dc ps -a` e `docker volume ls --filter "label=com.docker.compose.project=travessa-$LAB"`. O descarte é uma decisão separada, descrita a seguir.
 
-`ops/base` concentra nomes, pastas, seleção de versões e acesso local. `./m lab http /api/pronta -i` chama o cliente interno em HTTPS. Não há portas no host. Não use `docker compose up` sem nomes, não recrie a ilha durante o ensaio nem reaproveite um volume primário antigo. Os serviços compartilham o mesmo loopback, inclusive Redis e o controle do HAProxy. Use código confiável e dados fictícios. O ambiente não serve para hospedar aplicações reais.
+`./m roteiro 09 surpresa` é a forma curta. Para reproduzir a troca planejada, em uma terceira bancada use `LAB=inteira ./m roteiro 12 planejada`. Com pouca RAM, `OBS=0 LAB=leve ./m roteiro 12 planejada` pula a observação com Jaeger, Prometheus e Grafana e as duas cargas dessa etapa. Desligue a anterior primeiro. Uma atribuição antes de um comando altera só aquele comando. Para inspecionar ou parar depois, indique o mesmo nome, por exemplo `LAB=leve ./m lab dc ps` e `LAB=leve ./m lab parar`. Na surpresa, preserve os quatro registros de `.estado/$LAB/confirmados`. Confira o novo recibo da tarefa em `.estado/$LAB/reconciliados`. Para `./m configurar`, use o perfil `padrao` de seis destinos. Reserve o perfil `compacto` para outra bancada.
+
+`ops/base` concentra nomes, pastas, seleção de versões e acesso local. `./m lab http /api/pronta -i` chama o cliente interno em HTTPS. Não há portas no host. Não use `docker compose up` sem nomes, não recrie a ilha durante o ensaio nem reaproveite um volume primário antigo. Os serviços compartilham o mesmo loopback, inclusive Redis e o controle do HAProxy. Use código confiável e dados fictícios. O ambiente não serve para hospedar aplicações reais. Ao medir depois da promoção, `patio_conexoes` conta as sessões PostgreSQL da conta e do nome de aplicação do nó, inclusive a consulta de coleta. Compare com `pg_stat_activity` no banco que está gravando.
 
 Se uma etapa falhar, preserve o erro e as evidências antes de refazer. Confira `./m lab dc ps -a` e `./m lab dc logs --tail 20 api01`. Compare o nome, a etapa, as rotas e a saúde da dependência. Na dúvida, reconstrua em outro LAB. Para o descarte, o comando `bash ops/lab parar` chama `down -v --remove-orphans` no projeto selecionado e apaga inclusive os dados do banco. Revise volumes e projeto antes. Depois de confirmar o encerramento, exclua no gerenciador de arquivos só a subpasta privada daquele LAB e, se desejar, só as marcas de imagem próprias que conferiu. Não execute limpeza global.
 

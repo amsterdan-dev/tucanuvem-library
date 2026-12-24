@@ -12,22 +12,28 @@ Volte à bancada saudável, duas aplicações, db01 como primário, versão v1. 
 
 ```bash
 # A, acompanhe em outra janela
-export LAB=oficina D="$PWD/.estado/oficina"
-docker compose -p "travessa-oficina" --env-file .estado/oficina/versoes \
+export LAB=oficina
+export D="$PWD/.estado/$LAB"
+docker compose -p "travessa-$LAB" --env-file "$D/versoes" \
   -f compose.yaml logs -f --tail 10 lb01
 ```
 
 O primeiro `-f` indica o arquivo Compose. O `-f` depois de `logs` acompanha o fluxo de log. Encerre essa leitura com Ctrl+C. Na primeira janela execute o ensaio uma vez.
 
 ```bash
-# A
-bash ops/falha
-head .estado/oficina/tempos
-awk 'NF!=4 || $2!="200" || $4!="0"{print}' .estado/oficina/tempos
-./m lab estado
+(
+  set -euo pipefail
+  : "${LAB:?defina a bancada principal}"
+  # A
+  export D="$PWD/.estado/${LAB:?defina a bancada principal}"
+  bash ops/falha
+  head "$D/tempos"
+  awk 'NF!=4 || $2!="200" || $4!="0"{print}' "$D/tempos"
+  ./m lab estado
+)
 ```
 
-O roteiro usa `docker compose kill -s SIGKILL api01` dentro do projeto selecionado. Diferente de uma parada graciosa, o processo não termina o trabalho por vontade própria. Guarde o instante anterior ao comando, o primeiro DOWN observado, cada status e a última falha antes de uma sequência estável. A primeira coluna do arquivo é tempo de início em milissegundos desde a época Unix. A segunda traz o status HTTP, a terceira a duração em segundos e a quarta a saída de `curl`. Imagine que o cabeçalho traga 200 e o corpo fique pela metade. Se o prazo terminar, a quarta coluna pode marcar 28. A tentativa conta como falha. A sonda mede transporte e status. A carga do capítulo 3 também verifica o conteúdo. Para estimar o fim de uma tentativa some a terceira coluna multiplicada por mil à primeira.
+O roteiro usa `docker compose kill -s SIGKILL api01` dentro do projeto selecionado. Diferente de uma parada graciosa, o processo não termina o trabalho por vontade própria. Guarde o instante anterior ao comando, o primeiro DOWN observado, cada status e a última falha antes de uma sequência estável. Na saída de `ops/falha` anote `antes do corte` e `primeiro DOWN observado`. Os dois números usam a mesma unidade da primeira coluna de `tempos`. A diferença inclui o custo de interromper o serviço e consultar o controle. Situe as tentativas nesse intervalo antes de concluir quanto durou a falha percebida. A primeira coluna do arquivo é tempo de início em milissegundos desde a época Unix. A segunda traz o status HTTP, a terceira a duração em segundos e a quarta a saída de `curl`. Imagine que o cabeçalho traga 200 e o corpo fique pela metade. Se o prazo terminar, a quarta coluna pode marcar 28. A tentativa conta como falha. A sonda mede transporte e status. A carga do capítulo 3 também verifica o conteúdo. Para estimar o fim de uma tentativa some a terceira coluna multiplicada por mil à primeira.
 
 Na primeira passagem editorial observamos a retirada em até 1.696 ms e três falhas em 42 tentativas. Em outra execução o limite observado foi 2.741 ms e houve quatro falhas. O cronômetro inclui o comando Docker e o intervalo de inspeção. Essas diferenças são compatíveis com a fase das sondas e com disputa de CPU. Não extrapole esses percentuais para um mês. O nó B atendia durante a falha e o retorno de A passou pela política `rise`. Se o ensaio interromper antes do fim, em A use `./m lab dc start api01` e aguarde as duas duplas em UP.
 

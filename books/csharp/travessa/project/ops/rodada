@@ -35,7 +35,7 @@ conferir_anexo(){
 
 trocar(){
   local i=$1 v=$2 n=app0$1
-  local acao=drain
+  local acao=drain grupo
   # Após o 503 a candidata permanece fora. Não dependemos da saúde
   # dela para repor a versão anterior. Ainda exigimos zero sessões.
   if [[ $v == v1 ]];then acao=maint;fi
@@ -59,8 +59,7 @@ trocar(){
     local pagina
     if executar cliente curl -fs --max-time 2 "http://127.0.0.1:808$i/api/pronta" | grep -Fq "\"revisao\":\"$v\"" &&
        pagina=$(executar cliente curl -fs --max-time 3 "http://127.0.0.1:300$i/") &&
-       grep -Fq 'Pintar a travessa' <<< "$pagina" &&
-       sed -E 's/<!--[^>]*-->//g' <<< "$pagina" | grep -Fo "Web v1 · API $v · $n";then
+       pagina_util "$v" "$n" <<< "$pagina";then
        ok=1;break
     fi
     sleep 0.5
@@ -69,11 +68,17 @@ trocar(){
     executar cliente curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:808$i/api/pronta"|grep -q 503 || return 2
     return 3
   fi
-  ambas "$n" ready || exit 1
-  esperar "$n" || exit 1
-  http /api/pronta -f
+  # Se a injeção de falha não funcionou, não libere a candidata.
+  if [[ $v == defeito ]];then return 2;fi
+  if ambas "$n" ready && esperar "$n" && http /api/pronta -f;then return 0;fi
+  # A liberação pode ter sido parcial. Tente retirar as duas rotas.
+  for grupo in web api;do
+    rota "$grupo" "$n" drain || echo "Confira o controle de $grupo/$n" >&2
+  done
+  estado show stat >&2 || :
+  return 2
 }
-# Erros imprevistos interrompem o script mantendo o destino retirado.
+# Na interrupção, confira a retirada e as sessões antes de qualquer intervenção.
 antes=$(docker inspect -f '{{.Id}}' "$p-api02-1")
 esperar app01
 esperar app02

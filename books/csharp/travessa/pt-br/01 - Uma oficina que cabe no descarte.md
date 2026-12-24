@@ -34,7 +34,7 @@ Uma vCPU é trabalho escalonável no host. Quatro convidados com duas vCPUs cada
 | Bancada | Docker local, sem VM | Uma única rede de loopback e um kernel |
 | Compacto | app01 com HAProxy e app02 com PostgreSQL, 2 vCPUs e 2 GiB cada | Perder uma VM derruba duas funções |
 | Padrão | lb01 com 1 vCPU e 1 GiB, app01 e app02 com 2 vCPUs e 1,5 GiB cada, db01 com 2 vCPUs e 2 GiB | 6 GiB só nos convidados |
-| Extensão | db02 com 2 vCPUs e 2 GiB **ou** lb02 com 1 vCPU e 1 GiB | Desligue a extensão anterior antes da próxima |
+| Extensão | db02 com 2 vCPUs e 2 GiB **ou** lb02 com 1 vCPU e 1 GiB | Antes de trocar, confira qual nó grava. Após a promoção, mantenha db02 ligado. Com cinco convidados, ensaie lb02 antes de promover ou retire só o seguidor identificado, aceitando a perda temporária de redundância. |
 
 Comece com discos virtuais de 20 GiB por máquina e mais espaço no banco para cópias. Uma imagem QCOW2 registra blocos de disco em arquivo e admite alocação sob demanda. A soma dos tamanhos virtuais pode superar o espaço físico. Se todos crescerem juntos, o erro de escrita pode atingir até o sistema pessoal. Guarde margem e meça no diretório real das imagens.
 
@@ -66,9 +66,15 @@ Extraia o [pacote do livro](arquivos/travessa.tar.gz) com o gerenciador de arqui
 ```bash
 # A
 export LAB=oficina
+export D="$PWD/.estado/$LAB"
 docker compose ls -a
-docker ps -a --filter label=com.docker.compose.project=travessa-oficina
-docker volume ls --filter label=com.docker.compose.project=travessa-oficina
+docker ps -a --filter "label=com.docker.compose.project=travessa-${LAB:?defina a bancada principal}"
+docker volume ls --filter "label=com.docker.compose.project=travessa-${LAB:?defina a bancada principal}"
+```
+
+Confira a lista antes de preparar. O nome do projeto é `travessa-$LAB`. Se ele já existir, escolha outro nome para a nova bancada e repita a conferência. Use o mesmo nome em todos os capítulos da bancada principal onde o exemplo define `LAB=oficina`. Ao retomar, volte à raiz de `travessa/`, repita os dois `export` em linhas separadas e confira `./m lab dc ps`. Sem `LAB`, os atalhos voltam ao nome `oficina`. Não repita a preparação na retomada.
+
+```bash
 bash ops/lab preparar
 ```
 
