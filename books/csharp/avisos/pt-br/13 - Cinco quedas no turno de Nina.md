@@ -67,7 +67,7 @@ public class RoteiroTests
 ./m test
 ```
 
-Espere 62 testes. Se alguém resolver reenviar toda reserva repetida, a leitura da cópia das nove deixará de retornar `concluido`. A consulta ao provedor também expõe a diferença entre uma tentativa extra e um efeito extra.
+Espere 67 testes. Se alguém resolver reenviar toda reserva repetida, a leitura da cópia das nove deixará de retornar `concluido`. A consulta ao provedor também expõe a diferença entre uma tentativa extra e um efeito extra.
 
 ## Tire o SDK da execução
 
@@ -190,8 +190,10 @@ reentrega() {
 }
 conferir() {
     curl -fsS --max-time 5 "$base/historico/$1" |
-        jq -e --argjson t "$2" --argjson e "$3" '.tentativas==$t and .efeitos==$e'
-    echo "$1 tentativas=$2 efeitos=$3"
+        jq -er --arg id "$1" --argjson t "$2" --argjson e "$3" '
+          "\($id) tentativas=\(.tentativas) efeitos=\(.efeitos)" as $visto |
+          if .tentativas == $t and .efeitos == $e then $visto
+          else error("\($visto) esperado tentativas=\($t) efeitos=\($e)") end'
 }
 novo() {
     id=$(cat /proc/sys/kernel/random/uuid)
@@ -254,7 +256,7 @@ conferir "$id" 1 1
 echo "Cinco quedas, seis históricos conferidos."
 ```
 
-Use o nome abaixo somente se estiver livre. O bloco cria uma chave para o ensaio e registra uma limpeza restrita a esse projeto. `--exit-code-from client` faz o resultado do cliente chegar ao terminal. `--abort-on-container-exit` manda encerrar os serviços restantes quando um deles termina.
+Sorteie um nome exclusivo para que a limpeza não alcance uma execução anterior. O bloco cria uma chave para o ensaio e registra uma limpeza restrita a esse projeto. `--exit-code-from client` faz o resultado do cliente chegar ao terminal. `--abort-on-container-exit` manda encerrar os serviços restantes quando um deles termina.
 
 ```bash
 # Máquina
@@ -262,12 +264,15 @@ Use o nome abaixo somente se estiver livre. O bloco cria uma chave para o ensaio
   set -eu
   FILA_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
   export FILA_CHAVE
-  trap 'docker compose -p avisos17ensaio -f compose.rede.yaml down --volumes --rmi local' EXIT
-  docker compose -p avisos17ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="avisos-rede-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
 )
 ```
 
-Confronte cada linha `tentativas=… efeitos=…` com a tabela. O roteiro exige a contagem exata na rede isolada. A função `reentrega` espera por uma mensagem ainda em trânsito, com até doze consultas. Só repete se a fila respondeu `vazio`. Um erro da central interrompe o ensaio. Uma tentativa HTTP extra também faz a conferência falhar, mesmo quando houve um único efeito. Nesse caso, confira os tempos no provedor e refaça a prova numa bancada livre antes de atribuir a diferença ao consumidor, como na aula 9.
+Confronte cada linha `tentativas=… efeitos=…` com a tabela. A linha mostra os valores recebidos do provedor. Se houver divergência, o roteiro informa o ID, os valores observados e os esperados antes de sair. O roteiro exige a contagem exata na rede isolada. A função `reentrega` espera por uma mensagem ainda em trânsito, com até doze consultas. Só repete se a fila respondeu `vazio`. Um erro da central interrompe o ensaio. Uma tentativa HTTP extra também faz a conferência falhar, mesmo quando houve um único efeito. Nesse caso, confira os tempos no provedor e refaça a prova numa bancada livre antes de atribuir a diferença ao consumidor, como na aula 9.
 
 O quinto cenário é o controle. Enviamos de propósito duas chamadas sem chave, fora da proteção da central.
 
@@ -284,7 +289,7 @@ Se aparecer 92 fora da função de corte, confira os argumentos do comando. Se a
 
 ## Guarde a prova para o próximo incidente
 
-O atalho usa o PID do script para escolher um nome separado. Rode-o como alternativa ao bloco completo ou para repetir a experiência com estado novo. A limpeza descarta os volumes do ensaio. O `down` da bancada, sem `--volumes`, conserva a base e a fila de estudo.
+O atalho também sorteia um identificador para formar o nome da bancada e mostra esse nome no terminal. Rode-o como alternativa ao bloco completo ou para repetir a experiência com estado novo. A limpeza descarta os volumes do ensaio. O `down` da bancada, sem `--volumes`, conserva a base e a fila de estudo.
 
 **Em `m`, substitua**
 
@@ -303,7 +308,10 @@ O atalho usa o PID do script para escolher um nome separado. Rode-o como alterna
     wire) fixed "$@"
         FILA_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
         export FILA_CHAVE
-        lab() { docker compose -p "avisos-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="avisos-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     help|-h|--help)

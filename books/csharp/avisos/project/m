@@ -40,7 +40,10 @@ case "$command" in
     wire) fixed "$@"
         FILA_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
         export FILA_CHAVE
-        lab() { docker compose -p "avisos-rede-$$" -f compose.rede.yaml "$@"; }
+        id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+        project="avisos-rede-${id:?}"
+        echo "Ensaio $project" >&2
+        lab() { docker compose -p "$project" -f compose.rede.yaml "$@"; }
         trap 'lab down --volumes --rmi local' EXIT
         lab up --build --abort-on-container-exit --exit-code-from client ;;
     help|-h|--help)

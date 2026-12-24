@@ -1,4 +1,5 @@
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.AllowDuplicateProperties = false);
 var app = builder.Build();
 
 var envios = new Dictionary<Guid, Historico>();
@@ -15,12 +16,11 @@ app.MapPost("/envios/{id:guid}", (Guid id, Pedido pedido, HttpRequest req) =>
 {
     if (id == Guid.Empty || string.IsNullOrWhiteSpace(pedido.Texto))
         return Results.BadRequest();
-    var chave = req.Headers["Idempotency-Key"].ToString();
-    if (chave != "" && chave != id.ToString()) return Results.BadRequest();
+    var seguro = req.Headers.TryGetValue("Idempotency-Key", out var chave);
+    if (seguro && (chave.Count != 1 || chave[0] != id.ToString())) return Results.BadRequest();
 
     lock (trava)
     {
-        var seguro = chave != "";
         if (!envios.TryGetValue(id, out var anterior))
             anterior = new Historico(pedido.Texto, seguro, 0, 0);
         if (anterior.Texto != pedido.Texto || anterior.ComChave != seguro)

@@ -116,7 +116,7 @@ using Fluxo;
         var transporte = servicos.GetRequiredService<Transporte>();
 ```
 
-Use ouvintes locais para inspecionar as [métricas do .NET](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/metrics-instrumentation) e a atividade concluída. Incluímos um ciclo vazio para evitar confundir consultas com trabalho. A instrumentação está pronta para coleta. Ainda não configuramos exportador nem painel.
+Use ouvintes locais para inspecionar as [métricas do .NET](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/metrics-instrumentation) e a atividade concluída. Um turno com uma entrega e uma consulta vazia deve produzir duas atividades e um único incremento de `avisos.entregas`, marcado com `resultado=enviado`. O auxiliar `Escutar` usa o medidor desta instância. Retire em uma cópia apenas a condição `if (resultado != "vazio")` e rode `./m only SinaisTests`. O teste de atividade deve encontrar dois pontos em vez de um. Restaure a condição e confira a recuperação. A instrumentação está pronta para coleta. Ainda não configuramos exportador nem painel.
 
 **Arquivo `tests/Checks/SinaisTests.cs`**
 
@@ -128,15 +128,9 @@ using Xunit;
 
 public class SinaisTests
 {
-    [Theory]
-    [InlineData("enviado")]
-    [InlineData("incerto")]
-    [InlineData("separado")]
-    public void MedePorResultado(string resultado)
+    private static MeterListener Escutar(Sinais sinais, List<(long, string)> pontos)
     {
-        using var sinais = new Sinais();
-        using var ouvinte = new MeterListener();
-        var pontos = new List<(long, string)>();
+        var ouvinte = new MeterListener();
         ouvinte.InstrumentPublished = (instrumento, receptor) =>
         {
             if (instrumento.Meter == sinais.Medidor && instrumento.Name == "avisos.entregas")
@@ -148,6 +142,18 @@ public class SinaisTests
                 pontos.Add((valor, $"{tag.Key}={tag.Value}"));
         });
         ouvinte.Start();
+        return ouvinte;
+    }
+
+    [Theory]
+    [InlineData("enviado")]
+    [InlineData("incerto")]
+    [InlineData("separado")]
+    public void MedePorResultado(string resultado)
+    {
+        using var sinais = new Sinais();
+        var pontos = new List<(long, string)>();
+        using var ouvinte = Escutar(sinais, pontos);
         sinais.Registrar(resultado);
         Assert.Equal((1L, $"resultado={resultado}"), Assert.Single(pontos));
     }
@@ -160,6 +166,8 @@ public class SinaisTests
         using var parceiro = new Parceiro();
         await using var mq = await Corretor.Criar(ct);
         using var sinais = new Sinais();
+        var pontos = new List<(long, string)>();
+        using var medicao = Escutar(sinais, pontos);
         var estados = new List<string>();
         using var ouvinte = new ActivityListener
         {
@@ -174,6 +182,7 @@ public class SinaisTests
         await ciclo.Executar(ct);
         await ciclo.Executar(ct);
         Assert.Equal(new[] { "enviado", "vazio" }, estados);
+        Assert.Equal((1L, "resultado=enviado"), Assert.Single(pontos));
     }
 }
 ```
@@ -196,9 +205,9 @@ id=10000000-0000-0000-0000-000000000003
 ./m central estado "$id"
 ```
 
-Espere 60 testes e procure `Entrega enviado` em B. Se C ainda indica `ausente`, espere o log e consulte `estado` de novo. A consulta lê a entrada do consumidor. Uma saída pendente ainda pode estar aguardando publicação. O resultado final é `concluido`.
+Espere 65 testes e procure `Entrega enviado` em B. Se C ainda indica `ausente`, espere o log e consulte `estado` de novo. A consulta lê a entrada do consumidor. Uma saída pendente ainda pode estar aguardando publicação. O resultado final é `concluido`.
 
-Encerre o turno com Ctrl+C antes de criar seu atalho. Mantemos um consumidor ativo por bancada. Se o terminal não transmitir a interrupção, `./m down` encerra a bancada inteira e preserva seus volumes.
+Encerre o turno com Ctrl+C antes de criar seu atalho. Mantemos um consumidor ativo por bancada. Se o terminal não transmitir a interrupção, `./m down` encerra a bancada inteira e preserva seus volumes. Nesse caso, antes de testar o atalho, rode `./m up` e depois `./m provedor` em A com o mesmo projeto e porta. Espere o servidor anunciar a escuta. O histórico em memória do provedor recomeça vazio. Em B, rode o atalho abaixo sem cadastrar o mesmo pedido outra vez.
 
 **Em `m`, substitua**
 

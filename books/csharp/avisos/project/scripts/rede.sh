@@ -24,8 +24,10 @@ reentrega() {
 }
 conferir() {
     curl -fsS --max-time 5 "$base/historico/$1" |
-        jq -e --argjson t "$2" --argjson e "$3" '.tentativas==$t and .efeitos==$e'
-    echo "$1 tentativas=$2 efeitos=$3"
+        jq -er --arg id "$1" --argjson t "$2" --argjson e "$3" '
+          "\($id) tentativas=\(.tentativas) efeitos=\(.efeitos)" as $visto |
+          if .tentativas == $t and .efeitos == $e then $visto
+          else error("\($visto) esperado tentativas=\($t) efeitos=\($e)") end'
 }
 novo() {
     id=$(cat /proc/sys/kernel/random/uuid)

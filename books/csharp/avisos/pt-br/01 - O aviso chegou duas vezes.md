@@ -153,12 +153,13 @@ Crie uma aplicação web e um projeto xUnit. A solução na raiz ajuda o servido
 </Solution>
 ```
 
-Cada POST aceito vale uma tentativa. Para este fornecedor fictício, repetir o mesmo ID, texto e cabeçalho `Idempotency-Key` preserva um efeito. Sem o cabeçalho, cada tentativa aceita produz outro efeito. Trocar o texto ou o modo sob o mesmo ID gera 409. Uma chave divergente gera 400.
+Cada POST aceito vale uma tentativa. Para este fornecedor fictício, repetir o mesmo ID, texto e cabeçalho `Idempotency-Key` preserva um efeito. Sem o cabeçalho, cada tentativa aceita produz outro efeito. Trocar o texto ou o modo sob o mesmo ID gera 409. Uma chave divergente, vazia ou repetida gera 400. Só a ausência do cabeçalho seleciona o modo sem chave. Se o envio trouxer o cabeçalho sem valor, por que seria arriscado escolher esse modo por conta do cliente?
 
 **Arquivo `src/Provedor/Program.cs`**
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.AllowDuplicateProperties = false);
 var app = builder.Build();
 
 var envios = new Dictionary<Guid, Historico>();
@@ -175,12 +176,11 @@ app.MapPost("/envios/{id:guid}", (Guid id, Pedido pedido, HttpRequest req) =>
 {
     if (id == Guid.Empty || string.IsNullOrWhiteSpace(pedido.Texto))
         return Results.BadRequest();
-    var chave = req.Headers["Idempotency-Key"].ToString();
-    if (chave != "" && chave != id.ToString()) return Results.BadRequest();
+    var seguro = req.Headers.TryGetValue("Idempotency-Key", out var chave);
+    if (seguro && (chave.Count != 1 || chave[0] != id.ToString())) return Results.BadRequest();
 
     lock (trava)
     {
-        var seguro = chave != "";
         if (!envios.TryGetValue(id, out var anterior))
             anterior = new Historico(pedido.Texto, seguro, 0, 0);
         if (anterior.Texto != pedido.Texto || anterior.ComChave != seguro)
@@ -237,6 +237,12 @@ public class ProvedorTests
         var h = await http.GetFromJsonAsync<Historico>($"/historico/{id}", ct);
         Assert.Equal(2, h!.Tentativas);
         Assert.Equal(esperado, h.Efeitos);
+        Assert.Equal(chave, h.ComChave);
+        if (chave) http.DefaultRequestHeaders.Remove("Idempotency-Key");
+        else http.DefaultRequestHeaders.Add("Idempotency-Key", id.ToString());
+        using var troca = await http.PostAsJsonAsync($"/envios/{id}", new Pedido("Pronto"), ct);
+        Assert.Equal(HttpStatusCode.Conflict, troca.StatusCode);
+        Assert.Equal(h, await http.GetFromJsonAsync<Historico>($"/historico/{id}", ct));
     }
 
     [Fact]
@@ -251,17 +257,43 @@ public class ProvedorTests
         using var b = await http.PostAsJsonAsync($"/envios/{id}", new Pedido("B"), ct);
         Assert.Equal(HttpStatusCode.OK, a.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, b.StatusCode);
+        var h = await http.GetFromJsonAsync<Historico>($"/historico/{id}", ct);
+        Assert.Equal(new Historico("A", true, 1, 1), h);
+    }
+
+    [Fact]
+    public async Task RecusaTextoAmbiguoSemEfeito()
+    {
+        using var host = new WebApplicationFactory<Program>();
+        using var http = host.CreateClient();
+        var id = Guid.NewGuid();
+        var ct = TestContext.Current.CancellationToken;
+        using var corpo = new StringContent("""{"texto":"Sala 1","texto":"Sala 2"}""",
+            System.Text.Encoding.UTF8, "application/json");
+        using var envio = await http.PostAsync($"/envios/{id}", corpo, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, envio.StatusCode);
+        using var consulta = await http.GetAsync($"/historico/{id}", ct);
+        Assert.Equal(HttpStatusCode.NotFound, consulta.StatusCode);
     }
 
     [Fact]
     public async Task RecusaChaveDiferente()
     {
         using var host = new WebApplicationFactory<Program>();
+        host.UseKestrel(0);
         using var http = host.CreateClient();
-        http.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
-        using var r = await http.PostAsJsonAsync($"/envios/{Guid.NewGuid()}", new Pedido("Oi"),
-            TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        var ct = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
+        string[][] invalidas = [[Guid.NewGuid().ToString()], [""], [id.ToString(), id.ToString()]];
+        foreach (var cabecalho in invalidas)
+        {
+            http.DefaultRequestHeaders.Remove("Idempotency-Key");
+            Assert.True(http.DefaultRequestHeaders.TryAddWithoutValidation("Idempotency-Key", cabecalho));
+            using var r = await http.PostAsJsonAsync($"/envios/{id}", new Pedido("Oi"), ct);
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        }
+        using var consulta = await http.GetAsync($"/historico/{id}", ct);
+        Assert.Equal(HttpStatusCode.NotFound, consulta.StatusCode);
     }
 }
 ```
@@ -271,12 +303,12 @@ Compile as referências e trate avisos como erros. Reutilize a compilação com 
 ```bash
 # Máquina
 docker compose exec dev dotnet build tests/Checks -warnaserror
-docker compose exec dev dotnet test --project tests/Checks --no-build --minimum-expected-tests 4
+docker compose exec dev dotnet test --project tests/Checks --no-build --minimum-expected-tests 5
 docker compose exec dev dotnet test --project tests/Checks --filter-class ProvedorTests --minimum-expected-tests 1
 docker compose down
 ```
 
-Espere quatro aprovações. `down` encerra a bancada e conserva o volume. Se a compilação não achar `Checks`, confira o caminho e a capitalização no editor.
+Espere cinco aprovações. Em `RecusaTextoAmbiguoSemEfeito`, um único envio traz duas salas diferentes no campo `texto`. Qual seria o destino correto? Com `AllowDuplicateProperties = false`, a API responde 400 antes de registrar qualquer efeito. A consulta daquele ID deve responder 404. Em `RecusaChaveDiferente`, o teste também envia uma chave vazia e outra repetida. Os dois casos devem resultar em 400 e o histórico deve continuar ausente. Esse teste usa `UseKestrel(0)` antes de criar o cliente para exercitar o cabeçalho vazio em uma requisição HTTP real. O servidor escolhe uma porta local livre no contêiner. Compare com a chamada sem o cabeçalho em `ContaTentativasEEfeitos`. Depois do conflito de texto, releia o pedido original. Devem permanecer o texto A, uma tentativa e um único efeito. Em `ContaTentativasEEfeitos`, mantenha o mesmo ID e texto e inverta apenas a presença da chave depois dos dois envios válidos. Preveja o resultado nos dois sentidos. O 409 deve preservar o histórico completo, inclusive a quantidade de tentativas. `down` encerra a bancada e conserva o volume. Se a compilação não achar `Checks`, confira o caminho e a capitalização no editor.
 
 ## Encurte o caminho até a CLI
 

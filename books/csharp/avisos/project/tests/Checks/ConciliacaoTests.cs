@@ -3,7 +3,7 @@ using Xunit;
 
 public class ConciliacaoTests
 {
-    private sealed class Historico(string corpo) : HttpMessageHandler, IHttpClientFactory
+    private sealed class Historico(string corpo, System.Net.HttpStatusCode status) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) =>
             new(this, false) { BaseAddress = new Uri("http://local/") };
@@ -12,7 +12,7 @@ public class ConciliacaoTests
         {
             Assert.Equal(HttpMethod.Get, req.Method);
             var conteudo = new StringContent(corpo, System.Text.Encoding.UTF8, "application/json");
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = conteudo });
+            return Task.FromResult(new HttpResponseMessage(status) { Content = conteudo });
         }
     }
 
@@ -21,6 +21,8 @@ public class ConciliacaoTests
     [InlineData("invalido", "revisar")]
     [InlineData("nulo", "revisar")]
     [InlineData("duplicado", "revisar")]
+    [InlineData("incoerente", "revisar")]
+    [InlineData("pendente", "incerto")]
     [InlineData("explicito", "concluido")]
     public async Task LeituraExigeRespostaCompleta(string forma, string esperado)
     {
@@ -29,6 +31,8 @@ public class ConciliacaoTests
         Assert.Equal("enviar", lab.Banco.Reservar(a));
         var corpo = forma switch
         {
+            "incoerente" => System.Text.Json.JsonSerializer.Serialize(
+                new { a.Texto, ComChave = false, Tentativas = 2, Efeitos = 1 }),
             "invalido" => "{",
             "nulo" => "null",
             "duplicado" => System.Text.Json.JsonSerializer.Serialize(
@@ -39,10 +43,11 @@ public class ConciliacaoTests
             _ => System.Text.Json.JsonSerializer.Serialize(
                 new { a.Texto, ComChave = false, Tentativas = 1, Efeitos = 1 })
         };
-        using var fabrica = new Historico(corpo);
+        var status = forma == "pendente" ? System.Net.HttpStatusCode.Accepted : System.Net.HttpStatusCode.OK;
+        using var fabrica = new Historico(corpo, status);
         var servico = new Conciliar(lab.Banco, new Transporte(fabrica));
         Assert.Equal(esperado, await servico.Executar(a.Id, TestContext.Current.CancellationToken));
-        Assert.Equal(esperado == "revisar" ? "incerto" : "concluido",
+        Assert.Equal(esperado == "concluido" ? "concluido" : "incerto",
             new Banco(lab.Caminho).Consultar(a.Id)!.Estado);
     }
 

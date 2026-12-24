@@ -150,7 +150,9 @@ Siga os dois `INSERT` até `Commit`. Se o segundo falhar, descartar a [transaç�
 
 ## Leia o que foi gravado
 
-A central prepara as tabelas, recebe o ID do chamador e mostra a primeira pendência. Os valores `com` e `sem` distinguem os contratos. A interface é de laboratório e pressupõe alguém autorizado a escolher o modo.
+Os dois comandos voláteis da aula anterior já retornaram acima. A primeira condição nova recusa qualquer outra chamada iniciada por `volatil`. O padrão `..` aceita o restante da lista, inclusive quando está vazio. Rode `./m only PerdaTests` depois de salvar. Se retirar essa guarda, o comando desconhecido continuará devolvendo 2, mas o teste encontrará o arquivo criado. Restaure a guarda antes de seguir.
+
+Para os comandos persistentes, a central prepara as tabelas, recebe o ID do chamador e mostra a primeira pendência. Os valores `com` e `sem` distinguem os contratos. A interface é de laboratório e pressupõe alguém autorizado a escolher o modo.
 
 **Em `src/Central/Comandos.cs`, substitua**
 
@@ -166,6 +168,7 @@ A central prepara as tabelas, recebe o ID do chamador e mostra a primeira pendê
 ```csharp
             return 0;
         }
+        if (args is ["volatil", ..]) return 2;
         var arquivo = Environment.GetEnvironmentVariable("ArquivoAvisos")
             ?? Path.Combine(Path.GetTempPath(), "avisos.db");
         var banco = new Banco(arquivo).Preparar();
@@ -291,7 +294,9 @@ public class SaidaTests
 
 ## Sobreviva a uma troca de contêiner
 
-Comece com volume novo. Preserve este projeto Compose até o capítulo 10. O ID abaixo reaparecerá na caixa de entrada.
+O exercício começa sem pedidos gravados. Na primeira passagem, mantenha o volume das aulas anteriores. Ele guarda o ambiente de trabalho e a central ainda não registrou pedidos.
+
+Se estiver repetindo a experiência com os mesmos IDs, rode `./m down` na bancada antiga. Escolha um nome de projeto livre, por exemplo `export COMPOSE_PROJECT_NAME=avisos-repeticao-02`, e repita esse mesmo comando nos outros terminais. Mantenha a porta escolhida no capítulo 1. O próximo `./m up` criará volumes próprios para esse nome e preservará os anteriores. Guarde o nome usado e mantenha a bancada para os exercícios seguintes. O ID abaixo reaparecerá na caixa de entrada.
 
 ```bash
 # Máquina
@@ -306,7 +311,7 @@ id=10000000-0000-0000-0000-000000000001
 ./m central novo "$id" com "Consulta às nove"
 ```
 
-Espere 25 testes, `registrado`, o ID terminado em 1 e `repetido`. Se o pedido desapareceu, confira o nome do projeto Compose e o valor de `ArquivoAvisos` dentro de `./m shell`. Um banco em `/tmp` não acompanha a recriação do contêiner.
+Espere 28 testes, `registrado`, o ID terminado em 1 e `repetido`. Se o pedido desapareceu, confira o nome do projeto Compose e o valor de `ArquivoAvisos` dentro de `./m shell`. Um banco em `/tmp` não acompanha a recriação do contêiner.
 
 Na cópia de treino, troque a linha que lança “Saída ausente.” por `cmd.ExecuteNonQuery();` e rode `./m only SaidaTests`. Procure a falha de `Assert.Throws` em `SaidaIgnoradaPermiteRetomarOMesmoPedido`. O gatilho de `ABORT` continua produzindo a exceção esperada. Restaure a contagem e repita. Confira por que o teste reutiliza a mesma variável `a`. Se o pedido antigo tivesse sobrevivido sozinho, a primeira tentativa após retirar o gatilho seria considerada repetição. Com o recuo correto, ela cria a saída e só a seguinte é repetida. O ensaio termina na obrigação local. Nina ainda não tem um recibo do provedor.
 

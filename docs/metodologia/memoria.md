@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(16/34) Avisos · C · revisão local.** O [parecer de Avisos](auditoria-avisos-projeto-livro.md) registra as correções, a reconstrução independente de *Integrações, filas e processamento assíncrono* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(15/34) Esteira · C · revisão local.** O [parecer de Esteira](auditoria-esteira-projeto-livro.md) registra as correções, a reconstrução independente de *Programação assíncrona, concorrência e internals do .NET* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(14/34) Oficina · C · revisão local.** O [parecer de Oficina](auditoria-oficina-projeto-livro.md) registra as correções, a reconstrução independente de *DDD aplicado com C#* e os limites das provas. Sem envio ao GitHub ou à Railway.

@@ -31,6 +31,7 @@ public static class Comandos
             Console.WriteLine($"restantes={quantidade}");
             return 0;
         }
+        if (args is ["volatil", ..]) return 2;
         var arquivo = Environment.GetEnvironmentVariable("ArquivoAvisos")
             ?? Path.Combine(Path.GetTempPath(), "avisos.db");
         var banco = new Banco(arquivo).Preparar();

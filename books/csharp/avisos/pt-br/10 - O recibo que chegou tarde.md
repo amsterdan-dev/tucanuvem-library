@@ -4,12 +4,14 @@ O novo fornecedor aceita consultar o histórico por ID, mas cobra por envio e n�
 
 ## Consulte uma evidência independente
 
-O `GET` precisa responder sobre o efeito de uma operação identificada. Acrescente ao transporte uma leitura pelo cliente simples. Um 404 deixa a pergunta em aberto. Outras falhas técnicas continuam visíveis a quem chamou. Um fornecedor real precisaria especificar atraso de atualização, retenção do histórico e significado do recibo.
+O `GET` precisa responder sobre o efeito de uma operação identificada. Acrescente ao transporte uma leitura pelo cliente simples. Um 404 deixa a pergunta em aberto. Um 202 ainda não é uma resposta final. Mesmo que traga um corpo preenchido, o transporte só interpreta o histórico com 200. Outras falhas técnicas continuam visíveis a quem chamou. Um fornecedor real precisaria especificar atraso de atualização, retenção do histórico e significado do recibo.
 
 **Em `src/Fluxo/Transporte.cs`, substitua**
 
 ```csharp
         resposta.EnsureSuccessStatusCode();
+        if (resposta.StatusCode != System.Net.HttpStatusCode.OK)
+            throw new HttpRequestException("Envio sem confirmação final.", null, resposta.StatusCode);
     }
 }
 ```
@@ -18,6 +20,8 @@ O `GET` precisa responder sobre o efeito de uma operação identificada. Acresce
 
 ```csharp
         resposta.EnsureSuccessStatusCode();
+        if (resposta.StatusCode != System.Net.HttpStatusCode.OK)
+            throw new HttpRequestException("Envio sem confirmação final.", null, resposta.StatusCode);
     }
 
     public async Task<Prova?> Consultar(Guid id, CancellationToken ct)
@@ -26,6 +30,7 @@ O `GET` precisa responder sobre o efeito de uma operação identificada. Acresce
         using var resposta = await http.GetAsync($"historico/{id}", ct);
         if (resposta.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         resposta.EnsureSuccessStatusCode();
+        if (resposta.StatusCode != System.Net.HttpStatusCode.OK) return null;
         var opcoes = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
         {
             AllowDuplicateProperties = false
@@ -40,7 +45,7 @@ public sealed record Prova(string Texto,
     int Tentativas, int Efeitos);
 ```
 
-Nossa regra de conciliação só atua em reservas incertas. O histórico deve ter uma ou mais tentativas, um efeito, o mesmo texto e uma declaração explícita de que o envio ocorreu sem chave. Qualquer divergência pede revisão. Repare que `revisar` é a orientação ao operador. O banco conserva `incerto` até obter uma prova suficiente.
+Nossa regra de conciliação só atua em reservas incertas. Sem chave, cada POST aceito por este provedor acrescenta uma tentativa e um efeito. Duas tentativas registradas e um só efeito seriam uma contradição. O histórico deve ter exatamente uma tentativa, um efeito, o mesmo texto e uma declaração explícita de que o envio ocorreu sem chave. Qualquer divergência pede revisão. Repare que `revisar` é a orientação ao operador. O banco conserva `incerto` até obter uma prova suficiente.
 
 Nina encontrou no histórico o texto certo e um efeito. A coluna “usou chave?” veio em branco. Ela pode preencher “não” por conta própria? Um `bool` sem valor informado pode receber `false` na leitura do JSON. Essa resposta parece servir como prova de um envio sem chave. O fornecedor, porém, nunca disse isso.
 
@@ -62,7 +67,7 @@ public sealed class Conciliar(Banco banco, Transporte transporte)
         try { prova = await transporte.Consultar(id, ct); }
         catch (System.Text.Json.JsonException) { return "revisar"; }
         if (prova is null) return "incerto";
-        if (prova.Efeitos != 1 || prova.Tentativas < 1 || prova.ComChave || prova.Texto != local.Aviso.Texto)
+        if (prova.Efeitos != 1 || prova.Tentativas != 1 || prova.ComChave || prova.Texto != local.Aviso.Texto)
             return "revisar";
         banco.Concluir(id);
         return "concluido";
@@ -103,7 +108,7 @@ using Xunit;
 
 public class ConciliacaoTests
 {
-    private sealed class Historico(string corpo) : HttpMessageHandler, IHttpClientFactory
+    private sealed class Historico(string corpo, System.Net.HttpStatusCode status) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) =>
             new(this, false) { BaseAddress = new Uri("http://local/") };
@@ -112,7 +117,7 @@ public class ConciliacaoTests
         {
             Assert.Equal(HttpMethod.Get, req.Method);
             var conteudo = new StringContent(corpo, System.Text.Encoding.UTF8, "application/json");
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = conteudo });
+            return Task.FromResult(new HttpResponseMessage(status) { Content = conteudo });
         }
     }
 
@@ -121,6 +126,8 @@ public class ConciliacaoTests
     [InlineData("invalido", "revisar")]
     [InlineData("nulo", "revisar")]
     [InlineData("duplicado", "revisar")]
+    [InlineData("incoerente", "revisar")]
+    [InlineData("pendente", "incerto")]
     [InlineData("explicito", "concluido")]
     public async Task LeituraExigeRespostaCompleta(string forma, string esperado)
     {
@@ -129,6 +136,8 @@ public class ConciliacaoTests
         Assert.Equal("enviar", lab.Banco.Reservar(a));
         var corpo = forma switch
         {
+            "incoerente" => System.Text.Json.JsonSerializer.Serialize(
+                new { a.Texto, ComChave = false, Tentativas = 2, Efeitos = 1 }),
             "invalido" => "{",
             "nulo" => "null",
             "duplicado" => System.Text.Json.JsonSerializer.Serialize(
@@ -139,10 +148,11 @@ public class ConciliacaoTests
             _ => System.Text.Json.JsonSerializer.Serialize(
                 new { a.Texto, ComChave = false, Tentativas = 1, Efeitos = 1 })
         };
-        using var fabrica = new Historico(corpo);
+        var status = forma == "pendente" ? System.Net.HttpStatusCode.Accepted : System.Net.HttpStatusCode.OK;
+        using var fabrica = new Historico(corpo, status);
         var servico = new Conciliar(lab.Banco, new Transporte(fabrica));
         Assert.Equal(esperado, await servico.Executar(a.Id, TestContext.Current.CancellationToken));
-        Assert.Equal(esperado == "revisar" ? "incerto" : "concluido",
+        Assert.Equal(esperado == "concluido" ? "concluido" : "incerto",
             new Banco(lab.Caminho).Consultar(a.Id)!.Estado);
     }
 
@@ -201,7 +211,7 @@ id=10000000-0000-0000-0000-000000000002
 ./m central conciliar "$id"
 ```
 
-Espere 46 testes. Em `LeituraExigeRespostaCompleta`, compare o corpo sem o campo com o corpo que declara `false`. O corpo `null` também não serve de recibo. Se aparecerem `true` e `false` para a mesma propriedade, escolher o último seria inventar uma certeza. Só avançamos com a indicação explícita e sem contradição. A primeira leitura termina com 92. Na reentrega, `incerto` aparece no consumidor e na consulta local. A cópia pode sair da fila porque a necessidade de investigar já está durável na entrada. As duas conciliações devolvem `concluido`. Se a leitura inicial voltar `vazio` imediatamente após a queda, aguarde o broker perceber o fechamento e repita apenas `consumir`.
+Espere 51 testes. Em `LeituraExigeRespostaCompleta`, compare o corpo sem o campo com o corpo que declara `false`. Compare também `pendente` e `explicito`. Com o mesmo corpo, 202 deixa o envio incerto e 200 permite concluí-lo. Em `incoerente`, a contagem contradiz o contrato e exige revisão. Reabra o arquivo para conferir o estado. O corpo `null` também não serve de recibo. Se aparecerem `true` e `false` para a mesma propriedade, escolher o último seria inventar uma certeza. Só avançamos com a indicação explícita e sem contradição. A primeira leitura termina com 92. Na reentrega, `incerto` aparece no consumidor e na consulta local. A cópia pode sair da fila porque a necessidade de investigar já está durável na entrada. As duas conciliações devolvem `concluido`. Se a leitura inicial voltar `vazio` imediatamente após a queda, aguarde o broker perceber o fechamento e repita apenas `consumir`.
 
 ## E se o provedor esquecer
 
@@ -209,6 +219,6 @@ Um reinício do simulador entre o envio e a consulta apaga a prova. Em produçã
 
 **Desafio.** Considere três retornos do histórico. Um 404, dois efeitos para o texto correto e um efeito para outro texto. Qual deles libera o reenvio?
 
-**Resposta comentada.** Nenhum. O primeiro conserva a dúvida. Os demais pedem revisão. Faça a consulta tratar 404 como conclusão e rode a classe. O caso com zero tentativas denuncia o falso sucesso. Restaure a regra antes de avançar.
+**Resposta comentada.** Nenhum. O primeiro conserva a dúvida. Os demais pedem revisão. Em `Conciliar`, devolva temporariamente `"concluido"` quando `prova` for nula e rode `./m only ConciliacaoTests`. Tanto o caso com zero tentativas quanto o histórico pendente denunciam o falso sucesso. Na fronteira do transporte, 404 e 202 já viraram a mesma ausência de prova. Restaure a regra antes de avançar.
 
 **A seguir** · [11. Uma mensagem que sempre falha](11%20-%20Uma%20mensagem%20que%20sempre%20falha.md)

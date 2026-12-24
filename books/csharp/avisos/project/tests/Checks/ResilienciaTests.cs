@@ -44,6 +44,8 @@ public class ResilienciaTests
     [Theory]
     [InlineData(503, false)]
     [InlineData(400, true)]
+    [InlineData(202, false)]
+    [InlineData(202, true)]
     public async Task NaoRepete(int codigo, bool segura)
     {
         using var roteiro = new Roteiro(codigo, 200);

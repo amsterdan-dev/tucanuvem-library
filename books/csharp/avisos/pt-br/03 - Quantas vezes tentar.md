@@ -123,6 +123,8 @@ public class ResilienciaTests
     [Theory]
     [InlineData(503, false)]
     [InlineData(400, true)]
+    [InlineData(202, false)]
+    [InlineData(202, true)]
     public async Task NaoRepete(int codigo, bool segura)
     {
         using var roteiro = new Roteiro(codigo, 200);
@@ -154,10 +156,10 @@ public class ResilienciaTests
 ./m test
 ```
 
-Espere seis casos novos e 13 ao todo. Em `503, 200` e `429, 200` procure a mesma chave nas duas tentativas. Um 400 termina na primeira. Uma espera sem resposta consome o primeiro prazo e libera a segunda tentativa. Evitamos exigir uma duração exata em milissegundos, que varia com a máquina.
+Espere oito casos novos e 16 ao todo. Em `503, 200` e `429, 200` procure a mesma chave nas duas tentativas. Um 400 termina na primeira. Nos dois casos com 202, a sequência tem um 200 à espera. Confira que ele nunca é pedido. O cliente não repete o POST, mas também não dá a entrega por concluída. Uma espera sem resposta consome o primeiro prazo e libera a segunda tentativa. Evitamos exigir uma duração exata em milissegundos, que varia com a máquina.
 
 **Desafio.** Eleve `MinimumThroughput` para 4. Qual expectativa de `AbreCircuitoAposTresFalhas` quebra? Execute a classe antes de voltar a 3.
 
-**Resposta comentada.** A primeira chamada termina com três falhas de transporte HTTP. A amostra ainda é curta. A seguinte alcança o manipulador mais uma vez. O circuito abre, mas a contagem já chegou a quatro. O recurso só protege quem compartilha essa política em execução. Reiniciar a CLI cria outra política. Observe também o [custo de repetir em várias camadas](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) antes de pôr outra repetição no consumidor.
+**Resposta comentada.** A primeira chamada recebe três respostas HTTP 503. A política considera cada uma delas uma falha. É diferente do caso em que o servidor não responde dentro do prazo. A amostra ainda é curta. A seguinte alcança o manipulador mais uma vez. O circuito abre, mas a contagem já chegou a quatro. O recurso só protege quem compartilha essa política em execução. Reiniciar a CLI cria outra política. Observe também o [custo de repetir em várias camadas](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) antes de pôr outra repetição no consumidor.
 
 **A seguir** · [4. Quando a caixa enche](04%20-%20Quando%20a%20caixa%20enche.md)

@@ -9,11 +9,17 @@ public class CaixaTests
     private static Aviso Novo() => new(Guid.NewGuid(), "Chegou", true);
 
     [Fact]
-    public void RecusaExcessoSemDescartarPrimeiro()
+    public async Task RecusaExcessoSemDescartarPrimeiro()
     {
         var caixa = new Caixa(1);
-        Assert.True(caixa.Tentar(Novo()));
+        var primeiro = Novo();
+        Assert.True(caixa.Tentar(primeiro));
         Assert.False(caixa.Tentar(Novo()));
+        caixa.Fechar();
+        var lidos = new List<Aviso>();
+        await foreach (var a in caixa.Ler(TestContext.Current.CancellationToken))
+            lidos.Add(a);
+        Assert.Equal(primeiro, Assert.Single(lidos));
     }
 
     [Fact]

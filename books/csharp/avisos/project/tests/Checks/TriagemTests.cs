@@ -90,5 +90,9 @@ public class TriagemTests
         var volta = new Consumidor(lab.Banco, fila, remoto.Transporte);
         Assert.Equal(chave ? "enviado" : "vazio", await volta.Passo(ct));
         if (chave) Assert.Equal(1, (await remoto.Conferir(a.Id, ct)).Efeitos);
+
+        await mq.Reabrir(ct);
+        Assert.Null(await mq.Fila.Obter(mq.Fila.Nome, ct));
+        Assert.Null(await mq.Fila.Obter(mq.Fila.Erros, ct));
     }
 }

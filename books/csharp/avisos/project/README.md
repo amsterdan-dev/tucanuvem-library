@@ -17,11 +17,11 @@ export AVISOS_PORT=5580
 ./m dotnet --version
 ./m dotnet restore Avisos.slnx
 ./m build -warnaserror
-./m test --no-build --minimum-expected-tests 62
+./m test --no-build --minimum-expected-tests 67
 ./m provedor
 ```
 
-Espere SDK 10.0.405, 62 casos e o anúncio da porta interna 5580. O mapeamento da máquina fica no loopback. A primeira partida cria um `.env` com os IDs do usuário e do grupo e acrescenta uma chave de laboratório para o broker. Preserve o arquivo durante a vida do volume. Não o publique nem registre a configuração expandida nos logs.
+Espere SDK 10.0.405, 67 casos e o anúncio da porta interna 5580. O mapeamento da máquina fica no loopback. A primeira partida cria um `.env` com os IDs do usuário e do grupo e acrescenta uma chave de laboratório para o broker. Preserve o arquivo durante a vida do volume. Não o publique nem registre a configuração expandida nos logs.
 
 ## O envio interrompido
 
@@ -74,7 +74,7 @@ O atalho `./m dotnet` repassa as opções da CLI. Em `./m shell`, use `dotnet` d
 
 `./m down` mantém o banco `/state/student/avisos.db` e o cache no volume `perfil`. O volume `mensagens` conserva o estado do RabbitMQ. Para voltar, use o mesmo projeto Compose e `./m up`. O servidor HTTP guarda os recibos só em memória. Para experimentar com volumes novos sem tocar nos anteriores, escolha outro nome de projeto. Reserve `docker compose down --volumes` para descartar todos os dados da bancada selecionada depois de conferir o nome.
 
-Os testes usam arquivos exclusivos, servidores locais de teste e filas de nomes aleatórios iniciados por `teste-`. A reconstrução abaixo utiliza um broker separado. Nenhum serviço monta o socket Docker.
+Os filhos de `PerdaTests` recebem um caminho de banco temporário e precisam sair sem criar o arquivo, inclusive quando recusam um comando volátil desconhecido. Os testes usam arquivos exclusivos, servidores locais de teste e filas de nomes aleatórios iniciados por `teste-`. A reconstrução abaixo utiliza um broker separado. Nenhum serviço monta o socket Docker.
 
 ## Retomar pelo fim de um capítulo
 
@@ -100,19 +100,19 @@ No exemplo, espere três casos. Para iniciar a prática do capítulo 8 em uma ba
 
 | Capítulo | Total | Prova | Defeito introduzido numa cópia |
 | --- | ---: | --- | --- |
-| 01 | 4 | Contrato HTTP | Aceitar troca de texto |
-| 02 | 7 | Propagação da identidade | Inverter o uso da chave |
-| 03 | 13 | Disjuntor | Permitir uma quarta chamada |
-| 04 | 17 | Capacidade da caixa | Descartar o item mais antigo |
-| 05 | 19 | Fim abrupto | Ocultar o código de falha |
-| 06 | 25 | Outbox | Omitir o commit |
-| 07 | 28 | Reentrega | Esconder a indicação do broker |
-| 08 | 31 | Saída vazia | Alegar uma publicação inexistente |
-| 09 | 37 | Reserva | Ignorar uma mudança no corpo |
-| 10 | 46 | Conciliação | Concluir sem recibo |
-| 11 | 56 | Contrato do evento | Trocar a versão aceita ou permitir uma chave duplicada |
-| 12 | 60 | Métrica | Contar uma entrega duas vezes |
-| 13 | 62 | Saída e entrada juntas | Reenviar uma reserva concluída |
+| 01 | 5 | Contrato HTTP | Aceitar troca de texto |
+| 02 | 8 | Propagação da identidade | Inverter o uso da chave |
+| 03 | 16 | Disjuntor | Permitir uma quarta chamada |
+| 04 | 20 | Capacidade da caixa | Descartar o item mais antigo |
+| 05 | 22 | Fim abrupto | Ocultar o código de falha |
+| 06 | 28 | Outbox | Omitir o commit |
+| 07 | 31 | Reentrega | Esconder a indicação do broker |
+| 08 | 34 | Saída vazia | Alegar uma publicação inexistente |
+| 09 | 40 | Reserva | Ignorar uma mudança no corpo |
+| 10 | 51 | Conciliação | Concluir sem recibo |
+| 11 | 61 | Contrato do evento | Trocar a versão aceita ou permitir uma chave duplicada |
+| 12 | 65 | Métrica | Contar uma entrega duas vezes |
+| 13 | 67 | Saída e entrada juntas | Reenviar uma reserva concluída |
 
 ## Reconstrução editorial
 
@@ -122,7 +122,9 @@ O extrator lê somente as marcações de arquivo e de substituição. Ele exige 
 # Máquina
 (
   set -eu
-  export COMPOSE_PROJECT_NAME="avisos-editorial-$$"
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  export COMPOSE_PROJECT_NAME="avisos-editorial-${id:?}"
+  echo "Ensaio $COMPOSE_PROJECT_NAME"
   FILA_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
   export FILA_CHAVE
   trap 'docker compose down --volumes --rmi local' EXIT
@@ -134,7 +136,7 @@ O extrator lê somente as marcações de arquivo e de substituição. Ele exige 
 
 ## Ensaio Release em rede interna
 
-Escolha um nome exclusivo para o ensaio nos dois comandos Compose. A credencial é temporária. O cliente vê o fornecedor em `http://provedor:8080/`. As portas ficam internas e os volumes de teste são descartados no fim.
+O bloco gera um nome exclusivo para o ensaio e usa o mesmo nome ao remover a bancada. A credencial é temporária. O cliente vê o fornecedor em `http://provedor:8080/`. As portas ficam internas e os volumes de teste são descartados no fim.
 
 ```bash
 # Máquina
@@ -142,8 +144,11 @@ Escolha um nome exclusivo para o ensaio nos dois comandos Compose. A credencial 
   set -eu
   FILA_CHAVE=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
   export FILA_CHAVE
-  trap 'docker compose -p avisos17ensaio -f compose.rede.yaml down --volumes --rmi local' EXIT
-  docker compose -p avisos17ensaio -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
+  id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+  project="avisos-rede-${id:?}"
+  echo "Ensaio $project"
+  trap 'docker compose -p "$project" -f compose.rede.yaml down --volumes --rmi local' EXIT
+  docker compose -p "$project" -f compose.rede.yaml up --build --abort-on-container-exit --exit-code-from client
 )
 ```
 
@@ -165,6 +170,10 @@ A validação usou Linux amd64, Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.405
 - Conferimos usuário sem privilégios, símbolos de depuração, porta ocupada com remapeamento, argumentos com espaços, filtro ausente com saída 8 e processo interrompido com saída 91. O SDK informou dificuldade na verificação de workloads. A aplicação não exigiu cargas adicionais. Apesar do aviso de manifesto de recursos estáticos, a recarga do C# mudou a resposta de “avisos” para “teste” e de volta para “avisos”.
 - O provedor indisponível levou o aviso com chave à fila de erros. Após a reposição, a consulta ao provedor mostrou uma tentativa e um efeito. O comando completo do ensaio Release e `./m wire` confirmaram cinco quedas e seis históricos. Houve duas tentativas e um efeito na retomada com chave, uma tentativa e um efeito na conciliação e dois efeitos no controle sem proteção.
 - O leitor local passou nos 14 testes com acesso ao R2 desativado. Em Chromium a 360 px, conferimos a busca, o sumário, os 13 capítulos e 26 links internos. Os 140 blocos renderizados coincidiram com os originais. A cópia do primeiro bloco de cada capítulo preservou o texto.
+
+## Como reconhecer uma confirmação
+
+O provedor recusa um corpo com dois campos de texto antes de alterar o histórico. O contrato desta bancada só confirma o envio com HTTP 200. Um 202 poderia indicar trabalho ainda pendente. Os dois clientes o recusam como prova de conclusão, sem repetir o pedido nessa resposta. Uma consulta ao histórico que retorna 202 também deixa a decisão pendente, mesmo com corpo preenchido. Para conciliar um aviso sem chave, procure texto e modo iguais, uma tentativa registrada e um efeito. Esse provedor conta cada tentativa aceita sem chave como um novo efeito.
 
 ## Dois exemplares, uma intenção
 

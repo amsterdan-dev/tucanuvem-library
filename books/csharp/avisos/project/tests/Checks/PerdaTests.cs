@@ -12,10 +12,13 @@ public class PerdaTests
             RedirectStandardOutput = true,
             ArgumentList = { typeof(Comandos).Assembly.Location, "volatil", comando }
         };
+        var arquivo = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        inicio.Environment["ArquivoAvisos"] = arquivo;
         using var processo = Process.Start(inicio)!;
         var ct = TestContext.Current.CancellationToken;
         var texto = await processo.StandardOutput.ReadToEndAsync(ct);
         await processo.WaitForExitAsync(ct);
+        Assert.False(File.Exists(arquivo), "O comando volátil abriu o banco.");
         return (processo.ExitCode, texto.Trim());
     }
 

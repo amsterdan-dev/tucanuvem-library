@@ -291,7 +291,7 @@ public class EntradaTests
 ./m test
 ```
 
-Espere 37 casos. Em `UmaSoReservaSemChaveAutorizaEnvio`, duas pessoas chegam ao balcão com cópias do mesmo aviso. Cada uma abre sua própria conexão. O sinal de partida libera as duas tentativas. O teste aceita que qualquer uma chegue primeiro. Exige uma única autorização para enviar e uma indicação de dúvida. Uma terceira tentativa num processo de leitura simulado com outro `Banco` ainda precisa encontrar `incerto`. O sinal aproxima os inícios, sem garantir que as duas instruções SQL rodem ao mesmo tempo. Observe a combinação com chave e queda em `aceito`. A segunda chamada de HTTP chega. O efeito continua único.
+Espere 40 casos. Em `UmaSoReservaSemChaveAutorizaEnvio`, duas pessoas chegam ao balcão com cópias do mesmo aviso. Cada uma abre sua própria conexão. O sinal de partida libera as duas tentativas. O teste aceita que qualquer uma chegue primeiro. Exige uma única autorização para enviar e uma indicação de dúvida. Uma terceira tentativa num processo de leitura simulado com outro `Banco` ainda precisa encontrar `incerto`. O sinal aproxima os inícios, sem garantir que as duas instruções SQL rodem ao mesmo tempo. Observe a combinação com chave e queda em `aceito`. A segunda chamada de HTTP chega. O efeito continua único.
 
 ## Veja o histórico ao vivo
 

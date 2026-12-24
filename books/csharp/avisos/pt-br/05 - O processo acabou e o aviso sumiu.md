@@ -104,6 +104,8 @@ public static class Comandos
 
 Usar `Environment.Exit` dentro do próprio executor de testes derrubaria a suíte. Inicie o programa em um filho, capture a saída e confira também o código de término. A comparação usa os dois porque uma falha de inicialização poderia encerrar o processo sem ter aceitado o aviso.
 
+O processo filho herda o ambiente da central. Nas próximas aulas uma variável vai apontar para o arquivo do estudante. Dê a cada filho um caminho novo em `ArquivoAvisos` e exija que o arquivo continue ausente ao sair. Até o comando desconhecido precisa falhar sem tocar no banco.
+
 **Arquivo `tests/Checks/PerdaTests.cs`**
 
 ```csharp
@@ -121,10 +123,13 @@ public class PerdaTests
             RedirectStandardOutput = true,
             ArgumentList = { typeof(Comandos).Assembly.Location, "volatil", comando }
         };
+        var arquivo = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        inicio.Environment["ArquivoAvisos"] = arquivo;
         using var processo = Process.Start(inicio)!;
         var ct = TestContext.Current.CancellationToken;
         var texto = await processo.StandardOutput.ReadToEndAsync(ct);
         await processo.WaitForExitAsync(ct);
+        Assert.False(File.Exists(arquivo), "O comando volátil abriu o banco.");
         return (processo.ExitCode, texto.Trim());
     }
 
@@ -203,7 +208,7 @@ HELP
 ./m test
 ```
 
-Os atalhos devem reproduzir toda a sequência. Espere 19 testes aprovados.
+Os atalhos devem reproduzir toda a sequência. Espere 22 testes aprovados.
 
 **Desafio.** Se trocarmos o código de saída 91 por zero, o sistema passa a garantir a entrega? Altere a linha, rode `./m only PerdaTests` e desfaça a alteração.
 

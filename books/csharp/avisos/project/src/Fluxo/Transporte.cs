@@ -47,6 +47,8 @@ public sealed class Transporte(IHttpClientFactory fabrica)
             pedido.Headers.Add("Idempotency-Key", aviso.Id.ToString());
         using var resposta = await http.SendAsync(pedido, ct);
         resposta.EnsureSuccessStatusCode();
+        if (resposta.StatusCode != System.Net.HttpStatusCode.OK)
+            throw new HttpRequestException("Envio sem confirmação final.", null, resposta.StatusCode);
     }
 
     public async Task<Prova?> Consultar(Guid id, CancellationToken ct)
@@ -55,6 +57,7 @@ public sealed class Transporte(IHttpClientFactory fabrica)
         using var resposta = await http.GetAsync($"historico/{id}", ct);
         if (resposta.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         resposta.EnsureSuccessStatusCode();
+        if (resposta.StatusCode != System.Net.HttpStatusCode.OK) return null;
         var opcoes = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
         {
             AllowDuplicateProperties = false

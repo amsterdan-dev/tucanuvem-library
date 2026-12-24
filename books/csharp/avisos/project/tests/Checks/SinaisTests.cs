@@ -5,15 +5,9 @@ using Xunit;
 
 public class SinaisTests
 {
-    [Theory]
-    [InlineData("enviado")]
-    [InlineData("incerto")]
-    [InlineData("separado")]
-    public void MedePorResultado(string resultado)
+    private static MeterListener Escutar(Sinais sinais, List<(long, string)> pontos)
     {
-        using var sinais = new Sinais();
-        using var ouvinte = new MeterListener();
-        var pontos = new List<(long, string)>();
+        var ouvinte = new MeterListener();
         ouvinte.InstrumentPublished = (instrumento, receptor) =>
         {
             if (instrumento.Meter == sinais.Medidor && instrumento.Name == "avisos.entregas")
@@ -25,6 +19,18 @@ public class SinaisTests
                 pontos.Add((valor, $"{tag.Key}={tag.Value}"));
         });
         ouvinte.Start();
+        return ouvinte;
+    }
+
+    [Theory]
+    [InlineData("enviado")]
+    [InlineData("incerto")]
+    [InlineData("separado")]
+    public void MedePorResultado(string resultado)
+    {
+        using var sinais = new Sinais();
+        var pontos = new List<(long, string)>();
+        using var ouvinte = Escutar(sinais, pontos);
         sinais.Registrar(resultado);
         Assert.Equal((1L, $"resultado={resultado}"), Assert.Single(pontos));
     }
@@ -37,6 +43,8 @@ public class SinaisTests
         using var parceiro = new Parceiro();
         await using var mq = await Corretor.Criar(ct);
         using var sinais = new Sinais();
+        var pontos = new List<(long, string)>();
+        using var medicao = Escutar(sinais, pontos);
         var estados = new List<string>();
         using var ouvinte = new ActivityListener
         {
@@ -51,5 +59,6 @@ public class SinaisTests
         await ciclo.Executar(ct);
         await ciclo.Executar(ct);
         Assert.Equal(new[] { "enviado", "vazio" }, estados);
+        Assert.Equal((1L, "resultado=enviado"), Assert.Single(pontos));
     }
 }

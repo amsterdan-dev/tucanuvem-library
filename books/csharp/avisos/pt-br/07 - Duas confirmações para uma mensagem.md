@@ -313,7 +313,7 @@ public class FilaTests
 ./m test
 ```
 
-Espere 28 casos. Verifique a reentrega após fechar sem ACK e a exceção `PublishReturnException` para uma rota inexistente. Se o ping funciona e o login falha, confira a correspondência entre projeto, `.env` e volume sem imprimir a credencial.
+Espere 31 casos. Verifique a reentrega após fechar sem ACK e a exceção `PublishReturnException` para uma rota inexistente. Se o ping funciona e o login falha, confira a correspondência entre projeto, `.env` e volume sem imprimir a credencial.
 
 **Desafio.** Force `Reentregue` para `false` na criação de `Entrega`. Rode a classe e restaure. A mensagem perdeu a identidade?
 

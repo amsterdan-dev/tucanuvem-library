@@ -99,11 +99,13 @@ public sealed class Transporte(IHttpClientFactory fabrica)
             pedido.Headers.Add("Idempotency-Key", aviso.Id.ToString());
         using var resposta = await http.SendAsync(pedido, ct);
         resposta.EnsureSuccessStatusCode();
+        if (resposta.StatusCode != System.Net.HttpStatusCode.OK)
+            throw new HttpRequestException("Envio sem confirmação final.", null, resposta.StatusCode);
     }
 }
 ```
 
-Leia `Enviar` de baixo para cima. `EnsureSuccessStatusCode` transforma uma resposta de insucesso em exceção. `SendAsync` recebe o token do chamador. O cabeçalho fica na mensagem, restrito àquela operação. A barra final do endereço base preserva o último segmento quando acrescentamos um caminho relativo.
+Leia `Enviar` de baixo para cima. `EnsureSuccessStatusCode` transforma uma resposta de insucesso em exceção. Mesmo um código de sucesso pode ser insuficiente. Um 202 indica que o pedido foi aceito para processamento. Neste contrato só um 200 confirma o envio. Os demais sucessos geram uma exceção para que a central não grave uma conclusão prematura. `SendAsync` recebe o token do chamador. O cabeçalho fica na mensagem, restrito àquela operação. A barra final do endereço base preserva o último segmento quando acrescentamos um caminho relativo.
 
 `await` devolve o controle ao chamador durante a espera. A tarefa só indica sucesso quando a operação termina. Ignorar a tarefa impediria o atendente de distinguir uma resposta 409 de uma entrega aceita.
 
@@ -177,7 +179,7 @@ public class TransporteTests
 ./m test
 ```
 
-Espere três casos novos e sete no conjunto. Se “Sala 7” chega corretamente mas `ComChave` aparece invertido, procure pelo `if` do cabeçalho. Se uma chamada tenta resolver o nome `local`, verifique se registrou o cliente com o nome exato.
+Espere três casos novos e oito no conjunto. Se “Sala 7” chega corretamente mas `ComChave` aparece invertido, procure pelo `if` do cabeçalho. Se uma chamada tenta resolver o nome `local`, verifique se registrou o cliente com o nome exato.
 
 **Desafio.** Um cancelamento chega enquanto o servidor grava o envio. O teste `CancelamentoChegaAoCliente` permite informar à clínica que nada aconteceu?
 

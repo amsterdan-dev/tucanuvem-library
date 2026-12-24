@@ -139,7 +139,7 @@ Use a bancada do capítulo 6 sem consumidor ativo. Se começou com uma etapa ext
 ./m central pendente
 ```
 
-Espere 31 testes. O ID deve aparecer três vezes, uma antes das quedas e uma depois de cada código 92. A publicação final retorna `publicado` e a saída fica `vazio`. No primeiro corte nenhuma cópia saiu. O segundo deixou uma. A publicação final deixou outra. Guarde ambas na fila.
+Espere 34 testes. O ID deve aparecer três vezes, uma antes das quedas e uma depois de cada código 92. A publicação final retorna `publicado` e a saída fica `vazio`. No primeiro corte nenhuma cópia saiu. O segundo deixou uma. A publicação final deixou outra. Guarde ambas na fila.
 
 Se um corte retorna `vazio`, o publicador não encontrou o que interromper. Confira o ID e a bancada. Para refazer a demonstração, prefira um nome novo de Compose e cadastre o pedido uma vez. Repetir `novo` no arquivo original preserva a marca que já existe.
 

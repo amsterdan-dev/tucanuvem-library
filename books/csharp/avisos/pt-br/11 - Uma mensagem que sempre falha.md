@@ -63,7 +63,7 @@ public sealed class Triagem(Fila fila)
 }
 ```
 
-O leitor recusa propriedades duplicadas e versões desconhecidas. Para evoluir para v2, publique primeiro um consumidor capaz de ler ambos os formatos, migre os produtores e monitore os v1 pendentes antes de remover o suporte antigo. Prefira amostras reais anonimizadas de cada versão nos testes de compatibilidade.
+O leitor recusa repetições de campos que conhece, como `ComChave`, e versões desconhecidas. Na versão 1 ignora campos extras, como `Cor`, mesmo se aparecerem duas vezes. Esse campo não participa da decisão. Para evoluir para v2, publique primeiro um consumidor capaz de ler ambos os formatos, migre os produtores e monitore os v1 pendentes antes de remover o suporte antigo. Prefira amostras reais anonimizadas de cada versão nos testes de compatibilidade.
 
 ## Dê um destino ao corpo recusado
 
@@ -292,6 +292,10 @@ public class TriagemTests
         var volta = new Consumidor(lab.Banco, fila, remoto.Transporte);
         Assert.Equal(chave ? "enviado" : "vazio", await volta.Passo(ct));
         if (chave) Assert.Equal(1, (await remoto.Conferir(a.Id, ct)).Efeitos);
+
+        await mq.Reabrir(ct);
+        Assert.Null(await mq.Fila.Obter(mq.Fila.Nome, ct));
+        Assert.Null(await mq.Fila.Obter(mq.Fila.Erros, ct));
     }
 }
 ```
@@ -303,7 +307,9 @@ public class TriagemTests
 ./m central repor 10000000-0000-0000-0000-000000000002
 ```
 
-Espere 56 testes. Na bancada das aulas, o último comando encontra `vazio`. O caso `ReporSoQuandoSeguro` exercita a reposição com um provedor que devolve 503, seguido da troca por um saudável. As filas desse caso são exclusivas do teste. Só a variante com chave chega à nova chamada.
+Espere 61 testes. Na bancada das aulas, o último comando encontra `vazio`. O caso `ReporSoQuandoSeguro` exercita a reposição com um provedor que devolve 503, seguido da troca por um saudável. As filas desse caso são exclusivas do teste. Só a variante com chave chega à nova chamada.
+
+Por que consultar as duas filas **depois** de reabrir a conexão? Uma entrega pode estar com o consumidor e ainda não ter sido confirmada. O canal antigo não a oferece de novo nessa leitura. Na cópia de treino, retire só o ACK no fim de `Separar` e rode `./m only TriagemTests`. A mensagem reaparece na fila principal. Restaure, retire só o ACK em `Reprocessar` e repita. Desta vez a fila de erros volta a ter uma entrega. Restaure o segundo ACK e confira que as duas filas ficam vazias.
 
 **Limite da bancada.** Os produtores deste projeto enviam texto UTF-8 válido. A fila converte bytes em texto antes da triagem. Uma sequência inválida pode virar um caractere de substituição e ainda formar um JSON legível. A comparação acima comprova a preservação do texto recebido por esses produtores. Se o contrato exigir conservar qualquer sequência de bytes, preserve o corpo original antes de decodificar, recuse UTF-8 inválido e encaminhe os bytes originais para investigação.
 

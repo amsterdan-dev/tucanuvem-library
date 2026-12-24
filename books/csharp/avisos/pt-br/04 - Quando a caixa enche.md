@@ -4,7 +4,7 @@ Dez atendentes finalizam consultas enquanto o provedor leva um segundo por chama
 
 ## Faça a pressão voltar a quem produz
 
-Um [Channel](https://learn.microsoft.com/en-us/dotnet/core/extensions/channels) separa quem escreve de quem lê. Criaremos um canal limitado com um leitor e vários escritores possíveis. No modo `Wait`, `TryWrite` devolve `false` se a caixa estiver cheia. `WriteAsync` permite aguardar uma vaga, respeitando o token de cancelamento. Uma aplicação pode recusar a entrada imediatamente ou aguardar dentro do prazo do cliente. Precisa comunicar a escolha.
+Um [Channel](https://learn.microsoft.com/en-us/dotnet/core/extensions/channels) separa quem escreve de quem lê. Criaremos um canal limitado com um leitor e vários escritores possíveis. No modo `Wait`, `TryWrite` devolve `false` se a caixa estiver cheia. Uma caixa já fechada também devolve `false`. Esse resultado informa que o aviso não entrou. Sozinho, não revela o motivo. Durante uma parada, o atendimento precisa de outro sinal para saber que deve encerrar a admissão. Com a caixa aberta, `WriteAsync` permite aguardar uma vaga, respeitando o token de cancelamento. Uma aplicação pode recusar a entrada imediatamente ou aguardar dentro do prazo do cliente. Precisa comunicar a escolha.
 
 ```text
 Atendente A ─┐
@@ -60,6 +60,8 @@ public sealed class Plantao(Caixa caixa, Func<Aviso, CancellationToken, Task> en
 
 ## Pare com trabalho por fazer
 
+Em `RecusaExcessoSemDescartarPrimeiro`, guarde o primeiro aviso e leia a caixa depois de fechar a escrita. Só ele pode sair. Assim você também detecta uma implementação que recuse o segundo e perca o primeiro.
+
 Um erro comum é cancelar o leitor antes de fechar a caixa. Para detectá-lo, o teste começa com dois avisos já aceitos e pede a parada logo após iniciar. Outro teste preenche uma única vaga, guarda a tarefa de escrita seguinte e cancela essa espera.
 
 **Arquivo `tests/Checks/CaixaTests.cs`**
@@ -76,11 +78,17 @@ public class CaixaTests
     private static Aviso Novo() => new(Guid.NewGuid(), "Chegou", true);
 
     [Fact]
-    public void RecusaExcessoSemDescartarPrimeiro()
+    public async Task RecusaExcessoSemDescartarPrimeiro()
     {
         var caixa = new Caixa(1);
-        Assert.True(caixa.Tentar(Novo()));
+        var primeiro = Novo();
+        Assert.True(caixa.Tentar(primeiro));
         Assert.False(caixa.Tentar(Novo()));
+        caixa.Fechar();
+        var lidos = new List<Aviso>();
+        await foreach (var a in caixa.Ler(TestContext.Current.CancellationToken))
+            lidos.Add(a);
+        Assert.Equal(primeiro, Assert.Single(lidos));
     }
 
     [Fact]
@@ -139,7 +147,7 @@ public class CaixaTests
 ./m test
 ```
 
-Espere quatro casos novos e 17 ao todo. A sequência lida deve coincidir com a sequência oferecida. Se uma escrita fica travada, procure uma espera por espaço que ocorre antes de iniciar o único leitor. A aplicação precisa de alguém que possa liberar a vaga.
+Espere quatro casos novos e 20 ao todo. A sequência lida deve coincidir com a sequência oferecida. Se uma escrita fica travada, procure uma espera por espaço que ocorre antes de iniciar o único leitor. A aplicação precisa de alguém que possa liberar a vaga.
 
 **Desafio.** Troque `Wait` por `DropOldest`. Rode os testes da caixa e restaure o valor inicial. Qual promessa feita à recepção mudou?
 

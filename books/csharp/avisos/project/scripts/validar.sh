@@ -25,7 +25,7 @@ negative() {
     echo "Defeito confirmado por $name"
 }
 
-counts=(0 4 7 13 17 19 25 28 31 37 46 56 60 62)
+counts=(0 5 8 16 20 22 28 31 34 40 51 61 65 67)
 for key in {01..13}; do
     cd "$work/$key"
     echo "Capítulo $key"

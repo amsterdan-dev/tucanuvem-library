@@ -26,25 +26,25 @@ Vamos olhar a lista da clínica e o caderno de quem entrega os avisos. Eles pode
 
 ## Parte I · Uma chamada HTTP
 
-- [1. O aviso chegou duas vezes](01%20-%20O%20aviso%20chegou%20duas%20vezes.md) · Compare as tentativas e os efeitos de duas chamadas HTTP. **4 testes.**
-- [2. Quem escolhe a chave](02%20-%20Quem%20escolhe%20a%20chave.md) · Leve a identidade da operação até o provedor com IHttpClientFactory. **7 testes.**
-- [3. Quantas vezes tentar](03%20-%20Quantas%20vezes%20tentar.md) · Combine prazos, repetição, jitter e disjuntor. **13 testes.**
+- [1. O aviso chegou duas vezes](01%20-%20O%20aviso%20chegou%20duas%20vezes.md) · Compare as tentativas e os efeitos de duas chamadas HTTP. **5 testes.**
+- [2. Quem escolhe a chave](02%20-%20Quem%20escolhe%20a%20chave.md) · Leve a identidade da operação até o provedor com IHttpClientFactory. **8 testes.**
+- [3. Quantas vezes tentar](03%20-%20Quantas%20vezes%20tentar.md) · Combine prazos, repetição, jitter e disjuntor. **16 testes.**
 
 ## Parte II · O limite da memória
 
-- [4. Quando a caixa enche](04%20-%20Quando%20a%20caixa%20enche.md) · Escolha como reagir ao limite de um Channel e como encerrar a leitura. **17 testes.**
-- [5. O processo acabou e o aviso sumiu](05%20-%20O%20processo%20acabou%20e%20o%20aviso%20sumiu.md) · Interrompa um processo com trabalho aceito na memória. **19 testes.**
-- [6. O pedido e a obrigação de enviar](06%20-%20O%20pedido%20e%20a%20obriga%C3%A7%C3%A3o%20de%20enviar.md) · Grave intenção e saída na mesma transação SQLite. **25 testes.**
+- [4. Quando a caixa enche](04%20-%20Quando%20a%20caixa%20enche.md) · Escolha como reagir ao limite de um Channel e como encerrar a leitura. **20 testes.**
+- [5. O processo acabou e o aviso sumiu](05%20-%20O%20processo%20acabou%20e%20o%20aviso%20sumiu.md) · Interrompa um processo com trabalho aceito na memória. **22 testes.**
+- [6. O pedido e a obrigação de enviar](06%20-%20O%20pedido%20e%20a%20obriga%C3%A7%C3%A3o%20de%20enviar.md) · Grave intenção e saída na mesma transação SQLite. **28 testes.**
 
 ## Parte III · Um aviso atravessa a fila
 
-- [7. Duas confirmações para uma mensagem](07%20-%20Duas%20confirma%C3%A7%C3%B5es%20para%20uma%20mensagem.md) · Distinga o aceite do RabbitMQ do ACK do consumidor. **28 testes.**
-- [8. A queda entre duas gravações](08%20-%20A%20queda%20entre%20duas%20grava%C3%A7%C3%B5es.md) · Retome a publicação e conte as cópias que ficaram na fila. **31 testes.**
-- [9. Duas cópias chegam à recepção](09%20-%20Duas%20c%C3%B3pias%20chegam%20%C3%A0%20recep%C3%A7%C3%A3o.md) · Registre o resultado local e reconheça uma entrega repetida. **37 testes.**
+- [7. Duas confirmações para uma mensagem](07%20-%20Duas%20confirma%C3%A7%C3%B5es%20para%20uma%20mensagem.md) · Distinga o aceite do RabbitMQ do ACK do consumidor. **31 testes.**
+- [8. A queda entre duas gravações](08%20-%20A%20queda%20entre%20duas%20grava%C3%A7%C3%B5es.md) · Retome a publicação e conte as cópias que ficaram na fila. **34 testes.**
+- [9. Duas cópias chegam à recepção](09%20-%20Duas%20c%C3%B3pias%20chegam%20%C3%A0%20recep%C3%A7%C3%A3o.md) · Registre o resultado local e reconheça uma entrega repetida. **40 testes.**
 
 ## Parte IV · Decisões do plantão
 
-- [10. O recibo que chegou tarde](10%20-%20O%20recibo%20que%20chegou%20tarde.md) · Resolva um envio incerto por consulta ao provedor. **46 testes.**
-- [11. Uma mensagem que sempre falha](11%20-%20Uma%20mensagem%20que%20sempre%20falha.md) · Valide versões, isole erros e reponha um evento sob supervisão. **56 testes.**
-- [12. Um turno inteiro sem apertar Enter](12%20-%20Um%20turno%20inteiro%20sem%20apertar%20Enter.md) · Execute um BackgroundService e leia métricas por resultado. **60 testes.**
-- [13. Cinco quedas no turno de Nina](13%20-%20Cinco%20quedas%20no%20turno%20de%20Nina.md) · Compare seis históricos em uma rede Docker isolada. **62 testes.**
+- [10. O recibo que chegou tarde](10%20-%20O%20recibo%20que%20chegou%20tarde.md) · Resolva um envio incerto por consulta ao provedor. **51 testes.**
+- [11. Uma mensagem que sempre falha](11%20-%20Uma%20mensagem%20que%20sempre%20falha.md) · Valide versões, isole erros e reponha um evento sob supervisão. **61 testes.**
+- [12. Um turno inteiro sem apertar Enter](12%20-%20Um%20turno%20inteiro%20sem%20apertar%20Enter.md) · Execute um BackgroundService e leia métricas por resultado. **65 testes.**
+- [13. Cinco quedas no turno de Nina](13%20-%20Cinco%20quedas%20no%20turno%20de%20Nina.md) · Compare seis históricos em uma rede Docker isolada. **67 testes.**
