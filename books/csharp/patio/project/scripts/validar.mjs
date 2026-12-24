@@ -10,7 +10,7 @@ for(const n of nomes) {
 }
 const previstos=(dir='')=>listar(dir||'.',{withFileTypes:true}).flatMap(item=>{
   const path=dir+item.name
-  if(['scripts/validar.mjs','scripts/testar-entrega','compose.editorial.yaml','.estado','caderno'].includes(path))return []
+  if(['scripts/validar.mjs','compose.editorial.yaml','.estado','caderno'].includes(path))return []
   if(['.pacotes','bin','obj','node_modules','.output','.tanstack','routeTree.gen.ts'].includes(item.name))return []
   return item.isDirectory()?previstos(path+'/'):['patio/'+path]
 })

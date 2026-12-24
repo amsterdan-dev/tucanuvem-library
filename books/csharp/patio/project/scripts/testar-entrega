@@ -33,20 +33,43 @@ esac
 SIM
 chmod +x /tmp/simulados/*
 enviar() {
-  printf '%s %s sha256:%s sha256:%s\n' "$1" "$(printf "%040d" 0|tr 0 "$2")" "$(printf '%064d' 1)" "$(printf '%064d' 2)" | /usr/local/sbin/patio-entregar
+  printf '%s %s sha256:%s sha256:%s\n' "$1" "$(printf "%040d" 0|tr 0 "$2")" "$(printf '%063d' 0|tr 0 "$2")1" "$(printf '%063d' 0|tr 0 "$2")2" | /usr/local/sbin/patio-entregar
 }
-conferir(){ test "$(sed -n 's/^SHA=//p' .estado/tarefas.env)" = "$(printf "%040d" 0|tr 0 "$1")"; }
+conferir(){
+  local arquivo=${2:-.estado/tarefas.env} base
+  base=$(printf '%063d' 0|tr 0 "$1")
+  cat >/tmp/esperado <<FIM
+APP=tarefas
+API=$(sed -n 's/^PREFIXO=//p' .env)/api@sha256:${base}1
+WEB=$(sed -n 's/^PREFIXO=//p' .env)/web@sha256:${base}2
+PROXY=$(sed -n 's/^REDE=//p' .env).10.2
+SHA=${base:0:40}
+FIM
+  cmp /tmp/esperado "$arquivo"
+}
 if enviar fora a; then exit 1;else test "$?" = 2;fi
 if echo 'tarefas dados-incompletos'| /usr/local/sbin/patio-entregar; then exit 1;else test "$?" = 2;fi
 test ! -e /tmp/ordens
 echo 'OK, destino e formato recusados'
+if enviar tarefas c; then exit 1; else test "$?" = 4; fi
+test ! -e .estado/tarefas.env
+test -s .estado/tarefas.recusada
 enviar tarefas a
 conferir a
+test ! -e .estado/tarefas.anterior
 enviar tarefas b
 conferir b
 if enviar tarefas c; then exit 1; else test "$?" = 4; fi
 conferir b
 echo 'OK, versão divergente provocou recuo'
+bash scripts/voltar tarefas
+conferir a
+conferir b .estado/tarefas.anterior
+bash scripts/voltar tarefas
+conferir b
+enviar tarefas b
+conferir a .estado/tarefas.anterior
+echo 'OK, volta manual após recuo e repetição da mesma entrega'
 for caso in 1 2; do
   if enviar tarefas "$caso";then exit 1;else test "$?" = 4;fi
   conferir b

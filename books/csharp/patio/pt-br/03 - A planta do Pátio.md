@@ -35,7 +35,7 @@ O motor tradicional deste livro tem privilégios no host. [Rootless](https://doc
 
 ## Bancada A, uma topologia para estudar sem publicar portas
 
-Se você já montou ou extraiu `patio/`, abra essa pasta e comece no bloco de `docker version`. O primeiro bloco é só para quem ainda vai extrair o anexo do sumário. Os próximos capítulos partem desta execução contínua. O laboratório já aplica o primeiro SQL e inicializa os dois apps para que possamos examiná-los antes de operar o servidor em etapas.
+Se você já montou ou extraiu `patio/`, abra essa pasta e comece no bloco de `docker version`. O primeiro bloco é só para quem ainda vai extrair o anexo do sumário. Os próximos capítulos partem desta execução contínua. O laboratório já aplica o primeiro SQL e inicializa os dois apps para que possamos examiná-los antes de operar o servidor em etapas. Anote o nome escolhido. Nos comandos da bancada, `${PATIO_LAB:?}` interrompe aquele comando se o nome estiver vazio. No servidor, use os mesmos nomes de imagem que você transferiu no capítulo 6.
 
 ```bash
 # Linux pessoal, usuário comum, na pasta do download, destino patio ainda ausente
@@ -51,7 +51,7 @@ docker compose version
 export PATIO_LAB=estudo
 bash laboratorio/lab construir
 bash laboratorio/lab iniciar
-docker ps --filter label=tucanuvem.patio=estudo
+docker ps --filter "label=tucanuvem.patio=${PATIO_LAB:?}"
 ```
 
 `construir` chama `docker build` para duas versões da API e uma da web. No capítulo 6 vamos repetir o comando individual. `iniciar` usa um banco descartável com `--network none` e conecta os demais processos ao mesmo espaço de rede via `--network container:patio-estudo-db`. Um espaço de rede agrupa interfaces e portas. Aqui todos compartilham o mesmo endereço de retorno e precisam de portas diferentes. O isolamento da bancada em relação ao exterior é real. A separação entre as quatro redes do desenho ainda precisa ser testada em uma VM.
@@ -190,7 +190,7 @@ Consulta em 18/12/2026. Docker Engine 29.10.2, Compose v5.8.1 e PostgreSQL 18.7 
 
 ## Sua vez
 
-No laboratório compare `docker inspect -f '{{.HostConfig.NetworkMode}}' patio-estudo-tarefas` e `docker port patio-estudo-porta`, em A. Na VM compare em R `docker compose ps` com `./m base ps` e confira o volume de `db` com `docker volume ls --filter label=com.docker.compose.project=patio-base`.
+No laboratório compare `docker inspect -f '{{.HostConfig.NetworkMode}}' "patio-${PATIO_LAB:?}-tarefas"` e `docker port "patio-${PATIO_LAB:?}-porta"`, em A. Na VM compare em R `docker compose ps` com `./m base ps` e confira o volume de `db` com `docker volume ls --filter label=com.docker.compose.project=patio-base`.
 
 ### Depois da tentativa
 

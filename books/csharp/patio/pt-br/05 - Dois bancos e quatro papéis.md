@@ -33,8 +33,8 @@ docker compose exec -T db psql -X -U postgres -d tarefas < db/diagnostico.sql
 
 ```bash
 # A, na bancada de estudo
-docker exec -i patio-estudo-db psql -X -U postgres -d tarefas -c '\dp patio.*'
-docker exec patio-estudo-db sh -ec '
+docker exec -i "patio-${PATIO_LAB:?}-db" psql -X -U postgres -d tarefas -c '\dp patio.*'
+docker exec "patio-${PATIO_LAB:?}-db" sh -ec '
   export PGPASSWORD="$(cat /run/secrets/tarefas)"
   psql -h 127.0.0.1 -X -U app_tarefas -d catalogo -c "SELECT 1"
 '
@@ -51,7 +51,7 @@ Faça uma previsão para os quatro campos abaixo usando as [funções de consult
 
 ```bash
 # A, bancada de estudo do capítulo 3
-docker exec -i patio-estudo-db psql -X -U postgres -d tarefas -v ON_ERROR_STOP=1 <<'SQL'
+docker exec -i "patio-${PATIO_LAB:?}-db" psql -X -U postgres -d tarefas -v ON_ERROR_STOP=1 <<'SQL'
 SELECT has_database_privilege('app_tarefas','catalogo','CONNECT') AS vizinho,
        has_table_privilege('app_tarefas','patio.itens','SELECT') AS ler,
        has_column_privilege('app_tarefas','patio.itens','arquivo','UPDATE') AS anexo,
@@ -69,9 +69,11 @@ Abrir uma conexão exige autenticação e recursos no servidor. Em `api/Program.
 
 Cada API solicita no máximo oito conexões. Duas APIs dão teto nominal de 16. Cada login admite 12, a instância do servidor admite 60, incluindo reservas administrativas. Se duplicar réplicas de Tarefas, 2 × 8 já excede 12 para esse login. Esperar vaga no pool também causa lentidão quando o banco tem espaço. A bancada usa os padrões do servidor de teste, portanto confirme `SHOW max_connections` antes de extrapolar.
 
+Em cada janela, volte à raiz de `patio` e repita o `export PATIO_LAB=estudo` da aula 3 ou a linha completa impressa pela etapa independente. Confirme o nome com `printenv PATIO_LAB` e os processos com `docker ps --filter "label=tucanuvem.patio=${PATIO_LAB:?}"`. Uma variável criada sem `export` numa janela nova pode valer no Bash e faltar ao script, que então usa `estudo`.
+
 ```bash
 # A, compare a forma completa e o atalho para a mesma leitura
-docker exec -i patio-estudo-db psql -X -v ON_ERROR_STOP=1 -U postgres -d tarefas < db/diagnostico.sql
+docker exec -i "patio-${PATIO_LAB:?}-db" psql -X -v ON_ERROR_STOP=1 -U postgres -d tarefas < db/diagnostico.sql
 ./m lab sql -d tarefas < db/diagnostico.sql
 bash laboratorio/bloqueio
 ```
@@ -112,6 +114,6 @@ Repita o bloqueio enquanto outra janela executa `./m lab sql -d tarefas < db/dia
 
 ### Depois da tentativa
 
-O PID da vítima deve apontar para o dono da trava. A espera some quando a transação é desfeita e a prontidão retorna. Se perdeu a janela de 14 segundos, repita o ensaio. Um resultado vazio depois do incidente diz pouco sobre o momento da espera.
+O PID da vítima deve apontar para o dono da trava. A trava dura cerca de 14 segundos. A consulta da aplicação pode desistir bem antes. O `statement_timeout` configurado em `db/papeis.sql` limita cada comando da aplicação a 3,5 segundos. Uma vez cancelada a consulta, a vítima deixa de esperar, mesmo que a trava continue ativa. A prontidão volta após o fim do bloqueio. Deixe a segunda janela preparada, acompanhe a linha `vítima|espera|responsável` impressa pelo roteiro e repita se precisar. Um resultado vazio depois do incidente diz pouco sobre o momento da espera. Quando aparecer `depois=200`, faça uma nova consulta com `./m lab sql -d tarefas < db/diagnostico.sql`. Verifique que a mesma dupla já não aparece à espera.
 
 [Baixar os exemplos do Pátio](arquivos/patio.tar.gz) · [Voltar ao sumário](Sum%C3%A1rio.md)

@@ -5,6 +5,10 @@ lab=${PATIO_LAB:-estudo}
 [[ $lab =~ ^[a-z0-9]{1,14}$ ]] || exit 2
 nome=patio-$lab
 l=$PWD/.estado/$lab
+if [[ -e $l/prometheus.yml ]]; then
+  echo 'A observação já foi preparada nesta bancada. Para praticar de novo, comece em uma etapa 07 nova.' >&2
+  exit 2
+fi
 # O exportador de teste não recebe a raiz nem o namespace de processos do host.
 rede="container:$nome-db"
 sed -e 's/15s/3s/g' -e 's/api-tarefas:8080/127.0.0.1:8081/' -e 's/api-catalogo:8080/127.0.0.1:8082/' \

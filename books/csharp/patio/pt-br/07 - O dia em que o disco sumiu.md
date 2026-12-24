@@ -32,22 +32,24 @@ Restaurar a VPS substitui o conteúdo presente. Não ensaie o botão sobre a ún
 
 ## Qual parte da jarra vai para a cópia?
 
+Se retomou a partir de uma bancada nova, use `bash scripts/etapa 06` e exporte o nome impresso. A etapa 07 já conclui a restauração, encerra o destino e não insere o prato intermediário. Para medir a perda no exercício manual, anote `date -u` antes e depois de cada gravação e da cópia. A tabela não registra a hora dos itens.
+
 Na bancada suspenda as escritas desde antes de `copiar` até o comando terminar. O laboratório gera a cópia e depois consulta as linhas para calcular a marca. Uma inclusão entre esses dois momentos mudaria apenas a marca e faria uma cópia íntegra parecer defeituosa. Registre a jarra antes da cópia, crie uma segunda peça só na origem depois do término e uma terceira apenas no destino restaurado. Antes de aceitar a terceira, espere encontrar a primeira sem a segunda. A pausa aqui é um acordo com quem usa a bancada. As travas do roteiro estabilizam as configurações de entrega e deixam os formulários livres.
 
 Abra `laboratorio/testar.sh`. Ele envia bytes sintéticos para `PUT /api/itens/1/arquivo` em Catálogo, usando `application/octet-stream`. O corpo tem tamanho conhecido, entre 1 e 65.536 bytes. O dado fica em `bytea` junto da linha. Esse limite permite usar o mesmo mecanismo de consistência do banco. No caso de fotos grandes em armazenamento de objetos, seria preciso preservar as versões referenciadas e conferir cada chave e hash no mesmo exercício. Um dump com nomes de arquivos não recupera seus bytes.
 
 ```bash
 # A, depois de voltar à API v1, sem outras escritas durante a comparação
-docker exec patio-estudo-db pg_dump -U postgres -Fc -x catalogo > .estado/estudo/amostra.dump
-docker exec -i patio-estudo-db pg_restore --list < .estado/estudo/amostra.dump
+docker exec "patio-${PATIO_LAB:?}-db" pg_dump -U postgres -Fc -x catalogo > ".estado/${PATIO_LAB:?}/amostra.dump"
+docker exec -i "patio-${PATIO_LAB:?}-db" pg_restore --list < ".estado/${PATIO_LAB:?}/amostra.dump"
 bash laboratorio/lab copiar
 # Só na origem e depois do fim da cópia
-docker run --rm --network container:patio-estudo-db \
-  -v "$PWD/.estado/estudo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl -fsSi --netrc-file /login -H 'Content-Type: application/json' \
   -d '{"nome":"Prato posterior","categoria":"Barro"}' http://127.0.0.1:18082/api/itens
 bash laboratorio/lab restaurar
-for banco in patio-estudo-db patio-estudo-novo-db; do
+for banco in "patio-${PATIO_LAB:?}-db" "patio-${PATIO_LAB:?}-novo-db"; do
   echo "$banco"
   docker exec "$banco" psql -X -U postgres -d catalogo \
     -c 'SELECT id,nome FROM patio.itens ORDER BY id'
@@ -55,6 +57,8 @@ done
 ```
 
 Confira o 201 do prato e procure os nomes nas duas listas. A jarra está nas duas, o Prato posterior só na origem e Retorno-Catalogo só na cópia. O número do prato pode ser igual ao do retorno. São escritas em bancos que seguiram caminhos separados.
+
+A API só mostra os 100 maiores identificadores. Depois do cadastro 101, o primeiro pode sumir da tela mesmo com a restauração intacta. A bancada confirma o registro inicial por SQL, procura o maior identificador no começo da resposta da API e o localiza no atributo `data-item` do HTML. Leia o anexo pelo endereço do item 1. Faça essas comparações sem outras escritas concorrentes. A comparação integral acontece antes de cadastrar no destino.
 
 `-Fc` escolhe o formato de arquivo customizado do PostgreSQL. `-x` omite concessões de privilégios. `--list` confirma que o índice é legível. Ainda precisamos ler o conteúdo. Na bancada, `laboratorio/cofre` embala ambos os dumps e as configurações, executa `restic check --read-data`, simula retenção e recupera tudo em uma pasta vazia. `./m lab copiar` e `./m lab restaurar` são os atalhos. Cada operação cria sua pasta uma vez. Para repetir, comece outro laboratório.
 
@@ -72,9 +76,9 @@ Faça uma escrita adicional por conta própria. O número depende de quantas pe�
 
 ```bash
 # A, somente na cópia com sufixo novo
-docker exec patio-estudo-novo-db psql -X -U postgres -d tarefas -c 'SELECT id, origem FROM patio.itens'
-docker run --rm --network container:patio-estudo-novo-db \
-  -v "$PWD/.estado/estudo/novo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker exec "patio-${PATIO_LAB:?}-novo-db" psql -X -U postgres -d tarefas -c 'SELECT id, origem FROM patio.itens'
+docker run --rm --network container:"patio-${PATIO_LAB:?}-novo-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}/novo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl -fsSi --netrc-file /login -H 'Content-Type: application/json' \
   -d '{"nome":"Prova de retorno","categoria":"Barro"}' http://127.0.0.1:18082/api/itens
 bash laboratorio/lab parar-novo

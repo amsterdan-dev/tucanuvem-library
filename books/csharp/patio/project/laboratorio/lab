@@ -11,8 +11,21 @@ web=${WEB_LAB:-$nome-web:v1}
 sdk=mcr.microsoft.com/dotnet/sdk:10.0.405
 pg=postgres:18.7-alpine
 rede() { docker run --rm --network "container:$nome-db" "$@"; }
-sondar() { rede -v "$l:/lab:ro" -v "$PWD/laboratorio:/prova:ro" "$sdk" bash /prova/testar.sh "$@"; }
+sondar() {
+  if [[ $1 == verificar ]]; then
+    local a b
+    a=$(ultimo tarefas 'Queimar lote')
+    b=$(ultimo catalogo 'Jarra azul')
+    [[ $a =~ ^[1-9][0-9]*$ && $b =~ ^[1-9][0-9]*$ ]]
+    set -- verificar "$a" "$b"
+  fi
+  rede -v "$l:/lab:ro" -v "$PWD/laboratorio:/prova:ro" "$sdk" bash /prova/testar.sh "$@"
+}
 banco() { docker exec -i "$nome-db" psql -X -v ON_ERROR_STOP=1 -U postgres "$@"; }
+# Estes dois nomes são constantes da bancada. O registro inicial pode sair da lista.
+ultimo() {
+  banco -d "$1" -Atc "SELECT max(id) FROM patio.itens HAVING bool_or(id=1 AND nome='$2')"
+}
 sql() {
   banco -d "$1" -v dono="dono_$1" -v usuario="app_$1" < "db/$2.sql"
 }
@@ -109,19 +122,28 @@ case "${1:-}" in
     sondar verificar
     sondar revisao "$2" ;;
   quebrar)
+    docker inspect -f '{{.Image}}' "$nome-tarefas" > "$l/imagem"
+    read -r imagem < "$l/imagem"
+    [[ $imagem =~ ^sha256:[0-9a-f]{64}$ ]]
     : > "$l/avaria"
     parar "$nome-tarefas"
-    subir_api tarefas 8099 "$api"
+    subir_api tarefas 8099 "$imagem"
     comprovante=$(sondar avaria)
     printf '%s\n' "$comprovante" > "$l/avaria"
     echo "A 502, B leu e gravou $comprovante" ;;
   recuperar)
+    read -r imagem < "$l/imagem"
+    [[ $imagem =~ ^sha256:[0-9a-f]{64}$ ]]
     parar "$nome-tarefas"
-    subir_api tarefas 8081 "$api"
+    subir_api tarefas 8081 "$imagem"
+    test "$(docker inspect -f '{{.Image}}' "$nome-tarefas")" = "$imagem"
     sondar verificar
     if [[ -s $l/avaria ]]; then
       read -r id marca < "$l/avaria"
-      sondar conferir-avaria "$id" "$marca"
+      [[ $id =~ ^[1-9][0-9]*$ && $marca =~ ^Vaso-[a-f0-9-]+$ ]]
+      guardado=$(banco -At -d catalogo -c "SELECT nome FROM patio.itens WHERE id=$id")
+      test "$guardado" = "$marca"
+      echo "Catálogo preservou $id $marca"
     else
       echo 'Tarefas voltou, mas falta o comprovante da escrita durante a pane.' >&2
       exit 1

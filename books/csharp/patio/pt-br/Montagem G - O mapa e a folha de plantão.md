@@ -67,7 +67,7 @@ Preserve `PATIO_LAB` nos outros terminais. `./m help` apresenta os atalhos. A ba
 
 - 01–02 usam a ficha `infra/inventario.md` e o fragmento `infra/sshd.conf.example` para o ensaio no console de VM. O guia rápido retoma as operações dos demais capítulos.
 - Em A, `bash scripts/etapa 03`, `04` ou `05` com o número correspondente monta o estado inicial populado para examinar redes, página e banco. Exemplo completo com outro número, `bash scripts/etapa 06` também faz a troca v2 e o recuo v1.
-- `bash scripts/etapa 07` acrescenta a cópia e a restauração e encerra o destino novo. Para praticar a restauração manual, recomece em 06. As etapas 08 e 09 medem o consumo e incluem observação. `bash scripts/etapa 10` entrega a falha ativa. Siga as instruções de diagnóstico do capítulo 10, sem injetar a falha duas vezes.
+- `bash scripts/etapa 07` acrescenta a cópia e a restauração e encerra o destino novo. Para praticar a restauração manual, recomece em 06. As etapas 08 e 09 medem o consumo e incluem observação. Para ligar os observadores manualmente, comece na 07. Cada bancada admite uma preparação. `bash scripts/etapa 10` entrega a falha ativa. Siga as instruções de diagnóstico do capítulo 10, sem injetar a falha duas vezes.
 - Cada comando de etapa começa uma bancada nova. Execute no seu terminal a linha `export PATIO_LAB=...` informada pelo próprio script. Substitua `estudo` nos nomes literais. Em A, após uma falha de inicialização, confira `docker ps -a --filter "label=tucanuvem.patio=$PATIO_LAB"` e `docker logs "patio-$PATIO_LAB-tarefas"` antes de encerrar. Se um processo já saiu com `--rm`, examine a saída original do roteiro.
 - O navegador adicional usa `docker build -t "patio-$PATIO_LAB-navegador:local" laboratorio` e `bash laboratorio/navegador`. Ele grava em ambos os apps. Durante a pane use `bash laboratorio/navegador falha`. O Chromium sem sandbox está limitado à bancada de conteúdo fictício e confiável, sem navegação externa.
 
@@ -111,9 +111,15 @@ Aplique o mesmo padrão a `./m dotnet restore --locked-mode` e `./m dotnet build
 - O host de referência é Ubuntu Server 24.04 LTS. A execução local não cria VM, endereço público, rede de produção, certificado ACME, runner do Actions ou cofre SFTP. A validação estática de configuração não substitui essas operações. Registre as suas evidências de leitura e escrita, segurança e duração antes de oferecer um serviço a terceiros.
 - O exemplo tem uma única conta HTTP Basic de estudo, sem gestão de usuários finais, alta disponibilidade ou promessa de zero interrupções. Para produção, reveja autorização, privacidade, proteção contra abuso, integridade da cadeia de imagens, restauração independente e atualização de componentes.
 
+## O que permanece em cada troca
+
+Em `bash scripts/testar-entrega` o registro, o Compose e o cliente HTTP são simulados sem rede. Após A e B, C falha. A versão ativa volta para B e a alternativa continua sendo A, mesmo ao reenviar B. O ensaio compara os dois identificadores de imagem, o destino, a rede e a revisão. Uma primeira instalação recusada deixa `.estado/<app>.recusada` para diagnóstico. Ela não vira uma opção de volta. Confira o estado dos contêineres antes de intervir. Na conferência efetiva do servidor, o título identifica o módulo e o rodapé deve trazer a revisão solicitada para a interface e a API. A simulação testa o recuo com respostas preparadas. O script não garante recuperação automática de uma interrupção no meio da troca.
+
+No fim do roteiro local, a API de Tarefas volta à v2 antes da pane. `quebrar` guarda a imagem em uso e troca a porta. `recuperar` usa a imagem guardada, confere a identidade e consulta por SQL o ID e o nome do cadastro feito no Catálogo. Mesmo que 100 registros mais recentes o retirem da tela, o comprovante continua verificável. Só depois o roteiro pede v1.
+
 ## O primeiro cadastro depois da perda
 
-Veja [a recuperação](diagramas/desenho-07.mmd). A comparação é feita antes das novas escritas. Depois dos testes de permissões, `laboratorio/testar.sh retorno` exige os dois cadastros na cópia, sem presumir o próximo ID exato. A restauração do laboratório agora deixa um registro de teste adicional em cada destino. Os desenhos editáveis estão em `diagramas/`. O verificador do acervo compara o conjunto e o conteúdo dos arquivos.
+Veja [a recuperação](diagramas/desenho-07.mmd). A comparação é feita antes das novas escritas. Depois dos testes de permissões, `laboratorio/testar.sh retorno` exige os dois cadastros na cópia, sem presumir o próximo ID exato. A restauração do laboratório agora deixa um registro de teste adicional em cada destino. A lista mostra os 100 maiores identificadores. O laboratório confere os dois registros originais por SQL e o item mais recente de cada módulo pela API e pelo atributo `data-item` no HTML. Nas novas escritas, a conferência associa o ID ao nome no mesmo item renderizado. Faça a prova sem outras escritas simultâneas. Os desenhos editáveis estão em `diagramas/`. O verificador do acervo compara o conjunto e o conteúdo dos arquivos.
 
 A primeira subida também envia JSON com nome duplicado e campo extra pela entrada autenticada. Cada recusa exige 400 e lista vazia antes do primeiro 201. Consulte a decisão de compatibilidade no capítulo 6.
 ````
@@ -283,7 +289,7 @@ flowchart TD
 
 ## Uma distribuição para o servidor do capítulo 3
 
-Esta parte é opcional. Se for usar uma VPS, monte os 84 arquivos em uma pasta nova, antes de ativar a bancada. Examine os valores de configuração e os scripts. A lista permite escolher os arquivos, mas não descobre se você escreveu um segredo dentro de um deles. Não inclua dados reais. A partir da raiz do projeto, com espaço para escrever ao lado e sem outro `patio.tar.gz` nesse destino, execute o bloco inteiro.
+Esta parte é opcional. Se for usar uma VPS, monte os 85 arquivos em uma pasta nova, antes de ativar a bancada. Examine os valores de configuração e os scripts. A lista permite escolher os arquivos, mas não descobre se você escreveu um segredo dentro de um deles. Não inclua dados reais. A partir da raiz do projeto, com espaço para escrever ao lado e sem outro `patio.tar.gz` nesse destino, execute o bloco inteiro.
 
 O Docker lê só a pasta de estudo. O Bash no contêiner recebe pelo teclado a lista delimitada por `ARQUIVOS` e confere se cada entrada é um arquivo no caminho esperado. A opção `--no-recursion` evita incluir uma pasta por engano. A saída comprimida vai para o arquivo no seu computador. `set -eC` interrompe o grupo se uma etapa falhar e protege um arquivo regular já existente contra sobrescrita. As opções só valem entre os parênteses.
 
@@ -294,7 +300,7 @@ O Docker lê só a pasta de estudo. O Bash no contêiner recebe pelo teclado a l
     -v "$PWD:/origem/patio:ro" -w /origem \
     mcr.microsoft.com/dotnet/sdk:10.0.405 bash -ec '
       mapfile -t arquivos
-      test "${#arquivos[@]}" = 84
+      test "${#arquivos[@]}" = 85
       for f in "${arquivos[@]}"; do
         test -f "$f"
         test "$(realpath "$f")" = "/origem/$f"
@@ -374,6 +380,7 @@ patio/scripts/preparar
 patio/scripts/receber
 patio/scripts/restaurar
 patio/scripts/roteiro
+patio/scripts/testar-entrega
 patio/scripts/voltar
 patio/web/.dockerignore
 patio/web/Dockerfile
@@ -391,7 +398,7 @@ ARQUIVOS
 )
 ```
 
-Confira a saída da segunda chamada. Devem aparecer 84 nomes com o prefixo `patio/`. Se a execução parar no meio, a saída pode estar vazia ou incompleta. Não a envie. Corrija a pasta, separe a tentativa interrompida e recomece com um destino livre. Compare a soma da sua própria cópia nas duas máquinas. Datas e metadados podem diferir dos do pacote da edição.
+Confira a saída da segunda chamada. Devem aparecer 85 nomes com o prefixo `patio/`. Se a execução parar no meio, a saída pode estar vazia ou incompleta. Não a envie. Corrija a pasta, separe a tentativa interrompida e recomece com um destino livre. Compare a soma da sua própria cópia nas duas máquinas. Datas e metadados podem diferir dos do pacote da edição.
 
 ## Retome a história
 

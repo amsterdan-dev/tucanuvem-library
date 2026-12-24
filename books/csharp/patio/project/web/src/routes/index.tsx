@@ -40,7 +40,7 @@ function Inicio() {
     </form>
     <p role="status">{aviso()}</p>
     <ul><For each={dados().itens} fallback={<li>A lista está vazia.</li>}>{item=>
-      <li><strong>{item.nome}</strong><span>{item.categoria}</span>
+      <li data-item={item.id}><strong>{item.nome}</strong><span>{item.categoria}</span>
       <Show when={item.anexo}><a href={'/api/itens/'+item.id+'/arquivo'}>Anexo</a></Show></li>
     }</For></ul>
     <footer>Web {dados().web} · API {dados().revisao}</footer>

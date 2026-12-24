@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**(30/34) Pátio · C · revisão local.** O [parecer de Pátio](auditoria-patio-projeto-livro.md) registra as correções, a reconstrução independente de *Minha primeira VPS em produção* e os limites das provas. Sem envio ao GitHub ou à Railway.
+
 **(29/34) Viagem · C · revisão local.** O [parecer de Viagem](auditoria-viagem-projeto-livro.md) registra as correções, a reconstrução independente de *Sistemas distribuídos e microsserviços com .NET* e os limites das provas. Sem envio ao GitHub ou à Railway.
 
 **(28/34) Legado · C · revisão local.** O [parecer de Legado](auditoria-legado-projeto-livro.md) registra as correções, a reconstrução independente de *Arquitetura evolutiva e modernização de sistemas legados* e os limites das provas. Sem envio ao GitHub ou à Railway.

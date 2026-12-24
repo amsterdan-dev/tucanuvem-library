@@ -116,7 +116,7 @@ Declare o incidente, anote o início, confirme a perda pelo canal independente e
 | Antes | Cópia recuperável, revisão anterior disponível, espaço, alvo, janela, SQL compatível e responsável |
 | Construção | Locks respeitados, testes aprovados, SHA e dois digests ou soma do pacote manual |
 | Troca | Apenas o projeto escolhido mudou, saúde interna estável e vizinho com mesma identidade |
-| Entrada | DNS e HTTPS válidos, prontidão com app, esquema e revisão esperados, página anônima 401 |
+| Entrada | DNS e HTTPS válidos, prontidão com app, esquema e revisão esperados, 401 em `/` e `/api/itens` sem autenticação nos dois sites |
 | Uso | HTML com dados, formulário autorizado retorna 201, item reaparece, anexo legível e isolamento preservado |
 | Depois | Compare erros, p95, memória, bloqueios e reinícios com a linha de base. Confirme alarme externo e próxima cópia |
 
@@ -128,10 +128,10 @@ Consulta em 18/12/2026. Procedimentos do Pátio com Caddy 2.11.9, PostgreSQL 18.
 
 ## Sua vez
 
-Escolha uma falha sem revelar a causa ao colega. Em A, `bash scripts/etapa 10` cria uma bancada própria e já injeta a avaria. Copie o `export PATIO_LAB` indicado no início. Substitua `estudo` nos nomes literais do capítulo 10. Limite-se aos comandos locais daquele capítulo.
+Escolha uma falha sem revelar a causa ao colega. Em A, `bash scripts/etapa 10` cria uma bancada própria e já injeta a avaria. Copie o `export PATIO_LAB` indicado no início. Repita a linha de exportação nas duas janelas e comece em **Diagnóstico da pane ativa** do capítulo 10. Pule a navegação inicial e a injeção. Limite-se ao primeiro plantão.
 
 ### Depois da tentativa
 
-O colega deve recuperar só a API afetada com `./m lab recuperar`, confirmar `./m lab testar` e localizar a peça gravada durante a falha. Encerre com `./m lab parar` no nome correto. Registre o sinal que teria detectado o problema mais cedo. Esse é o primeiro candidato à próxima melhoria do monitoramento.
+O colega deve recuperar só a API afetada com `./m lab recuperar`, confirmar `./m lab testar` e localizar a peça gravada durante a falha. Prove também uma escrita nova nos dois módulos pelo navegador ou pela alternativa sem Chromium. Encerre com `./m lab parar` no nome correto. Registre o sinal que teria detectado o problema mais cedo. Esse é o primeiro candidato à próxima melhoria do monitoramento.
 
 [Baixar os exemplos do Pátio](arquivos/patio.tar.gz) · [Voltar ao sumário](Sum%C3%A1rio.md)

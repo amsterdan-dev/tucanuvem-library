@@ -29,27 +29,34 @@ rede=$(sed -n 's/^REDE=//p' .env)
 [[ $prefixo =~ ^ghcr\.io/[a-z0-9._-]+/[a-z0-9._-]+$ && $rede =~ ^10\.[0-9]{1,3}$ ]] || exit 2
 atual=".estado/$app.env"
 novo=$(mktemp .estado/proxima.XXXXXX)
-trap 'rm -f -- "$novo"' EXIT
+reserva=
+trap 'rm -f -- "$novo" "${reserva:-}"' EXIT
 bloco=10
 if [[ $app == catalogo ]]; then bloco=20; fi
 printf 'APP=%s\nAPI=%s/api@%s\nWEB=%s/web@%s\nPROXY=%s.%s.2\nSHA=%s\n' \
   "$app" "$prefixo" "$api" "$prefixo" "$web" "$rede" "$bloco" "$sha" > "$novo"
 docker compose --env-file "$novo" -p "patio-$app" -f apps/compose.yaml pull
 bash scripts/migrar "$app" 02
-anterior=
 if [[ -s $atual ]]; then
-  anterior=".estado/$app.anterior"
-  cp "$atual" "$anterior"
+  reserva=$(mktemp .estado/reserva.XXXXXX)
+  cp "$atual" "$reserva"
 fi
 mv "$novo" "$atual"
 if bash scripts/app "$app" up -d --wait --wait-timeout 120 &&
-   bash scripts/conferir "$app" "$sha"; then exit 0; fi
+   bash scripts/conferir "$app" "$sha"; then
+  # A repetição da mesma entrega não deve consumir a alternativa anterior.
+  if [[ -n $reserva ]] && ! cmp -s "$reserva" "$atual"; then
+    mv "$reserva" ".estado/$app.anterior"
+  fi
+  exit 0
+fi
 echo "Falha ao validar $app" >&2
-if [[ -n $anterior ]]; then
-  cp "$anterior" "$atual"
+if [[ -n $reserva ]]; then
+  mv "$reserva" "$atual"
   bash scripts/app "$app" up -d --wait --wait-timeout 120
   bash scripts/conferir "$app" "$(sed -n 's/^SHA=//p' "$atual")"
 else
+  mv "$atual" ".estado/$app.recusada"
   echo 'Primeira instalação sem revisão anterior. Examine o serviço.' >&2
 fi
 exit 4

@@ -28,12 +28,14 @@ Some primeiro os serviços essenciais, 3.584 MiB. Com observação são 4.608 Mi
 
 ```bash
 # A, se já concluiu o capítulo 8, aproveite os dois registros feitos ali
-docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' \
-  $(docker ps -q --filter label=tucanuvem.patio=estudo)
+ids=$(docker ps -q --filter "label=tucanuvem.patio=${PATIO_LAB:?}")
+if [[ -n $ids ]]; then
+  docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' $ids
+fi
 ./m lab medir
 ```
 
-Só rode a primeira linha com a bancada ativa. Se quiser repetir do zero, em A use `bash scripts/etapa 08`, que escolhe outro nome e inclui a medição antes e depois da extensão. Copie o `export PATIO_LAB` impresso para administrar esse ensaio. Pare-o ao terminar e volte ao nome `estudo`. O roteiro do capítulo 10 oferece a mesma comparação em uma única execução com limpeza automática.
+Só meça com a bancada ativa. Para outra medição, em uma nova janela use `bash scripts/etapa 08`. Exporte ali o nome impresso e use `./m lab parar` nessa janela ao terminar. Volte à janela da bancada original e confira `printenv PATIO_LAB`. O nome anterior pode ser diferente de `estudo`. Para observar o processo completo com encerramento dos contêineres, use `bash scripts/roteiro` em uma bancada própria.
 
 Em uma execução de `scripts/roteiro` somamos a coluna de uso da memória dos contêineres selecionados logo após as mesmas 20 leituras de itens em A e 20 páginas em B. Valores arredondados em MiB.
 

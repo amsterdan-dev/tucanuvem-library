@@ -26,8 +26,11 @@ docker compose exec -T db psql -X -U postgres -d tarefas < db/diagnostico.sql
 
 `free` separa memória livre da disponível após reaproveitar parte do cache. `df -i` detecta falta de entradas de arquivo mesmo com bytes disponíveis. `--no-stream` tira uma amostra. Sem histórico ela não reconstitui um pico. O middleware da API emite `X-Pedido` e escreve o identificador no log com status e duração. Procure esse valor numa resposta direta da API. A chamada SSR nasce no Node e pode ter outra identificação. Não prometa uma correlação de ponta a ponta que ainda não instrumentou.
 
+Use o nome DNS que você configurou no certificado. Mesmo que já tenha usado `SITE` na aula 4, confirme o domínio novamente. Não reutilize o endereço IP literal daquele exercício.
+
 ```bash
-# C, site real com nome definido no capítulo 4
+# C, se já existe um site de estudo com HTTPS conferido
+read -r -p 'Domínio do site de estudo, sem https://: ' SITE
 curl -sS -o /dev/null -w 'dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} primeiro=%{time_starttransfer} total=%{time_total}\n' "https://$SITE/api/pronta"
 curl -sS -u operador -o /dev/null -w 'status=%{http_code} primeiro=%{time_starttransfer} total=%{time_total}\n' "https://$SITE/"
 ```
@@ -41,6 +44,8 @@ O curl solicita a senha na segunda consulta. Os tempos em segundos são acumulad
 O desenho mostra a direção dos dados. Prometheus inicia as leituras periódicas, *scrapes*. Cada amostra tem instante, valor e rótulos. O Node Exporter expõe informações da máquina Linux, apesar do nome não mede especificamente Node.js. Grafana consulta a série guardada pelo Prometheus. O observador externo tem outra tarefa, perceber a ausência da máquina inteira.
 
 Em `api/Sinais.cs`, o contador `patio_erros_total` acumula respostas 5xx produzidas pela API. Um 502 gerado antes pelo Caddy não incrementa esse número. `patio_inicio_seconds` é o instante de início do processo. Uma mudança sugere substituição ou reinício. `patio_conexoes` conta as sessões visíveis da conta no banco, inclusive a leitura da própria métrica. É um valor instantâneo, *gauge*. Um banco indisponível também pode derrubar essa coleta. A rota `/metricas` fica fora do histograma para não medir a própria medição.
+
+Se começou do zero para praticar esta parte, use `bash scripts/etapa 07` e exporte o nome impresso. As etapas 08 e 09 já prepararam a observação. Nesse caso use as medições que elas imprimiram e pule o bloco seguinte.
 
 ```bash
 # A, guarde a primeira amostra para o capítulo 9
@@ -109,7 +114,32 @@ Em cinco minutos Tarefas recebeu dez pedidos e falhou em três. Catálogo recebe
 
 Pense agora num período com zero tráfego. Zero falhas pode significar que ninguém chegou ao servidor. Um observador fora da VPS pode tentar, a cada minuto, os dois domínios com certificado verificado. Para cada um, compare 200 e identidade em `/api/pronta`, depois 401 sem credencial em `/api/itens`. Um 200 nessa segunda prova exige contenção imediata. Para uma falta de resposta, confirme em outra rede e compare as últimas tentativas. Use uma operação de leitura controlada para testar também o HTML sem gerar registros artificiais a cada minuto.
 
-Faça o ensaio no ambiente fechado. Deixe apenas a entrada indisponível e mantenha um cliente interno consultando a API. Se o painel externo ficar vermelho e a API verde, comece por nome, TLS e proxy. Se ambos falharem, procure a dependência comum. Se a coleta parar, o gráfico pode até exibir o último valor conhecido. Confira a idade da amostra e mande o aviso por um canal que sobreviva à perda da VPS.
+Faça o ensaio só na bancada descartável em A. Uma pausa preserva o contêiner da entrada. Parar o processo removeria o contêiner. Use o nome exportado e confirme antes que ele é o desta bancada.
+
+```bash
+(
+  set -eu
+  porta="patio-${PATIO_LAB:?}-porta"
+  test "$(docker inspect -f '{{index .Config.Labels "tucanuvem.patio"}}' "$porta")" = "$PATIO_LAB"
+  docker pause "$porta"
+  trap 'docker unpause "$porta"' EXIT
+  status=0
+  consulta() {
+    docker run --rm --network "container:patio-$PATIO_LAB-db" \
+      mcr.microsoft.com/dotnet/sdk:10.0.405 curl -fsS --max-time 2 "$1"
+  }
+  consulta http://127.0.0.1:18081/api/pronta || status=$?
+  test "$status" = 28
+  interna=$(consulta http://127.0.0.1:8081/api/pronta)
+  grep -q tarefas <<< "$interna"
+  echo "Entrada sem resposta e API interna pronta"
+)
+./m lab testar
+```
+
+A primeira chamada deve esgotar o prazo. A resposta interna deve indicar Tarefas. A saída do bloco retoma a entrada. Confira a mensagem e o sucesso do teste nos dois módulos antes de avançar. Se perdeu a sessão com a entrada pausada, confirme o nome da bancada e o estado com `docker inspect -f '{{.State.Paused}}' "patio-${PATIO_LAB:?}-porta"`. Se for `true`, use `docker unpause "patio-${PATIO_LAB:?}-porta"` e repita `./m lab testar`.
+
+Em uma operação real, acompanhe também uma sonda externa. Se o painel externo ficar vermelho e a API verde, comece por nome, TLS e proxy. Se ambos falharem, procure a dependência comum. Se a coleta parar, o gráfico pode até exibir o último valor conhecido. Confira a idade da amostra e mande o aviso por um canal que sobreviva à perda da VPS.
 
 Para cada sinal escreva uma providência possível às três da manhã. Um alerta sem rota de entrega, ou que manda investigar sem informar o site e a hora, é um teste incompleto. Registre duração e identificador de correlação. Evite usar nomes de clientes, consultas completas, cookies ou tokens como etiquetas e proteja a retenção dos registros. Saiba mais sobre [sinais percebidos pelo usuário e medidas internas](https://sre.google/sre-book/monitoring-distributed-systems/).
 

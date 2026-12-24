@@ -4,6 +4,12 @@ set -euo pipefail
 a=http://127.0.0.1:18081
 b=http://127.0.0.1:18082
 http() { curl --max-time 10 --netrc-file /lab/login -fsS "$@"; }
+conferir_item() {
+  local pagina
+  pagina=$(http "$1/" | sed -E 's/<!--[^>]*-->//g')
+  # ID numérico e nome de ensaio sem caracteres especiais.
+  grep -Eq "<li [^>]*data-item=\"$2\"[^>]*><strong[^>]*>$3</strong>" <<< "$pagina"
+}
 gravar() {
   local arquivo status
   arquivo=$(mktemp)
@@ -30,10 +36,16 @@ case "$1" in
     gravar "$b" "Jarra azul" | grep -Fx '{"id":1}'
     printf 'foto-sintetica-17' | http -X PUT -H 'Content-Type: application/octet-stream' --data-binary @- "$b/api/itens/1/arquivo" ;;
   verificar)
-    http "$a/api/itens" | grep -q 'Queimar lote'
-    http "$b/api/itens" | grep -q 'Jarra azul'
-    http "$a/" | grep -q 'Queimar lote'
-    http "$b/" | grep -q 'Jarra azul'
+    for alvo in "$a" "$b"; do
+      if [[ $alvo == "$a" ]]; then app=tarefas; titulo=Tarefas; id=$2
+      else app=catalogo; titulo=Catálogo; id=$3; fi
+      lista=$(http "$alvo/api/itens")
+      grep -Fq "\"app\":\"$app\"" <<< "$lista"
+      grep -Fq "\"itens\":[{\"id\":$id," <<< "$lista" || { echo "Primeiro item inesperado em $app" >&2; exit 1; }
+      pagina=$(http "$alvo/" | sed -E 's/<!--[^>]*-->//g')
+      grep -Fq ">$titulo</h1>" <<< "$pagina" || { echo "Título incorreto em $app" >&2; exit 1; }
+      grep -Fq "data-item=\"$id\"" <<< "$pagina" || { echo "Falta o item $id no HTML de $app" >&2; exit 1; }
+    done
     test "$(http "$b/api/itens/1/arquivo")" = foto-sintetica-17
     echo 'SSR, API e anexo conferidos' ;;
   retorno)
@@ -47,6 +59,7 @@ case "$1" in
       test -n "$id"
       test "$id" -gt 1
       http "$alvo/api/itens" | grep -F "\"id\":$id,\"nome\":\"$marca\"" >/dev/null
+      conferir_item "$alvo" "$id" "$marca"
       echo "$marca: 201 e leitura do item $id"
     done ;;
   revisao)
@@ -55,15 +68,11 @@ case "$1" in
     grep -Fq "\"app\":\"tarefas\",\"revisao\":\"$2\"" <<< "$resposta"
     pagina=$(http "$a/")
     # O HTML do Solid pode trazer comentários de hidratação entre os textos.
-    sed -E 's/<!--[^>]*-->//g' <<< "$pagina" | grep -F "Web v1 · API $2" >/dev/null
+    sed -E 's/<!--[^>]*-->//g' <<< "$pagina" | grep -F ">Web v1 · API $2</footer>" >/dev/null
     echo "Tarefas, Web v1 · API $2" ;;
-  conferir-avaria)
-    [[ $2 =~ ^[1-9][0-9]*$ && $3 =~ ^Vaso-[a-f0-9-]+$ ]]
-    http "$b/api/itens" | grep -F "\"id\":$2,\"nome\":\"$3\"" >/dev/null
-    echo "Catálogo preservou $2 $3" ;;
   avaria)
     test "$(curl --netrc-file /lab/login -so /dev/null -w '%{http_code}' "$a/api/pronta")" = 502
-    http "$b/" | grep -q 'Jarra azul'
+    http "$b/" | sed -E 's/<!--[^>]*-->//g' | grep -F '>Catálogo</h1>' >/dev/null
     marca=Vaso-$(cat /proc/sys/kernel/random/uuid)
     arquivo=$(mktemp)
     status=$(http -o "$arquivo" -w '%{http_code}' -H 'Content-Type: application/json' \
@@ -72,6 +81,7 @@ case "$1" in
     id=$(sed -nE 's/^\{"id":([1-9][0-9]*)\}$/\1/p' "$arquivo")
     test -n "$id"
     http "$b/api/itens" | grep -F "\"id\":$id,\"nome\":\"$marca\"" >/dev/null
+    conferir_item "$b" "$id" "$marca"
     echo "$id $marca" ;;
   amostra)
     for i in {1..20}; do http "$a/api/itens" >/dev/null;http "$b/" >/dev/null;done

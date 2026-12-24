@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Laboratório descartável do livro, isolado das configurações da VPS.
-export PATIO_LAB="p$$"
+id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+export PATIO_LAB="p${id:0:8}"
 echo "estudo=$PATIO_LAB"
 ./m portas
 ./m fronteira
@@ -18,6 +19,10 @@ trap './m lab parar-novo; ./m lab parar' EXIT
 ./m bloqueio
 ./m lab medir
 ./m observar
+./m lab publicar v2
+imagem=$(docker inspect -f '{{.Image}}' "patio-$PATIO_LAB-tarefas")
 ./m lab quebrar
 ./m lab recuperar
+test "$(docker inspect -f '{{.Image}}' "patio-$PATIO_LAB-tarefas")" = "$imagem"
+./m lab publicar v1
 ./m lab testar

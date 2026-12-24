@@ -45,12 +45,15 @@ No segundo caminho o JavaScript já ligou o formulário aos controles da página
 
 ```bash
 # A, bancada ativa do capítulo 3
-docker run --rm --network container:patio-estudo-db \
-  -v "$PWD/.estado/estudo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
-  curl -fsS --netrc-file /login http://127.0.0.1:18082/ | grep -o 'Jarra azul'
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+  curl -fsS --netrc-file /login http://127.0.0.1:18082/ | \
+    sed -E 's/<!--[^>]*-->//g' | grep -Eo '<li [^>]*data-item="1"[^>]*><strong[^>]*>Jarra azul</strong>'
 ```
 
-O cliente descartável entra no espaço de rede do laboratório. `--netrc-file` lê as credenciais do arquivo montado somente para leitura. `-f` acusa falha HTTP, `-sS` dispensa a barra de progresso e mantém o erro. O curl não executa JavaScript. Encontrar a peça nesse corpo é uma evidência de SSR. A inspeção do elemento já montado no navegador não distingue as duas formas de carregar.
+O cliente descartável entra no espaço de rede do laboratório. `--netrc-file` lê as credenciais do arquivo montado somente para leitura. `-f` acusa falha HTTP, `-sS` dispensa a barra de progresso e mantém o erro. O curl não executa JavaScript. O nome também pode aparecer nos dados de um script com a lista vazia. Na bancada inicial procure o `li` com `data-item="1"` e o nome em `strong`. O filtro remove os comentários da hidratação e procura a marcação que este projeto produz. Esse trecho presente no HTML recebido é evidência de SSR. Se já gravou mais de 100 peças, confira antes se a jarra ainda está entre as exibidas. A inspeção do elemento já montado no navegador não distingue as duas formas de carregar.
+
+Para conferir o formulário, você pode antecipar só o bloco do Chromium no [primeiro plantão](10%20-%20Plant%C3%A3o%20de%20s%C3%A1bado.md). Pare antes do diagnóstico ou da injeção da pane. Procure o 201, uma ocorrência visível após a recarga e uma ocorrência na API de cada módulo. Essa escolha acrescenta um item a cada lista. Anote os totais antes dos próximos exercícios.
 
 ## Leia o primeiro Caddyfile de dentro para fora
 
@@ -114,11 +117,11 @@ O caminho `/api` ou qualquer descendente entra na API com o prefixo intacto. `ha
 
 ```bash
 # A, sem autenticação, procure 401 na primeira resposta e 200 na segunda
-docker run --rm --network container:patio-estudo-db mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl -si http://127.0.0.1:18081/ http://127.0.0.1:18081/api/pronta
 # A, use o arquivo de login, espere 404
-docker run --rm --network container:patio-estudo-db \
-  -v "$PWD/.estado/estudo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl -si --netrc-file /login http://127.0.0.1:18081/api/inexistente
 ```
 

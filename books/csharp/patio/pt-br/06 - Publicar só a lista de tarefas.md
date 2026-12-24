@@ -19,7 +19,7 @@ docker build --build-arg REVISAO=v2 -t patio-estudo-api:v2 api
 docker build --build-arg REVISAO=v1 -t patio-estudo-web:v1 web
 ```
 
-`REVISAO` aparece nas respostas e no rodapé. Aqui v1 e v2 diferem na identificação para isolar o mecanismo de entrega. A mudança persistente será o SQL 02. Antes de transferir, execute `./m lab testar` na bancada iniciada. Para o servidor inicial só precisamos dos dois objetos v1.
+`REVISAO` aparece nas respostas e no rodapé. Aqui v1 e v2 diferem na identificação para isolar o mecanismo de entrega. A mudança persistente será o SQL 02. Antes de transferir, execute `./m lab testar` na bancada iniciada. Para o servidor inicial só precisamos dos dois objetos v1. Os nomes `patio-estudo-api:v1` e `patio-estudo-web:v1` da transferência pressupõem a bancada `estudo`. Se a sua bancada tiver outro nome, substitua `estudo` pelo nome anotado nas etiquetas das imagens em `docker save` e nos valores de `API` e `WEB` da primeira instalação. Confira com `docker image inspect "patio-${PATIO_LAB:?}-api:v1" "patio-${PATIO_LAB:?}-web:v1" --format '{{.RepoTags}}'`. Em R, use os nomes completos das etiquetas carregadas.
 
 ```bash
 # A, IP conferido e mesma arquitetura
@@ -93,7 +93,56 @@ bash scripts/conferir tarefas v1
 bash scripts/conferir catalogo v1
 ```
 
-O script exige exatamente 200 de `/api/pronta` com aplicação, HTTPS e revisão esperados, 401 tanto na página quanto em `/api/itens` sem credencial, e ainda verifica o HTML e a revisão no servidor web interno. Na VM sem TLS use os testes por `Host` do capítulo 4 para os dois nomes e inspecione a página via máquina confiável. Na publicação real, abra cada página autenticada e crie uma peça sintética. Uma sonda verde não prova permissão de escrita.
+O script exige exatamente 200 de `/api/pronta` com aplicação, HTTPS e revisão esperados, 401 tanto na página quanto em `/api/itens` sem credencial, e ainda verifica o HTML no servidor web interno. O título deve identificar o módulo e o rodapé deve trazer a revisão pedida para a web e a API. Essa instalação atualiza as duas imagens juntas. A bancada local pode combinar Web v1 com API v2. Ali, procure a versão dentro do rodapé. Uma tarefa com o mesmo nome não serve de prova. Na VM sem TLS use os testes por `Host` do capítulo 4 para os dois nomes e inspecione a página via máquina confiável. Na publicação real, abra cada página autenticada e crie uma peça sintética. Uma sonda verde não prova permissão de escrita.
+
+### Prepare uma prova de anexo para a recuperação
+
+Escolha apenas um dos dois percursos de estudo a seguir. Use dados fictícios e conta descartável. A bancada Docker já cria seu próprio anexo. O formulário cadastra a peça e mostra anexos existentes. Quem grava os bytes pela primeira vez usa a API.
+
+**Com HTTPS já conferido.** Em C, nas ferramentas do navegador, abra a aba de rede antes de criar **uma nova peça de teste no Catálogo**. Anote o `id` que o POST devolveu com 201. Use somente esse item, pois PUT substitui um anexo existente. O número 1 da bancada não é uma previsão para a VM. Estes comandos pedem a senha interativamente em cada chamada.
+
+```bash
+# C, só no domínio de estudo do Catálogo e para a peça recém-criada
+(
+  set -eu
+  read -r -p 'Domínio do Catálogo de estudo sem https://: ' site
+  read -r -p 'ID da nova peça sem anexo: ' id
+  [[ $site =~ ^[a-zA-Z0-9.-]+$ && $id =~ ^[1-9][0-9]*$ ]]
+  url="https://$site/api/itens/$id/arquivo"
+  codigo=$(curl --user operador -fsS -o /dev/null -w '%{http_code}' -X PUT \
+    -H 'Content-Type: application/octet-stream' --data-binary 'amostra-patio-17' "$url")
+  test "$codigo" = 204
+  recebido=$(curl --user operador -fsS "$url")
+  test "$recebido" = amostra-patio-17
+  echo "Anexo de teste lido no item $id"
+)
+```
+
+**Na VM privada do capítulo 4.** Em R, use apenas o loopback da própria VM fechada com `CATALOGO=http://catalogo.test`. O cabeçalho `Host` escolhe o Catálogo. Em cada chamada, digite a senha descartável quando solicitada. A consulta cria uma peça nova, anexa o texto e exige sua leitura.
+
+```bash
+# R, somente no ensaio local da VM privada
+(
+  set -eu
+  catalogo() { curl --user operador -H 'Host: catalogo.test' -fsS "$@"; }
+  itens=http://127.0.0.1/api/itens
+  novo=$(catalogo -H 'Content-Type: application/json' \
+    -d '{"nome":"Prato de ensaio","categoria":"Barro"}' "$itens")
+  id=$(sed -nE 's/^\{"id":([1-9][0-9]*)\}$/\1/p' <<< "$novo")
+  test -n "$id"
+  url="$itens/$id/arquivo"
+  codigo=$(catalogo -o /dev/null -w '%{http_code}' -X PUT \
+    -H 'Content-Type: application/octet-stream' --data-binary 'amostra-patio-17' "$url")
+  test "$codigo" = 204
+  recebido=$(catalogo "$url")
+  test "$recebido" = amostra-patio-17
+  echo "Anexo de teste lido no item $id"
+)
+```
+
+Na VM restaurada, consulte apenas `curl --user operador -fsS -H 'Host: catalogo.test' "http://127.0.0.1/api/itens/$id/arquivo"` depois de definir `id` com o número anotado. Espere `amostra-patio-17`. Se a conta ou o destino não forem de estudo, interrompa o ensaio.
+
+Guarde o nome do módulo, o ID e o texto de teste fora do servidor. Depois de restaurar, abra o anexo pela peça correspondente e confira o conteúdo antes de escrever de novo. Repetir o PUT nesse momento esconderia uma perda.
 
 ## A imagem nova sabe recusar uma promessa falsa?
 
@@ -120,11 +169,16 @@ Essa escolha exige ordem na publicação. Se a oficina precisar de quantidades, 
 
 ```bash
 # A
-antes=$(docker inspect -f '{{.Id}}' patio-estudo-catalogo)
-bash laboratorio/lab publicar v2
-./m lab sql -d tarefas -c 'SELECT id, origem FROM patio.itens'
-./m lab publicar v1
-test "$antes" = "$(docker inspect -f '{{.Id}}' patio-estudo-catalogo)"
+(
+  set -eu
+  antes=$(docker inspect -f '{{.Id}}' "patio-${PATIO_LAB:?}-catalogo")
+  test -n "$antes"
+  bash laboratorio/lab publicar v2
+  ./m lab sql -d tarefas -c 'SELECT id, origem FROM patio.itens'
+  ./m lab publicar v1
+  test "$antes" = "$(docker inspect -f '{{.Id}}' "patio-${PATIO_LAB:?}-catalogo")"
+  echo "Catálogo preservado"
+)
 ./m lab sql -d tarefas -c 'SELECT id, origem FROM patio.itens'
 ```
 
@@ -135,6 +189,18 @@ Observe a mensagem `Web v1 · API v2` e, depois da volta, `Web v1 · API v1`. A 
 Se o processo saiu, por que esperar antes de recriá-lo? A remoção automática do contêiner pode terminar depois da parada. `parar` consulta o nome exato por até dois minutos. Se o nome continuar ocupado, interrompa e confira `docker ps -a` antes de repetir. Esse prazo limita a espera da bancada, sem definir uma meta para clientes reais.
 
 O laboratório migra só Tarefas e troca apenas aquela API. `origem` permanece acessível após o recuo. Voltar a imagem só troca o programa. Se ele tivesse removido uma coluna e perdido dados, precisaríamos de outra estratégia, possivelmente restaurar numa base paralela e reconciliar as escritas posteriores. Compose pode parar a instância antiga antes de a nova responder. Registre a interrupção e mantenha uma janela. O catálogo preservou a identidade do processo neste ensaio, mas os dois ainda disputam CPU e disco.
+
+## Uma volta depois da outra
+
+No terminal A, simule três entregas de Tarefas. No exercício, as letras minúsculas `a`, `b` e `c` identificam revisões da aplicação.
+
+```bash
+bash scripts/testar-entrega
+```
+
+O primeiro aviso de falha é esperado. O roteiro testa `c` em uma instalação ainda sem alternativa e confere o arquivo recusado. Então começa a sequência com histórico. A revisão `a` passa. A `b` também. A `c` falha. O recuo automático deve deixar `b` no ar. Se você pedir a volta manual agora, qual versão merece aparecer? A revisão `a`. Se o script tivesse escrito `b` em `.anterior` antes de testar `c`, a volta anunciaria sucesso reinstalando `b`. Procure `OK, volta manual após recuo e repetição da mesma entrega`. A comparação inclui os dois endereços de imagem. Repetir uma entrega idêntica também precisa preservar a alternativa.
+
+O ensaio troca o registro, o cliente HTTP e o Docker por simulações dentro de um contêiner sem rede. Ele confere as decisões do script. A instalação real ainda precisa das verificações de tráfego, migração e prontidão.
 
 ## Automatize o procedimento que você já consegue explicar
 
@@ -206,7 +272,7 @@ No ambiente do GitHub cadastre a chave privada de entrega em `CHAVE_DEPLOY` e as
 
 ### Quando a entrega falha
 
-Dispare manualmente o workflow para `tarefas`. `concurrency` agrupa por aplicação e evita cancelar uma execução em progresso. Uma pendente pode ser substituída. No servidor `flock -n` impede duas trocas simultâneas da mesma aplicação. O script baixa as imagens, aplica a migração compatível, guarda `.anterior` e troca o arquivo de estado. Se o teste falhar, tenta reinstalar e conferir a revisão anterior e sinaliza erro mesmo quando o recuo funciona. Uma desconexão abrupta exige conferir o estado real.
+Dispare manualmente o workflow para `tarefas`. `concurrency` agrupa por aplicação e evita cancelar uma execução em progresso. Uma pendente pode ser substituída. No servidor `flock -n` impede duas trocas simultâneas da mesma aplicação. O script baixa as imagens, aplica a migração compatível, guarda o estado ativo em uma reserva temporária e instala o arquivo candidato. Só depois de aprovar uma versão diferente é que move a reserva para `.anterior`. Se o teste falhar, tenta reinstalar e conferir a revisão anterior e sinaliza erro mesmo quando o recuo funciona. Se a primeira instalação falhar na conferência, a candidata vai para `.estado/<app>.recusada`. Ainda não há versão anterior. Confira o estado real dos contêineres antes de intervir, inclusive após uma desconexão abrupta.
 
 Imagine iniciar a volta enquanto outra entrega troca o arquivo anterior. Se lermos o código da revisão antes da troca e os endereços das imagens depois dela, montamos uma versão que nunca foi publicada. Agora `scripts/voltar` repassa só o nome ao comando local `patio-entregar --voltar`. Ele adquire a trava do site antes de abrir o arquivo e mantém a posse até a verificação. Se o recurso estiver ocupado, o código 3 pede que você confira a entrega em curso antes de escolher de novo. O acesso remoto continua restrito à entrada sem argumentos. Reinstale o comando após uma atualização do roteiro.
 

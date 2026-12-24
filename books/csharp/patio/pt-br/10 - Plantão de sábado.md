@@ -4,16 +4,26 @@ Sábado, começo do expediente. A página de Tarefas parou logo depois de uma en
 
 ## Primeiro plantão, contenha o dano
 
-Reserve dois terminais em A, ambos na pasta extraída e com a mesma variável `PATIO_LAB=estudo`. Use a bancada ativa, sem dados reais. Não faça o exercício no servidor. Se precisar de outra execução, `bash scripts/etapa 09` prepara o ponto anterior e imprime o nome que deve ser exportado nos dois terminais. Ajuste todos os nomes literais.
+Reserve dois terminais em A, na mesma pasta da bancada, sem dados reais. Em ambos, repita `export PATIO_LAB=estudo` ou a exportação com o nome que escolheu. Confirme com `printenv PATIO_LAB`. Para uma execução nova, `bash scripts/etapa 09` prepara a bancada saudável e imprime a linha de exportação. Se usou `bash scripts/etapa 10`, a pane já está ativa. Vá direto a **Diagnóstico da pane ativa**.
+
+### Navegação opcional antes da pane
 
 O cliente de navegador é opcional. A imagem contém o Chromium e o script `laboratorio/navegador.mjs`. O teste preenche o formulário e exige 201 e a linha visível após recarregar. Portanto grava itens de verdade na bancada. Registre os totais antes e depois.
 
 ```bash
-# A, laboratório estudo
-docker build -t patio-estudo-navegador:local laboratorio
-docker run --init --rm --network container:patio-estudo-db \
-  -v "$PWD/.estado/estudo/chave:/lab/chave:ro" patio-estudo-navegador:local
-docker inspect -f '{{.Id}}' patio-estudo-catalogo
+# A, só com a bancada saudável
+docker build -t "patio-${PATIO_LAB:?}-navegador":local laboratorio
+docker run --init --rm --network container:"patio-${PATIO_LAB:?}-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}/chave:/lab/chave:ro" "patio-${PATIO_LAB:?}-navegador":local
+```
+
+### Injete uma vez na bancada saudável
+
+Anote a identidade do contêiner do Catálogo para comparar depois. Se você veio do capítulo 4 apenas para conferir o formulário, volte para lá agora.
+
+```bash
+# A, com ou sem navegador
+docker inspect -f '{{.Id}}' "patio-${PATIO_LAB:?}-catalogo"
 ./m lab sql -d catalogo -c 'SELECT id,nome FROM patio.itens ORDER BY id'
 date -u
 bash laboratorio/lab quebrar
@@ -28,26 +38,30 @@ bash laboratorio/navegador falha
 
 No modo `falha` o navegador espera erro em Tarefas e usa o formulário do Catálogo. Em nossa execução, a primeira página devolveu 500 e o outro site aceitou uma criação com o prefixo “Caneca âmbar”. Cada execução acrescenta um identificador novo e procura uma ocorrência na página e na leitura da API. Registre primeiro o que o usuário percebe. Depois meça em qual salto a lista falhou.
 
+### Diagnóstico da pane ativa
+
+Se recebeu a bancada já em pane, use a exportação impressa pela etapa 10. Anote agora o identificador do Catálogo com `docker inspect -f '{{.Id}}' "patio-${PATIO_LAB:?}-catalogo"`. Essa comparação cobre somente o intervalo do reparo. Não injete a pane de novo.
+
 ```bash
 # A
-docker run --rm --network container:patio-estudo-db \
-  -v "$PWD/.estado/estudo/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}/login:/login:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl --netrc-file /login -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18081/
-docker run --rm --network container:patio-estudo-db mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl -si http://127.0.0.1:18081/api/pronta http://127.0.0.1:18082/api/pronta
-docker logs --since 5m --tail 20 patio-estudo-porta
-docker logs --since 5m --tail 20 patio-estudo-web-tarefas
-docker ps --filter label=tucanuvem.patio=estudo
+docker logs --since 5m --tail 20 "patio-${PATIO_LAB:?}-porta"
+docker logs --since 5m --tail 20 "patio-${PATIO_LAB:?}-web-tarefas"
+docker ps --filter "label=tucanuvem.patio=${PATIO_LAB:?}"
 ```
 
 O Caddy devolve 502 para a prontidão de Tarefas. A resposta da outra API deve trazer `catalogo`. O proxy está acessível. A falha de HTML ainda admite duas hipóteses, a web não iniciou ou iniciou e falhou ao carregar a lista. Leia o log de destino recusado e compare com o teste **dentro da própria API**.
 
 ```bash
 # A
-docker exec patio-estudo-tarefas dotnet Patio.dll saude
+docker exec "patio-${PATIO_LAB:?}-tarefas" dotnet Patio.dll saude
 echo "$?"
-docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' patio-estudo-tarefas | grep '^PORTA='
-docker run --rm --network container:patio-estudo-db mcr.microsoft.com/dotnet/sdk:10.0.405 \
+docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "patio-${PATIO_LAB:?}-tarefas" | grep '^PORTA='
+docker run --rm --network container:"patio-${PATIO_LAB:?}-db" mcr.microsoft.com/dotnet/sdk:10.0.405 \
   curl -si http://127.0.0.1:8099/api/pronta
 ```
 
@@ -61,14 +75,23 @@ A publicação defeituosa mudou a porta da API para 8099. Seu teste interno cons
 # A
 bash laboratorio/lab recuperar
 ./m lab testar
-docker inspect -f '{{.Id}}' patio-estudo-catalogo
+docker inspect -f '{{.Id}}' "patio-${PATIO_LAB:?}-catalogo"
 ./m lab sql -d catalogo -c 'SELECT id,nome FROM patio.itens ORDER BY id'
 date -u
-# A, se construiu o cliente, faça ainda uma escrita pelas duas interfaces
-bash laboratorio/navegador
 ```
 
-`./m lab recuperar` recria só a API de Tarefas na porta contratada. Compare o identificador da API vizinha com o inicial e procure o par de número e nome `Vaso-…` que a sonda registrou durante a falha. Ela exige 201 e relê o par enquanto Tarefas ainda responde 502. Depois do reparo lê o mesmo par de novo. Encontrar o vaso de um plantão anterior não serve como prova. O roteiro abre um comprovante vazio antes da injeção e só grava o par depois da leitura. Se o comprovante faltar, a API volta primeiro e a conferência termina com erro. Registre a lacuna antes de repetir o ensaio. Verifique a criação em ambas e o anexo da jarra. Um 200 com HTML de erro ou dados de outro aplicativo reprovaria a recuperação. Registre o intervalo entre o primeiro sintoma confirmado e a volta verificada. Se o seu navegador retomou antes da última verificação, registre os dois momentos.
+Agora confirme uma nova escrita em **cada** aplicação. Se preparou o cliente, use `bash laboratorio/navegador` e confira as duas linhas de sucesso. Sem Chromium, escolha esta prova da API e do HTML.
+
+```bash
+# A, alternativa sem o navegador
+docker run --rm --network "container:patio-${PATIO_LAB:?}-db" \
+  -v "$PWD/.estado/${PATIO_LAB:?}:/lab:ro" -v "$PWD/laboratorio:/prova:ro" \
+  mcr.microsoft.com/dotnet/sdk:10.0.405 bash /prova/testar.sh retorno
+```
+
+A alternativa sem navegador cria `Retorno-Tarefas` e `Retorno-Catalogo`. Para cada nome exige 201, procura o identificador devolvido na lista e exige esse mesmo ID junto ao nome em um único item do HTML. Um cadastro antigo de mesmo nome não basta. Só o navegador exercita o envio pelo formulário. Anote os dois resultados antes de encerrar o plantão.
+
+`./m lab recuperar` recria só a API de Tarefas na porta contratada. `quebrar` guarda a imagem em uso antes de trocar a porta. Se a pane começar na v2, a recuperação deve conservar a v2. O teste compara o identificador da imagem, pois o contêiner muda ao ser recriado. Compare o identificador da API vizinha com o inicial e procure o par de número e nome `Vaso-…` que a sonda registrou durante a falha. Ela exige 201 e relê o par enquanto Tarefas ainda responde 502. Depois do reparo consulta por SQL o identificador anotado e compara o nome. Mesmo que mais cem cadastros tenham tirado esse vaso da lista, a consulta ainda pode encontrá-lo. Encontrar o vaso de um plantão anterior não serve como prova. O roteiro abre um comprovante vazio antes da injeção e só grava o par depois da leitura. Se o comprovante faltar, a API volta primeiro e a conferência termina com erro. Registre a lacuna antes de repetir o ensaio. Verifique a criação em ambas e o anexo da jarra. Um 200 com HTML de erro ou dados de outro aplicativo reprovaria a recuperação. Registre o intervalo entre o primeiro sintoma confirmado e a volta verificada. Se o seu navegador retomou antes da última verificação, registre os dois momentos.
 
 ### Relato curto do ensaio editorial
 
@@ -84,6 +107,8 @@ bash laboratorio/navegador
 Um relato útil descreve as condições que permitiram o erro passar. Acrescente a sua linha do tempo UTC e uma data para repetir o teste. “Prestar mais atenção” não define uma verificação executável.
 
 ## Segundo plantão, o servidor desapareceu
+
+Para praticar em uma VM separada, use desde o início uma cópia de estudo com dados fictícios e conta web descartável. Restaurar o diretório de segredos restaura também a conta. Trocar os nomes dos sites não troca essa conta. Na recuperação real, valide o HTTPS antes de qualquer uso autenticado. Releia no capítulo 6 como preparar o anexo de teste antes da cópia.
 
 Agora trate o servidor original como indisponível. O exercício precisa de uma **segunda VM vazia**, com nome e endereço distintos e envio de mensagens reais bloqueado. Se só tiver a bancada, execute a recuperação isolada do capítulo 7 e deixe marcada a lacuna de rede, acesso e reconstrução do sistema. Não aponte DNS para o ensaio.
 

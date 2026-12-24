@@ -19,7 +19,12 @@ for caminho in / /api/itens;do
 done
 bash scripts/app "$1" exec -T web node --input-type=module -e '
   const r = await fetch("http://127.0.0.1:3000/",{signal:AbortSignal.timeout(5000)})
-  const html = await r.text()
-  if (!r.ok || !html.includes("<footer") || process.env.REVISAO!==process.argv[1]) process.exit(1)
-' "$2"
+  const html = (await r.text()).replace(/<!--[\s\S]*?-->/g, "")
+  const [revisao, app] = process.argv.slice(1)
+  const titulo = app === "tarefas" ? "Tarefas" : "Catálogo"
+  const rodape = "Web " + revisao + " · API " + revisao
+  if (r.status !== 200 || process.env.REVISAO !== revisao ||
+      !html.includes(">" + titulo + "</h1>") ||
+      !html.includes(">" + rodape + "</footer>")) process.exit(1)
+' "$2" "$1"
 echo "$1 $2 pronto, porta protegida e SSR operacional"

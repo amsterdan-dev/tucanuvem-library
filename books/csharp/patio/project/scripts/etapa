@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ${1:-} =~ ^(0[3-9]|10)$ ]] || exit 2
-export PATIO_LAB="e$1p$$"
+id=$(docker run --rm --network none --entrypoint cat mcr.microsoft.com/dotnet/sdk:10.0.405 /proc/sys/kernel/random/uuid)
+export PATIO_LAB="e$1p${id:0:8}"
 echo "export PATIO_LAB=$PATIO_LAB"
 ./m lab construir
 ./m lab iniciar

@@ -477,7 +477,7 @@ chmod +x laboratorio/bloqueio laboratorio/fronteira laboratorio/lab laboratorio/
 chmod +x laboratorio/observar laboratorio/portas m scripts/app
 chmod +x scripts/conferir scripts/copia scripts/entregar scripts/etapa
 chmod +x scripts/migrar scripts/permissoes scripts/preparar scripts/receber
-chmod +x scripts/restaurar scripts/roteiro scripts/voltar
+chmod +x scripts/restaurar scripts/roteiro scripts/testar-entrega scripts/voltar
 ```
 
 ## Uma prova pequena
