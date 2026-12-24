@@ -12,7 +12,7 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
     public static async Task<int> Importar(Banco db,Portao p)
     {
         if (p.Tipo!="saida.v1" || !Diario.InstanteValido(p.Instante) || !Diario.CargaValida(p.Carga)
-            || string.IsNullOrWhiteSpace(p.Id)) return 400;
+            || !Diario.TextoValido(p.Id)) return 400;
         var n=await db.Mudar("""
             insert into baixas values($1,$2,$3) on conflict do nothing
             """,p.Id,p.Carga,p.Instante.UtcDateTime);
@@ -28,6 +28,7 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var p=new Portao("CX9:3","CX9","saida.v1",Relogio.Marco("x","CX9",900,"via").Instante);
+        Mesa.Exigir(await mesa.Post("/doca",p with {Id="CX9:3\0"})==400,"id com caractere nulo");
         var a=await mesa.Post("/doca",p);
         var b=await mesa.Post("/doca",p with { Instante=p.Instante.ToOffset(TimeSpan.FromHours(-3)) });
         var semFuso=new { p.Id,p.Carga,p.Tipo,instante="2026-12-20T15:00:00" };

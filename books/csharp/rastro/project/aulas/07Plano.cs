@@ -17,10 +17,16 @@ public sealed class Plano() : Etapa(7, "6", "12")
         var consulta="select id from diario where "+filtro+" order by instante desc";
         var json=await db.Ler("explain (analyze,buffers,format json) "+consulta);
         Console.WriteLine(json);
-        var ids=await db.Ler("select string_agg(id,',' order by instante desc) from diario where "+filtro);
-        Console.WriteLine($"do mais novo ao mais antigo: {ids}");
-        if(!risco)
-            Mesa.Exigir(ids=="pl/10009,pl/8009,pl/6009,pl/4009,pl/2009,pl/9","ordem de PL9");
+        await using var c=await db.Abrir();
+        await using var cmd=Banco.Comando(c,consulta);
+        await using var leitor=await cmd.ExecuteReaderAsync();
+        var ids=new List<string>();
+        while (await leitor.ReadAsync()) ids.Add(leitor.GetString(0));
+        Console.WriteLine($"do mais novo ao mais antigo: {string.Join(",",ids)}");
+        var esperados=Enumerable.Range(0,12000)
+            .Where(i => i%2000==9 || (risco && i%2000==99))
+            .Reverse().Select(i => $"pl/{i}");
+        Mesa.Exigir(ids.SequenceEqual(esperados),"ordem das leituras");
         using var doc=JsonDocument.Parse(json);
         return doc.RootElement[0].GetProperty("Plan").GetProperty("Actual Rows").GetDecimal().ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
     }

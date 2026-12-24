@@ -44,7 +44,10 @@ public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db=mesa.Db;
-        await Diario.Gravar(db,Relogio.Marco("dif","D27",835,"via",95));
+        Mesa.Exigir(await Diario.Gravar(db,Relogio.Marco("par","D27",834,"via",50))==201,
+            "faltou a vizinha do lote");
+        Mesa.Exigir(await Diario.Gravar(db,Relogio.Marco("dif","D27",835,"via",95))==201,
+            "faltou a leitura em conflito");
         await db.Mudar("""
             insert into processado select id,carga,instante,45 from diario where id='dif'
             """);
@@ -53,8 +56,17 @@ public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
             select count(*) from pendente join processado using(id)
             where id='dif' and decimos=45
             """)=="1","conflito consumiu a pendência");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from pendente p left join processado r using(id)
+            where p.id='par' and r.id is null
+            """)=="1","a tarefa vizinha escapou do lote");
         await db.Mudar("delete from processado where id='dif'");
-        Mesa.Exigir(await Avancar(db,"D27")==1,"recuperação da tarefa");
+        Mesa.Exigir(await Avancar(db,"D27")==2,"recuperação do lote");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from processado r left join pendente p using(id)
+            where r.carga='D27' and p.id is null
+              and (r.id,r.decimos) in (('par',50),('dif',95))
+            """)=="2","efeitos do lote recuperado");
 
         await Diario.Gravar(db,Relogio.Marco("q27","T27",835,"via",95));
         await using (var c=await db.Abrir())

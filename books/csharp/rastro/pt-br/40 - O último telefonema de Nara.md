@@ -86,24 +86,24 @@ A leitura atual deve usar o instante observado com uma política para empates e 
 
 Agora você faz o papel da central. Só tem a notícia do portão. Ela comprova que o caminhão saiu. Autoriza alguém a afirmar que a caixa viajou na temperatura certa?
 
-Use dois terminais Bash na pasta do projeto. Comece com um banco de estudo vazio. Os ensaios numerados usaram esquemas separados. Para preservar uma sessão manual anterior, defina o mesmo nome novo nos dois terminais, por exemplo `export COMPOSE_PROJECT_NAME=rastroviagem1`. O servidor vai receber as chamadas por dentro do próprio contêiner. Não precisamos publicar uma porta no computador.
+Use dois terminais Bash na pasta do projeto. Comece com um banco de estudo vazio. Os ensaios numerados usaram esquemas separados. Para preservar uma sessão manual anterior, gere um nome novo apenas no primeiro terminal, como na aula 1. No segundo, exporte `COMPOSE_PROJECT_NAME` com o nome que anotou. Confira `echo "$COMPOSE_PROJECT_NAME"` em ambos. Se quiser retomar uma sessão já iniciada, use o nome dela e leve em conta as operações já confirmadas. O servidor vai receber as chamadas por dentro do próprio contêiner. Não precisamos publicar uma porta no computador.
 
-No primeiro terminal, dê ao contêiner um nome pelo qual o segundo poderá encontrá-lo. Aguarde o aviso de que o servidor está ouvindo.
+No primeiro terminal, dê ao contêiner um nome pelo qual o segundo poderá encontrá-lo. Deixe a execução aberta. A mensagem `API de estudo em 5080` é emitida antes de a aplicação começar a escutar. Confirme a prontidão com a consulta do segundo terminal.
 
 ```bash
-docker compose run --rm -T --name rastro-estudo dev bash montar api
+docker compose run --rm -T --name "$COMPOSE_PROJECT_NAME-api" dev bash montar api
 ```
 
 No segundo, consulte o alerta antes de enviar qualquer medição. O `curl` está na imagem de desenvolvimento. O endereço local aqui é o do contêiner.
 
 ```bash
-docker exec rastro-estudo curl -i http://127.0.0.1:5080/alertas/CX9
+docker exec "$COMPOSE_PROJECT_NAME-api" curl -i http://127.0.0.1:5080/alertas/CX9
 ```
 
-Espere `200` e `sem_dados`. Se já houver um resultado, confira o nome do projeto antes de seguir. Vamos abreviar a chamada. O `-i` do Docker mantém aberta a entrada do processo para receber um arquivo. O `-i` do curl pede que ele mostre também o status e os cabeçalhos. O Bash preserva cada argumento que você passar à função com `"$@"`.
+Se a conexão for recusada durante a partida, espere alguns segundos e repita a consulta. Se persistir, veja a saída do primeiro terminal e confira o nome nos dois. Em uma bancada nova, espere `200` e `sem_dados`. Se já houver um resultado, confira o nome do projeto antes de seguir. Vamos abreviar a chamada. O `-i` do Docker mantém aberta a entrada do processo para receber um arquivo. O `-i` do curl pede que ele mostre também o status e os cabeçalhos. O Bash preserva cada argumento que você passar à função com `"$@"`.
 
 ```bash
-rastro_http() { docker exec -i rastro-estudo curl "$@"; }
+rastro_http() { docker exec -i "$COMPOSE_PROJECT_NAME-api" curl "$@"; }
 ```
 
 Salve apenas o corpo da resposta da aula 35 do Doca em `../saida.json`, fora da pasta do projeto. Se estiver estudando só o Rastro, crie esse arquivo com a linha a seguir.
@@ -143,9 +143,9 @@ O lote devolve 1 e a resposta sobre a viagem muda para `alarme`. O resumo chega 
 Encerre pelo segundo terminal. A primeira linha para o processo que atende às requisições, a segunda desmonta a bancada sem apagar o volume e a última deve mostrar apenas o cabeçalho.
 
 ```bash
-docker stop rastro-estudo
+docker stop "$COMPOSE_PROJECT_NAME-api"
 ./m down
-docker ps -a --filter name=rastro-estudo
+docker ps -a --filter name="$COMPOSE_PROJECT_NAME-api"
 ```
 
 ## O parecer do plantão

@@ -4,7 +4,7 @@ Quatro servidores aguardam trabalho. O painel mostra que um está saturado enqua
 
 Distribuir dados entre servidores independentes acrescenta roteamento, falhas de comunicação e consultas que podem cruzar donos. Chamamos cada parte de fragmento ou shard. Antes de levantar servidores, vamos isolar a escolha da chave. Uma simulação local já consegue revelar uma chave ruim.
 
-A função percorre os caracteres e produz um inteiro sem sinal com transbordamento deliberado. O resto da divisão escolhe um dos quatro índices. É uma função didática e estável para os valores do ensaio. Para uma chave com um único caractere, o resultado depende do código desse caractere. Usamos doze caracteres consecutivos para deixar a distribuição conferível à mão.
+A função percorre os caracteres e produz um inteiro sem sinal com transbordamento deliberado. O resto da divisão escolhe um dos quatro índices. É uma função didática e estável para os valores do ensaio. Para uma chave com um único caractere, o resultado depende do código desse caractere. Usamos as doze letras de A até L. A tem código 65 e sobra 1 ao dividir por quatro. D tem código 68 e vai para a posição zero. Continue a conta até L.
 
 ### Arquivo `aulas/18Divisao.cs`
 
@@ -21,7 +21,7 @@ public sealed class Divisao() : Etapa(18, "3,3,3,3", "12,0,0,0")
     public override Task<string> Medir(Mesa mesa, bool risco)
     {
         var n=new int[4];
-        for(int i=0;i<12;i++) n[No(risco ? "D" : ((char)(64+i)).ToString(),4)]++;
+        for(int i=0;i<12;i++) n[No(risco ? "D" : ((char)('A'+i)).ToString(),4)]++;
         return Task.FromResult(string.Join(",",n));
     }
 }

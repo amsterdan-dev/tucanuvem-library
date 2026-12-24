@@ -12,7 +12,7 @@ Um sensor envia uma leitura `zero` às 14h. O horário e a posição chegaram, m
 
 Vamos exigir que o primeiro pedido receba 400. Depois, usando o mesmo identificador, enviamos o valor zero explicitamente e esperamos 201. O segundo resultado demonstra que o erro inicial não consumiu a chave. A faixa de temperaturas é outra decisão. Um valor presente ainda pode estar fora do intervalo aceito pelo aparelho.
 
-O código da carga será parte de uma URL. Para que uma carga aceita também possa ser encontrada, admitimos entre 1 e 64 letras latinas sem acento, dígitos, hífen ou sublinhado. O identificador da observação tem outra função e pode conter uma barra. Reservamos `saiu` para a informação do portão e `-` para a ausência de resultado.
+O código da carga será parte de uma URL. Para que uma carga aceita também possa ser encontrada, admitimos entre 1 e 64 letras latinas sem acento, dígitos, hífen ou sublinhado. O identificador da observação tem outra função e pode conter uma barra. Reservamos `saiu` para a informação do portão e `-` para a ausência de resultado. O identificador da leitura e o nome do ponto podem conter outros caracteres. Devem ter conteúdo e não podem incluir o caractere nulo (`\0` no C#), que a coluna de texto do PostgreSQL não representa. Exigimos 400 nos dois casos e conferimos que a leitura válida ainda entra.
 
 `InstanteValido` recusa o instante padrão e dados mais precisos que um microssegundo. A razão ficará visível quando repetirmos uma leitura. Use horários com `Z` ou deslocamento explícito nos exemplos para que computadores em fusos diferentes interpretem a mesma hora.
 
@@ -37,6 +37,8 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
         create or replace trigger lembrar after insert on diario
           for each row execute function lembrar()
         """;
+    public static bool TextoValido(string? valor) =>
+        !string.IsNullOrWhiteSpace(valor) && !valor.Contains('\0');
     public static bool CargaValida(string? carga) =>
         carga is { Length: >= 1 and <= 64 } &&
         carga.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
@@ -46,8 +48,8 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
 
     public static async Task<int> Gravar(Banco db,Leitura l)
     {
-        if (string.IsNullOrWhiteSpace(l.Id) || !CargaValida(l.Carga) ||
-            string.IsNullOrWhiteSpace(l.Ponto) || l.Ponto is "-" or "saiu" || !InstanteValido(l.Instante) ||
+        if (!TextoValido(l.Id) || !CargaValida(l.Carga) ||
+            !TextoValido(l.Ponto) || l.Ponto is "-" or "saiu" || !InstanteValido(l.Instante) ||
             l.Decimos is < -800 or > 800) return 400;
         try
         {
@@ -83,6 +85,8 @@ public sealed class Diario() : Etapa(2, "201,400", "201,201")
             "zero explícito é válido");
         Mesa.Exigir(await mesa.Post("/leituras",x with {Carga="A/B"})==400,"carga fora do contrato");
         Mesa.Exigir(await mesa.Post("/leituras",x with {Ponto="saiu"})==400,"saída sem portão");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Id="d1\0"})==400,"id com caractere nulo");
+        Mesa.Exigir(await mesa.Post("/leituras",x with {Ponto="via\0"})==400,"ponto com caractere nulo");
         var a=await mesa.Post("/leituras",x);
         var b=await mesa.Post("/leituras",x with { Id="d2",Decimos=risco?50:5000 });
         return $"{a},{b}";

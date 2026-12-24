@@ -14,7 +14,7 @@ Siga as partes da instrução. `lote` escolhe até cem pendências para a carga 
 
 Uma tentativa repetida, depois de uma confirmação bem-sucedida, não encontra mais a tarefa. Agora imagine outro cenário. A tarefa ainda está na fila e, no lugar onde vamos gravar 95 décimos, alguém já escreveu 45 com a mesma chave. O que significaria encerrar a tarefa com sucesso?
 
-Ignorar a colisão durante a inserção confirmaria a remoção da fila e conservaria o resultado errado. A prova cria precisamente essa situação na carga D27. Ao encontrar a chave repetida em `processado`, o banco interrompe a escrita. O cliente recebe 409 e o descarte da transação desfaz a retirada. Conferimos a pendência ao lado da linha de 45. Removemos apenas o resultado falso que a prova plantou e processamos de novo. Uma operação real teria de investigar a origem dos dois valores antes de decidir qual substituir.
+Ignorar a colisão durante a inserção confirmaria a remoção da fila e conservaria o resultado errado. A prova cria essa situação na carga D27. Antes da tarefa em conflito, inclui uma leitura válida de 50 décimos, identificada por `par`. Ao encontrar a chave repetida em `processado`, o banco interrompe a escrita. O cliente recebe 409 e o descarte da transação desfaz a retirada. Conferimos a pendência ao lado da linha de 45. A tarefa `par` também precisa continuar na fila, sem efeito em `processado`. Se ela tivesse saído, a operação teria aceitado parte do lote. Removemos apenas o resultado falso que a prova plantou e processamos de novo. Exigimos duas tarefas concluídas, com 50 e 95 décimos, ambas fora da fila. Uma operação real teria de investigar a origem dos dois valores antes de decidir qual substituir.
 
 Esta política interrompe o lote inteiro quando encontra a inconsistência. Uma tarefa ruim pode atrasar outras. Se esse custo for inaceitável, uma alternativa é separar a tarefa em conflito para investigação, conservar a prova da colisão e registrar a decisão na mesma transação. O exemplo não tenta consertar uma leitura ambígua sozinho.
 
@@ -67,7 +67,10 @@ public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var db=mesa.Db;
-        await Diario.Gravar(db,Relogio.Marco("dif","D27",835,"via",95));
+        Mesa.Exigir(await Diario.Gravar(db,Relogio.Marco("par","D27",834,"via",50))==201,
+            "faltou a vizinha do lote");
+        Mesa.Exigir(await Diario.Gravar(db,Relogio.Marco("dif","D27",835,"via",95))==201,
+            "faltou a leitura em conflito");
         await db.Mudar("""
             insert into processado select id,carga,instante,45 from diario where id='dif'
             """);
@@ -76,8 +79,17 @@ public sealed class Consumidor() : Etapa(27, "1,0", "0,1")
             select count(*) from pendente join processado using(id)
             where id='dif' and decimos=45
             """)=="1","conflito consumiu a pendência");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from pendente p left join processado r using(id)
+            where p.id='par' and r.id is null
+            """)=="1","a tarefa vizinha escapou do lote");
         await db.Mudar("delete from processado where id='dif'");
-        Mesa.Exigir(await Avancar(db,"D27")==1,"recuperação da tarefa");
+        Mesa.Exigir(await Avancar(db,"D27")==2,"recuperação do lote");
+        Mesa.Exigir(await db.Ler("""
+            select count(*) from processado r left join pendente p using(id)
+            where r.carga='D27' and p.id is null
+              and (r.id,r.decimos) in (('par',50),('dif',95))
+            """)=="2","efeitos do lote recuperado");
 
         await Diario.Gravar(db,Relogio.Marco("q27","T27",835,"via",95));
         await using (var c=await db.Abrir())
@@ -119,7 +131,7 @@ Se a rota responder zero, você pode encerrar o plantão com certeza de fila vaz
 
 ## Uma forma de conferir
 
-Ainda pode haver linhas bloqueadas por outro trabalhador. E o número retornado conta novas inserções, não necessariamente todas as pendências removidas. Compare o conjunto de pendências após as transações e verifique o atraso da mais antiga. Uma contagem instantânea depende da atividade concorrente.
+Ainda pode haver linhas bloqueadas por outro trabalhador. Nesta transação, cada tarefa retirada e confirmada gera um efeito. Uma colisão desfaz a retirada do lote inteiro. Um zero indica que esta execução não confirmou efeitos, mesmo que ainda haja tarefas na fila. Compare o conjunto de pendências após as transações e verifique o atraso da mais antiga. Uma contagem instantânea depende da atividade concorrente.
 
 [O efeito de SKIP LOCKED](https://www.postgresql.org/docs/18/sql-select.html) · [Bloqueios de linha e isolamento](https://www.postgresql.org/docs/18/explicit-locking.html) · [Como comandos de escrita se comunicam por RETURNING](https://www.postgresql.org/docs/18/queries-with.html)
 

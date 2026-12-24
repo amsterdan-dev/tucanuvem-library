@@ -4,7 +4,7 @@ O celular ficou sem sinal. A cancela viu a saída da carga CX9 às 15h. A centra
 
 Um aviso de saída afirma uma passagem pelo portão. Ele não mede a temperatura. Inventar zero grau para caber na tabela de sensores alteraria as médias. Preservamos a origem e o significado em uma relação própria. O mapa poderá combinar os relatos sem contaminar o histórico dos aparelhos.
 
-O contrato contém `tipo`, `id`, `carga` e `instante`. A versão `saida.v1` exige uma identidade estável, uma carga e um instante com deslocamento explícito no acordo externo. A aplicação converte para UTC. O identificador de exemplo combina a carga CX9 e a versão 3 de sua passagem. Esta API guarda a identidade como texto opaco, sem depender dessa composição.
+O contrato contém `tipo`, `id`, `carga` e `instante`. A versão `saida.v1` exige uma identidade estável, uma carga e um instante com deslocamento explícito no acordo externo. A aplicação converte para UTC. O identificador de exemplo combina a carga CX9 e a versão 3 de sua passagem. Esta API guarda a identidade como texto opaco, sem depender dessa composição. O identificador passa pelo mesmo teste de texto da aula 2. Um `\0` recebe 400 antes de qualquer escrita.
 
 ### Arquivo `aulas/37Cais.cs`
 
@@ -23,7 +23,7 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
     public static async Task<int> Importar(Banco db,Portao p)
     {
         if (p.Tipo!="saida.v1" || !Diario.InstanteValido(p.Instante) || !Diario.CargaValida(p.Carga)
-            || string.IsNullOrWhiteSpace(p.Id)) return 400;
+            || !Diario.TextoValido(p.Id)) return 400;
         var n=await db.Mudar("""
             insert into baixas values($1,$2,$3) on conflict do nothing
             """,p.Id,p.Carga,p.Instante.UtcDateTime);
@@ -39,6 +39,7 @@ public sealed class Cais() : Etapa(37, "201,200,400", "201,200,409")
     public override async Task<string> Medir(Mesa mesa, bool risco)
     {
         var p=new Portao("CX9:3","CX9","saida.v1",Relogio.Marco("x","CX9",900,"via").Instante);
+        Mesa.Exigir(await mesa.Post("/doca",p with {Id="CX9:3\0"})==400,"id com caractere nulo");
         var a=await mesa.Post("/doca",p);
         var b=await mesa.Post("/doca",p with { Instante=p.Instante.ToOffset(TimeSpan.FromHours(-3)) });
         var semFuso=new { p.Id,p.Carga,p.Tipo,instante="2026-12-20T15:00:00" };

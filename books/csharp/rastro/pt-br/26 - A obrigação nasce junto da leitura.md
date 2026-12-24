@@ -8,6 +8,8 @@ O gatilho roda após uma inserção efetiva. A pendência contém só o id. O va
 
 Uma tarefa na fila, sozinha, não prova que o servidor reconheceu o segundo envio. Talvez tenha gravado o primeiro e recusado o seguinte. Antes de contar a pendência, confira os dois resultados de `Gravar`. Queremos 201 na primeira chamada e 200 na segunda. Só depois faz sentido perguntar se há trabalho repetido.
 
+Se manteve a API aberta em outra janela, reinicie-a com esta aula montada. O gatilho atua nas novas inserções. Uma leitura anterior não ganha uma tarefa apenas por ser reenviada com o mesmo identificador. Para acompanhar a fila pela API, use uma carga e uma leitura novas.
+
 ### Arquivo `aulas/26Pendencia.cs`
 
 ```csharp

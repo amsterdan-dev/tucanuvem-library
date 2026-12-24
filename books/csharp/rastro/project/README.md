@@ -10,9 +10,19 @@ Este percurso funciona sozinho. Se você tiver construído o Doca, poderá usar 
 
 ## Comprovar a edição
 
-Abra esta pasta no Bash com Docker e Compose. Dados sintéticos. Não publique os serviços. A imagem usa .NET SDK 10.0.405, Npgsql 10.0.4 e PostgreSQL 18.7. A rede do Compose, o volume de PostgreSQL e o usuário app isolam o estudo. Execute `docker compose build dev`. Confira `docker compose run --rm -T dev dotnet --version` e `./m dotnet --version`. Explore `./m shell`. Cada linha abaixo parte dos arquivos anteriores e inclui a fonte indicada. O ensaio cria um esquema novo, registra o sinal na saída e o remove. Com `set -o pipefail`, grave `docker compose run --rm -T dev bash montar validar 2>&1 | tee ../prova.log` fora da pasta de distribuição ou use `./m validar`. O serviço livro em compose.editorial.yaml repete essa sequência na revisão.
+Abra esta pasta no Bash com Docker e Compose. Dados sintéticos. Não publique os serviços. A imagem usa .NET SDK 10.0.405, Npgsql 10.0.4 e PostgreSQL 18.7. A rede do Compose, o volume de PostgreSQL e o usuário app isolam o estudo. Antes de iniciar, escolha um nome único para esta cópia e anote o valor.
 
-Para cada NN, preveja o efeito descrito na página, execute `./m aula NN`, isole `./m erro NN`, confirme a coluna de divergência e o código 42 e repita `./m aula NN`. Um erro de compilação, comunicação ou preparação invalida a prova. A última coluna descreve uma contraprova intencional. As medidas de tempo variam. Para observar o banco durável, abra `./m api` e em outro terminal `./m sql -c '\dt terminal.*'`. Pare o contêiner que iniciou com `docker stop rastro-estudo` e depois rode `./m down`. O nome é exclusivo desta prática. A recuperação de um teste não depende de excluir o volume. Os exercícios de transferência e as soluções estão na seção final de cada capítulo.
+```bash
+sufixo=$(docker run --rm --network none mcr.microsoft.com/dotnet/sdk:10.0.405 cat /proc/sys/kernel/random/uuid)
+export COMPOSE_PROJECT_NAME="rastro-${sufixo:?}"
+echo "$COMPOSE_PROJECT_NAME"
+```
+
+Ao mudar de terminal ou retomar, volte à mesma pasta e exporte `COMPOSE_PROJECT_NAME` com o nome anotado. A API usa a porta local 5080. Execute uma de cada vez. Execute `docker compose build dev`. Confira `docker compose run --rm -T dev dotnet --version` e `./m dotnet --version`. Explore `./m shell`. Cada linha abaixo parte dos arquivos anteriores e inclui a fonte indicada. O ensaio cria um esquema novo, registra o sinal na saída e o remove. Com `set -o pipefail`, grave `docker compose run --rm -T dev bash montar validar 2>&1 | tee ../prova.log` fora da pasta de distribuição ou use `./m validar`. O serviço livro em compose.editorial.yaml repete essa sequência na revisão.
+
+Para cada NN, preveja o efeito descrito na página, execute `./m aula NN`, isole `./m erro NN`, confirme a coluna de divergência e o código 42 e repita `./m aula NN`. Um erro de compilação, comunicação ou preparação invalida a prova. A última coluna descreve uma contraprova intencional. As medidas de tempo variam. Para observar o banco durável, abra `./m api` e em outro terminal `./m sql -c '\dt terminal.*'`. Pare o contêiner que iniciou com `docker stop "$COMPOSE_PROJECT_NAME-api"` e depois rode `./m down`. Os dados da API persistem no volume dessa bancada. Use `./m validar` quando tiver os 40 arquivos de aula e todos os incrementos completos. A recuperação de um teste não depende de excluir o volume. Os exercícios de transferência e as soluções estão na seção final de cada capítulo.
+
+A API persistente conserva os registros criados em aulas anteriores. O gatilho da aula 26 só enfileira leituras novas. Para estudar o consumo e os alertas, use uma carga nova depois de instalar essas aulas.
 
 | Aula | Previsão e decisão | Incremento | Controle e recuperação | Divergência |
 | --- | --- | --- | --- | --- |

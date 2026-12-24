@@ -52,7 +52,7 @@ public sealed class Conferencia() : Etapa(38, "saiu,via", "saiu,fila")
 
 ## Faça a prova
 
-Primeiro o registro da fila é antigo demais e o mapa responde saiu. A segunda medição é posterior à passagem. Se o ponto declarado for via, o mapa avança para via. Se for fila, ela aparece de novo. A contraprova impede transformar a regra histórica do portão em uma proibição permanente de retorno.
+Primeiro o registro da fila é antigo demais e o mapa responde saiu. A segunda medição é posterior à passagem. Se o ponto declarado for via, o mapa avança para via. Se for fila, ela aparece de novo. Nesse caso, `erro 38` altera a notícia de entrada. O mapa segue a regra e mostra o novo ponto, que diverge do valor de controle. A preferência pelo portão só decide um empate. Uma medição posterior pode indicar retorno.
 
 ```bash
 docker compose run --rm -T dev bash montar aula 38
