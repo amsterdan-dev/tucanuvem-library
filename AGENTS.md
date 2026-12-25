@@ -20,7 +20,7 @@ Consulte o [manual editorial](EDITORIAL.md), a [memória e o limite vigente](doc
 
 Para C# e .NET, consulte a [fila aprovada dos volumes 12 a 24](docs/colecao-dotnet.md), o [roteiro de validação](docs/validacao.md) e a [auditoria dos estudos de caso](docs/auditoria-estudos.md). A trilha de fundamentos começa por Sonda, seguida por Radar e Escala. Consulte o andamento em [Coleção de C# e .NET](docs/colecao-dotnet.md).
 
-Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skills/tucanuvem-modernidade/SKILL.md) e confira a [matriz de suporte e decisões](docs/metodologia/modernidade/README.md).
+Na criação ou revisão técnica, aplique a [skill de modernidade](.agents/skills/tucanuvem-modernidade/SKILL.md) e confira a [matriz de suporte e decisões](docs/metodologia/modernidade/README.md). Ao criar ou revisar o percurso de engenharia de um livro com projeto de código (Git, PRs, ADRs, glossário e proteção da `main`), consulte o [guia de fluxo de engenharia](docs/metodologia/fluxo-de-engenharia.md) e aplique a skill [tucanuvem-engineering](.agents/skills/tucanuvem-engineering/SKILL.md); não a utilize em correções de capa ou ajustes isolados de prosa.
 
 **Reconstrução independente obrigatória.** Para criar ou atualizar um livro ou projeto, aplique a [regra de reconstrução](docs/metodologia/montagem.md#regra-permanente-de-reconstrução) e a [skill de auditoria](.agents/skills/tucanuvem-audit/SKILL.md). Quando o percurso for afetado, delegue as duas rodadas a seis agentes estudantes, três por rodada, sem histórico compartilhado. Cada tentativa começa em pasta vazia com as páginas e Docker. Registre a confirmação ou a dispensa fundamentada antes da entrega.
 

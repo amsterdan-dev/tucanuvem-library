@@ -22,10 +22,20 @@ function links(file) {
     }
   }
 }
-for (const file of ['EDITORIAL.md', 'docs/direitos/README.md', 'docs/direitos/marca.md', ...['plano','memoria','exemplos','ensaios','auditoria-32/README','modernidade/README'].map(p => 'docs/metodologia/' + p + '.md')])
+for (const file of [
+  'EDITORIAL.md',
+  'docs/direitos/README.md',
+  'docs/direitos/marca.md',
+  ...['plano', 'memoria', 'exemplos', 'ensaios', 'auditoria-32/README', 'modernidade/README', 'plano-fluxo-de-engenharia', 'fluxo-de-engenharia', 'engenharia/pull-request-modelo', 'engenharia/adr-modelo', 'engenharia/glossario-modelo'].map(p => 'docs/metodologia/' + p + '.md'),
+])
   links(file)
 
-const skills = 'book plan research writing naming project cover review audit modernidade publish'.split(' ')
+const rulesetModelo = JSON.parse(ler('docs/metodologia/engenharia/ruleset-main.json'))
+assert.equal(rulesetModelo.enforcement, 'active', 'ruleset-main.json deve estar ativo')
+assert(Array.isArray(rulesetModelo.bypass_actors), 'ruleset-main.json deve declarar bypass_actors')
+assert(existsSync('docs/metodologia/engenharia/ci-laboratorio.yml'), 'falta ci-laboratorio.yml')
+
+const skills = 'book plan research writing naming project cover review audit modernidade engineering publish'.split(' ')
 for (const nome of skills) {
   const id = 'tucanuvem-' + nome
   const file = '.agents/skills/' + id + '/SKILL.md'
@@ -48,10 +58,18 @@ for (const pasta of pastas) {
   assert(id && !identidade.has(id), 'identidade ' + base)
   identidade.add(id)
   const projeto = base + '/project/'
+  assert(!existsSync(base + '/.git') && !existsSync(projeto + '.git'), 'Git aninhado em ' + base)
   for (const file of ['README.md','m']) assert(existsSync(projeto + file), 'projeto ' + projeto + file)
   assert(statSync(projeto + 'm').mode & 0o111, 'permissão do atalho ' + base)
   if (!['eshop-on-web','mymeetings'].includes(pasta.name))
     assert(['compose.yaml','compose.editorial.yaml'].some(f => existsSync(projeto + f)), 'Docker ' + base)
+  const mapaEngenharia = projeto + 'docs/mapa-de-engenharia.md'
+  if (existsSync(mapaEngenharia)) {
+    links(mapaEngenharia)
+    const textoMapa = ler(mapaEngenharia)
+    for (const coluna of ['Etapa', 'Estado de partida', 'Defeito controlado', 'Recuperação', 'Marco', 'Origem da evidência'])
+      assert(textoMapa.includes(coluna), 'mapa de engenharia incompleto em ' + mapaEngenharia + ' · falta ' + coluna)
+  }
 
   const idioma = base + '/pt-br/'
   const indice = ler(idioma + 'Sumário.md')

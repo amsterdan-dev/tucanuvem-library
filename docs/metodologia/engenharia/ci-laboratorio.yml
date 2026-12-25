@@ -1,0 +1,69 @@
+name: Qualidade do laboratorio
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  titulo:
+    name: Verificar titulo do PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir Conventional Commits no titulo
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$PR_TITLE" | grep -Eq '^(feat|fix|docs|refactor|test|chore|ci|build)(\([a-z0-9-]+\))?!?: .+'
+
+  codigo:
+    name: Build e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detectar mudancas fora de docs
+        id: diff
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          if git diff --name-only "$base...$head" | grep -qvE '^(docs/|\.github/pull_request_template\.md$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restaurar e testar em Docker quando ha mudanca de codigo
+        if: steps.diff.outputs.code == 'true'
+        run: |
+          mkdir -p .local/nuget
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
+            -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e CI=true -e DOTNET_NOLOGO=true \
+            -e NUGET_PACKAGES=/workspace/.local/nuget \
+            mcr.microsoft.com/dotnet/sdk:10.0.405 \
+            sh -ec 'dotnet restore Shop.slnx --locked-mode && dotnet build Shop.slnx -c Release --no-restore && if grep -q "tests/" Shop.slnx; then dotnet test Shop.slnx -c Release --no-build; fi'
+      - name: Registrar revisao somente de documentacao
+        if: steps.diff.outputs.code == 'false'
+        run: echo "PR altera apenas documentacao; nenhuma prova de codigo ficou pendente."
+
+  qualidade:
+    name: Qualidade final
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [titulo, codigo]
+    if: always()
+    steps:
+      - name: Exigir sucesso de todos os jobs obrigatorios
+        env:
+          TITULO: ${{ needs.titulo.result }}
+          CODIGO: ${{ needs.codigo.result }}
+        run: |
+          echo "titulo=$TITULO codigo=$CODIGO"
+          test "$TITULO" = "success"
+          test "$CODIGO" = "success"
