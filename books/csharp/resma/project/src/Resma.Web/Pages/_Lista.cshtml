@@ -1,0 +1,34 @@
+@model MesaModel
+<details id="menu" open>
+    <summary>Orçamentos</summary>
+    <nav aria-label="Orçamentos">
+        <div class="marca">Resma</div>
+        @if (Model.PodeCriar)
+        {
+            <a class="novo" href="/mesa?id=@Model.Proximo"><svg><use href="#mais"/></svg>Novo orçamento</a>
+        }
+        <form method="get">
+            <input aria-label="Número do orçamento" placeholder="Ir para o número" name="id" type="number"
+                   min="1" max="2147483647" required>
+            <button aria-label="Abrir orçamento"><svg><use href="#buscar"/></svg></button>
+        </form>
+        <h2>Recentes</h2>
+        <div class="recentes">
+            @if (Model.Recentes.Length == 0) { <p>Seus orçamentos salvos vão aparecer aqui.</p> }
+            @foreach (var f in Model.Recentes)
+            {
+                var p = f.Ler();
+                var estado = f.Aprovada ? "Aprovado" : p.Completo ? "Conferido" : "Rascunho";
+                <a href="/mesa?id=@f.Id" aria-current="@(f.Id == Model.Numero ? "page" : null)">
+                    <b>@p.Comprador</b><span>#@f.Id.ToString("D3")</span>
+                    <small class="@estado">@estado</small>
+                </a>
+            }
+        </div>
+        <form method="post" asp-page="/Entrar" asp-page-handler="Sair" class="pessoa">
+            <span>@Model.Nome[0]</span>
+            <div><b>@Model.Nome</b><small>@Model.Empresa · @(Model.PodeCriar ? "Vendas" : "Consulta")</small></div>
+            <button title="Sair" aria-label="Sair"><svg><use href="#sair"/></svg></button>
+        </form>
+    </nav>
+</details>

@@ -98,8 +98,8 @@ public partial class Fluxo
         Assert.Equal(gravado.Id, recuperado!.Id);
         tempo.Estudo = Precos.Troca.AddMinutes(-1);
         var tela = await a.GetStringAsync("/mesa?id=7", ct);
-        Assert.Contains("141 reais", tela);
-        Assert.DoesNotContain("138 reais", tela);
+        Assert.Contains("R$ 141,00", tela);
+        Assert.DoesNotContain("R$ 138,00", tela);
         Assert.DoesNotContain("id=\"aprovar\"", tela);
         Assert.Empty(eco.Entradas);
         await Caixa(a, ct);

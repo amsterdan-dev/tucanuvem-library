@@ -81,7 +81,7 @@ public class Demora
 }
 ```
 
-Execute `./m testar`. Com a mesa aberta e o banco ativo, pare o modelo em B com `docker compose stop modelo`. Peça uma sugestão, observe 503 na aba Rede e confirme que ainda consegue salvar uma ficha nova. Reative com `./m modelo texto` e repita explicitamente. Uma resposta bem formada com unidade inválida continua sendo uma proposta rejeitada pelas regras, mesmo quando o transporte funcionou.
+Execute `./m testar`. Com a mesa aberta e o banco ativo, pare o modelo em B com `docker compose stop modelo`. Clique em **Analisar pedido**. Na mesa procure o aviso para continuar manualmente. Como desenvolvedor, observe 503 na aba Rede e confirme que ainda consegue salvar uma ficha nova. Reative com `./m modelo texto` e repita explicitamente. Uma resposta bem formada com unidade inválida continua sendo uma proposta rejeitada pelas regras, mesmo quando o transporte funcionou.
 
 **Vale tentar mais uma vez automaticamente?** Se a primeira chamada já gastou o tempo total, a segunda nasce fora do orçamento. Se o formato é incompatível, repetir talvez só aumente a fila. Escolhemos uma tentativa por ação humana. Se adotar repetição para uma falha transitória, desconte o tempo já gasto e conte a nova chamada na cota.
 

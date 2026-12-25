@@ -1,5 +1,10 @@
 using System.Text.RegularExpressions;
-public record Leitura(int? Quantidade, string Unidade, int? Gramatura);
+public record Leitura(int? Quantidade, string Unidade, int? Gramatura)
+{
+    public string ParaConferir() =>
+        $"Quantidade · {Quantidade?.ToString() ?? "a confirmar"} · Unidade · {Unidade} · " +
+        $"Gramatura · {(Gramatura is int g ? $"{g} g/m²" : "a confirmar")}";
+}
 public static class PorRegras
 {
     public static Leitura Regra(string texto)

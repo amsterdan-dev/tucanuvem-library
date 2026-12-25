@@ -30,13 +30,13 @@ O teste pelo fim do prefixo é pequeno de propósito. “Caixa contendo” já o
 **Em `src/Resma.Web/Pages/Mesa.cshtml`, substitua**
 
 ```cshtml
-    <p>Com dicionário · @PorRegras.ComDicionario(texto)</p>
+    <p>Com dicionário · @PorRegras.ComDicionario(texto).ParaConferir()</p>
 ```
 
 **Por**
 
 ```cshtml
-    <p>Com dicionário · @PorRegras.ComDicionario(texto)</p>
+    <p>Com dicionário · @PorRegras.ComDicionario(texto).ParaConferir()</p>
     @foreach (System.Text.RegularExpressions.Match m in
         System.Text.RegularExpressions.Regex.Matches(texto,
             @"(?i)\b(?:\w+ (?:caixas?|resmas?)|(?:75|90)\s*g)\b"))

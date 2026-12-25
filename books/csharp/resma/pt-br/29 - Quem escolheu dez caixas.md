@@ -19,12 +19,18 @@ public static class Historico
         if (!await db.Fichas.AnyAsync(f => f.Empresa == s.Empresa && f.Id == id))
             return Results.NotFound();
         var eventos = await db.Set<Evento>().Where(e => e.Empresa == s.Empresa && e.Ficha == id)
-            .OrderBy(e => e.Revisao).ThenBy(e => e.Em).ToArrayAsync();
+            .OrderBy(e => e.Revisao).ThenBy(e => e.Em)
+            .Select(e => new { e.Id, e.Empresa, e.Ficha, e.Revisao, e.Autor, e.Em, e.Acao,
+                nome = db.Users.Where(u => u.Empresa == s.Empresa && u.Id == e.Autor)
+                    .Select(u => u.UserName).FirstOrDefault() })
+            .ToArrayAsync();
         var recibo = await db.Set<Recibo>().SingleOrDefaultAsync(r => r.Empresa == s.Empresa && r.Ficha == id);
         return Results.Ok(new { eventos, recibo });
     }
 }
 ```
+
+O identificador de autoria continua no evento. Para a tela buscamos o nome pela mesma empresa e pelo identificador. Se o cadastro mudou, o nome atual pode diferir do usado no dia. Se o vínculo acabou, a interface vai indicar a indisponibilidade, preservando a ação.
 
 A hora de gravação de cada evento deve usar o mesmo relógio de registro. A simulação de março pertence à proposta comercial. Se misturarmos os dois tempos, um evento de hoje pode aparecer depois de um compromisso futuro.
 
@@ -135,8 +141,8 @@ document.querySelector("#historico").onclick = async () => {
   if (!r.ok) { painel.textContent = "Histórico indisponível."; return }
   const {eventos, recibo} = await r.json()
   painel.textContent = eventos.map(e =>
-    "Revisão " + e.revisao + " · " + e.acao + " · " + e.autor).join("\n")
-  if (recibo) painel.textContent += "\nComprovante " + recibo.id + " · " + recibo.total + " centavos"
+    "Revisão " + e.revisao + " · " + e.acao + " · " + (e.nome ?? "Usuário indisponível")).join("\n")
+  if (recibo) painel.textContent += "\nComprovante " + recibo.id + " · " + reais(recibo.total)
 }
 ```
 

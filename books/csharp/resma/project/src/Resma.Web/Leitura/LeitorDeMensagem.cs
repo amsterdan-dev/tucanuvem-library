@@ -30,5 +30,10 @@ public class LeitorDeMensagem(IChatClient chat)
     }
 
     public async Task<string> Ler(string texto, CancellationToken ct)
-        => (await Extrair(texto, ct)).ToString();
+    {
+        var sugestao = await Extrair(texto, ct);
+        return sugestao is { Estado: "conferir", Valor: { } valor }
+            ? "Confira o pedido. " + valor.ParaConferir()
+            : "Leitura sem confirmação. Confira a mensagem e preencha os campos.";
+    }
 }

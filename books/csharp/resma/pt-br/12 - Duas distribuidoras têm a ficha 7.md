@@ -275,7 +275,7 @@ async function api(url, metodo = "GET", dados, revisao) {
 ./m web
 ```
 
-Entre em [Resma](http://127.0.0.1:5080/) como Clara, sem senha. Em outra sessão privada entre como Bia. Na página Mesa abra o console do navegador e digite, após ler, as expressões de estudo. Não copie nem mostre cookies ou tokens. Com Bia, crie a ficha da Maré.
+Entre em [Resma](http://127.0.0.1:5080/) como Clara, sem senha. Em outra sessão privada entre como Bia. Na página Mesa, abra o console do navegador. Leia e digite **uma expressão por vez**. Espere o resultado de cada linha antes de digitar a próxima. Se você juntar as três, o JavaScript pode interpretar o parêntese inicial como uma chamada ao resultado anterior. Não copie nem mostre cookies ou tokens. Com Bia, crie a ficha da Maré.
 
 ```javascript
 (await api("/orcamentos/7")).status
@@ -283,7 +283,7 @@ Entre em [Resma](http://127.0.0.1:5080/) como Clara, sem senha. Em outra sessão
 (await (await api("/orcamentos/7")).json()).empresa
 ```
 
-Espere 404, 201, Maré. Na sessão de Clara, repita só a leitura final e espere Aurora. Faça um POST sem token com `(await fetch("/orcamentos/7/sugestoes",{method:"POST"})).status`. Espere 400. Entre por `/entrar` como Nara. `(await api("/orcamentos/7/sugestoes","POST")).status` deve dar 403 mesmo sem o modelo disponível. `(await api("/sugestoes","POST",[])).status` deve dar 404. Se a primeira leitura de Bia mostrou Aurora, pare e confira a chave composta e a consulta antes de qualquer gravação.
+Espere 404, 201, Maré. Se o console avisar que `status` não é uma função, consulte a ficha antes de repetir a criação. O segundo pedido pode já ter sido gravado. Na sessão de Clara, repita só a leitura final e espere Aurora. Faça um POST sem token com `(await fetch("/orcamentos/7/sugestoes",{method:"POST"})).status`. Espere 400. Entre por `/entrar` como Nara. `(await api("/orcamentos/7/sugestoes","POST")).status` deve dar 403 mesmo sem o modelo disponível. `(await api("/sugestoes","POST",[])).status` deve dar 404. Se a primeira leitura de Bia mostrou Aurora, pare e confira a chave composta e a consulta antes de qualquer gravação.
 
 **Uma revogação ao vivo.** Se o papel de Clara mudar com a tela aberta, por que a próxima gravação já deve falhar? A leitura de `Usuario` ocorre no servidor a cada requisição. O cookie ainda identifica a pessoa. Confiar no botão visível deixaria uma janela de escrita indevida.
 

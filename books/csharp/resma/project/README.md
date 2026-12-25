@@ -23,7 +23,15 @@ No capítulo 18 o administrador habilita a extensão de vetores uma vez em cada 
 
 Espere o anúncio de escuta e abra [a entrada de desenvolvimento](http://127.0.0.1:5080/). Use Clara ou Davi para editar, Nara para ler e Bia para a segunda empresa. O login por nome funciona só em Development. Use dados inventados. A aplicação não envia propostas nem reserva saldo.
 
-Na ficha 7 da Aurora, use Ipê, “3 resmas de A4 75g e 2 caixas de canetas azuis. Chega sexta?”, Centro, P75-R × 3 e AZ-C × 2. Confira linha a linha, marque a caixa de conferência e salve. Espere R$ 138 no relógio didático das 11h49. Revise e aprove internamente. Confira o recibo no histórico. Uma negociação nova exige outro número. Bia usa Sol e P75-R na Maré. O caminho manual não depende dos modelos.
+## Um atendimento pela tela
+
+1. Entre como Clara. A mesa abre o orçamento #007. Se ele já foi aprovado, use **Novo orçamento**. No celular, abra **Orçamentos**. A lista mostra as trinta últimas fichas editadas na empresa. O campo de número também abre fichas antigas.
+2. Selecione Ipê, informe Centro e cole “3 resmas de A4 75g e 2 caixas de canetas azuis. Chega sexta?”. Em Produtos, escolha Papel A4 75 g por resma e indique 3. Use **Adicionar item**, escolha a caixa de canetas azuis e informe 2. O total da escola é R$ 138 no relógio didático das 11h49. Ao trocar para Cedro a estimativa passa a R$ 144. Volte a Ipê e salve.
+3. Confira a mensagem, os produtos e o prazo. Em modo assistido, **Analisar pedido** destaca as sugestões e perguntas. **Consultar política de entrega** separa o resumo da fonte. A inferência pode falhar ou trocar a unidade. O preço e a escolha de produtos continuam nas mãos do atendimento.
+4. Depois de resolver as dúvidas, marque a conferência e salve. Use **Revisar proposta** e leia cada embalagem. Escape fecha a revisão. **Aprovar internamente** encerra a edição. Volte pelo **Histórico** e confira o comprovante. Se a confirmação se perder, o botão de repetição usa o mesmo documento e a mesma chave enquanto o diálogo estiver aberto.
+5. Use **Sair** junto ao nome. Nara consulta a Aurora sem alterar as fichas. Com Bia, a Maré tem seu próprio número 7, cliente Sol, produto P75-R e retirada no Centro. Somente as contas e o catálogo vêm preparados no projeto. Você cria os orçamentos.
+
+A edição e a lista são renderizadas por Razor. Habilite JavaScript para estimativa durante a digitação, assistência, revisão, aprovação e histórico. Sem ele, continuam disponíveis os dez pares do formulário, a gravação manual e a consulta dos valores salvos.
 
 Use Ctrl+C para parar o servidor, `./m parar` para encerrar o estudo conservando os volumes, `./m banco` e `./m modo manual` para voltar. Conserve `.nome` e a pasta de trabalho. Se copiar o projeto, não leve junto `.nome`, `.perfil`, `.entrega`, bin, obj, dumps ou volumes. Em outra cópia, reserve uma porta de host distinta ou pare a primeira. `./m help` lista os atalhos.
 
@@ -45,7 +53,7 @@ O estudo em `./m web` permite análise sob demanda. `./m modo regras` mantém a 
 
 ## Provas isoladas
 
-Pare o web antes de compilar novamente na mesma pasta. A tarefa curta pula a jornada com banco. A integração exige zero pulos. A navegação em Chromium intercepta uma resposta para estudar a edição tardia. A avaliação viva chama o provedor de verdade. São evidências distintas.
+Pare o web antes de compilar novamente na mesma pasta. A tarefa curta pula a jornada com banco. A integração exige zero pulos. A navegação em Chromium simula a sugestão para testar texto literal, conflito de unidade, leitura tardia e correção. O restante da jornada passa pelo banco. A avaliação viva chama o provedor de verdade. São evidências distintas.
 
 ```bash
 ./m testar
@@ -89,7 +97,7 @@ A composição editorial usa `docker compose -f compose.editorial.yaml run --rm 
 | [27](../pt-br/27%20-%20Um%20clique%20com%20consequ%C3%AAncias.md) | Force uma falha depois da primeira gravação e verifique o recuo. |
 | [28](../pt-br/28%20-%20Clara%20clicou%20duas%20vezes.md) | Recupere o mesmo recibo depois de perder a resposta. |
 | [29](../pt-br/29%20-%20Quem%20escolheu%20dez%20caixas.md) | Reconstrua a diferença entre proposta e escolha sem copiar a conversa para logs. |
-| [30](../pt-br/30%20-%20O%20atendimento%20inteiro%20pelo%20teclado.md) | Percorra a mesa com teclado, resposta atrasada e tela de 320 pixels. |
+| [30](../pt-br/30%20-%20O%20atendimento%20inteiro%20pelo%20teclado.md) | Compare sugestão, citação e embalagem sem expor JSON. Teste foco, preço, resposta atrasada e recibo a 320 pixels. |
 | [31](../pt-br/31%20-%20O%20atendimento%20n%C3%A3o%20pode%20esperar%20para%20sempre.md) | Estabeleça um prazo para a inferência e continue o atendimento manual. |
 | [32](../pt-br/32%20-%20Uma%20escola%20ocupou%20toda%20a%20fila.md) | Ocupe uma vaga e prove que a outra empresa continua atendida. |
 | [33](../pt-br/33%20-%20Onde%20foram%20parar%20os%20segundos.md) | Meça espera, banco e inferência sem exportar a conversa. |

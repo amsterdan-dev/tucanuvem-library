@@ -70,41 +70,32 @@ public class Cota(Modo modo)
         var c = new Cota(new("assistido"));
 ```
 
-**Em `src/Resma.Web/Pages/Mesa.cshtml`, substitua**
+A ajuda fica na vista parcial que construímos no capítulo 30. Substitua as duas escolhas fixas pela decisão da aplicação. Só a leitura por regras fica disponível no modo intermediário. Em manual, continuam a conversa, os produtos, o prazo calculado, o histórico e a revisão.
+
+**Em `src/Resma.Web/Pages/_Apoio.cshtml`, substitua**
 
 ```cshtml
-@model MesaModel
+@{ var assistido = true; var regras = true; }
 ```
 
 **Por**
 
 ```cshtml
-@model MesaModel
 @inject Modo ModoAtual
+@{ var assistido = ModoAtual.Assistido; var regras = ModoAtual.Regras; }
 ```
 
-**Em `src/Resma.Web/Pages/Mesa.cshtml`, substitua**
+Pare o servidor, deixe o banco ativo e use `docker compose run --rm --service-ports -e RESMA_MODO=manual web`. Confirme a ausência de sugestões. Teste a rota de sugestão de uma ficha existente como Clara. Na aba Console do navegador da própria mesa, troque 7 pelo número salvo. O script da página agora é um módulo e mantém `api` fora do escopo global. Faça uma requisição de diagnóstico sem imprimir o token.
 
-```cshtml
-    <button id="sugerir">Sugerir sobre a ficha salva</button>
-    <button id="regra">Consultar política de entrega</button>
+```javascript
+await (async () => {
+  const {token} = await (await fetch("/sessao")).json()
+  const r = await fetch("/orcamentos/7/sugestoes", {method:"POST", headers:{"X-CSRF":token}})
+  return r.status
+})()
 ```
 
-**Por**
-
-```cshtml
-    @if (ModoAtual.Regras)
-    {
-        <p>Primeira hipótese sobre papel · @PorRegras.ComDicionario(string.Join("\n", Model.P.Mensagens))</p>
-    }
-    @if (ModoAtual.Assistido)
-    {
-        <button id="sugerir">Sugerir sobre a ficha salva</button>
-        <button id="regra">Consultar política de entrega</button>
-    }
-```
-
-Pare o servidor, deixe o banco ativo e use `docker compose run --rm --service-ports -e RESMA_MODO=manual web`. Confirme a ausência de sugestões. Teste a rota de sugestão de uma ficha existente como Clara. Espere 503 e confira que a edição continua operante.
+Espere 503 e confira que a edição continua operante.
 
 **Em `m`, substitua**
 

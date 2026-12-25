@@ -1,72 +1,130 @@
 @page
 @model MesaModel
-@inject Modo ModoAtual
+@{
+    var estado = Model.Comprovante != null ? "Aprovado" : Model.P.Completo ? "Conferido" : "Rascunho";
+    var numero = Model.Numero.ToString("D3");
+    var clientes = Model.Empresa == "Aurora" ? new[] { "Ipê", "Cedro" } : new[] { "Sol" };
+}
 <!doctype html>
-<html lang="pt-BR"><meta charset="utf-8">
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Resma · Mesa</title>
-<link rel="stylesheet" href="/mesa.css">
+<title>Orçamento #@numero · @Model.Empresa · Resma</title>
+<link rel="stylesheet" href="/mesa.css" asp-append-version="true">
+</head>
+<body class="mesa">
+<partial name="_Icones"/>
+<partial name="_Lista" model="Model"/>
 <main>
-<h1>Resma · @Model.Empresa</h1>
-<form method="get"><label>Ficha <input name="id" type="number" min="1" value="@Model.Numero"></label>
-<button>Abrir</button></form>
-<h2>Ficha @Model.Numero · revisão @(Model.F?.Revisao ?? 0)</h2>
-<form method="post" id="edicao">
-<input type="hidden" name="id" value="@Model.Numero">
-<input type="hidden" name="revisao" value="@(Model.F?.Revisao ?? 0)">
-<fieldset disabled="@(!Model.Vende)">
-<label>Comprador <input name="comprador" value="@Model.P.Comprador" required></label>
-<label>Conversa <textarea name="texto" maxlength="4000" required>@string.Join("\n", Model.P.Mensagens)</textarea></label>
-<label>Bairro <input name="bairro" value="@Model.P.Bairro"></label>
-@for (int n = 1; n <= 10; n++)
-{
-    var item = Model.P.Itens.SingleOrDefault(i => i.Numero == n);
-    <div><label>Código @n <input name="codigo" value="@item?.Codigo"></label>
-    <label>Quantidade @n <input type="number" name="quantidade" min="1" max="999" value="@(item?.Quantidade ?? 1)"></label></div>
-}
-<label><input type="checkbox" name="completo" value="true" checked="@Model.P.Completo"> Conferi todas as linhas e dúvidas</label>
-<button>Salvar</button>
-</fieldset>
-</form>
-@if (Model.Conta is { } conta)
-{
-    foreach (var p in conta.Parcelas)
+    <header>
+        <div class="grupo">
+            <h1>Orçamento <span>#@numero</span></h1>
+            <span class="estado @estado">@estado</span>
+        </div>
+        <div class="grupo">
+            @if (Model.F != null)
+            {
+                <button id="historico"><svg><use href="#tempo"/></svg>Histórico</button>
+            }
+            @if (Model.Vende)
+            {
+                <button form="edicao" id="salvar"><svg><use href="#salvo"/></svg>Salvar</button>
+            }
+        </div>
+    </header>
+    @if (Model.Erro != null)
     {
-        <p>@p.Produto.Nome · @p.Linha.Quantidade × @p.Produto.Unidade · @p.Linha.Total centavos</p>
+        <p role="alert">@Model.Erro <a target="_blank" rel="noopener" href="/mesa?id=@Model.Numero">Abrir versão salva em outra aba</a></p>
     }
-    <strong>@(Model.Fixado == null ? "Prévia" : "Aprovado") · @(conta.Total / 100m) reais</strong>
-}
-@if (Model.Vende && Model.F != null)
-{
-    @if (ModoAtual.Regras)
+    @if (Model.Rascunho is { } rascunho)
     {
-        <p>Primeira hipótese sobre papel · @PorRegras.ComDicionario(string.Join("\n", Model.P.Mensagens))</p>
+        <details open class="recibo">
+            <summary>Sua edição não salva · copie antes de sair</summary>
+            <p>@rascunho.Comprador · @rascunho.Bairro</p>
+            <p class="conversa">@string.Join("\n", rascunho.Mensagens)</p>
+            @foreach (var i in rascunho.Itens) { <p>@i.Codigo × @i.Quantidade</p> }
+        </details>
     }
-    @if (ModoAtual.Assistido)
+    @if (!Model.PodeCriar && Model.F == null)
     {
-        <button id="sugerir">Sugerir sobre a ficha salva</button>
-        <button id="regra">Consultar política de entrega</button>
+        <p>Orçamento não encontrado. Escolha outro número ou consulte os recentes.</p>
     }
-    <button id="rever">Revisar proposta</button>
-    <button id="aprovar" disabled>Aprovar internamente</button>
-}
-@if (Model.Comprovante is { } recibo)
-{
-    <h2>Comprovante @recibo.Id</h2>
-    <p>Condições registradas em @recibo.Em.ToString("dd/MM/yyyy HH:mm zzz"). Sem reserva.</p>
-}
-else
-{
-    <h2>Se a compra for confirmada agora</h2>
-    <p>Consulta de @Model.Agora.ToString("dd/MM/yyyy HH:mm zzz"). Atualize antes de responder.</p>
-}
-@if (Model.Estimativa is { } e)
-{
-    <p>Entrada @e.Entrada.ToString("dd/MM"). Previsão @e.Entrega.ToString("dd/MM").
-    Corte às 12h. Fonte @e.Fonte.</p>
-}
-else { <p>Confirme o bairro e a modalidade. Sem previsão.</p> }
-<button id="historico">Histórico da ficha</button>
-<pre role="status" id="proposta"></pre>
-<script src="/mesa.js" defer></script>
-</main></html>
+    else
+    {
+        <p id="aviso" role="status"></p>
+        <div class="colunas">
+            <section class="folha" aria-label="Orçamento">
+                <form method="post" id="edicao" data-erro="@(Model.Erro != null ? "sim" : "nao")">
+                    <input type="hidden" name="id" value="@Model.Numero">
+                    <input type="hidden" name="revisao" value="@(Model.F?.Revisao ?? 0)">
+                    <fieldset disabled="@(!Model.Vende)">
+                        <div class="faixa">
+                            <h2>Pedido do cliente</h2>
+                            <small>@(Model.F == null ? "Novo" : $"Revisão {Model.F.Revisao}")</small>
+                        </div>
+                        <div class="dados">
+                            <div><label for="cliente">Cliente</label>
+                                <select id="cliente" name="comprador">
+                                    @foreach (var c in clientes) { <option selected="@(c == Model.P.Comprador)">@c</option> }
+                                </select>
+                            </div>
+                            <label>Bairro<input name="bairro" value="@Model.P.Bairro" maxlength="80" placeholder="A confirmar"></label>
+                        </div>
+                        @if (Model.Vende)
+                        {
+                            <label for="mensagem">Mensagem do cliente</label>
+                            <textarea id="mensagem" name="texto" rows="3" maxlength="4000" required
+                                      placeholder="Cole a conversa, uma mensagem por linha.">@string.Join("\n", Model.P.Mensagens)</textarea>
+                        }
+                        else
+                        {
+                            <h3>Mensagem do cliente</h3>
+                            <p class="conversa">@string.Join("\n", Model.P.Mensagens)</p>
+                        }
+                        <partial name="_Itens" model="Model"/>
+                        @if (Model.Vende)
+                        {
+                            <label class="check">
+                                <input type="checkbox" name="completo" value="true" checked="@Model.P.Completo">
+                                Conferi todos os itens e tirei as dúvidas
+                            </label>
+                        }
+                    </fieldset>
+                </form>
+                @if (Model.Vende)
+                {
+                    <div class="fim">
+                        <small id="situacao">@(Model.F == null ? "Salve o orçamento para revisar." : "A aprovação é interna e não reserva estoque.")</small>
+                        <button id="salvarAbaixo" form="edicao" class="principal" hidden>Salvar alterações</button>
+                        <button id="rever" class="principal" disabled="@(Model.F == null)">Revisar proposta<svg><use href="#seta"/></svg></button>
+                    </div>
+                }
+                @if (Model.Comprovante is { } r)
+                {
+                    <div class="recibo"><b>Comprovante de aprovação</b>
+                    <p>@r.Em.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy HH:mm zzz") · Sem reserva de estoque</p>
+                    <small>@r.Id</small></div>
+                }
+                else if (!Model.PodeCriar) { <p>Somente leitura</p> }
+            </section>
+            <aside aria-label="Apoio ao atendimento">
+                <partial name="_Apoio" model="Model"/>
+            </aside>
+        </div>
+    }
+    <dialog aria-labelledby="titulo">
+        <div class="faixa">
+            <h2 id="titulo">Histórico</h2>
+            <form method="dialog"><button aria-label="Fechar"><svg><use href="#fechar"/></svg></button></form>
+        </div>
+        <div id="proposta" role="status"></div>
+        @if (Model.Vende && Model.F != null)
+        {
+            <button id="aprovar" class="principal" hidden>Aprovar internamente</button>
+        }
+    </dialog>
+    <script type="module" src="/mesa.js" asp-append-version="true"></script>
+</main>
+</body>
+</html>

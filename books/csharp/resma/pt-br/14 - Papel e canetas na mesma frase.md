@@ -226,6 +226,18 @@ public class MesaModel(ResmaDb db, Sessao sessao) : PageModel
 ```javascript
   return fetch(url, {method: metodo, headers, body: JSON.stringify(dados)})
 }
+function descrever(dados) {
+  if (dados.aviso) return "Leitura incompleta. Confira a mensagem inteira."
+  const linhas = dados.itens.map(({proposta: p, apoio}) => {
+    const trecho = apoio.inicio == null ? "Trecho ausente ou repetido" : "Trecho · " + apoio.trecho
+    return [p.descricao || "Produto a confirmar",
+      "Quantidade · " + (p.quantidade ?? "a confirmar"),
+      "Unidade · " + (p.unidade ?? "a confirmar"), trecho].join("\n")
+  })
+  if (!linhas.length) linhas.push("Confira os itens na mensagem original.")
+  for (const pergunta of dados.perguntas) linhas.push("Confira · " + pergunta)
+  return linhas.join("\n\n")
+}
 const form = document.querySelector("#edicao")
 const painel = document.querySelector("#proposta")
 const raiz = "/orcamentos/" + form.elements.namedItem("id").value
@@ -240,10 +252,14 @@ document.querySelector("#sugerir")?.addEventListener("click", async () => {
     if (!r.ok) throw new Error()
     const dados = await r.json()
     if (!edicao) painel.textContent = dados.revisao === versao ?
-      JSON.stringify(dados.resultado, null, 2) : "Reabra a ficha."
+      descrever(dados.resultado) : "Reabra a ficha."
   } catch { if (!edicao) painel.textContent = "Continue à mão." }
 })
 ```
+
+Compare o primeiro caractere de uma mensagem com a ausência de trecho. O índice `0` significa que a citação começa logo no início. Um teste como `if (apoio.inicio)` descartaria esse caso. A comparação com `null` conserva a citação. Quando ela se repete, pedir uma releitura é mais honesto do que apontar uma ocorrência ao acaso.
+
+Repare nas duas direções. `JSON.stringify` prepara a requisição. Na volta, `r.json()` entrega um objeto para `descrever`. O painel recebe texto com medidas e perguntas. Faça uma leitura em voz alta. Se o cliente pediu uma caixa com dez resmas, o número dez mede o quê? A sugestão fica separada das linhas que cobram dinheiro.
 
 ## A linha invisível
 

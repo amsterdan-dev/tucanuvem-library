@@ -1,0 +1,65 @@
+@model MesaModel
+@inject Modo ModoAtual
+@{ var assistido = ModoAtual.Assistido; var regras = ModoAtual.Regras; }
+@if (Model.Vende && regras)
+{
+    var regra = PorRegras.ComDicionario(string.Join("\n", Model.P.Mensagens));
+    <section class="assistente">
+        <svg class="aviao" viewBox="0 0 118 78" aria-hidden="true">
+            <path stroke="#609784" stroke-dasharray="3 4" d="M2 66Q51 45 36 39C18 34 21 70 69 46"/>
+            <path fill="#19775d" d="m30 25 78-22-39 62-7-25z"/>
+            <path fill="#90c7a4" d="m30 25 78-22-46 37z"/>
+            <path fill="#3a9575" d="m67 43 41-40-17 59z"/>
+            <path fill="#104737" d="m67 43 2 22 8-14z"/>
+        </svg>
+        @if (assistido)
+        {
+            <h2>Assistente de IA</h2>
+            @if (Model.F == null)
+            {
+                <p>Salve o pedido para identificar itens e dúvidas.</p>
+            }
+            else
+            {
+                <p>Identifique produtos e dúvidas na mensagem do cliente.</p>
+                <button id="sugerir" class="principal"><svg><use href="#brilho"/></svg>Analisar pedido</button>
+                <div id="analise" role="status"></div>
+            }
+        }
+        else { <h2>Leitura por regras</h2> }
+        @if (Model.F != null)
+        {
+            <details open="@(!assistido)">
+                <summary>Primeira leitura do papel</summary>
+                <p>Quantidade · @(regra.Quantidade?.ToString() ?? "A confirmar")<br>
+                Unidade · @regra.Unidade<br>
+                Gramatura · @(regra.Gramatura is int g ? $"{g} g/m²" : "A confirmar")</p>
+                <small>Confira se a regra reconheceu o pedido atual.</small>
+            </details>
+        }
+    </section>
+}
+<section class="entrega">
+    <h2><svg><use href="#caminhao"/></svg>Entrega</h2>
+    @if (Model.Estimativa is { } e)
+    {
+        <p>@Model.P.Bairro · Previsão</p>
+        <strong>@e.Entrega.ToString("dddd, dd 'de' MMMM", new System.Globalization.CultureInfo("pt-BR"))</strong>
+        <p>Entrada em @e.Entrada.ToString("dd/MM"). Corte às 12h. Prazo sujeito a confirmação.</p>
+        <small>Fonte · @e.Fonte</small>
+    }
+    else if (Model.Empresa == "Maré" && Model.P.Bairro == "Centro")
+    {
+        <p>Retirada no balcão mediante confirmação.</p>
+    }
+    else { <p>Confirme o bairro e a modalidade para consultar o prazo.</p> }
+    @if (Model.Comprovante == null)
+    {
+        <small>Consulta em @Model.Agora.ToString("dd/MM/yyyy 'às' HH:mm"). Atualize antes de responder.</small>
+    }
+    @if (Model.Vende && Model.F != null && assistido)
+    {
+        <button id="regra">Consultar política de entrega</button>
+        <div id="politica" role="status"></div>
+    }
+</section>

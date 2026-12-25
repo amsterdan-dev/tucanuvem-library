@@ -1,0 +1,56 @@
+@model MesaModel
+@{
+    var conta = Model.Conta;
+    var precos = Precos.Versao(Model.Agora);
+    var opcoes = Precos.Lista(Model.Empresa, Model.P.Comprador, precos);
+    var ipe = Precos.Lista(Model.Empresa, "Ipê", precos).ToDictionary(p => p.Codigo);
+    var cedro = Precos.Lista(Model.Empresa, "Cedro", precos).ToDictionary(p => p.Codigo);
+    string Reais(int n) => "R$ " + (n / 100m).ToString("N2", new System.Globalization.CultureInfo("pt-BR"));
+    string Embalagem(Produto p) => p.Unidade == "resma" ? "Resma" :
+        p.Gramas != null ? $"Caixa com {p.Conteudo} resmas" : $"Caixa com {p.Conteudo} canetas";
+}
+<div class="faixa">
+    <h2>Produtos</h2>
+    @if (Model.Vende) {
+        <button type="button" id="incluir" class="texto" hidden><svg><use href="#mais"/></svg>Adicionar item</button>
+    }
+</div>
+<div class="rotulos" aria-hidden="true"><span>Produto e embalagem</span><span>Qtd.</span><span>Subtotal</span></div>
+@for (var i = 1; i <= 10; i++)
+{
+    var item = Model.P.Itens.SingleOrDefault(x => x.Numero == i);
+    var parte = conta?.Parcelas.SingleOrDefault(x => x.Numero == i);
+    if (!Model.Vende && item == null) continue;
+    <div class="linha">
+        <div>
+            @if (Model.Vende)
+            {
+                <select name="codigo" aria-label="Produto @i">
+                    <option value="">Selecione um produto</option>
+                    @foreach (var produto in opcoes)
+                    {
+                        <option value="@produto.Codigo" selected="@(produto.Codigo == item?.Codigo)"
+                                data-unidade="@Embalagem(produto).ToLowerInvariant()" data-preco="@produto.Preco" data-ipe="@ipe.GetValueOrDefault(produto.Codigo)?.Preco" data-cedro="@cedro.GetValueOrDefault(produto.Codigo)?.Preco">
+                            @produto.Nome · @Embalagem(produto)
+                        </option>
+                    }
+                </select>
+            }
+            else if (parte != null)
+            {
+                <b>@parte.Produto.Nome · @Embalagem(parte.Produto)</b>
+            }
+            <small>@(parte == null ? "" : $"{parte.Produto.Codigo} · {Reais(parte.Produto.Preco)} por {Embalagem(parte.Produto).ToLowerInvariant()}")</small>
+        </div>
+        <label><span>Qtd.</span><input type="number" name="quantidade" aria-label="Quantidade @i" min="1" max="999" value="@(item?.Quantidade ?? 1)" required></label>
+        <b class="parcial">@(parte == null ? "—" : Reais(parte.Linha.Total))</b>
+        @if (Model.Vende)
+        {
+            <button type="button" aria-label="Remover item @i" class="excluir" hidden><svg><use href="#remover"/></svg></button>
+        }
+    </div>
+}
+<div class="faixa soma">
+    <span>@(Model.Fixado == null ? "Total estimado" : "Total aprovado")</span>
+    <strong id="total">@(conta == null ? "—" : Reais(conta.Total))</strong>
+</div>

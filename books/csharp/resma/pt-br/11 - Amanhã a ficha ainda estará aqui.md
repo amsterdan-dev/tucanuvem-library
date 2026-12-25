@@ -45,7 +45,7 @@ volumes:
   dados:
 ```
 
-A montagem cobre o diretório de dados da série 18. O servidor responde por `db`. O primeiro comando abaixo cria o volume. O segundo cria um manifesto na pasta da solução. Guarde `dotnet-tools.json`. Especifique o caminho para poder repetir a instalação em outro contêiner.
+A montagem cobre o diretório de dados da série 18. O servidor responde por `db`. O primeiro comando abaixo cria o volume. O segundo cria um manifesto na pasta da solução. Guarde `dotnet-tools.json`. Rode os comandos na raiz da solução, ao lado de `m`. Nos próximos contêineres, o SDK encontrará o manifesto nessa pasta.
 
 ```bash
 docker compose up -d --wait db

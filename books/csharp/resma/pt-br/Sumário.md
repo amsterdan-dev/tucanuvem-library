@@ -16,6 +16,8 @@ Clara tem quatro minutos para dar retorno à Escola Ipê. Marque no papel cada n
 
 Vamos construir o **Resma**, uma mesa de orçamentos B2B. Você vai entregar a Clara uma tela em que ela lê a mensagem, pede ajuda a um modelo local, confere as sugestões, escolhe produtos e aprova uma versão com preço e prazo verificáveis. Vamos tirar o modelo do ar durante um atendimento. O que Clara ainda consegue fazer?
 
+Siga uma caixa até a tela. No capítulo 14 o programa separa os itens da conversa. No 28 você confere o que a aprovação vai registrar. No [capítulo 30](30%20-%20O%20atendimento%20inteiro%20pelo%20teclado.md), a mesa ganha a lista de orçamentos, o catálogo com embalagens, o assistente e a revisão por teclado. Compare o que o modelo sugeriu com o que Clara decidiu cobrar.
+
 ## Antes do turno
 
 Traga noções de métodos, coleções e classes em C#. Circula e Pauta ajudam com a linguagem e HTTP. Comece em uma pasta vazia. Basta um editor, Bash, Docker com Compose para contêineres Linux e um navegador. Reserve internet e espaço para imagens, pacotes e dois modelos. Usaremos CPU. O tempo depende do equipamento. Use só dados fictícios. O exercício termina em uma aprovação interna, sem enviar e-mail ou efetivar vendas.

@@ -15,6 +15,9 @@ const estudos = {
   mymeetings: '2019 Kamil Grzybek',
 }
 const imagens = json('docs/direitos/encontros.json')
+const capturas = new Map([
+  ['books/csharp/resma/pt-br/imagens/mesa-resma.png', 'project/src/Resma.Web/Pages/Mesa.cshtml'],
+])
 const site = 'https://tucanuvem.up.railway.app'
 const codigo = texto('docs/direitos/codigo-mit.txt')
 assert(codigo.includes('Copyright (c) 2026 Amsterdan Vasconcelos (Tucanuvem)'))
@@ -73,7 +76,9 @@ for (const categoria of pastas('books')) {
             const fonte = file.replace(/\.png$/, '.mmd')
             const mmd = ['project/diagramas/', 'project/docs/diagramas/'].map(p => p + fonte)
               .find(p => fonte.endsWith('.mmd') && existsSync(join(base, p)))
-            origem = mmd || (pasta === 'mymeetings' && imagens[file])
+            const tela = capturas.get(local)
+            if (tela) assert(existsSync(join(base, tela)), 'Página de origem ausente em ' + local)
+            origem = mmd || (tela && 'Captura própria · ' + tela) || (pasta === 'mymeetings' && imagens[file])
           }
           assert(origem, 'Documentar a origem de ' + local)
           recursos[relative] = { origem, sha256: digest(local) }

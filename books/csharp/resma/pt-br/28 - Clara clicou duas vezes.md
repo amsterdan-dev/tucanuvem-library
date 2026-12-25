@@ -49,6 +49,7 @@ let edicao = 0
 
 ```javascript
 let edicao = 0
+const reais = n => (n / 100).toLocaleString("pt-BR", {style:"currency", currency:"BRL"})
 const aprovar = document.querySelector("#aprovar")
 let intencao
 document.querySelector("#rever")?.addEventListener("click", async () => {
@@ -60,7 +61,12 @@ document.querySelector("#rever")?.addEventListener("click", async () => {
     const d = await r.json()
     if (edicao) return
     intencao = {documento: d.id, chave: d.chave}
-    painel.textContent = "Confira antes de aprovar\n" + JSON.stringify(d, null, 2)
+    const c = d.foto.conta
+    painel.textContent = ["Confira antes de aprovar · " + d.foto.comprador,
+      ...c.parcelas.map(p => p.produto.nome + " · " + p.linha.quantidade +
+        " × " + p.produto.unidade + " · " + reais(p.linha.total)),
+      "Total · " + reais(c.total), d.diferenca == null ? "Primeira revisão" :
+        "Variação · " + reais(d.diferenca), d.foto.prazo?.entrega ?? "Retirada"].join("\n")
     aprovar.disabled = false
   } catch { painel.textContent = "Confira revisão, saldo, bairro e dúvidas." }
 })
@@ -72,13 +78,15 @@ aprovar?.addEventListener("click", async () => {
     if (r.status === 409) { painel.textContent = "Conflito. Consulte o histórico e refaça a revisão."; return }
     if (!r.ok) throw new Error()
     const d = await r.json()
-    painel.textContent = "Comprovante " + d.id + " · " + d.total + " centavos"
+    painel.textContent = "Comprovante " + d.id + " · " + reais(d.total)
   } catch {
     painel.textContent = "Resultado incerto. Repita com a mesma chave nesta aba."
     aprovar.disabled = false
   }
 })
 ```
+
+Compare duas propostas de R$ 300. Uma compra dez resmas soltas. A outra compra uma caixa. Conferir só o total esconderia a diferença. Apresentamos o nome, a quantidade e a embalagem a partir do mesmo retrato que será aprovado. A chave fica em `intencao`, fora do texto da proposta.
 
 O servidor gera a chave junto com o retrato. O navegador guarda o par antes do clique. A chave existe durante a vida da aba. Se perder a aba, consulte o histórico antes de tentar outra intenção.
 

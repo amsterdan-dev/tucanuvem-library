@@ -1313,16 +1313,23 @@
       "creativecommons.org",
       "docs.docker.com",
       "docs.ollama.com",
+      "dom.spec.whatwg.org",
       "github.com",
+      "html.spec.whatwg.org",
       "learn.microsoft.com",
       "ollama.com",
       "tucanuvem.up.railway.app",
-      "www.postgresql.org"
+      "www.postgresql.org",
+      "www.w3.org"
     ],
     "recursos": {
       "imagens/capa.webp": {
         "origem": "Capa · Zebra-das-planícies",
         "sha256": "2ced839bb8a8f60ef54ff13251fbbc373d99399badfa7d99c41a6728c55e6980"
+      },
+      "imagens/mesa-resma.png": {
+        "origem": "Captura própria · project/src/Resma.Web/Pages/Mesa.cshtml",
+        "sha256": "277bcdacda1fc5f30bf51d96fc1cfe16dc4e20d0a4c5155320e633b8dc1f3ac4"
       }
     }
   },

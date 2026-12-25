@@ -57,7 +57,12 @@ public class LeitorDeMensagem(IChatClient chat)
     }
 
     public async Task<string> Ler(string texto, CancellationToken ct)
-        => (await Extrair(texto, ct)).ToString();
+    {
+        var sugestao = await Extrair(texto, ct);
+        return sugestao is { Estado: "conferir", Valor: { } valor }
+            ? "Confira o pedido. " + valor.ParaConferir()
+            : "Leitura sem confirmação. Confira a mensagem e preencha os campos.";
+    }
 }
 ```
 
@@ -84,7 +89,7 @@ public class Formato
 }
 ```
 
-Execute `./m testar`. Troque temporariamente o terceiro resultado esperado por “fora do domínio”. O teste deve falhar. Dez é válido em outro pedido. Restaure. Repita a frase na mesa com o modelo real e compare o estado com o valor exibido.
+Execute `./m testar`. Troque temporariamente o terceiro resultado esperado por “fora do domínio”. O teste deve falhar. Dez é válido em outro pedido. Restaure. Repita a frase na mesa com o modelo real e compare o que aparece com a decisão de `Conferir`. Veja por que mantivemos dois métodos. `Extrair` devolve o valor e a causa para o programa medir. `Ler` apresenta os campos aceitos ou uma orientação de recuperação para quem atende. O JSON faz parte da conversa entre programas. A vendedora confere a compra.
 
 **O plural.** Para “resmas x 8”, o modelo respondeu “resmas”. Vale contar como acerto?
 

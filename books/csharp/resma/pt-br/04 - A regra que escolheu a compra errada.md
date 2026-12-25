@@ -10,7 +10,12 @@ Vamos guardar a saída crua antes de qualquer correção. Na primeira versão, `
 
 ```csharp
 using System.Text.RegularExpressions;
-public record Leitura(int? Quantidade, string Unidade, int? Gramatura);
+public record Leitura(int? Quantidade, string Unidade, int? Gramatura)
+{
+    public string ParaConferir() =>
+        $"Quantidade · {Quantidade?.ToString() ?? "a confirmar"} · Unidade · {Unidade} · " +
+        $"Gramatura · {(Gramatura is int g ? $"{g} g/m²" : "a confirmar")}";
+}
 public static class PorRegras
 {
     public static Leitura Regra(string texto)
@@ -49,6 +54,8 @@ public static class PorRegras
 
 A segunda versão traduz “meia dúzia” antes de tratar palavras isoladas. Tente inverter essa ordem e veja o que sobra da expressão. `opcoes[^1]` seleciona o último par. A regra o prefere quando detecta uma expressão de correção antes dele. Ela tem uma hipótese linguística que podemos derrubar.
 
+Clara precisa distinguir “não sei” de zero. O método `ParaConferir` põe um nome ao lado de cada medida e deixa a ausência explícita. Compare a frase “papel A4 75g” com “0 resmas de A4 75g”. Só a primeira deve pedir a quantidade ausente. O zero existe no texto, mas a venda o rejeita. A apresentação preserva essa diferença.
+
 **Em `src/Resma.Web/Pages/Mesa.cshtml`, substitua**
 
 ```cshtml
@@ -61,8 +68,8 @@ A segunda versão traduz “meia dúzia” antes de tratar palavras isoladas. Te
 <p role="status">@Model.Aviso</p>
 @if (Model.Texto is { Length: > 0 and <= 4000 } texto)
 {
-    <p>Primeira leitura · @PorRegras.Regra(texto)</p>
-    <p>Com dicionário · @PorRegras.ComDicionario(texto)</p>
+    <p>Primeira leitura · @PorRegras.Regra(texto).ParaConferir()</p>
+    <p>Com dicionário · @PorRegras.ComDicionario(texto).ParaConferir()</p>
 }
 ```
 
