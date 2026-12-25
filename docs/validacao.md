@@ -71,10 +71,6 @@ A [montagem a partir das páginas](metodologia/montagem.md) compara os nomes, os
 
 Asserções estruturais não medem clareza da explicação, força do contraexemplo, autorização de uso, silhuetas parecidas ou gestos interrompidos. Para esses pontos, use [os exemplos](metodologia/exemplos.md) e [os ensaios](metodologia/ensaios.md).
 
-## Oficinas de Arquitetura
-
-O [planejamento do Grade Onze](planejamentos/grade-onze/README.md) está arquivado. A redação foi cancelada e o rascunho permanece local. Os comandos desta oficina pressupõem que a cópia local contenha `books/architecture/grade-onze/project/LABORATORIO.md`. Nessa cópia, na raiz do acervo, rode `bash .github/validar-livro.sh grade-onze`. O ensaio confere as versões intermediárias dos arquivos das oficinas já escritas, a falha esperada de cada teste e o resultado após o conserto. Em uma segunda pasta, o teste do banco parte das páginas, migra até 0001_platform, ensaia a interrupção da edição e restaura uma cópia da base. A primeira parte prossegue com HTTP, contrato gerado, navegador, conflito de edição, captura e verificações da equipe. A prova na história Git, incluindo a reconstrução das imagens rotuladas depois da integração, segue os passos da aula 09. O laboratório usa rede e volume próprios. Se necessário, escolha uma faixa livre com `ONZE_REDE_PROVA`. O catálogo público continua restrito às edições com `access` igual a `public`.
-
 ## Seleção no GitHub Actions
 
 Use a [matriz de modernidade](metodologia/modernidade/README.md) para conferir suporte, SDK, runtime e contratos. A matriz de livros admite até seis executores simultâneos. A seleção dos estudos de caso também executa a comparação em .NET 10 e 11. Circula confere o emissor OIDC por TLS e Expedição exercita o cenário de carga com a identidade da etiqueta. A consulta semanal de suporte só lê dados públicos e não altera o catálogo.
