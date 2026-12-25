@@ -26,11 +26,13 @@ public static class Entrega
         {
             try
             {
-                await db.Fichas.Select(f => f.Aprovada).Take(1).ToListAsync(ct);
+                await db.Fichas.AsNoTracking().Take(1).ToListAsync(ct);
                 await db.Set<Recibo>().AnyAsync(ct);
                 return Results.Ok("pronta");
             }
             catch (NpgsqlException) { return Results.StatusCode(503); }
+            catch (InvalidOperationException e) when (e.InnerException is NpgsqlException)
+            { return Results.StatusCode(503); }
         });
     }
 }

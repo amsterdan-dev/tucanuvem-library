@@ -16,7 +16,7 @@ export function leitura(painel, dados) {
     linha(item, "h3", p.descricao || "Produto a confirmar")
     const caixa = /\bcaixas?\b/i.test(apoio.trecho)
     const resma = /\bresmas?\b/i.test(apoio.trecho)
-    if (caixa !== resma && p.unidade && p.unidade !== (caixa ? "caixa" : "resma"))
+    if (apoio.inicio != null && caixa !== resma && p.unidade && p.unidade !== (caixa ? "caixa" : "resma"))
       linha(item, "strong", "Confira a unidade. A embalagem sugerida difere do trecho.")
     const partes = [
       p.quantidade == null ? "Quantidade a confirmar" : "Quantidade · " + p.quantidade,
@@ -29,7 +29,8 @@ export function leitura(painel, dados) {
       linha(item, "small", "Trecho ausente ou repetido. Releia a mensagem.")
     } else {
       linha(item, "q", apoio.trecho)
-      linha(item, "small", "Trecho do pedido · " + apoio.papel)
+      const origem = apoio.mensagem > 1 ? "Mensagem " + apoio.mensagem : "Trecho do pedido"
+      linha(item, "small", origem + " · " + apoio.papel)
     }
   }
   if (dados.perguntas.length) {

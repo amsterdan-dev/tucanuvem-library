@@ -42,7 +42,7 @@
             }
             <small>@(parte == null ? "" : $"{parte.Produto.Codigo} · {Reais(parte.Produto.Preco)} por {Embalagem(parte.Produto).ToLowerInvariant()}")</small>
         </div>
-        <label><span>Qtd.</span><input type="number" name="quantidade" aria-label="Quantidade @i" min="1" max="999" value="@(item?.Quantidade ?? 1)" required></label>
+        <label><span>Qtd.</span><input type="text" inputmode="numeric" name="quantidade" aria-label="Quantidade @i" pattern="[1-9][0-9]{0,2}" title="Digite de 1 a 999, sem zeros à esquerda" value="@(item?.Quantidade ?? 1)" required></label>
         <b class="parcial">@(parte == null ? "—" : Reais(parte.Linha.Total))</b>
         @if (Model.Vende)
         {

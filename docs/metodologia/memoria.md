@@ -4,6 +4,8 @@ O [plano](plano.md) acompanha a metodologia. A [fila](../colecao-dotnet.md) orde
 
 ## Ciclo atual
 
+**Resma · C · auditoria local em 24/12/2026.** A [auditoria por rodadas](auditoria-resma-ciclos.md) registra 11 rodadas, 33 reconstruções e as correções no livro e no projeto. A última rodada encerrou sem novos achados relevantes. Na mesa, o modelo local não interpretou por completo nenhuma das três conversas do ensaio. Mantivemos o modo manual como padrão na implantação e a conferência pelo atendente. A revisão está local, sem envio nem ativação.
+
 **Resma · C · revisão local da interface em 24/12/2026.** A [reconstrução da mesa de atendimento](auditoria-resma-interface.md) acompanha as duas rodadas, as provas de navegador e a conferência do acervo. A leitura da IA, a revisão e o histórico apresentam informações de atendimento. O capítulo 30 ensina a montar e testar a tela. Esta revisão ficou local. A publicação abaixo corresponde à versão anterior.
 
 **Resma · C · entregue em 24/12/2026.** [IA generativa em aplicações ASP.NET Core](https://tucanuvem.up.railway.app/livros/ia-generativa-em-aplicacoes-asp-net-core-1-edicao-2026-12-24/pt-br/sumario) ocupa a posição 14 após Balcão. A página do [projeto de referência](../../books/csharp/resma/project/README.md) traz a partida manual em Docker. A implantação da aplicação de orçamentos foi um ensaio local. A publicação distribuiu a leitura e a capa na Tucanuvem.

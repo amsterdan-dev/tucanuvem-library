@@ -11,6 +11,7 @@ public class Sessao
 {
     public Usuario Pessoa { get; set; } = null!;
     public string Empresa => Pessoa.Empresa;
+    public string Contexto => Pessoa.Id + "/" + Uri.EscapeDataString(Empresa);
 
     public static async Task Preparar(IServiceProvider servicos, bool estudo)
     {
@@ -38,7 +39,11 @@ public class Sessao
         var s = c.RequestServices;
         var u = await s.GetRequiredService<UserManager<Usuario>>().GetUserAsync(c.User);
         if (u == null) { c.Response.StatusCode = 401; return; }
-        s.GetRequiredService<Sessao>().Pessoa = u;
+        var sessao = s.GetRequiredService<Sessao>();
+        sessao.Pessoa = u;
+        if (c.Request.Headers.TryGetValue("X-Resma-Contexto", out var contexto) &&
+            contexto.ToString() != sessao.Contexto)
+        { c.Response.StatusCode = 409; return; }
         if (!HttpMethods.IsGet(c.Request.Method))
         {
             if (!u.Vende) { c.Response.StatusCode = 403; return; }

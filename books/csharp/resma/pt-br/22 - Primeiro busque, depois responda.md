@@ -85,10 +85,20 @@ builder.Services.AddSingleton<Relogio>();
         {
             var f = await db.Fichas.FindAsync(s.Empresa, id);
             if (f == null) return Results.NotFound();
-            return Results.Ok(await redator.Entrega(s.Empresa, f.Ler().Bairro, tempo.Hoje, ct));
+            async Task<IResult> Resposta(CancellationToken token)
+            {
+                var c = await redator.Entrega(s.Empresa, f.Ler().Bairro, tempo.Hoje, token);
+                if (!await db.Fichas.AsNoTracking().AnyAsync(x =>
+                    x.Empresa == s.Empresa && x.Id == id && x.Revisao == f.Revisao, token))
+                    return Results.StatusCode(412);
+                return Results.Ok(new { f.Revisao, c.Disponivel, c.Usada, c.Aviso });
+            }
+            return await Resposta(ct);
         });
         app.MapPost("/orcamentos", async (ResmaDb db, Sessao s, Pedido p, int numero) =>
 ```
+
+Vamos conferir o que saiu da aplicação. Procuramos também uma frase da Maré nos dois papéis para surpreender uma mistura que omita o ID.
 
 **Arquivo `tests/Resma.Tests/Contexto.cs`**
 
@@ -106,12 +116,27 @@ public class Contexto
         Assert.Empty(eco.Entradas);
         var c = await r.Entrega("Aurora", "Centro", dia, ct);
         Assert.Equal("aurora2", c.Disponivel?.Id);
-        Assert.DoesNotContain("mare1", Assert.Single(eco.Entradas));
+        var mensagens = Assert.Single(eco.Chamadas);
+        Assert.Collection(mensagens,
+            m => Assert.Equal(Microsoft.Extensions.AI.ChatRole.System, m.Role),
+            m => Assert.Equal(Microsoft.Extensions.AI.ChatRole.User, m.Role));
+        using var json = System.Text.Json.JsonDocument.Parse(mensagens[1].Text);
+        var fonte = Importador.Ler().Single(f => f.Id == "aurora2");
+        Assert.Equal(fonte.Id, json.RootElement.GetProperty("Id").GetString());
+        Assert.Equal(fonte.Texto, json.RootElement.GetProperty("Texto").GetString());
+        Assert.All(mensagens, m => {
+            Assert.DoesNotContain("mare1", m.Text);
+            Assert.DoesNotContain("Retirada no balc", m.Text);
+        });
     }
 }
 ```
 
-Rode `./m testar`, `./m modelo texto`, `./m banco` e `./m web`. Com Clara, grave Centro e no console da mesa rode `await (await api("/orcamentos/7/respostas","POST")).json()`. Compare as duas propriedades. No nosso ensaio veio aurora2 e o resumo escreveu “áteis” em vez de “úteis”. A proposta de dois itens na mesma sessão devolveu o aviso de leitura incompleta. A fonte e a revisão manual continuaram acessíveis. Apague o bairro, salve e repita. Agora nem precisamos do modelo.
+Rode `./m testar` com o teste novo. Depois, em `Responder.Entrega`, apague apenas `fonte.Texto,` do objeto enviado ao modelo e rode o teste novamente. Mesmo que a resposta simulada continue citando o identificador certo, `GetProperty("Texto")` deve falhar. Restaure a propriedade e confirme que a prova volta a passar.
+
+A política da empresa pode continuar em vigor e a pergunta ficar velha. Se Davi trocar Centro por Norte durante a geração, a consulta sem rastreamento encontra outra revisão e devolve 412. A resposta bem-sucedida também leva a revisão de partida para que a aba saiba se ainda é dela.
+
+Rode `./m testar`, `./m modelo texto`, `./m banco` e `./m web`. Entre como Clara e abra a ficha 7 da Aurora. Se ainda estiver vazia, escolha Ipê, informe “3 resmas de papel A4 75g” e P75-R com quantidade 3. Preencha o bairro com Centro, salve e só então, no console da mesa, rode `await (await api("/orcamentos/7/respostas","POST")).json()`. Compare as duas propriedades. No nosso ensaio veio aurora2 e o resumo escreveu “áteis” em vez de “úteis”. A proposta de dois itens na mesma sessão devolveu o aviso de leitura incompleta. A fonte e a revisão manual continuaram acessíveis. Apague o bairro, salve e repita. Agora nem precisamos do modelo.
 
 **Diagnóstico.** Se o primeiro campo trouxer retirada no balcão, qual parte investigar? Se ele trouxer dois dias e o segundo disser um?
 

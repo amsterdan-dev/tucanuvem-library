@@ -6,12 +6,15 @@ Dois mapas usam pares de números. Em um a origem fica na escola, no outro no de
 
 O laboratório usa um único modelo local por nome. Guarde o identificador completo da instalação. Se a etiqueta receber outros pesos, recuse a mistura. Conservar as linhas antigas só permite voltar enquanto o gerador correspondente estiver disponível. Vamos simular duas preparações do mesmo modelo. Consulte o identificador com `docker compose run --rm -T dev curl -fsS http://modelo:11434/api/tags`. Confira o campo digest do gerador de vetores e adapte a constante se necessário.
 
+Faça o mesmo exame no cadastro e na consulta. Para um texto, exija um vetor com 1.024 números finitos e algum componente diferente de zero. Um erro deve interromper a carga. No capítulo 31 vamos testar a tradução dessa falha para 503. No 32, ligaremos o tratamento à rota de busca vetorial. Até lá, a exceção nessa rota ainda pode aparecer como erro 500. A busca textual permanece disponível.
+
 **Arquivo `src/Resma.Web/Catalogo/Indice.cs`**
 
 ```csharp
 using System.Text.Json;
 using Pgvector;
 
+public sealed class GeradorInvalido() : Exception("Confira o gerador e o vetor recebido.");
 public record Ativa(string Empresa, string Geracao);
 public static class Indice
 {
@@ -26,10 +29,24 @@ public static class Indice
     {
         using var http = new HttpClient();
         using var tags = JsonDocument.Parse(await http.GetStringAsync("http://modelo:11434/api/tags", ct));
-        if (!tags.RootElement.GetProperty("models").EnumerateArray().Any(m =>
-            m.GetProperty("name").GetString() == Vetorizador.Modelo &&
-            m.GetProperty("digest").GetString() == Digest))
-            throw new InvalidOperationException("Confira o gerador.");
+        Conferir(tags.RootElement);
+    }
+
+    public static void Conferir(JsonElement tags)
+    {
+        if (tags.ValueKind != JsonValueKind.Object || !tags.TryGetProperty("models", out var lista) ||
+            lista.ValueKind != JsonValueKind.Array || !lista.EnumerateArray().Any(m =>
+                m.ValueKind == JsonValueKind.Object &&
+                m.TryGetProperty("name", out var nome) && nome.ValueKind == JsonValueKind.String && nome.ValueEquals(Vetorizador.Modelo) &&
+                m.TryGetProperty("digest", out var id) && id.ValueKind == JsonValueKind.String && id.ValueEquals(Digest)))
+            throw new GeradorInvalido();
+    }
+
+    public static float[] Vetor(float[][] lote)
+    {
+        if (lote is not [{ Length: 1024 } v] ||
+            v.Any(n => !float.IsFinite(n)) || v.All(n => n == 0)) throw new GeradorInvalido();
+        return v;
     }
 
     public static async Task Carregar(ResmaDb db, string preparo, bool ativar, int limite)
@@ -48,8 +65,7 @@ public static class Indice
                 if (ativar || atual?.Geracao == chave)
                     throw new InvalidOperationException("Cobertura incompleta ou produto mudou.");
                 if (limite-- <= 0) return;
-                var v = (await Vetorizador.Gerar([texto], default)).Single();
-                if (v.Length != 1024 || v.All(n => n == 0)) throw new ArgumentException("Vetor");
+                var v = Vetor(await Vetorizador.Gerar([texto], default));
                 var nova = new Amostra(empresa, chave, p.Codigo, texto, new Vector(v));
                 if (linha == null) db.Add(nova);
                 else db.Entry(linha).CurrentValues.SetValues(nova);
@@ -68,12 +84,12 @@ public static class Indice
     {
         var nomes = BuscaTextual.Buscar(lista, q);
         if (modo is not ("vetor" or "ambas") || lista.Length == 0 ||
-            lista.Any(x => x.Codigo.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase))) return nomes;
+            BuscaTextual.PareceCodigo(q)) return nomes;
         var atual = await db.Set<Ativa>().FindAsync([empresa], ct);
         if (atual == null || (atual.Geracao != Chave("a") && atual.Geracao != Chave("b")))
             return nomes;
         await Verificar(ct);
-        var v = (await Vetorizador.Gerar([q], ct)).Single();
+        var v = Vetor(await Vetorizador.Gerar([q], ct));
         var vizinhos = await Vizinhos.Consulta(db, empresa, atual.Geracao,
             lista.Select(p => p.Codigo).ToArray(), new(v)).ToArrayAsync(ct);
         return modo == "vetor" ? vizinhos : Comparar.Juntar(nomes, vizinhos);
@@ -95,6 +111,27 @@ O texto precisa ser igual para pular um item. A chave composta impede duplicá-l
         b.HasPostgresExtension("vector");
         b.Entity<Ativa>().HasKey(a => a.Empresa);
 ```
+
+**Em `tests/Resma.Tests/Fluxo.cs`, substitua**
+
+```csharp
+        using var n = await Entrar(app, "Nara");
+```
+
+**Por**
+
+```csharp
+        using var n = await Entrar(app, "Nara");
+        foreach (var modo in new[] { "vetor", "ambas" })
+        {
+            var consulta = "/catalogo?comprador=Ip%C3%AA&q=P90-R&unidade=resma&modo=" + modo;
+            Assert.Empty((await a.GetFromJsonAsync<string[]>(consulta + "&gramas=75", ct))!);
+            Assert.Equal("P90-R", Assert.Single(
+                (await a.GetFromJsonAsync<string[]>(consulta + "&gramas=90", ct))!));
+        }
+```
+
+Esta prova de contrato roda sem pesos e sem geração ativa. Repita com o índice carregado no fim do capítulo para exercer também a decisão de pular a busca por proximidade.
 
 **Em `src/Resma.Web/Program.cs`, substitua**
 
@@ -141,6 +178,7 @@ if (args.Contains("medir")) { await Vetorizador.Medir(); return; }
 
 ```bash
 ./m modelo vetores
+./m dotnet restore src/Resma.Web
 ./m dotnet ef migrations add Geracoes --project src/Resma.Web
 ./m migrar
 ./m dotnet run --project src/Resma.Web -- indexar a
@@ -161,7 +199,26 @@ if (args.Contains("medir")) { await Vetorizador.Medir(); return; }
   ativar) dev dotnet run --project src/Resma.Web -- ativar "$@" ;;
 ```
 
+O ensaio de interrupção exige uma geração b vazia. Voltar o ponteiro para a conserva as linhas de b. Se já concluiu b, a indexação repetida vai pular os produtos existentes e a ativação poderá ter sucesso. Para repetir a interrupção, pare o servidor, use uma cópia separada sem `.nome`, `.perfil` e `.entrega` e siga a sequência abaixo na raiz da cópia. Mantenha os volumes anteriores. O shell pode continuar apontando para a pasta anterior mesmo depois de `cd`. Por isso substitua as variáveis no mesmo terminal antes de executar Compose diretamente. Nesta etapa já temos as migrações de vetores e precisamos habilitar a extensão antes da primeira migração.
+
+```bash
+./m preparar
+./m dotnet restore
+./m banco
+export COMPOSE_PROJECT_NAME="$(cat .nome)" DONO="$(id -u):$(id -g)"
+docker compose exec -T db psql -U postgres -d resma -c 'CREATE EXTENSION IF NOT EXISTS vector'
+./m migrar
+./m dotnet run --project src/Resma.Web -- contas
+./m modelo vetores
+./m indexar a
+./m ativar a
+```
+
+O provisionamento cria usuários. A ficha 7 continua vazia no banco novo. Para prosseguir na cópia, baixe também o modelo de texto com `./m modelo texto`. Inicie a mesa com `./m web`, entre como Clara e repita o atendimento do fim do capítulo 14 na ficha 7, preenchendo a conversa e os itens antes de salvar. Confira a ficha salva e pare o servidor antes do próximo capítulo. Se voltar à pasta original, rode `./m parar` na cópia e repita o `export` acima na raiz original em cada terminal. Retome o banco e os serviços dessa pasta antes de usá-los.
+
 Rode `./m indexar b 2` e tente `./m ativar b`. A ativação deve recusar o lote parcial. Em `./m sql` use `SELECT "Empresa",right("Geracao",1) FROM "Ativa";`. Confira a. Saia com `\q`. Rode `./m indexar b` duas vezes. Na segunda não deve aparecer produto novo. Antes de ativar, altere temporariamente o nome do papel no código. Tente ativar b e observe a recusa pelo texto divergente. Restaure, ative b e confira as duas empresas.
+
+Com b ativa, consulte `/catalogo?comprador=Ip%C3%AA&q=P90-R&gramas=75&unidade=resma&modo=ambas` na mesma sessão da Aurora. Espere uma lista vazia. Teste também `modo=vetor`. Ao mudar 75 para 90, espere somente P90-R. Repita o teste dos códigos quando parar o gerador no exercício seguinte. O atalho deve funcionar mesmo quando o filtro exclui o código.
 
 Na mesa de Clara, abra a aba Rede e compare `/catalogo?comprador=Ip%C3%AA&q=sulfite` com o mesmo endereço acrescido de `&modo=vetor` e `&modo=ambas`. Registre tempo, códigos e a nota do capítulo anterior. Execute `./m ativar a` para voltar. Pare o modelo com `docker compose stop modelo` e repita com `q=P75-R`. O código continua disponível.
 

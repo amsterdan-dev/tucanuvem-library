@@ -1,4 +1,4 @@
-public record Apoio(int Mensagem, string Campo, string Trecho, int? Inicio, string Papel)
+public record Apoio(int? Mensagem, string Campo, string Trecho, int? Inicio, string Papel)
 {
     public static Apoio Localizar(int id, string campo, string original, string trecho)
     {

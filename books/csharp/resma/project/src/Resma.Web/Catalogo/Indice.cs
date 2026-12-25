@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Pgvector;
 
+public sealed class GeradorInvalido() : Exception("Confira o gerador e o vetor recebido.");
 public record Ativa(string Empresa, string Geracao);
 public static class Indice
 {
@@ -15,10 +16,24 @@ public static class Indice
     {
         using var http = new HttpClient();
         using var tags = JsonDocument.Parse(await http.GetStringAsync("http://modelo:11434/api/tags", ct));
-        if (!tags.RootElement.GetProperty("models").EnumerateArray().Any(m =>
-            m.GetProperty("name").GetString() == Vetorizador.Modelo &&
-            m.GetProperty("digest").GetString() == Digest))
-            throw new InvalidOperationException("Confira o gerador.");
+        Conferir(tags.RootElement);
+    }
+
+    public static void Conferir(JsonElement tags)
+    {
+        if (tags.ValueKind != JsonValueKind.Object || !tags.TryGetProperty("models", out var lista) ||
+            lista.ValueKind != JsonValueKind.Array || !lista.EnumerateArray().Any(m =>
+                m.ValueKind == JsonValueKind.Object &&
+                m.TryGetProperty("name", out var nome) && nome.ValueKind == JsonValueKind.String && nome.ValueEquals(Vetorizador.Modelo) &&
+                m.TryGetProperty("digest", out var id) && id.ValueKind == JsonValueKind.String && id.ValueEquals(Digest)))
+            throw new GeradorInvalido();
+    }
+
+    public static float[] Vetor(float[][] lote)
+    {
+        if (lote is not [{ Length: 1024 } v] ||
+            v.Any(n => !float.IsFinite(n)) || v.All(n => n == 0)) throw new GeradorInvalido();
+        return v;
     }
 
     public static async Task Carregar(ResmaDb db, string preparo, bool ativar, int limite)
@@ -37,8 +52,7 @@ public static class Indice
                 if (ativar || atual?.Geracao == chave)
                     throw new InvalidOperationException("Cobertura incompleta ou produto mudou.");
                 if (limite-- <= 0) return;
-                var v = (await Vetorizador.Gerar([texto], default)).Single();
-                if (v.Length != 1024 || v.All(n => n == 0)) throw new ArgumentException("Vetor");
+                var v = Vetor(await Vetorizador.Gerar([texto], default));
                 var nova = new Amostra(empresa, chave, p.Codigo, texto, new Vector(v));
                 if (linha == null) db.Add(nova);
                 else db.Entry(linha).CurrentValues.SetValues(nova);
@@ -57,12 +71,12 @@ public static class Indice
     {
         var nomes = BuscaTextual.Buscar(lista, q);
         if (modo is not ("vetor" or "ambas") || lista.Length == 0 ||
-            lista.Any(x => x.Codigo.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase))) return nomes;
+            BuscaTextual.PareceCodigo(q)) return nomes;
         var atual = await db.Set<Ativa>().FindAsync([empresa], ct);
         if (atual == null || (atual.Geracao != Chave("a") && atual.Geracao != Chave("b")))
             return nomes;
         await Verificar(ct);
-        var v = (await Vetorizador.Gerar([q], ct)).Single();
+        var v = Vetor(await Vetorizador.Gerar([q], ct));
         var vizinhos = await Vizinhos.Consulta(db, empresa, atual.Geracao,
             lista.Select(p => p.Codigo).ToArray(), new(v)).ToArrayAsync(ct);
         return modo == "vetor" ? vizinhos : Comparar.Juntar(nomes, vizinhos);

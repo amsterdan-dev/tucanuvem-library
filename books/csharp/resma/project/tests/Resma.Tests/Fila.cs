@@ -15,9 +15,15 @@ public class Fila
         static Task<IResult> Livre(CancellationToken _) => Task.FromResult(Results.Ok());
         static int? Codigo(IResult r) => ((IStatusCodeHttpResult)r).StatusCode;
         Assert.Equal(429, Codigo(await c.Usar("Aurora", Livre, ct)));
-        Assert.Equal(200, Codigo(await c.Usar("Maré", Livre, ct)));
-        porta.SetResult();
-        await primeira;
+        var segunda = c.Usar("Maré", async t => {
+            await porta.Task.WaitAsync(t);
+            return Results.Ok();
+        }, ct);
+        try { Assert.Equal(429, Codigo(await c.Usar("Terceira", Livre, ct))); }
+        finally { porta.TrySetResult(); }
+        Assert.Equal(200, Codigo(await primeira));
+        Assert.Equal(200, Codigo(await segunda));
+        Assert.Equal(200, Codigo(await c.Usar("Terceira", Livre, ct)));
         Assert.Equal(200, Codigo(await c.Usar("Aurora", Livre, ct)));
     }
 }

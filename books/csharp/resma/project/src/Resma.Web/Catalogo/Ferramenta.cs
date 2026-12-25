@@ -24,15 +24,29 @@ public class Ferramenta(Produto[] permitidos, DateTimeOffset agora)
         limite.CancelAfter(TimeSpan.FromSeconds(15));
         var funcao = AIFunctionFactory.Create((string codigo) => Executar("saldo", codigo),
             name: "saldo", description: "Consultar saldo de um código de produto.");
-        var r = await chat.GetResponseAsync(pergunta, new ChatOptions {
-            Tools = [funcao], MaxOutputTokens = 160,
-            Reasoning = new() { Effort = ReasoningEffort.None }
-        }, limite.Token);
+        ChatResponse r;
+        try
+        {
+            r = await chat.GetResponseAsync(pergunta, new ChatOptions {
+                Tools = [funcao], MaxOutputTokens = 160,
+                Reasoning = new() { Effort = ReasoningEffort.None }
+            }, limite.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (HttpRequestException) { return null; }
+        catch (System.Text.Json.JsonException) { return null; }
+        if (r.FinishReason != ChatFinishReason.Stop && r.FinishReason != ChatFinishReason.ToolCalls)
+            return null;
         var pedidos = r.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
         if (pedidos.Count != 1) return null;
         var p = pedidos[0];
         if (p.Arguments is not { Count: 1 } || !p.Arguments.TryGetValue("codigo", out var codigo))
             return null;
-        return Executar(p.Name, codigo?.ToString() ?? "");
+        var texto = codigo switch {
+            string s => s,
+            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.String } j => j.GetString(),
+            _ => null
+        };
+        return texto == null ? null : Executar(p.Name, texto);
     }
 }

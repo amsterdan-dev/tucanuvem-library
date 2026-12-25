@@ -10,6 +10,14 @@ public static class Medidas
     static readonly Histogram<double> Tempo = Medidor.CreateHistogram<double>("resma.duracao","ms");
     public static readonly Counter<long> Tokens = Medidor.CreateCounter<long>("resma.tokens");
 
+    static readonly Counter<long> Recusas = Medidor.CreateCounter<long>("resma.recusas");
+
+    public static IResult Recusar(string motivo, IResult resposta)
+    {
+        Recusas.Add(1, new KeyValuePair<string,object?>("motivo", motivo));
+        return resposta;
+    }
+
     public static void Configurar(WebApplicationBuilder b)
     {
         b.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);

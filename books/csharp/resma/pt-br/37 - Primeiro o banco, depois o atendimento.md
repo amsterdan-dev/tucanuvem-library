@@ -13,28 +13,56 @@ O banco precisa inicializar papéis. O migrador usa só a credencial de esquema.
 set -eu
 cd /dados
 umask 077
-for nome in banco migrador mesa Clara Davi Nara Bia; do
-  if [ ! -e "$nome" ]; then
-    printf 'Aa9!%s\n' "$(openssl rand -hex 24)" > "$nome"
+falhar() { echo "Preparação interrompida. Confira $1." >&2; exit 1; }
+tmp=$(mktemp -d .preparar.XXXXXXXX)
+trap 'rm -f "$tmp"/*; rmdir "$tmp"' EXIT
+nomes="banco migrador mesa Clara Davi Nara Bia"
+existentes=0
+for nome in $nomes; do
+  if [ -e "$nome" ]; then
+    [ "$(wc -c < "$nome")" -eq 53 ] && grep -Eq '^Aa9![0-9a-f]{48}$' "$nome" || falhar "$nome"
+    existentes=$((existentes+1))
   fi
 done
+if [ "$existentes" -eq 0 ]; then
+  for nome in $nomes; do
+    valor=$(openssl rand -hex 24) || falhar "a fonte aleatória"
+    [ "${#valor}" -eq 48 ] || falhar "o tamanho"
+    printf 'Aa9!%s\n' "$valor" > "$tmp/$nome"
+    grep -Eq '^Aa9![0-9a-f]{48}$' "$tmp/$nome" || falhar "a geração"
+  done
+  for nome in $nomes; do mv "$tmp/$nome" "$nome"; done
+elif [ "$existentes" -ne 7 ]; then
+  falhar "o conjunto de senhas"
+fi
 if [ ! -e local.crt ] && [ ! -e local.key ]; then
   openssl req -x509 -newkey rsa:3072 -nodes -days 30 \
     -subj /CN=localhost -addext subjectAltName=DNS:localhost \
-    -keyout local.key -out local.crt 2>/dev/null
+    -keyout "$tmp/local.key" -out "$tmp/local.crt" 2>/dev/null
+  mv "$tmp/local.key" local.key
+  mv "$tmp/local.crt" local.crt
 fi
+[ -s local.crt ] && [ -s local.key ] || falhar "o par TLS"
+openssl x509 -in local.crt -noout -checkend 0 >/dev/null || falhar "a validade TLS"
+openssl x509 -in local.crt -noout -pubkey > "$tmp/cert"
+openssl pkey -in local.key -passin pass: -pubout > "$tmp/pub"
+cmp -s "$tmp/cert" "$tmp/pub" || falhar "a correspondência TLS"
 chmod 444 banco migrador mesa Clara Davi Nara Bia local.crt local.key
 ```
 
-O diretório pai terá permissão 700 e apenas os arquivos necessários serão montados em cada serviço. A leitura dentro do contêiner funciona mesmo se o usuário da imagem tiver outro número. A preparação não gira senhas de um banco existente. Nunca substitua o par TLS pela metade.
+O diretório pai terá permissão 700 e apenas os arquivos necessários serão montados em cada serviço. A leitura dentro do contêiner funciona mesmo se o usuário da imagem tiver outro número. A preparação não gira senhas de um banco existente. Se uma das sete senhas sumir, pare e recupere o conjunto original em local protegido. A ausência das sete só é segura para uma instalação nova. Gerar outro valor não muda uma conta existente. O arquivo válido tem quatro caracteres fixos do laboratório, 48 hexadecimais e a quebra de linha. Confira o código de saída da geração antes de gravar. Uma substituição de comando dentro de `printf` ou `export` poderia esconder a falha.
+
+Para renovar o certificado de trinta dias, pare a composição, guarde juntos `local.crt` e `local.key` em outra pasta privada fora do projeto e retire ambos do diretório de trabalho. Mantenha as sete senhas intactas. Rode `./m segredos`, refaça a entrega e atualize a confiança local. Uma metade ausente, um par incompatível ou um certificado vencido devem interromper a preparação. Use uma única preparação por vez.
 
 **Arquivo `entrega/iniciar.sh`**
 
 ```bash
 #!/bin/sh
 set -eu
-export SENHA_MESA="$(cat /run/secrets/mesa)"
-export SENHA_MIGRADOR="$(cat /run/secrets/migrador)"
+SENHA_MESA="$(cat /run/secrets/mesa)"
+SENHA_MIGRADOR="$(cat /run/secrets/migrador)"
+test -n "$SENHA_MESA" && test -n "$SENHA_MIGRADOR" || exit 1
+export SENHA_MESA SENHA_MIGRADOR
 psql -U postgres -d resma -v ON_ERROR_STOP=1 <<'SQL'
 \getenv web SENHA_MESA
 \getenv migracao SENHA_MIGRADOR
@@ -51,7 +79,7 @@ SQL
 
 ## A imagem precisa reconhecer onde está
 
-Marque a imagem final. Mesmo que alguém lhe passe Development por acidente, a inicialização deverá falhar. O comando de saúde roda dentro da imagem, sem curl no runtime. Vida prova que o processo está respondendo. Prontidão toca uma coluna da última migração. Se o modelo estiver fora, o caminho manual ainda está pronto.
+Marque a imagem final. Mesmo que alguém lhe passe Development por acidente, a inicialização deverá falhar. O comando de saúde roda dentro da imagem, sem curl no runtime. Vida prova que o processo está respondendo. Prontidão pede todas as colunas mapeadas da ficha, mesmo quando ainda não há linhas, e consulta os recibos. Isso detecta uma coluna nova ausente em `Ficha`. Não garante que todas as tabelas ou operações de escrita estejam em ordem. Se o modelo estiver fora, o caminho manual ainda está pronto.
 
 **Em `Dockerfile`, substitua**
 
@@ -96,11 +124,13 @@ public static class Entrega
         {
             try
             {
-                await db.Fichas.Select(f => f.Aprovada).Take(1).ToListAsync(ct);
+                await db.Fichas.AsNoTracking().Take(1).ToListAsync(ct);
                 await db.Set<Recibo>().AnyAsync(ct);
                 return Results.Ok("pronta");
             }
             catch (NpgsqlException) { return Results.StatusCode(503); }
+            catch (InvalidOperationException e) when (e.InnerException is NpgsqlException)
+            { return Results.StatusCode(503); }
         });
     }
 }
@@ -188,7 +218,7 @@ backend resma
 
 ## A ordem de partida
 
-Leia os verbos em `depends_on`. O banco fica saudável, o migrador termina, as contas terminam e o processo web passa pela prontidão. Só depois o proxy recebe tráfego. A tarefa de verificação usa o certificado público do laboratório. A porta 8443 no navegador é independente do 5080 de estudo.
+Leia os verbos em `depends_on`. O banco fica saudável, o migrador termina, as contas terminam e o processo web passa pela prontidão. Só depois o proxy recebe tráfego na primeira subida. Após a partida o proxy verifica a conexão TCP, que pode continuar aberta mesmo com o banco indisponível. Acompanhe `/saude/pronta` separadamente e faça o teste de degradação ao final. A tarefa de verificação usa o certificado público do laboratório. A porta 8443 no navegador é independente do 5080 de estudo.
 
 **Arquivo `compose.entrega.yaml`**
 
@@ -311,15 +341,28 @@ Para as repetições, selecione a imagem e confira a identidade antes de subir o
     docker run --rm --network none -u "$DONO" -v "$PWD/.entrega:/dados" \
       -v "$PWD/entrega:/receita:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 sh /receita/gerar.sh ;;
   escolher)
-    docker image inspect "resma:$1" --format '{{.Id}}' > .entrega/id
-    printf 'resma:%s\n' "$1" > .entrega/imagem ;;
+    [[ $1 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,119}$ ]]
+    atual=$(docker image inspect "resma:$1" --format '{{.Id}}')
+    registro=".entrega/id-$1"
+    if [[ -e "$registro" ]]; then
+      [[ $atual == "$(cat "$registro")" ]] || { echo "Etiqueta alterada." >&2; exit 1; }
+    else
+      printf '%s\n' "$atual" > "$registro"
+    fi
+    temporario=$(mktemp .entrega/escolha.XXXXXXXX)
+    printf 'resma:%s\n' "$1" > "$temporario"
+    mv "$temporario" .entrega/imagem ;;
   entregar|conferir-entrega|destino)
-    export RESMA_IMAGEM="$(cat .entrega/imagem)"
-    [[ "$(docker image inspect "$RESMA_IMAGEM" --format '{{.Id}}')" == "$(cat .entrega/id)" ]]
+    RESMA_IMAGEM=$(cat .entrega/imagem)
+    export RESMA_IMAGEM
+    [[ "$RESMA_IMAGEM" =~ ^resma:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,119}$ ]]
+    atual=$(docker image inspect "$RESMA_IMAGEM" --format '{{.Id}}')
+    [[ "$atual" == "$(cat ".entrega/id-${RESMA_IMAGEM#resma:}")" ]] || exit 1
     alvo() { dc -p "resma-entrega-$COMPOSE_PROJECT_NAME" -f compose.entrega.yaml "$@"; }
     alvo config --quiet
     if [[ "$acao" == entregar ]]; then
-      alvo up -d proxy
+      alvo up -d --wait app
+      alvo up -d --no-deps --force-recreate proxy
       alvo run --rm -T --no-deps verificar
     elif [[ "$acao" == destino ]]; then alvo "$@"; fi ;;
 ```
@@ -336,9 +379,11 @@ Para as repetições, selecione a imagem e confira a identidade antes de subir o
   help) grep -E '^  [a-z|-]+\)' "$0" | cut -d ')' -f1 ;;
 ```
 
+`escolher` guarda o primeiro identificador local de cada etiqueta. Se reusar o nome para outra imagem, a seleção falha. Depois da primeira seleção bem-sucedida, experimente escolher uma etiqueta inexistente. `./m conferir-entrega` deve continuar funcionando com a última selecionada. Para testar a máscara sem ler valores, use `./m shell` e rode `test ! -r /work/.entrega/Clara && echo isolado` no SDK, depois saia com `exit`. Use uma etiqueta nova por construção e preserve a imagem anterior para recuar. A gravação da escolha só acontece após conferir a imagem. A identidade local não comprova a origem de um artefato de terceiros.
+
 Use `./m escolher r2`, `./m conferir-entrega` e `./m entregar`. Procure “pronta”. Em `./m destino ps -a`, os dois serviços finitos devem terminar com zero. Em `./m destino run --rm -T --no-deps verificar https://localhost:8443/entrar` confira o formulário sem compartilhar o token. O navegador em `https://localhost:8443` só reconhece o certificado após configurar confiança local no certificado público de ensaio. A verificação pelo contêiner já restringe a confiança a esse arquivo. Não desative a validação TLS.
 
-**Teste de degradação.** Na entrega isolada pare só o banco com `./m destino stop db`. Consulte `/saude/vida` e `/saude/pronta` trocando o caminho no verificador. A primeira continua respondendo. A segunda falha. Recupere com `./m destino up -d --wait db` e repita. Para habilitar IA, inicie `./m destino --profile ia up -d --wait modelo`, use `./m destino exec modelo ollama pull qwen3:0.6b` e repita para o modelo de vetores. Prove a disponibilidade com `./m destino run --rm --no-deps app saldo` e `./m destino run --rm --no-deps app medir`. Confira uma chamada válida e a dimensão. Só então tente `RESMA_MODO=assistido ./m entregar`. A próxima entrega sem a variável volta a manual. O índice precisa de carga no próprio destino.
+**Teste de degradação.** Na entrega isolada pare só o banco com `./m destino stop db`. Consulte `/saude/vida` e `/saude/pronta` trocando o caminho no verificador. A primeira continua respondendo. A segunda deve devolver 503. O EF pode envolver uma falha transitória do Npgsql em `InvalidOperationException`. O filtro trata só esse caso. Sem ele observamos 500 com o banco parado. Para ver o código sem as retentativas do verificador, rode `./m destino run --rm -T --no-deps --entrypoint curl verificar --cacert /run/secrets/certificado --connect-to localhost:8443:proxy:8443 -sS -w '%{http_code}' -o /dev/null https://localhost:8443/saude/pronta`. Recupere com `./m destino up -d --wait db` e repita. Para habilitar IA, inicie `./m destino --profile ia up -d --wait modelo`, use `./m destino exec modelo ollama pull qwen3:0.6b` e repita para o modelo de vetores. Prove a disponibilidade com `./m destino run --rm --no-deps app saldo` e `./m destino run --rm --no-deps app medir`. Confira uma chamada válida e a dimensão. Só então tente `RESMA_MODO=assistido ./m entregar`. A próxima entrega sem a variável volta a manual. O índice precisa de carga no próprio destino.
 
 Pare com `./m destino --profile '*' down`, preservando volumes. Ao mudar de máquina leve a imagem verificada e os arquivos operacionais revisados. Provisione segredos e certificados próprios no destino. Um banco com dados precisa também de plano de migração e recuperação. Vamos ensaiá-lo agora.
 

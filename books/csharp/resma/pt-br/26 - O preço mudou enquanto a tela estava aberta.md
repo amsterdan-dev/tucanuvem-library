@@ -37,7 +37,20 @@ public static class Revisar
         if (f.Revisao != revisao) return Results.StatusCode(412);
         var agora = tempo.Agora;
         var foto = Montar(f, agora);
-        if (foto == null) return Results.UnprocessableEntity("Confira itens, saldo, bairro e dúvidas.");
+        if (foto == null)
+        {
+            var pedido = f.Ler();
+            var conta = Precos.Cotar(s.Empresa, pedido, Precos.Versao(agora));
+            if (conta != null)
+                foreach (var grupo in conta.Parcelas.GroupBy(x => x.Produto.Codigo))
+                {
+                    var qtd = grupo.Sum(x => x.Linha.Quantidade);
+                    var saldo = grupo.First().Produto.Saldo;
+                    if (qtd > saldo)
+                        return Results.UnprocessableEntity($"{grupo.Key} · pedido {qtd} · saldo {saldo}.");
+                }
+            return Results.UnprocessableEntity("Confira os itens e o bairro (Centro). Marque a conferência e salve.");
+        }
         var anterior = await db.Set<Documento>().Where(d => d.Empresa == s.Empresa && d.Ficha == id)
             .OrderByDescending(d => d.Revisao).ThenByDescending(d => d.Em).FirstOrDefaultAsync();
         var antes = anterior == null ? (int?)null :
@@ -51,7 +64,7 @@ public static class Revisar
 }
 ```
 
-Dois detalhes passam despercebidos com uma linha. Agrupar por código impede que duas linhas de dez avulsas passem por um saldo de quinze. E a diferença só existe quando há retrato anterior. Mostre a ausência explicitamente. A Maré permite apenas retirada no Centro.
+Dois detalhes passam despercebidos com uma linha. Em caso de excesso, o aviso identifica código, pedido somado e saldo. Agrupar por código impede que duas linhas de dez avulsas passem por um saldo de quinze. E a diferença só existe quando há retrato anterior. Mostre a ausência explicitamente. A Maré permite apenas retirada no Centro.
 
 **Em `src/Resma.Web/Dados/ResmaDb.cs`, substitua**
 
@@ -95,12 +108,22 @@ public class Retratos
         Assert.Equal(14100, Revisar.Montar(f, Precos.Troca)?.Conta.Total);
         Assert.Equal(1, f.Revisao);
     }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(10, false)]
+    public void SaldoSomado(int mais, bool cabe)
+    {
+        var f = Ficha.Nova("Aurora", 8, new("Ipê", ["Papel"],
+            [new(1,"P75-R",10),new(2,"P75-R",mais)], "Centro", true));
+        Assert.Equal(cabe, Revisar.Montar(f, Precos.Troca) != null);
+    }
 }
 ```
 
-Rode `./m dotnet ef migrations add Retratos --project src/Resma.Web`, inspecione `./m dotnet ef migrations script Geracoes Retratos --project src/Resma.Web` e faça `./m migrar` e `./m testar`. Inicie `./m web` em A. Com Clara na mesa, retome a ficha 7 da Aurora. Se experimentou outros dados, volte a Ipê, Centro, três unidades de P75-R e duas de AZ-C. Marque a conferência, salve e confirme que a página reaberta conservou a marca. Rode no console `await (await api(raiz+"/revisoes?revisao="+versao,"POST")).json()`. Procure 13800. Desmarque e salve outra vez. Abra a aba **Rede** do navegador e repita a operação no console. Espere 422 na requisição de revisão. O método `json()` mostra a mensagem de recusa que veio no corpo. O código HTTP aparece na aba **Rede**. Volte a confirmar e salve.
+Rode `./m dotnet restore src/Resma.Web` antes de `./m dotnet ef migrations add Retratos --project src/Resma.Web`, inspecione `./m dotnet ef migrations script Geracoes Retratos --project src/Resma.Web` e faça `./m migrar` e `./m testar`. Inicie `./m web` em A. Com Clara na mesa, retome a ficha 7 da Aurora. Se experimentou outros dados, volte a Ipê, Centro, três unidades de P75-R e duas de AZ-C. Marque a conferência, salve e confirme que a página reaberta conservou a marca. Rode no console `await (await api(raiz+"/revisoes?revisao="+versao,"POST")).json()`. Procure 13800. Desmarque e salve outra vez. Abra a aba **Rede** do navegador e repita a operação no console. Espere 422 na requisição de revisão. O método `json()` mostra a mensagem de recusa que veio no corpo. O código HTTP aparece na aba **Rede**. Volte a confirmar e salve.
 
-**Confira sua previsão.** Em outra ficha livre da Aurora, registre Ipê, Centro e uma linha P75-R. Marque a conferência. Faça três gravações com o relógio parado, primeiro uma resma, depois duas e por fim três. Após cada gravação, execute a mesma chamada de revisão na página reaberta. Espere 3000, 6000 e 9000 centavos. Procure `antes` e `diferenca` no último resultado. Devem ser 6000 e 3000. Se aparecerem 3000 e 6000, confira a ordenação antes de trocar a tabela de preços. Volte à ficha 7.
+**Confira sua previsão.** Em outra ficha livre da Aurora, registre Ipê, Centro e uma linha P75-R. Na conversa escreva “Confirmo uma resma de A4 75 g para o Centro”. Faça três gravações com o relógio parado, primeiro uma resma, depois duas e por fim três. Em cada mudança acrescente a confirmação da nova quantidade à conversa, corrija a linha e marque a conferência novamente. Após cada gravação, execute a mesma chamada de revisão na página reaberta. Espere 3000, 6000 e 9000 centavos. Procure `antes` e `diferenca` no último resultado. Devem ser 6000 e 3000. Se aparecerem 3000 e 6000, confira a ordenação antes de trocar a tabela de preços. Volte à ficha 7.
 
 **Duas propostas de R$ 300 são iguais?** Dez avulsas da tabela inicial e uma caixa têm o mesmo total. Trocar a apresentação afeta embalagem e saldo. Comparar apenas centavos aceitaria a mudança silenciosa. A próxima operação vai conferir o corpo inteiro e a revisão de edição no momento da decisão.
 

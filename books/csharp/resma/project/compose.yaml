@@ -3,6 +3,7 @@ services:
     build: ./dev
     user: "${DONO:?defina DONO}"
     volumes: [".:/work", "./.perfil:/perfil"]
+    tmpfs: ["/work/.entrega:mode=0700"]
     environment: &ambiente
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
       ASPNETCORE_ENVIRONMENT: Development

@@ -9,4 +9,14 @@ public class Retratos
         Assert.Equal(14100, Revisar.Montar(f, Precos.Troca)?.Conta.Total);
         Assert.Equal(1, f.Revisao);
     }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(10, false)]
+    public void SaldoSomado(int mais, bool cabe)
+    {
+        var f = Ficha.Nova("Aurora", 8, new("Ipê", ["Papel"],
+            [new(1,"P75-R",10),new(2,"P75-R",mais)], "Centro", true));
+        Assert.Equal(cabe, Revisar.Montar(f, Precos.Troca) != null);
+    }
 }

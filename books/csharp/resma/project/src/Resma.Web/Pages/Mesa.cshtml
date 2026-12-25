@@ -1,7 +1,8 @@
 @page
 @model MesaModel
 @{
-    var estado = Model.Comprovante != null ? "Aprovado" : Model.P.Completo ? "Conferido" : "Rascunho";
+    var estado = Model.Numero == 0 ? "" : Model.Comprovante != null ? "Aprovado" :
+        Model.P.Completo ? "Conferido" : "Rascunho";
     var numero = Model.Numero.ToString("D3");
     var clientes = Model.Empresa == "Aurora" ? new[] { "Ipê", "Cedro" } : new[] { "Sol" };
 }
@@ -10,13 +11,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Orçamento #@numero · @Model.Empresa · Resma</title>
+<title>@(Model.Numero == 0 ? "Número inválido" : $"Orçamento #{numero}") · @Model.Empresa · Resma</title>
 <link rel="stylesheet" href="/mesa.css" asp-append-version="true">
 </head>
 <body class="mesa">
 <partial name="_Icones"/>
 <partial name="_Lista" model="Model"/>
 <main>
+@if (Model.Numero == 0)
+{
+    <h1>Número inválido</h1>
+    <p role="alert">Informe um número inteiro de 1 a 2147483647 em Orçamentos.</p>
+}
+else
+{
     <header>
         <div class="grupo">
             <h1>Orçamento <span>#@numero</span></h1>
@@ -37,13 +45,19 @@
     {
         <p role="alert">@Model.Erro <a target="_blank" rel="noopener" href="/mesa?id=@Model.Numero">Abrir versão salva em outra aba</a></p>
     }
+    @if (Model.EntradaInvalida != null)
+    {
+        <details open class="recibo"><summary>Tentativa não salva</summary>
+            <p class="conversa">@Model.EntradaInvalida</p>
+        </details>
+    }
     @if (Model.Rascunho is { } rascunho)
     {
         <details open class="recibo">
             <summary>Sua edição não salva · copie antes de sair</summary>
-            <p>@rascunho.Comprador · @rascunho.Bairro</p>
+            <p>@rascunho.Comprador · @rascunho.Bairro · @(rascunho.Completo ? "Conferido" : "Sem conferência")</p>
             <p class="conversa">@string.Join("\n", rascunho.Mensagens)</p>
-            @foreach (var i in rascunho.Itens) { <p>@i.Codigo × @i.Quantidade</p> }
+            @foreach (var i in rascunho.Itens) { <p>Linha @i.Numero · @i.Codigo × @i.Quantidade</p> }
         </details>
     }
     @if (!Model.PodeCriar && Model.F == null)
@@ -55,13 +69,13 @@
         <p id="aviso" role="status"></p>
         <div class="colunas">
             <section class="folha" aria-label="Orçamento">
-                <form method="post" id="edicao" data-erro="@(Model.Erro != null ? "sim" : "nao")">
+                <form method="post" id="edicao" data-contexto="@Model.Contexto" data-erro="@(Model.Erro != null ? "sim" : "nao")">
                     <input type="hidden" name="id" value="@Model.Numero">
                     <input type="hidden" name="revisao" value="@(Model.F?.Revisao ?? 0)">
                     <fieldset disabled="@(!Model.Vende)">
                         <div class="faixa">
                             <h2>Pedido do cliente</h2>
-                            <small>@(Model.F == null ? "Novo" : $"Revisão {Model.F.Revisao}")</small>
+                            <small>@(Model.F == null ? "Novo" : $"Revisão {Model.Comprovante?.Revisao ?? Model.F.Revisao}")</small>
                         </div>
                         <div class="dados">
                             <div><label for="cliente">Cliente</label>
@@ -103,7 +117,7 @@
                 @if (Model.Comprovante is { } r)
                 {
                     <div class="recibo"><b>Comprovante de aprovação</b>
-                    <p>@r.Em.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy HH:mm zzz") · Sem reserva de estoque</p>
+                    <p>Revisão @r.Revisao · @r.Em.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy HH:mm zzz") · Sem reserva de estoque</p>
                     <small>@r.Id</small></div>
                 }
                 else if (!Model.PodeCriar) { <p>Somente leitura</p> }
@@ -119,12 +133,14 @@
             <form method="dialog"><button aria-label="Fechar"><svg><use href="#fechar"/></svg></button></form>
         </div>
         <div id="proposta" role="status"></div>
+        <div id="retorno" role="status"></div>
         @if (Model.Vende && Model.F != null)
         {
             <button id="aprovar" class="principal" hidden>Aprovar internamente</button>
         }
     </dialog>
     <script type="module" src="/mesa.js" asp-append-version="true"></script>
+}
 </main>
 </body>
 </html>

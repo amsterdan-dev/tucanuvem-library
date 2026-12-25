@@ -61,6 +61,7 @@ public class Sessao
 {
     public Usuario Pessoa { get; set; } = null!;
     public string Empresa => Pessoa.Empresa;
+    public string Contexto => Pessoa.Id + "/" + Uri.EscapeDataString(Empresa);
 
     public static async Task Preparar(IServiceProvider servicos, bool estudo)
     {
@@ -88,7 +89,11 @@ public class Sessao
         var s = c.RequestServices;
         var u = await s.GetRequiredService<UserManager<Usuario>>().GetUserAsync(c.User);
         if (u == null) { c.Response.StatusCode = 401; return; }
-        s.GetRequiredService<Sessao>().Pessoa = u;
+        var sessao = s.GetRequiredService<Sessao>();
+        sessao.Pessoa = u;
+        if (c.Request.Headers.TryGetValue("X-Resma-Contexto", out var contexto) &&
+            contexto.ToString() != sessao.Contexto)
+        { c.Response.StatusCode = 409; return; }
         if (!HttpMethods.IsGet(c.Request.Method))
         {
             if (!u.Vende) { c.Response.StatusCode = 403; return; }
@@ -264,10 +269,13 @@ async function api(url, metodo = "GET", dados, revisao) {
 }
 ```
 
+O campo de contexto é uma conferência opcional da aba. Mais adiante, o navegador enviará a identidade da página que a pessoa está vendo. Se a sessão mudou em outra aba, um 409 impede misturar atendimentos. Quem determina a empresa continua sendo o usuário consultado pelo servidor. A ausência desse cabeçalho não concede nenhuma permissão.
+
 ## Prova de duas janelas
 
 ```bash
 ./m banco
+./m dotnet restore src/Resma.Web
 ./m dotnet ef migrations add Contas --project src/Resma.Web
 ./m dotnet ef migrations script Inicial Contas --project src/Resma.Web
 ./m migrar

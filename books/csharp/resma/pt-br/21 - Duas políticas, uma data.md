@@ -10,7 +10,7 @@ Guarde cada condição com a exceção no mesmo bloco. Usaremos uma seção por 
 
 ```text
 ## Centro
-A estimativa é de um dia útil após a entrada. Pedidos confirmados a partir das 12h entram no próximo dia útil. Não há garantia.
+A estimativa é de um dia útil após a entrada. De segunda a sexta, pedidos confirmados antes das 12h entram no dia. A partir das 12h ou no fim de semana entram no próximo dia útil. Não há garantia.
 ```
 
 **Arquivo `src/Resma.Web/Politicas/aurora2.md`**

@@ -1,5 +1,16 @@
 public class Calendario
 {
+    [Fact]
+    public void SabadoAntesDoCorte()
+    {
+        var sabado = new DateTimeOffset(2026,12,26,11,0,0,TimeSpan.FromHours(-3));
+        var prazo = Prazo.Calcular("Aurora","Centro",sabado);
+        Assert.NotNull(prazo);
+        Assert.Equal("aurora1", prazo.Fonte);
+        Assert.Equal(new DateOnly(2026,12,28), prazo.Entrada);
+        Assert.Equal(new DateOnly(2026,12,29), prazo.Entrega);
+    }
+
     [Theory]
     [InlineData(11,59,12)]
     [InlineData(12,0,15)]

@@ -80,7 +80,15 @@ docker compose run --rm -T dev curl -sS -i http://modelo:11434/api/chat \
 
 `stream:false` pede um único resultado. `think:false` desliga a fase de raciocínio do modelo usado. Leia `message.content` e depois `done_reason`. Repita com “Quantas embalagens quero hoje? Uma caixa com dez resmas de A4. Não sei a gramatura.” Compare com sua folha.
 
-Na nossa execução, a primeira saída falou em três embalagens. A segunda chegou a dizer dez. O carregamento caiu de cerca de 1,29 s para menos de 1 ms e **a resposta demorou mais**. Converta `total_duration` de nanossegundos dividindo por um bilhão. Obtivemos 2,66 e 4,91 segundos. O modelo produziu 39 e 156 tokens. Um token é uma unidade da sequência processada, que pode ser só uma parte de palavra. Separe o custo de carregar do custo de produzir. Para medir o efeito do carregamento, repita agora a mesma pergunta duas vezes. Mudamos duas variáveis no primeiro ensaio.
+Na nossa execução, a primeira saída falou em três embalagens. A segunda chegou a dizer dez. O carregamento caiu de cerca de 1,29 s para menos de 1 ms e **a resposta demorou mais**. Converta `total_duration` de nanossegundos dividindo por um bilhão. Obtivemos 2,66 e 4,91 segundos. O modelo produziu 39 e 156 tokens. Um token é uma unidade da sequência processada, que pode ser só uma parte de palavra. Separe o custo de carregar do custo de produzir. Mudamos duas variáveis no primeiro ensaio. Para comparar a mesma pergunta com o modelo fora e dentro da memória, pare as consultas de outras abas no seu laboratório e execute os comandos abaixo. Não faça isso num servidor de uso compartilhado.
+
+```bash
+docker compose exec -T modelo ollama ps
+docker compose exec -T modelo ollama stop qwen3:0.6b
+docker compose exec -T modelo ollama ps
+```
+
+Espere o nome sumir da última lista. Se já estiver ausente no primeiro comando, pule a parada. Rode de novo o mesmo `curl` sobre as três resmas, confira que o modelo aparece em `ollama ps` dentro do serviço e repita o `curl` imediatamente. Compare `load_duration` e `total_duration` separadamente. Parar a execução em memória preserva os pesos no volume. Se o servidor já descarregou o modelo entre pedidos, descarte a comparação e recomece. A leitura em disco ainda pode se beneficiar do cache do sistema operacional.
 
 **Uma falha diferente.** Troque apenas o identificador no corpo por `resma-ausente`. O 404 aparece antes de qualquer interpretação. Restaure o nome da lista. Pergunte pelo saldo da distribuidora. Que parte da resposta merece entrar no orçamento?
 

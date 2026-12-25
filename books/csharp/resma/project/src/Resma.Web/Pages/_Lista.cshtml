@@ -3,13 +3,13 @@
     <summary>Orçamentos</summary>
     <nav aria-label="Orçamentos">
         <div class="marca">Resma</div>
-        @if (Model.PodeCriar)
+        @if (Model.PodeCriar && Model.Proximo > 0)
         {
             <a class="novo" href="/mesa?id=@Model.Proximo"><svg><use href="#mais"/></svg>Novo orçamento</a>
         }
         <form method="get">
-            <input aria-label="Número do orçamento" placeholder="Ir para o número" name="id" type="number"
-                   min="1" max="2147483647" required>
+            <input aria-label="Número do orçamento" placeholder="Ir para o número" name="id" type="text"
+                   inputmode="numeric" pattern="[0-9]+" title="Use apenas os algarismos do número" required>
             <button aria-label="Abrir orçamento"><svg><use href="#buscar"/></svg></button>
         </form>
         <h2>Recentes</h2>

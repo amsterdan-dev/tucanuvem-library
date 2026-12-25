@@ -82,7 +82,7 @@ public class Contratos
 }
 ```
 
-Rode `./m testar`. Force temporariamente `"Ipê"` no lugar de `p.Comprador` em `Cotar`. Qual teste cai mesmo quando o código de papel continua válido? Restaure a consulta e experimente trocar `<` por `<=` na vigência. Um único instante fica do lado errado da fronteira.
+Rode `./m testar`. Force temporariamente `"Ipê"` no lugar de `p.Comprador` em `Cotar`. Qual teste cai mesmo quando o código de papel continua válido? Restaure a consulta e experimente trocar `<` por `<=` na vigência. Um único instante fica do lado errado da fronteira. Restaure `<` e execute `./m testar` antes de avançar.
 
 **Leve para outra loja.** Uma caixa de dez na segunda tabela ainda custa R$ 300. Qual seria o total errôneo se você a desmontasse em avulsas para descobrir o preço?
 

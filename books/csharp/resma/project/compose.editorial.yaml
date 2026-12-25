@@ -15,6 +15,7 @@ services:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       ASPNETCORE_ENVIRONMENT: Development
+      RESMA_ENSAIO: "sim"
       ConnectionStrings__Banco: Host=db;Database=provas;Username=postgres;Password=prova-local
     depends_on:
       db: {condition: service_healthy}
@@ -28,12 +29,16 @@ services:
       - |
         set -o pipefail
         tar -C /origem --exclude=bin --exclude=obj -cf - . | tar xf -
+        test -s src/Resma.Web/packages.lock.json
+        test -s tests/Resma.Tests/packages.lock.json
+        test -s tests/Resma.Avaliacao/packages.lock.json
         dotnet restore --locked-mode
         dotnet build --no-restore
-        dotnet run --no-build --project tests/Resma.Tests | tee teste
+        dotnet run --no-build --project tests/Resma.Tests -- --output Detailed | tee teste
         grep -Eq 'skipped: +0' teste
+        grep '^passed Fluxo.Turno ' teste
         dotnet run --no-build --project tests/Resma.Avaliacao -- gravado | tee placar
-        grep '^regra 22/40 ' placar
-        grep '^dicionário 31/40 ' placar
-        grep '^direto 24/40 ' placar
-        grep '^exemplos 22/40 ' placar
+        grep -Fx 'regra 22/40 singular=22 erros=16,3,1' placar
+        grep -Fx 'dicionário 31/40 singular=31 erros=7,2,1' placar
+        grep -Fx 'direto 24/40 singular=25 erros=6,7,5' placar
+        grep -Fx 'exemplos 22/40 singular=22 erros=12,6,2' placar

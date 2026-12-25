@@ -1,7 +1,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS oficina
 WORKDIR /work
 COPY . .
-RUN dotnet restore Resma.slnx --locked-mode
+RUN test -s src/Resma.Web/packages.lock.json && \
+    test -s tests/Resma.Tests/packages.lock.json && \
+    test -s tests/Resma.Avaliacao/packages.lock.json && \
+    dotnet restore Resma.slnx --locked-mode
 RUN dotnet build Resma.slnx -c Release --no-restore
 RUN dotnet run -c Release --no-build --project tests/Resma.Tests
 RUN dotnet publish src/Resma.Web -c Release --no-build -o /saida

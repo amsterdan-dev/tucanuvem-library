@@ -86,6 +86,17 @@ else { <p>Confirme o bairro e a modalidade. Sem previsão.</p> }
 ```csharp
 public class Calendario
 {
+    [Fact]
+    public void SabadoAntesDoCorte()
+    {
+        var sabado = new DateTimeOffset(2026,12,26,11,0,0,TimeSpan.FromHours(-3));
+        var prazo = Prazo.Calcular("Aurora","Centro",sabado);
+        Assert.NotNull(prazo);
+        Assert.Equal("aurora1", prazo.Fonte);
+        Assert.Equal(new DateOnly(2026,12,28), prazo.Entrada);
+        Assert.Equal(new DateOnly(2026,12,29), prazo.Entrega);
+    }
+
     [Theory]
     [InlineData(11,59,12)]
     [InlineData(12,0,15)]
@@ -99,7 +110,9 @@ public class Calendario
 }
 ```
 
-Execute `./m testar`. Faça o corte usar `<= 12` e procure o teste que passa a oferecer sexta depois do limite. Restaure. Na mesa, retire Centro e salve. Os itens e o saldo da loja continuam iguais. A estimativa desaparece. Recupere o bairro, salve e compare a regra escrita com a data calculada.
+Volte a 26 de dezembro de 2026, sábado às 11h. `aurora1` ainda vale. A entrada passa para segunda, 28. O único dia útil de entrega começa a contar depois da entrada e leva a terça, 29. Retire temporariamente `Util(dia) &&` da condição que calcula a entrada. Os testes da quarta continuam verdes. O de sábado deve falhar. Restaure a condição.
+
+Execute `./m testar`. Faça o corte usar `<= 12` e procure o teste que passa a oferecer sexta depois do limite. Restaure. Na mesa, volte à ficha da Aurora. Se terminou o capítulo 23 com Norte, a política do Centro ainda não se aplica. Informe Centro, salve e confira a previsão de 12/03/2027 no relógio inicial. Só agora apague o bairro e salve. Os itens e o saldo da loja continuam iguais. A estimativa desaparece. Recupere o bairro, salve e compare a regra escrita com a data calculada.
 
 **Escreva a resposta de Clara.** A escola acrescentou “e se for expressa?”. A política não menciona essa modalidade.
 

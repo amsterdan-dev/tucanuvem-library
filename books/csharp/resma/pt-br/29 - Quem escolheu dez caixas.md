@@ -6,6 +6,8 @@ A escola reclamou que o vendedor ofereceu dez caixas. O comprovante diz uma. Se 
 
 Clara precisa do histórico comercial. A equipe técnica precisa de duração e classe de falha. A avaliação usa as mensagens fictícias rotuladas. Vamos guardar no histórico da empresa as quantidades sugeridas, a revisão de origem e os códigos escolhidos. O texto integral continua na ficha. O histórico resumido não permite recompor palavras apagadas. Ele também não prova que alguém leu uma sugestão só porque ela foi produzida.
 
+Imagine que Clara leia os eventos e, antes de pedir o comprovante, Davi termine uma aprovação. Sem uma visão comum, a resposta pode trazer o recibo sem o evento correspondente. Uma transação curta em `RepeatableRead` mantém a mesma visão nas consultas. O recibo guarda o instante comercial, simulado em aula. A linha do tempo usa o relógio do servidor em todos os eventos. Dentro de uma revisão a aprovação encerra a sequência, mesmo se dois registros empatarem no tempo. A lista da API vai do mais antigo ao mais novo e a mesa a apresenta na ordem inversa. O ID desempata horários iguais de forma estável, sem provar qual transação terminou primeiro.
+
 **Arquivo `src/Resma.Web/Comercial/Historico.cs`**
 
 ```csharp
@@ -16,15 +18,18 @@ public static class Historico
 
     public static async Task<IResult> Ler(int id, ResmaDb db, Sessao s)
     {
+        await using var leitura = await db.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.RepeatableRead);
         if (!await db.Fichas.AnyAsync(f => f.Empresa == s.Empresa && f.Id == id))
             return Results.NotFound();
         var eventos = await db.Set<Evento>().Where(e => e.Empresa == s.Empresa && e.Ficha == id)
-            .OrderBy(e => e.Revisao).ThenBy(e => e.Em)
+            .OrderBy(e => e.Revisao).ThenBy(e => e.Acao == "Aprovação").ThenBy(e => e.Em).ThenBy(e => e.Id)
             .Select(e => new { e.Id, e.Empresa, e.Ficha, e.Revisao, e.Autor, e.Em, e.Acao,
                 nome = db.Users.Where(u => u.Empresa == s.Empresa && u.Id == e.Autor)
                     .Select(u => u.UserName).FirstOrDefault() })
             .ToArrayAsync();
         var recibo = await db.Set<Recibo>().SingleOrDefaultAsync(r => r.Empresa == s.Empresa && r.Ficha == id);
+        await leitura.CommitAsync();
         return Results.Ok(new { eventos, recibo });
     }
 }
@@ -63,14 +68,14 @@ A hora de gravação de cada evento deve usar o mesmo relógio de registro. A si
 **Em `src/Resma.Web/Leitura/Conjunto.cs`, substitua**
 
 ```csharp
-    public async Task<object> Ler(string texto, CancellationToken ct)
+    public async Task<object> Ler(string[] mensagens, CancellationToken ct)
 ```
 
 **Por**
 
 ```csharp
     public string Resumo { get; private set; } = "incompleta";
-    public async Task<object> Ler(string texto, CancellationToken ct)
+    public async Task<object> Ler(string[] mensagens, CancellationToken ct)
 ```
 
 **Em `src/Resma.Web/Leitura/Conjunto.cs`, substitua**
@@ -99,17 +104,30 @@ A hora de gravação de cada evento deve usar o mesmo relógio de registro. A si
         app.MapPost("/orcamentos/{id:int}/revisoes", Revisar.Criar);
 ```
 
+A resposta está pronta. Entre a última conferência da versão e a gravação do evento, uma aprovação ainda poderia encerrar a ficha. Faça a releitura com o bloqueio de linha do capítulo 27 e salve dentro da mesma transação curta. Se a aprovação ganhou, descarte o resultado com 412. Se a sugestão ganhou, a aprovação aguarda o registro dela. Nenhum bloqueio fica aberto esperando a IA.
+
 **Em `src/Resma.Web/Dados/Api.cs`, substitua**
 
 ```csharp
+            if (!await db.Fichas.AsNoTracking().AnyAsync(x =>
+                x.Empresa == s.Empresa && x.Id == id && x.Revisao == f.Revisao, ct))
+                return Results.StatusCode(412);
             return Results.Ok(new { f.Revisao, resultado });
 ```
 
 **Por**
 
 ```csharp
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var linhas = await db.Fichas.FromSqlInterpolated(
+                $"SELECT * FROM \"Fichas\" WHERE \"Empresa\" = {s.Empresa} AND \"Id\" = {id} FOR UPDATE")
+                .AsNoTracking().ToListAsync(ct);
+            var atual = linhas.SingleOrDefault();
+            if (atual == null || atual.Aprovada || atual.Revisao != f.Revisao)
+                return Results.StatusCode(412);
             db.Add(Historico.Registrar(s, id, f.Revisao, "Sugestão qwen3:0.6b / itens-v1 " + leitor.Resumo));
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.Ok(new { f.Revisao, resultado });
 ```
 
@@ -140,10 +158,27 @@ document.querySelector("#historico").onclick = async () => {
   const r = await api(raiz + "/historico")
   if (!r.ok) { painel.textContent = "Histórico indisponível."; return }
   const {eventos, recibo} = await r.json()
-  painel.textContent = eventos.map(e =>
+  painel.textContent = eventos.toReversed().map(e =>
     "Revisão " + e.revisao + " · " + e.acao + " · " + (e.nome ?? "Usuário indisponível")).join("\n")
   if (recibo) painel.textContent += "\nComprovante " + recibo.id + " · " + reais(recibo.total)
 }
+```
+
+Antes de enviar, alterne entre revisão, histórico e sugestão. O histórico e a sugestão compartilham a área de consulta. O documento permanece na área de aprovação. Confira a quantidade, o preço e a previsão ao lado do botão, inclusive se outra consulta chegar por último.
+
+Vamos comparar os dois relógios. Registre o limite inicial antes das requisições de aprovação. Descontamos um milissegundo porque o PostgreSQL guarda menos casas fracionárias que `DateTimeOffset`. A hora comercial continua presa à tabela de março. A hora do evento deve cair no intervalo real do ensaio.
+
+**Em `tests/Resma.Tests/Fluxo.cs`, substitua**
+
+```csharp
+        var largada = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+```
+
+**Por**
+
+```csharp
+        var inicioRegistro = DateTimeOffset.UtcNow.AddMilliseconds(-1);
+        var largada = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 ```
 
 **Em `tests/Resma.Tests/Fluxo.cs`, substitua**
@@ -156,9 +191,20 @@ document.querySelector("#historico").onclick = async () => {
 
 ```csharp
         Assert.Equal(14100, gravado.Total);
-        Assert.Equal(1, await conferir.Set<Evento>().CountAsync(e => e.Acao == "Aprovação", ct));
+        var evento = await conferir.Set<Evento>().SingleAsync(e => e.Acao == "Aprovação", ct);
+        Assert.Equal(tempo.Agora.ToUniversalTime(), gravado.Em);
+        Assert.InRange(evento.Em, inicioRegistro, DateTimeOffset.UtcNow);
+        Assert.Equal(gravado.Revisao, evento.Revisao);
+        foreach (var caminho in new[] { "/sugestoes", "/respostas" })
+            Assert.Equal(HttpStatusCode.PreconditionFailed,
+                (await a.PostAsync(url + caminho, null, ct)).StatusCode);
+        Assert.False(await conferir.Set<Evento>().AnyAsync(e =>
+            e.Ficha == 7 && e.Acao.StartsWith("Sugestão"), ct));
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync(url + "/historico", ct)).StatusCode);
         var historia = await a.GetStringAsync(url + "/historico", ct);
+        using var trilha = System.Text.Json.JsonDocument.Parse(historia);
+        var ultimo = trilha.RootElement.GetProperty("eventos").EnumerateArray().Last();
+        Assert.Equal(evento.Id, ultimo.GetProperty("id").GetGuid());
         Assert.Contains(gravado.Id.ToString(), historia);
         Assert.DoesNotContain("Chega sexta", historia);
 ```
@@ -173,7 +219,7 @@ Use `./m integrar`. Na bancada, crie a ficha 39 da Aurora com “Uma caixa com d
 
 O segundo caso fica para o capítulo 31. Observe o ponto em que o código grava o evento. Sem um resultado da leitura, o fluxo termina antes da gravação. Para provar isso, anote o número de sugestões da ficha, interrompa o modelo naquele exercício, peça a leitura, salve uma edição manual e compare as contagens. A edição deve aparecer. O navegador do próximo capítulo simula uma resposta atrasada. Vamos reproduzir o erro de quantidade no servidor com um dublê.
 
-**Encontre uma lacuna.** Se tirarmos o evento de edição, o comprovante ainda passa no teste de valor. Mas já não conseguimos defender a escolha de uma caixa. Em `./m sql` execute `SELECT "Revisao","Acao" FROM "Evento" WHERE "Ficha"=39 ORDER BY "Em";` e compare com o painel. Saia com `\q`. Descarte só os dados fictícios dos ensaios isolados. Qualquer política de retenção de uma operação real exigiria definir finalidade, acesso e prazo com os responsáveis.
+**Encontre uma lacuna.** Se tirarmos o evento de edição, o comprovante ainda passa no teste de valor. Mas já não conseguimos defender a escolha de uma caixa. Em `./m sql` execute `SELECT "Revisao","Acao" FROM "Evento" WHERE "Empresa"='Aurora' AND "Ficha"=39 ORDER BY "Revisao" DESC, ("Acao"='Aprovação') DESC, "Em" DESC, "Id" DESC;` e compare com o painel. Se a Maré tiver a própria ficha 39, os eventos dela devem ficar de fora. Saia com `\q`. Descarte só os dados fictícios dos ensaios isolados. Qualquer política de retenção de uma operação real exigiria definir finalidade, acesso e prazo com os responsáveis.
 
 ## Quando a escola reabre a ficha
 
@@ -317,6 +363,7 @@ Faça Nara tentar a leitura antes do vendedor. O histórico deve ligar a sugest�
         Assert.DoesNotContain("id=\"aprovar\"", tela);
         Assert.Empty(eco.Entradas);
         await Caixa(a, ct);
+        a.DefaultRequestHeaders.IfMatch.Clear();
         Assert.Single(eco.Entradas);
 ```
 
@@ -347,13 +394,138 @@ public partial class Fluxo
             ultima = foto.GetProperty("id").GetGuid();
         }
         var historico = await a.GetStringAsync(rota+"/historico",ct);
-        Assert.Contains("10 caixa", historico);
-        Assert.Contains("P75-C", historico);
+        using var dados = System.Text.Json.JsonDocument.Parse(historico);
+        var eventos = dados.RootElement.GetProperty("eventos").EnumerateArray().ToArray();
+        var sugestao = Assert.Single(eventos, e => e.GetProperty("acao").GetString()!.StartsWith("Sugestão"));
+        Assert.Equal(1, sugestao.GetProperty("revisao").GetInt32());
+        Assert.Contains("10 caixa", sugestao.GetProperty("acao").GetString());
+        for (int i = 1; i <= 3; i++)
+        {
+            var e = Assert.Single(eventos, x => x.GetProperty("revisao").GetInt32() == i+1);
+            Assert.Equal("Edição 1 P75-C × " + i, e.GetProperty("acao").GetString());
+            Assert.Equal("Clara", e.GetProperty("nome").GetString());
+            Assert.Equal("Aurora", e.GetProperty("empresa").GetString());
+            Assert.Equal(39, e.GetProperty("ficha").GetInt32());
+        }
         Assert.DoesNotContain("dez resmas", historico);
         Assert.NotEqual(Guid.Empty, ultima);
     }
 }
 ```
+
+## Uma ficha, duas pessoas e duas intenções
+
+Até aqui a repetição veio da mesma conta. O bloqueio da pessoa já poderia serializar os pedidos. Para isolar o bloqueio da ficha, use Clara e Davi com documentos distintos. Pause Clara dentro da transação, depois da primeira gravação. Davi precisa esperar pela mesma ficha. Uma terceira conexão observa no PostgreSQL se a primeira está bloqueando a segunda. Um atraso fixo não comprovaria essa relação. Os limites de tempo encerram a prova se o sinal não vier.
+
+**Arquivo `tests/Resma.Tests/Disputa.cs`**
+
+```csharp
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+
+public partial class Fluxo
+{
+    static async Task DuranteLeitura(WebApplicationFactory<Program> app, HttpClient clara,
+        Eco eco, ResmaDb db, CancellationToken ct)
+    {
+        using var davi = await Entrar(app, "Davi");
+        foreach (var (id, caminho) in new[] { (58, "sugestoes"), (59, "respostas") })
+        {
+            var p = new Pedido("Ipê", ["dez resmas"], [new(1,"P75-R",10)], "Centro", true);
+            var url = "/orcamentos/" + id;
+            (await clara.PostAsJsonAsync("/orcamentos?numero=" + id, p, ct)).EnsureSuccessStatusCode();
+            var chegou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var soltar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            eco.AntesDeResponder = t => { chegou.SetResult(); return soltar.Task.WaitAsync(t); };
+            var leitura = clara.PostAsync(url + "/" + caminho, null, ct);
+            try
+            {
+                await chegou.Task.WaitAsync(TimeSpan.FromSeconds(8), ct);
+                davi.DefaultRequestHeaders.IfMatch.Clear();
+                davi.DefaultRequestHeaders.IfMatch.Add((await davi.GetAsync(url, ct)).Headers.ETag!);
+                (await davi.PutAsJsonAsync(url, p with { Bairro = "Sul" }, ct)).EnsureSuccessStatusCode();
+            }
+            finally { eco.AntesDeResponder = null; soltar.TrySetResult(); }
+            Assert.Equal(HttpStatusCode.PreconditionFailed, (await leitura).StatusCode);
+            Assert.False(await db.Set<Evento>().AnyAsync(e => e.Ficha == id &&
+                e.Acao.StartsWith("Sugestão"), ct));
+        }
+    }
+
+    static async Task Disputa(WebApplicationFactory<Program> app, HttpClient a, Relogio tempo,
+        CancellationToken ct)
+    {
+        const int numero = 57;
+        var pedido = new Pedido("Ipê", ["Dois pacotes"], [new(1,"P75-R",2)], " centro ", true);
+        (await a.PostAsJsonAsync("/orcamentos?numero=57", pedido, ct)).EnsureSuccessStatusCode();
+        async Task<Aceite> Intencao()
+        {
+            var r = await a.PostAsync("/orcamentos/57/revisoes?revisao=1", null, ct);
+            r.EnsureSuccessStatusCode();
+            var d = await r.Content.ReadFromJsonAsync<JsonElement>(ct);
+            return new(d.GetProperty("id").GetGuid(), d.GetProperty("chave").GetGuid());
+        }
+        var primeira = await Intencao();
+        var segunda = await Intencao();
+        using var c1 = app.Services.CreateScope();
+        using var c2 = app.Services.CreateScope();
+        using var c3 = app.Services.CreateScope();
+        var db1 = c1.ServiceProvider.GetRequiredService<ResmaDb>();
+        var db2 = c2.ServiceProvider.GetRequiredService<ResmaDb>();
+        var prova = c3.ServiceProvider.GetRequiredService<ResmaDb>();
+        var clara = new Sessao { Pessoa = await db1.Users.SingleAsync(u => u.UserName == "Clara",ct) };
+        var davi = new Sessao { Pessoa = await db2.Users.SingleAsync(u => u.UserName == "Davi",ct) };
+        await db1.Database.OpenConnectionAsync(ct);
+        await db2.Database.OpenConnectionAsync(ct);
+        var pid1 = ((Npgsql.NpgsqlConnection)db1.Database.GetDbConnection()).ProcessID;
+        var pid2 = ((Npgsql.NpgsqlConnection)db2.Database.GetDbConnection()).ProcessID;
+        var dentro = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var liberar = new ManualResetEventSlim();
+        var uma = Task.Run(() => Aprovar.Decidir(numero, primeira, db1, clara, tempo, () =>
+        {
+            dentro.SetResult();
+            if (!liberar.Wait(TimeSpan.FromSeconds(15),ct)) throw new TimeoutException();
+        }), ct);
+        await dentro.Task.WaitAsync(TimeSpan.FromSeconds(15),ct);
+        var outra = Aprovar.Decidir(numero, segunda, db2, davi, tempo);
+        try
+        {
+            using var limite = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limite.CancelAfter(TimeSpan.FromSeconds(10));
+            while (!await prova.Database.SqlQuery<bool>(
+                $"SELECT {pid1} = ANY(pg_blocking_pids({pid2})) AS \"Value\"").SingleAsync(limite.Token))
+            {
+                Assert.False(outra.IsCompleted);
+                await Task.Delay(20, limite.Token);
+            }
+        }
+        finally { liberar.Set(); }
+        Assert.Equal(201, ((IStatusCodeHttpResult)await uma).StatusCode);
+        Assert.Equal(409, ((IStatusCodeHttpResult)await outra).StatusCode);
+        var unico = await prova.Set<Recibo>().SingleAsync(r => r.Ficha == numero,ct);
+        Assert.Equal(primeira.Documento, unico.Documento);
+        Assert.Equal(clara.Pessoa.Id, unico.Autor);
+    }
+}
+```
+
+**Em `tests/Resma.Tests/Fluxo.cs`, substitua**
+
+```csharp
+        Assert.Single(eco.Entradas);
+```
+
+**Por**
+
+```csharp
+        Assert.Single(eco.Entradas);
+        await Disputa(app, a, tempo, ct);
+        await DuranteLeitura(app, a, eco, db, ct);
+```
+
+Nas fichas 58 e 59, `chegou` prova que o modelo já recebeu a revisão antiga. Davi altera o bairro e só então `soltar` deixa a resposta voltar. Exija 412 nos dois caminhos e ausência da sugestão descartada no histórico. Se retirar a segunda leitura de revisão, a resposta atrasada passa. Restaure a leitura antes de continuar.
+
+Na ficha 57, confira 201 para Clara e 409 para Davi. Na ficha 39, procure a sugestão de dez caixas na revisão 1 e a correção para uma na revisão 2. Procurar só o código do produto em todo o histórico deixaria passar o desaparecimento dessa correção.
 
 Rode `./m integrar`. A chamada controlada precisa criar um registro de sugestão, e a edição humana precisa aparecer em outro. A linha de teste que procura “10 caixa” falha se você registrar só a última edição. A conferência de `eco.Entradas` também denuncia uma chamada feita antes de verificar o papel de Nara. No teste de tela a seguir vamos controlar o tempo de chegada por outro caminho.
 

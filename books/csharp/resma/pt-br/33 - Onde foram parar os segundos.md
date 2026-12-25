@@ -35,6 +35,14 @@ public static class Medidas
     static readonly Histogram<double> Tempo = Medidor.CreateHistogram<double>("resma.duracao","ms");
     public static readonly Counter<long> Tokens = Medidor.CreateCounter<long>("resma.tokens");
 
+    static readonly Counter<long> Recusas = Medidor.CreateCounter<long>("resma.recusas");
+
+    public static IResult Recusar(string motivo, IResult resposta)
+    {
+        Recusas.Add(1, new KeyValuePair<string,object?>("motivo", motivo));
+        return resposta;
+    }
+
     public static void Configurar(WebApplicationBuilder b)
     {
         b.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
@@ -69,6 +77,31 @@ var builder = WebApplication.CreateBuilder(args);
 Medidas.Configurar(builder);
 ```
 
+**Em `src/Resma.Web/Operacao/Espera.cs`, substitua**
+
+```csharp
+        Results.Json(new { motivo, acao = "Continue à mão." }, statusCode: 503);
+```
+
+**Por**
+
+```csharp
+        Medidas.Recusar(motivo, Results.Json(new { motivo, acao = "Continue à mão." }, statusCode: 503));
+```
+
+**Em `src/Resma.Web/Operacao/Cota.cs`, substitua**
+
+```csharp
+        if (!await local.WaitAsync(0, ct)) return Results.StatusCode(429);
+```
+
+**Por**
+
+```csharp
+        if (!await local.WaitAsync(0, ct))
+            return Medidas.Recusar("empresa", Results.StatusCode(429));
+```
+
 **Em `src/Resma.Web/Operacao/Cota.cs`, substitua**
 
 ```csharp
@@ -79,8 +112,9 @@ Medidas.Configurar(builder);
 **Por**
 
 ```csharp
-            if (!await Medidas.Medir("fila", () => global.WaitAsync(100, ct))) return Results.StatusCode(429);
-            try { return await Medidas.Medir("inferência", () => Espera.Tentar(tarefa, ct)); }
+            if (!await Medidas.Medir("fila", () => global.WaitAsync(100, ct)))
+                return Medidas.Recusar("global", Results.StatusCode(429));
+            try { return await Medidas.Medir("assistência", () => Espera.Tentar(tarefa, ct)); }
 ```
 
 
@@ -89,6 +123,7 @@ Medidas.Configurar(builder);
 ```csharp
             var f = await db.Fichas.FindAsync(s.Empresa, id);
             if (f == null) return Results.NotFound();
+            if (Desatualizada(f, pedido)) return Results.StatusCode(412);
             object? resultado = null;
 ```
 
@@ -97,6 +132,7 @@ Medidas.Configurar(builder);
 ```csharp
             var f = await Medidas.Medir("ficha", () => db.Fichas.FindAsync(s.Empresa, id).AsTask());
             if (f == null) return Results.NotFound();
+            if (Desatualizada(f, pedido)) return Results.StatusCode(412);
             object? resultado = null;
 ```
 
@@ -113,7 +149,7 @@ Medidas.Configurar(builder);
         if (r.FinishReason != ChatFinishReason.Stop || !r.TryGetResult(out var v) ||
 ```
 
-A contagem cobre a leitura de vários itens quando o provedor informa o uso. Ausência de medida não significa zero tokens. O intervalo de inferência inclui transporte e validação. Para distinguir fila interna do Ollama, precisaríamos das medidas do servidor.
+A contagem cobre a leitura de vários itens quando o provedor informa o uso. Ausência de medida não significa zero tokens. O intervalo de assistência inclui transporte, validação e, em alguns caminhos, consultas ao banco. Compare com a espera pela vaga global em `fila`. O contador `resma.recusas` separa `empresa`, `global`, `tempo`, `interrompida`, `gerador`, `formato` e `indisponivel`. Mais tarde incluiremos `manual` e `regras`. São motivos fixos, sem nomes de empresas ou texto da mensagem. Uma resposta com aviso de leitura incompleta e HTTP 200 não conta como recusa. Para provocar `indisponivel`, pare o modelo como no capítulo 31, solicite uma leitura, aguarde a exportação e reinicie o serviço. Para distinguir fila interna do Ollama, precisaríamos das medidas do servidor.
 
 **Arquivo `dev/coletor.yaml`**
 
@@ -174,7 +210,7 @@ Com o banco e o modelo ativos, pare o web normal. Use `docker compose --profile 
     dc run --rm --service-ports -e OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317 web ;;
 ```
 
-Crie uma mensagem com a palavra fictícia SENTINELA734, salve e peça a leitura. Procure essa palavra tanto na saída de A quanto no coletor. Se aparecer, pare e localize a instrumentação antes de usar outro dado. Temporariamente, dentro de `Medir`, logo antes do `try`, ponha `if (etapa == "ficha") await Task.Delay(800);`. Repita com “inferência”. O acréscimo deve trocar de lugar. Retire o atraso. Na retomada use `./m observar`.
+Crie uma mensagem com a palavra fictícia SENTINELA734, salve e peça a leitura. Procure essa palavra tanto na saída de A quanto no coletor. Se aparecer, pare e localize a instrumentação antes de usar outro dado. Temporariamente, dentro de `Medir`, logo antes do `try`, ponha `if (etapa == "ficha") await Task.Delay(800);`. Repita com “assistência”. O acréscimo deve trocar de lugar. Retire o atraso. Na retomada use `./m observar`.
 
 **Leia a cauda.** Em vinte medidas ordenadas, a mediana fica entre a décima e a décima primeira. Pelo método do posto superior, o percentil 95 fica na décima nona. Uma chamada fria pode ficar fora de ambos. Mostre também o máximo e o tamanho da amostra. Se cem propostas consumiram dez mil tokens e só cinquenta passaram na revisão, foram duzentos tokens por proposta correta. Não atribua preço monetário a essa razão sem medir o custo do ambiente.
 

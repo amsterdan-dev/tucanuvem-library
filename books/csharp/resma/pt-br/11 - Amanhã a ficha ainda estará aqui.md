@@ -147,18 +147,20 @@ O contexto vive por requisição. `Add` acompanha a entidade e `SaveChangesAsync
 
 ## O que muda em cada lado
 
-O contexto do Entity Framework Core liga os objetos da aplicação a uma conexão. Npgsql traduz as operações para o PostgreSQL. A migração é um programa de mudança do esquema, com uma direção de avanço e outra de retorno. Gerar a migração cria arquivos na sua pasta. Gerar o script deixa você inspecionar a mudança. Só aplicar a migração transforma o banco. Experimente listar as tabelas antes e depois do último comando.
+O contexto do Entity Framework Core liga os objetos da aplicação a uma conexão. Npgsql traduz as operações para o PostgreSQL. A migração é um programa de mudança do esquema, com uma direção de avanço e outra de retorno. Gerar a migração cria arquivos na sua pasta. Gerar o script deixa você inspecionar a mudança. Só aplicar a migração transforma o banco. Compare as tabelas antes e depois de `database update`. A primeira consulta roda diretamente no terminal e a segunda dentro de `psql`.
 
 ## A primeira migração
 
 ```bash
+./m dotnet restore src/Resma.Web
 ./m dotnet ef migrations add Inicial --project src/Resma.Web
 ./m dotnet ef migrations script --project src/Resma.Web
+docker compose exec -T db psql -U mesa -d resma -c '\dt'
 docker compose run --rm -T -e 'ConnectionStrings__Banco=Host=db;Database=resma;Username=migrador;Password=estudo-migracao' dev dotnet ef database update --project src/Resma.Web
 docker compose exec db psql -U mesa -d resma
 ```
 
-Leia o SQL antes da atualização. Em um banco vazio, vimos o EF tentar ler `__EFMigrationsHistory` antes de a tabela existir. Aguarde o fim do comando. A combinação de código de saída zero e tabelas criadas distingue essa primeira consulta da interrupção da migração. Em uma cópia limpa que ainda não foi compilada, use `./m dotnet restore` e `./m dotnet tool restore` antes de chamar o EF. Se aparecer NETSDK1004, confira a criação de `obj/project.assets.json` no projeto web.
+A restauração da ferramenta disponibiliza `dotnet ef`. A do projeto gera `obj/project.assets.json`, que o EF consulta para descobrir as dependências. Se receber NETSDK1004 em uma pasta recém-copiada, restaure o projeto e só então peça a migração. Leia o SQL antes da atualização. Em um banco vazio, vimos o EF tentar ler `__EFMigrationsHistory` antes de a tabela existir. Aguarde o fim do comando. A combinação de código de saída zero e tabelas criadas distingue essa primeira consulta da interrupção da migração. Em uma cópia limpa que ainda não foi compilada, use `./m dotnet restore` e `./m dotnet tool restore` antes de chamar o EF. Se aparecer NETSDK1004, confira a criação de `obj/project.assets.json` no projeto web.
 
 Volte ao script. Procure a chave primária de duas colunas e o tipo jsonb. Guarde a pasta `Migrations` gerada, inclusive o retrato usado na próxima comparação. Dentro do `psql`, rode `\dt` e saia com `\q`. A configuração com dois sublinhados sobrescreve a conexão apenas no processo migrador.
 

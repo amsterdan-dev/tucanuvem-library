@@ -58,13 +58,13 @@ builder.Services.AddSingleton<Cota>();
 **Em `src/Resma.Web/Dados/Api.cs`, substitua**
 
 ```csharp
-            return await Espera.Tentar(async t =>
+            return await Espera.Tentar(Resposta, ct);
 ```
 
 **Por**
 
 ```csharp
-            return await cota.Usar(s.Empresa, async t =>
+            return await cota.Usar(s.Empresa, Resposta, ct);
 ```
 
 **Em `src/Resma.Web/Dados/Api.cs`, substitua**
@@ -113,7 +113,7 @@ builder.Services.AddSingleton<Cota>();
 
 ```csharp
             if (modo is not ("vetor" or "ambas") ||
-                lista.Any(x => x.Codigo.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase)))
+                lista.Length == 0 || BuscaTextual.PareceCodigo(q))
                 return Results.Ok(BuscaTextual.Buscar(lista, q));
             return await cota.Usar(s.Empresa, async t =>
                 Results.Ok(await Indice.Buscar(db, s.Empresa, lista, q, modo, t)), ct);
@@ -141,15 +141,23 @@ public class Fila
         static Task<IResult> Livre(CancellationToken _) => Task.FromResult(Results.Ok());
         static int? Codigo(IResult r) => ((IStatusCodeHttpResult)r).StatusCode;
         Assert.Equal(429, Codigo(await c.Usar("Aurora", Livre, ct)));
-        Assert.Equal(200, Codigo(await c.Usar("Maré", Livre, ct)));
-        porta.SetResult();
-        await primeira;
+        var segunda = c.Usar("Maré", async t => {
+            await porta.Task.WaitAsync(t);
+            return Results.Ok();
+        }, ct);
+        try { Assert.Equal(429, Codigo(await c.Usar("Terceira", Livre, ct))); }
+        finally { porta.TrySetResult(); }
+        Assert.Equal(200, Codigo(await primeira));
+        Assert.Equal(200, Codigo(await segunda));
+        Assert.Equal(200, Codigo(await c.Usar("Terceira", Livre, ct)));
         Assert.Equal(200, Codigo(await c.Usar("Aurora", Livre, ct)));
     }
 }
 ```
 
-Use `./m testar`. Retire a liberação local, mantendo o bloco `finally` vazio. A última comparação falha. Um teste que terminasse depois de atender Bia deixaria passar um bloqueio permanente. Restaure a linha e repita. Enquanto uma sugestão demora na bancada, salve outra ficha manualmente. A gravação não depende da cota.
+Use `./m testar`. Retire a liberação local, mantendo o bloco `finally` vazio. A tentativa da terceira empresa depois da liberação ainda recebe 429. Um teste que terminasse depois de atender Bia deixaria passar um bloqueio permanente. Restaure a linha e repita. Enquanto uma sugestão demora na bancada, salve outra ficha manualmente. A gravação não depende da cota.
+
+A terceira empresa é fictícia e existe só na prova do semáforo. Sem a vaga global ela seria atendida enquanto as duas primeiras ainda esperam. Remova temporariamente a restrição aumentando as duas ocorrências de 2 em `new(2, 2)` para 3. O segundo 429 deve virar 200. Reponha a capacidade e observe a recuperação das vagas.
 
 **Suba duas réplicas no papel.** Quantas vagas existem agora? Cada processo teria duas, e as empresas também poderiam ocupar uma por processo. Decida se isso cabe na capacidade do modelo antes de escalar. O servidor de inferência do exercício ainda processa uma chamada por vez. A vaga na aplicação limita a pressão e não garante processamento paralelo.
 

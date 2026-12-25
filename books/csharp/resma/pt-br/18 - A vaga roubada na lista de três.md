@@ -8,6 +8,7 @@ Habilite a extensão com a conta de preparação, depois volte ao usuário da ap
 
 ```bash
 ./m banco
+export COMPOSE_PROJECT_NAME="$(cat .nome)" DONO="$(id -u):$(id -g)"
 docker compose exec -T db psql -U postgres -d resma -c 'CREATE EXTENSION IF NOT EXISTS vector'
 ```
 
@@ -69,6 +70,7 @@ public static class Vizinhos
 ```
 
 ```bash
+./m dotnet restore src/Resma.Web
 ./m dotnet ef migrations add Vetores --project src/Resma.Web
 ./m dotnet ef migrations script Concorrencia Vetores --project src/Resma.Web
 ./m migrar
@@ -104,9 +106,15 @@ public partial class Fluxo
         var tarde = await db.Set<Amostra>().OrderBy(x => x.Vetor.CosineDistance(q))
             .Take(3).ToListAsync();
         Assert.Equal(2, tarde.Count(x => x.Empresa == "Aurora"));
+        db.Add(new Amostra("Maré", "teste", "P3", "outra empresa", q));
+        db.Add(new Amostra("Aurora", "anterior", "P3", "outra geração", q));
+        db.Add(new Amostra("Aurora", "teste", "P4", "fora da oferta", q));
+        await db.SaveChangesAsync();
         var certa = Vizinhos.Consulta(db, "Aurora", "teste", ["P1","P2","P3"], q);
         Assert.Contains("WHERE", certa.ToQueryString());
         Assert.Equal(new[] { "P1", "P2", "P3" }, await certa.ToArrayAsync());
+        var duas = Vizinhos.Consulta(db, "Aurora", "teste", ["P1","P3"], q);
+        Assert.Equal(new[] { "P1", "P3" }, await duas.ToArrayAsync());
     }
 }
 ```
@@ -134,6 +142,6 @@ ORDER BY "Vetor" <=> array_fill(1::real, ARRAY[1024])::vector, "Codigo" LIMIT 3;
 
 Saia com `\q`. Em uma tabela diminuta, percorrer todas as linhas elegíveis pode ser suficiente. Repita após a carga do capítulo 20 com a geração ativa.
 
-**Agora a camisa tem duas cores.** Retire P2 dos permitidos. Quantas medalhas entregar? Duas. Não compense uma exclusão legítima trazendo outra empresa ou embalagem. Restaure o teste. A mesma restrição precisa ocorrer antes de combinar a lista com uma busca por palavras.
+**Agora a camisa tem duas cores.** A segunda consulta retira P2 dos permitidos. As três amostras extras ficam mais perto que P1. Cada uma viola uma única condição. Em uma cópia, retire um filtro por vez de `Vizinhos.Consulta` e repita `./m integrar`. Veja um código proibido ou uma ordem errada e restaure o filtro antes da próxima tentativa. Quantas medalhas entregar? Duas. Não compense uma exclusão legítima trazendo outra empresa ou embalagem. Restaure o teste. A mesma restrição precisa ocorrer antes de combinar a lista com uma busca por palavras.
 
 [Sumário](Sum%C3%A1rio.md) · [Vale somar as duas buscas?](19%20-%20Vale%20somar%20as%20duas%20buscas.md)

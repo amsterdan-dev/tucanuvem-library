@@ -111,6 +111,8 @@ A aplicação lista até trinta orçamentos recentes. Filtre primeiro, ordene de
 
 O próximo número é uma sugestão. Imagine Clara e Davi abrindo uma ficha nova ao mesmo tempo. Ambos podem receber o mesmo número. O primeiro grava. O segundo precisa recuperar a própria digitação e comparar com a ficha existente. Veja onde preservamos `Rascunho` e por que uma resposta 409 ou 412 impede nova gravação nessa tela.
 
+Antes de escrever, antecipe o resultado de dois endereços. Teste ao concluir a tela. `/mesa` sem parâmetro deve chegar à ficha 7. `/mesa?id=1e1` precisa avisar sobre o número inválido. Um campo numérico de HTML aceita notação científica, mas o identificador usa apenas dígitos. Leia o valor bruto uma vez, recuse duplicatas e só use 7 na ausência do parâmetro. Um erro de endereço não deve abrir outra compra.
+
 **Reescreva `src/Resma.Web/Pages/Mesa.cshtml.cs` por inteiro**
 
 ```csharp
@@ -120,9 +122,10 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 public class MesaModel(ResmaDb db, Sessao sessao, Relogio tempo) : PageModel
 {
     public string Empresa => sessao.Empresa;
+    public string Contexto => sessao.Contexto;
     public string Nome => sessao.Pessoa.UserName!;
     public bool PodeCriar => sessao.Pessoa.Vende;
-    public bool Vende => PodeCriar && F?.Aprovada != true && Response.StatusCode is not (409 or 412);
+    public bool Vende => PodeCriar && F?.Aprovada != true && Response.StatusCode is 200 or 422;
     public Recibo? Comprovante { get; set; }
     public Retrato? Fixado { get; set; }
     public Ficha? F { get; set; }
@@ -131,21 +134,51 @@ public class MesaModel(ResmaDb db, Sessao sessao, Relogio tempo) : PageModel
     public int Proximo { get; set; }
     public Ficha[] Recentes { get; set; } = [];
     public Pedido? Rascunho { get; set; }
+    public string? EntradaInvalida { get; set; }
     public string? Erro { get; set; }
     public DateTimeOffset Agora { get; } = tempo.Agora;
     public Conta? Conta => Fixado?.Conta ?? Precos.Cotar(Empresa, P, Precos.Versao(Agora));
     public Previsao? Estimativa => Fixado == null ?
         Prazo.Calcular(Empresa, P.Bairro, Agora) : Fixado.Prazo;
 
-    public async Task OnGetAsync(int id = 7)
+    static bool NumeroValido(Microsoft.Extensions.Primitives.StringValues valores, out int id)
     {
-        Numero = id > 0 ? id : 7;
+        id = 0;
+        return valores.Count == 1 && int.TryParse(valores[0], System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out id) && id > 0;
+    }
+
+    public async Task OnGetAsync()
+    {
+        int id = 7;
+        if (Request.Query.TryGetValue("id", out var valores) && !NumeroValido(valores, out id))
+        {
+            Response.StatusCode = 400;
+            return;
+        }
+        await Carregar(id);
+    }
+
+    async Task Carregar(int id)
+    {
+        Numero = id;
         var minhas = db.Fichas.AsNoTracking().Where(f => f.Empresa == Empresa);
         Recentes = await minhas.OrderByDescending(f => f.Alterada).ThenByDescending(f => f.Id)
             .Take(30).ToArrayAsync();
         var maior = await minhas.MaxAsync(f => (int?)f.Id) ?? 0;
-        Proximo = maior == int.MaxValue ? 1 : maior + 1;
-        F = await db.Fichas.FindAsync(Empresa, Numero);
+        if (maior < int.MaxValue) Proximo = maior + 1;
+        else
+        {
+            long livre = 1;
+            await foreach (var n in minhas.OrderBy(f => f.Id).Select(f => f.Id).AsAsyncEnumerable())
+            {
+                if (n < livre) continue;
+                if (n != livre) break;
+                livre++;
+            }
+            Proximo = livre > int.MaxValue ? 0 : (int)livre;
+        }
+        F = await minhas.SingleOrDefaultAsync(f => f.Id == Numero);
         if (F?.Aprovada == true)
         {
             Comprovante = await db.Set<Recibo>().SingleAsync(r => r.Empresa == Empresa && r.Ficha == Numero);
@@ -158,24 +191,35 @@ public class MesaModel(ResmaDb db, Sessao sessao, Relogio tempo) : PageModel
     }
 
     public async Task<IActionResult> OnPostAsync(int id, int revisao, string comprador,
-        string texto, string? bairro, bool completo, string?[] codigo, int[] quantidade)
+        string? texto, string? bairro, bool completo, string?[] codigo, int[] quantidade)
     {
+        if (!NumeroValido(Request.Form["id"], out var numero) || numero != id)
+        {
+            Response.StatusCode = 400;
+            return Page();
+        }
         if (!ModelState.IsValid || codigo.Length != 10 || quantidade.Length != 10)
         {
-            await OnGetAsync(id);
-            Erro = "Dados inválidos. Volte à aba de edição e confira a mensagem e as quantidades.";
+            await Carregar(id);
+            Erro = "Confira os dados enviados. Copie a tentativa antes de reabrir a ficha.";
+            EntradaInvalida = string.Join("\n", new[] { comprador, bairro, completo ? "Conferido" : "Sem conferência", texto }
+                .Concat(Request.Form["codigo"].Select((c, i) =>
+                     $"Linha {i+1} · {c} × {Request.Form["quantidade"].ElementAtOrDefault(i)}")));
             Response.StatusCode = 400;
             return Page();
         }
         var itens = Enumerable.Range(0, 10).Where(i => !string.IsNullOrEmpty(codigo[i]))
             .Select(i => new Item(i+1, codigo[i]!, quantidade[i])).ToArray();
-        var p = new Pedido(comprador, texto.Replace("\r", "").Trim().Split('\n'), itens, bairro, completo);
+        var p = new Pedido(comprador, (texto ?? "").Replace("\r", "").Trim().Split('\n'), itens, bairro, completo);
         var status = await Edicao.Salvar(db, sessao, id, p, revisao == 0 ? null : revisao);
         if (status is 200 or 201) return Redirect("/mesa?id=" + id);
-        await OnGetAsync(id);
+        await Carregar(id);
+        if (status == 422 && (F?.Aprovada == true || (F?.Revisao ?? 0) != revisao))
+            status = revisao == 0 || F?.Aprovada == true ? 409 : 412;
         Response.StatusCode = status;
         Erro = status != 422 ?
             "Outra pessoa alterou este orçamento. Compare sua edição com a versão salva antes de continuar." :
+            string.IsNullOrWhiteSpace(texto) ? "Informe a mensagem do cliente." :
             p.Mensagens.Any(string.IsNullOrWhiteSpace) ? "Remova as linhas em branco entre as mensagens." :
             p.Mensagens.Length > 50 ? "Use no máximo 50 mensagens, uma por linha." :
             "Confira os produtos, as quantidades e o bairro.";
@@ -186,7 +230,7 @@ public class MesaModel(ResmaDb db, Sessao sessao, Relogio tempo) : PageModel
 }
 ```
 
-Imagine duas mensagens separadas por uma linha vazia. Em que ponto de `Edicao.Salvar` o pedido volta com o código 422? Por que mostrar “outra pessoa alterou” seria uma pista ruim? O método `Aceita` recusa o conteúdo antes da consulta ao banco. A mensagem precisa continuar disponível para correção. Já um conflito mantém o pedido salvo e a cópia da tentativa separados. Um botão que repetisse a gravação com a nova revisão poderia sobrescrever o colega.
+Imagine duas mensagens separadas por uma linha vazia. Em que ponto de `Edicao.Salvar` o pedido volta com o código 422? Por que mostrar “outra pessoa alterou” seria uma pista ruim? O método `Aceita` recusa o conteúdo antes da consulta ao banco. A mensagem precisa continuar disponível para correção. Já um conflito mantém o pedido salvo e a cópia da tentativa separados. O que ocorre quando há os dois problemas? Se você abriu a revisão 2 e a consulta agora devolve 3, juntar seu texto à versão 3 daria autorização para apagar o trabalho de quem acabou de salvar. Por isso a divergência prevalece sobre o erro de preenchimento, inclusive quando o número livre acabou de ser ocupado. A nova consulta sem rastreamento também evita ler do próprio contexto os valores que o banco acabou de rejeitar. Um botão que repetisse a gravação com a nova revisão poderia sobrescrever o colega.
 
 ## Um documento dividido em partes
 
@@ -221,13 +265,13 @@ Na lateral, `aria-current` indica o orçamento aberto. A lista tem a mesma ordem
     <summary>Orçamentos</summary>
     <nav aria-label="Orçamentos">
         <div class="marca">Resma</div>
-        @if (Model.PodeCriar)
+        @if (Model.PodeCriar && Model.Proximo > 0)
         {
             <a class="novo" href="/mesa?id=@Model.Proximo"><svg><use href="#mais"/></svg>Novo orçamento</a>
         }
         <form method="get">
-            <input aria-label="Número do orçamento" placeholder="Ir para o número" name="id" type="number"
-                   min="1" max="2147483647" required>
+            <input aria-label="Número do orçamento" placeholder="Ir para o número" name="id" type="text"
+                   inputmode="numeric" pattern="[0-9]+" title="Use apenas os algarismos do número" required>
             <button aria-label="Abrir orçamento"><svg><use href="#buscar"/></svg></button>
         </form>
         <h2>Recentes</h2>
@@ -255,6 +299,8 @@ Na lateral, `aria-current` indica o orçamento aberto. A lista tem a mesma ordem
 ## Uma caixa ocupa uma linha
 
 No catálogo da escola, P75-R é uma resma de R$ 30. P75-C é uma caixa de R$ 300 com dez resmas. Se o seletor exibir apenas “Papel A4 75 g”, escolher bem é uma questão de sorte. Use o nome e a embalagem. Deixe o código para a conferência.
+
+Experimente o que aconteceria com `type="number"`. O navegador pode ler `1e1` como dez, mostrar o preço de dez e enviar literalmente `1e1`. O conversor de `int[]` do servidor recusa essa escrita e sobra uma posição a menos. Desde o capítulo 14, `inputmode="numeric"` sugere o teclado e `pattern` exige de um a três algarismos, começando por 1 a 9. A tela deve marcar “A conferir” para `1e1` e `1.0` e impedir o envio. O servidor continua validando a entrada.
 
 Mantenha os dez pares de campos da edição. Ao remover o primeiro item, limparemos seu código e voltaremos a quantidade para 1 antes de esconder a linha. Assim o segundo par continua representando a posição 2 no servidor. `hidden` muda a apresentação. Desabilitar apenas a quantidade ou apagar apenas um elemento do par quebraria o alinhamento.
 
@@ -305,7 +351,7 @@ Mantenha os dez pares de campos da edição. Ao remover o primeiro item, limpare
             }
             <small>@(parte == null ? "" : $"{parte.Produto.Codigo} · {Reais(parte.Produto.Preco)} por {Embalagem(parte.Produto).ToLowerInvariant()}")</small>
         </div>
-        <label><span>Qtd.</span><input type="number" name="quantidade" aria-label="Quantidade @i" min="1" max="999" value="@(item?.Quantidade ?? 1)" required></label>
+        <label><span>Qtd.</span><input type="text" inputmode="numeric" name="quantidade" aria-label="Quantidade @i" pattern="[1-9][0-9]{0,2}" title="Digite de 1 a 999, sem zeros à esquerda" value="@(item?.Quantidade ?? 1)" required></label>
         <b class="parcial">@(parte == null ? "—" : Reais(parte.Linha.Total))</b>
         @if (Model.Vende)
         {
@@ -402,7 +448,8 @@ Agora reúna as partes. Procure o botão **Salvar** no cabeçalho. `form="edicao
 @page
 @model MesaModel
 @{
-    var estado = Model.Comprovante != null ? "Aprovado" : Model.P.Completo ? "Conferido" : "Rascunho";
+    var estado = Model.Numero == 0 ? "" : Model.Comprovante != null ? "Aprovado" :
+        Model.P.Completo ? "Conferido" : "Rascunho";
     var numero = Model.Numero.ToString("D3");
     var clientes = Model.Empresa == "Aurora" ? new[] { "Ipê", "Cedro" } : new[] { "Sol" };
 }
@@ -411,13 +458,20 @@ Agora reúna as partes. Procure o botão **Salvar** no cabeçalho. `form="edicao
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Orçamento #@numero · @Model.Empresa · Resma</title>
+<title>@(Model.Numero == 0 ? "Número inválido" : $"Orçamento #{numero}") · @Model.Empresa · Resma</title>
 <link rel="stylesheet" href="/mesa.css" asp-append-version="true">
 </head>
 <body class="mesa">
 <partial name="_Icones"/>
 <partial name="_Lista" model="Model"/>
 <main>
+@if (Model.Numero == 0)
+{
+    <h1>Número inválido</h1>
+    <p role="alert">Informe um número inteiro de 1 a 2147483647 em Orçamentos.</p>
+}
+else
+{
     <header>
         <div class="grupo">
             <h1>Orçamento <span>#@numero</span></h1>
@@ -438,13 +492,19 @@ Agora reúna as partes. Procure o botão **Salvar** no cabeçalho. `form="edicao
     {
         <p role="alert">@Model.Erro <a target="_blank" rel="noopener" href="/mesa?id=@Model.Numero">Abrir versão salva em outra aba</a></p>
     }
+    @if (Model.EntradaInvalida != null)
+    {
+        <details open class="recibo"><summary>Tentativa não salva</summary>
+            <p class="conversa">@Model.EntradaInvalida</p>
+        </details>
+    }
     @if (Model.Rascunho is { } rascunho)
     {
         <details open class="recibo">
             <summary>Sua edição não salva · copie antes de sair</summary>
-            <p>@rascunho.Comprador · @rascunho.Bairro</p>
+            <p>@rascunho.Comprador · @rascunho.Bairro · @(rascunho.Completo ? "Conferido" : "Sem conferência")</p>
             <p class="conversa">@string.Join("\n", rascunho.Mensagens)</p>
-            @foreach (var i in rascunho.Itens) { <p>@i.Codigo × @i.Quantidade</p> }
+            @foreach (var i in rascunho.Itens) { <p>Linha @i.Numero · @i.Codigo × @i.Quantidade</p> }
         </details>
     }
     @if (!Model.PodeCriar && Model.F == null)
@@ -456,13 +516,13 @@ Agora reúna as partes. Procure o botão **Salvar** no cabeçalho. `form="edicao
         <p id="aviso" role="status"></p>
         <div class="colunas">
             <section class="folha" aria-label="Orçamento">
-                <form method="post" id="edicao" data-erro="@(Model.Erro != null ? "sim" : "nao")">
+                <form method="post" id="edicao" data-contexto="@Model.Contexto" data-erro="@(Model.Erro != null ? "sim" : "nao")">
                     <input type="hidden" name="id" value="@Model.Numero">
                     <input type="hidden" name="revisao" value="@(Model.F?.Revisao ?? 0)">
                     <fieldset disabled="@(!Model.Vende)">
                         <div class="faixa">
                             <h2>Pedido do cliente</h2>
-                            <small>@(Model.F == null ? "Novo" : $"Revisão {Model.F.Revisao}")</small>
+                            <small>@(Model.F == null ? "Novo" : $"Revisão {Model.Comprovante?.Revisao ?? Model.F.Revisao}")</small>
                         </div>
                         <div class="dados">
                             <div><label for="cliente">Cliente</label>
@@ -504,7 +564,7 @@ Agora reúna as partes. Procure o botão **Salvar** no cabeçalho. `form="edicao
                 @if (Model.Comprovante is { } r)
                 {
                     <div class="recibo"><b>Comprovante de aprovação</b>
-                    <p>@r.Em.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy HH:mm zzz") · Sem reserva de estoque</p>
+                    <p>Revisão @r.Revisao · @r.Em.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy HH:mm zzz") · Sem reserva de estoque</p>
                     <small>@r.Id</small></div>
                 }
                 else if (!Model.PodeCriar) { <p>Somente leitura</p> }
@@ -520,12 +580,14 @@ Agora reúna as partes. Procure o botão **Salvar** no cabeçalho. `form="edicao
             <form method="dialog"><button aria-label="Fechar"><svg><use href="#fechar"/></svg></button></form>
         </div>
         <div id="proposta" role="status"></div>
+        <div id="retorno" role="status"></div>
         @if (Model.Vende && Model.F != null)
         {
             <button id="aprovar" class="principal" hidden>Aprovar internamente</button>
         }
     </dialog>
     <script type="module" src="/mesa.js" asp-append-version="true"></script>
+}
 </main>
 </body>
 </html>
@@ -576,7 +638,7 @@ export function leitura(painel, dados) {
     linha(item, "h3", p.descricao || "Produto a confirmar")
     const caixa = /\bcaixas?\b/i.test(apoio.trecho)
     const resma = /\bresmas?\b/i.test(apoio.trecho)
-    if (caixa !== resma && p.unidade && p.unidade !== (caixa ? "caixa" : "resma"))
+    if (apoio.inicio != null && caixa !== resma && p.unidade && p.unidade !== (caixa ? "caixa" : "resma"))
       linha(item, "strong", "Confira a unidade. A embalagem sugerida difere do trecho.")
     const partes = [
       p.quantidade == null ? "Quantidade a confirmar" : "Quantidade · " + p.quantidade,
@@ -589,7 +651,8 @@ export function leitura(painel, dados) {
       linha(item, "small", "Trecho ausente ou repetido. Releia a mensagem.")
     } else {
       linha(item, "q", apoio.trecho)
-      linha(item, "small", "Trecho do pedido · " + apoio.papel)
+      const origem = apoio.mensagem > 1 ? "Mensagem " + apoio.mensagem : "Trecho do pedido"
+      linha(item, "small", origem + " · " + apoio.papel)
     }
   }
   if (dados.perguntas.length) {
@@ -654,11 +717,13 @@ Deixe duas abas abertas. Na primeira, a edição no navegador invalida a leitura
 | Mudança | Sinal observado | Decisão |
 | --- | --- | --- |
 | Digitação na própria tela | `editado` | Retirar o prazo anterior, a sugestão e a confirmação |
-| Nova revisão no servidor | Número da leitura ou `ETag` da ficha | Pedir a reabertura |
+| Nova revisão no servidor | Revisão da sugestão ou da política | Pedir a reabertura |
 | Histórico aberto enquanto voltava uma revisão | `rodada` do diálogo | Ignorar a revisão antiga |
 | Retorno perdido após aprovar | Documento e chave ainda na aba | Repetir a mesma intenção ou consultar o histórico |
 
-O caminho da política exige uma leitura adicional da ficha porque a resposta traz a fonte, sem o número da revisão. A comparação reduz a janela de engano. Ainda pode haver uma nova gravação depois dessa leitura. Por isso o servidor volta a conferir tudo na aprovação.
+As duas consultas devolvem a revisão que leram. O servidor ainda confere a ficha na aprovação. A mesma revisão em duas empresas não significa o mesmo pedido. Por isso `api` envia o contexto da página também ao buscar o token. O servidor compara com a sessão atual a cada requisição. Abra a mesma conta em duas abas e troque de empresa em uma delas. O que deve acontecer quando a outra pedir o histórico?
+
+O prazo do navegador inclui a busca do token e a leitura da resposta. Se expirar depois de enviar a aprovação, pode já existir um recibo. Nunca invente outra chave para tentar descobrir o que aconteceu. Repita o mesmo par ou abra o histórico. No próximo capítulo limitaremos também o trabalho de inferência no servidor.
 
 **Reescreva `src/Resma.Web/wwwroot/mesa.js` por inteiro**
 
@@ -675,22 +740,38 @@ const versao = Number(form?.elements.revisao.value)
 const raiz = "/orcamentos/" + form?.elements.namedItem("id").value
 const janela = document.querySelector("dialog")
 const painel = obter("proposta")
+const retorno = obter("retorno")
 const aprovar = obter("aprovar")
 const ajuda = [obter("sugerir"), obter("regra")].filter(Boolean)
 let editado = false
 let intencao
 let envio = false, rodada = 0
 
+class SessaoMudou extends Error {}
+class AntesDoEnvio extends Error {}
+
 async function api(caminho, metodo = "POST", dados) {
-  const sessao = await fetch("/sessao")
-  if (!sessao.ok) throw new Error()
-  const {token} = await sessao.json()
-  const headers = {"X-CSRF":token, "Content-Type":"application/json"}
-  return fetch(raiz + caminho, {method:metodo, headers, body:JSON.stringify(dados)})
+  const signal = AbortSignal.timeout(30000)
+  const headers = {"X-Resma-Contexto":form.dataset.contexto, "Content-Type":"application/json"}
+  try {
+    const sessao = await fetch("/sessao", {headers, signal, cache:"no-store"})
+    if ([401,403,409].includes(sessao.status)) {
+      const aviso = "A sessão mudou ou expirou. Reabra a mesa antes de continuar."
+      obter("aviso").textContent = aviso
+      throw new SessaoMudou(aviso)
+    }
+    if (!sessao.ok) throw new Error()
+    headers["X-CSRF"] = (await sessao.json()).token
+  } catch (erro) {
+    if (erro instanceof SessaoMudou) throw erro
+    throw new AntesDoEnvio("Não foi possível conferir a sessão.")
+  }
+  if (caminho === "/sugestoes" || caminho === "/respostas") headers["If-Match"] = `"${versao}"`
+  return fetch(raiz + caminho, {method:metodo, headers, signal, cache:"no-store", body:JSON.stringify(dados)})
 }
 
 function recalcular() {
-  let total = 0, itens = 0
+  let total = 0, itens = 0, invalido = false
   const cliente = form.elements.comprador.value
   for (const grupo of form.querySelectorAll(".linha")) {
     const produto = grupo.querySelector("select")
@@ -698,13 +779,14 @@ function recalcular() {
     const d = opcao.dataset
     const preco = Number(cliente === "Ipê" ? d.ipe : cliente === "Cedro" ? d.cedro : d.preco)
     const campo = grupo.querySelector("input")
-    const valor = produto.value && campo.validity.valid ? campo.valueAsNumber * preco : 0
+    if (!campo.validity.valid) invalido = true
+    const valor = produto.value && campo.validity.valid ? Number(campo.value) * preco : 0
     if (valor) { itens++; total += valor }
     grupo.querySelector("small").textContent = produto.value ?
       produto.value + " · " + reais(preco) + " por " + d.unidade : ""
     grupo.querySelector(".parcial").textContent = valor ? reais(valor) : "—"
   }
-  obter("total").textContent = itens ? reais(total) : "—"
+  obter("total").textContent = invalido ? "A conferir" : itens ? reais(total) : "—"
 }
 
 function alterar(evento) {
@@ -758,7 +840,7 @@ if (obter("incluir")) {
   if (!versao) { obter("rever").hidden = true; obter("salvarAbaixo").hidden = false }
   if (form.dataset.erro === "sim") alterar()
   window.onbeforeunload = e => { if (editado) { e.preventDefault(); e.returnValue = true } }
-  form.onsubmit = () => { editado = false }
+  form.onsubmit = () => { window.onbeforeunload = null }
 }
 
 async function consultar(caminho, destino, mostrar) {
@@ -775,8 +857,7 @@ async function consultar(caminho, destino, mostrar) {
     }
     if (!r.ok && r.status !== 412) throw new Error()
     const d = r.ok ? await r.json() : null
-    const atual = d && destino === "politica" ?
-      (await api("", "GET")).headers.get("ETag") === '"' + versao + '"' : d?.revisao === versao
+    const atual = d?.revisao === versao
     if (editado) return
     if (!atual) area.textContent = "O orçamento mudou. Reabra antes de analisar."
     else mostrar(area, destino === "politica" ? d : d.resultado)
@@ -793,6 +874,7 @@ obter("regra")?.addEventListener("click", () => consultar("/respostas", "politic
 function abrir(titulo) {
   obter("titulo").textContent = titulo
   painel.textContent = "Carregando…"
+  retorno.textContent = ""
   if (aprovar) {
     aprovar.hidden = true
     aprovar.textContent = "Aprovar internamente"
@@ -809,7 +891,10 @@ obter("historico")?.addEventListener("click", async () => {
     if (!r.ok) throw new Error()
     const dados = await r.json()
     if (janela.open && vez === rodada) historico(painel, dados)
-  } catch { if (vez === rodada) painel.textContent = "Histórico indisponível. Tente novamente." }
+  } catch (erro) {
+    if (vez === rodada) painel.textContent = erro instanceof SessaoMudou ?
+      erro.message : "Histórico indisponível. Tente novamente."
+  }
 })
 
 obter("rever")?.addEventListener("click", async () => {
@@ -819,9 +904,9 @@ obter("rever")?.addEventListener("click", async () => {
     const r = await api("/revisoes?revisao=" + versao)
     if (vez !== rodada) return
     if (!r.ok) {
-      painel.textContent = r.status === 422 ?
-        "Confira os itens, o saldo e o bairro. Marque a conferência e salve antes de revisar." :
-        "Reabra o orçamento e confira a versão salva."
+      const motivo = r.status === 422 ? await r.json() : null
+      if (vez !== rodada || !janela.open) return
+      painel.textContent = motivo ?? "Reabra o orçamento e confira a versão salva."
       return
     }
     const d = await r.json()
@@ -829,13 +914,17 @@ obter("rever")?.addEventListener("click", async () => {
     revisao(painel, d)
     intencao = {documento:d.id, chave:d.chave}
     aprovar.hidden = false
-  } catch { if (vez === rodada) painel.textContent = "Não foi possível revisar. Tente novamente." }
+  } catch (erro) {
+    if (vez === rodada) painel.textContent = erro instanceof SessaoMudou ?
+      erro.message : "Não foi possível revisar. Tente novamente."
+  }
 })
 
 janela.oncancel = e => { if (envio) e.preventDefault() }
 aprovar?.addEventListener("click", async () => {
   if (!intencao || editado || envio) return
   envio = true
+  retorno.textContent = "Confirmando…"
   aprovar.disabled = true
   const fechar = janela.querySelector("button")
   fechar.disabled = true
@@ -845,9 +934,19 @@ aprovar?.addEventListener("click", async () => {
     if (r.status >= 500) throw new Error()
     intencao = null
     aprovar.hidden = true
-    painel.textContent = "A aprovação foi recusada. Reabra o orçamento e confira o histórico."
-  } catch {
-    painel.textContent = "Não recebemos a confirmação. Repita aqui com os mesmos dados ou consulte o histórico."
+    painel.replaceChildren()
+    retorno.textContent = "A aprovação foi recusada. Confira sua conta, reabra o orçamento e consulte o histórico."
+  } catch (erro) {
+    if (erro instanceof SessaoMudou) {
+      intencao = null
+      aprovar.hidden = true
+      painel.replaceChildren()
+      retorno.textContent = erro.message + " Esta tentativa não foi enviada. Confira o histórico da conta original."
+      return
+    }
+    retorno.textContent = erro instanceof AntesDoEnvio ?
+      erro.message + " Esta tentativa não foi enviada. Tente novamente aqui." :
+      "Não recebemos a confirmação. Repita aqui com os mesmos dados ou consulte o histórico."
     aprovar.textContent = "Repetir confirmação"
   } finally {
     envio = false
@@ -907,7 +1006,7 @@ h1 span { color: var(--suave); font-weight: 400 }
 h2 { font-size: 1.23rem }
 nav b, button, .novo { letter-spacing: -.01em }
 h3 { font-size: 1rem }
-small, p, q, li, b, strong { overflow-wrap: anywhere }
+h1, h2, h3, small, p, q, li, b, strong { overflow-wrap: anywhere }
 small { display: block; color: var(--suave); font-size: .82rem }
 svg { width: 1.2rem; height: 1.2rem; stroke: currentColor; stroke-width: 1.8; fill: none;
       stroke-linecap: round; stroke-linejoin: round; flex: none }
@@ -1032,7 +1131,7 @@ q { display: block; padding: .7rem; border-radius: .45rem; background: var(--fol
 h3:not(:first-child), #proposta p, aside [role=status] > small { margin-top: .85rem }
 ul, ol { padding-left: 1.2rem; margin-block: .65rem }
 ol { padding: 0; list-style: none }
-#aviso:not(:empty), [role=alert], .recibo { padding: .9rem; background: var(--areia);
+#aviso:not(:empty), #retorno:not(:empty), [role=alert], .recibo { padding: .9rem; background: var(--areia);
                                             color: var(--ocre); border-radius: .6rem; margin-block: 1rem }
 .recibo { background: var(--menta); color: var(--verde) }
 dialog { background: var(--folha); color: var(--tinta); border: 0; border-radius: 1rem;
@@ -1161,7 +1260,7 @@ app.UseStaticFiles();
     command: ["bash","-ec","npm install --no-audit --no-fund --ignore-scripts playwright@1.66.1 && cp /casos/turno.mjs . && node turno.mjs"]
 ```
 
-O dublê do navegador intercepta apenas a sugestão. Ele testa a reação da página e **não grava um evento no servidor**. Os demais envios atravessam cookies, formulário e banco. A chave vem do servidor, inclusive na rede HTTP interna do teste. A implantação usará HTTPS.
+O navegador simula as duas primeiras respostas de sugestão. Elas testam a reação da página e **não gravam eventos no servidor**. Uma interceptação de `/sessao` falha antes do envio. A interceptação da aprovação seguinte encaminha o pedido real e descarta a primeira resposta. A tentativa de leitura na outra aba chega à API real. Os demais envios atravessam cookies, formulário e banco. A chave vem do servidor, inclusive na rede HTTP interna do teste. A implantação usará HTTPS.
 
 O primeiro retorno simulado contém um erro plausível e uma pergunta com aparência de marcação. Se o teste só verificasse que a palavra “resmas” apareceu, uma impressão do objeto inteiro também passaria. Vamos exigir a quantidade legível, o aviso, o trecho e a ausência dos nomes internos. Na segunda chamada atrasamos a resposta para mudar a quantidade antes da chegada. O bloqueio da edição e a checagem de conteúdo precisam passar juntos.
 
@@ -1173,7 +1272,8 @@ import assert from "node:assert/strict"
 const origem = "http://aplicacao:8080"
 const navegador = await chromium.launch()
 async function entrar(nome) {
-  const p = await navegador.newPage({viewport:{width:320,height:760}})
+  const contexto = await navegador.newContext({viewport:{width:320,height:760}})
+  const p = await contexto.newPage()
   p.setDefaultTimeout(10000)
   await p.goto(origem + "/entrar")
   await p.getByLabel("Nome").fill(nome)
@@ -1194,6 +1294,43 @@ try {
     await volta
     await texto.waitFor()
   }
+  const outra = await p.context().newPage()
+  const abrir = async numero => {
+    await outra.goto(origem + "/mesa?id=" + numero)
+    await p.goto(origem + "/mesa?id=" + numero)
+  }
+  const concorrer = async (numero, vencedor, esperado) => {
+    await abrir(numero)
+    await outra.getByLabel("Mensagem do cliente").fill(vencedor)
+    await outra.getByRole("button",{name:"Salvar",exact:true}).click()
+    await outra.getByText("Revisão", {exact:false}).first().waitFor()
+    await campo("Produto 1").selectOption("P75-R")
+    await texto.fill("Meu pedido\n\nQuebra inválida")
+    const resposta = p.waitForResponse(r => r.request().method() === "POST")
+    await botao("Salvar").click()
+    assert.equal((await resposta).status(), esperado)
+    await esperar(".conversa", vencedor)
+    await esperar(".recibo", "Meu pedido")
+    await esperar(".recibo", "Linha 1 · P75-R")
+    assert.equal(await botao("Salvar").count(),0)
+  }
+  for (const valor of ["1e1", "10.0", "0", "2147483648", "", "7&id=10"]) {
+    assert.equal((await p.goto(origem + "/mesa?id=" + valor)).status(),400)
+    await esperar("[role=alert]","número inteiro")
+    assert.equal(await p.locator("#edicao").count(),0)
+  }
+  await p.goto(origem + "/mesa?id=10")
+  await esperar("h1","#010")
+  await concorrer(73, "Primeira criação",409)
+  await concorrer(73, "Edição vencedora",412)
+  await p.goto(origem + "/mesa?id=7")
+  const largura = async () => assert.ok(await p.evaluate(() =>
+    document.documentElement.scrollWidth <= innerWidth))
+  await texto.fill("   ")
+  await campo("Bairro").fill("Centro")
+  await salvar()
+  await esperar("[role=alert]","Informe a mensagem")
+  assert.equal(await campo("Bairro").inputValue(),"Centro")
   const total = () => p.locator("#total").innerText()
   assert.equal(await p.locator(".linha:visible").count(),1)
   await texto.fill("Olá!\n\nMe vê 2 de A4 75g.")
@@ -1215,13 +1352,24 @@ try {
   await campo("Produto 2").selectOption("AZ-C")
   await campo("Quantidade 2").fill("2")
   assert.match(await total(), /138,00/)
+  for (const q of ["","0","01","1.5","1.0","1e1","1000"]) {
+    await campo("Quantidade 2").fill(q)
+    await esperar("#total","A conferir")
+    assert.equal(await campo("Quantidade 2").evaluate(e => e.checkValidity()),false)
+  }
+  await campo("Quantidade 2").fill("2")
+  assert.match(await total(), /138,00/)
+  await largura()
+  await texto.focus()
+  await p.keyboard.press("Tab")
+  assert.equal(await botao("Adicionar item").evaluate(b => b === document.activeElement),true)
   await botao("Remover item 2").press("Enter")
   await salvar()
   assert.match(await total(), /90,00/)
   await texto.fill("Uma caixa com dez resmas de A4")
   await salvar()
   const dado = {revisao:3,resultado:{itens:[{
-    proposta:{descricao:"Papel A4",quantidade:10,unidade:"caixa"},
+    proposta:{descricao:"PAPELA4-" + "ABC1234567".repeat(6),quantidade:10,unidade:"caixa"},
     apoio:{trecho:"dez resmas",inicio:14,papel:"possível conteúdo"}
   }],perguntas:["Qual a gramatura?", "<img src=x>"]}}
   await p.route("**/sugestoes", route => route.fulfill({json:dado}))
@@ -1229,6 +1377,7 @@ try {
   await esperar("#analise","Qual a gramatura?")
   const analise = await p.locator("#analise").innerText()
   assert.match(analise, /Quantidade · 10/)
+  await largura()
   assert.match(analise, /dez resmas/)
   assert.match(analise, /Confira a unidade/)
   assert.match(analise, /<img src=x>/)
@@ -1245,6 +1394,10 @@ try {
   await botao("Analisar pedido").press("Enter")
   await chamada
   await campo("Quantidade 1").fill("1")
+  await p.locator("#edicao").evaluate(f => {
+    f.addEventListener("submit", e => e.preventDefault(), {once:true})
+    f.requestSubmit()
+  })
   liberar()
   await p.locator("#analise[aria-busy]").waitFor({state:"detached"})
   assert.equal(await campo("Quantidade 1").inputValue(),"1")
@@ -1260,19 +1413,97 @@ try {
   await botao("Revisar proposta").press("Enter")
   await esperar("#proposta","300,00")
   assert.doesNotMatch(await p.locator("#proposta").innerText(), /[{}]|chave|documento/)
-  const volta = p.waitForNavigation()
+  await p.keyboard.press("Escape")
+  await p.locator("dialog").waitFor({state:"hidden"})
+  assert.equal(await botao("Revisar proposta").evaluate(b => b === document.activeElement),true)
+  await botao("Revisar proposta").press("Enter")
+  await esperar("#proposta","300,00")
+  const antiga = await p.context().newPage()
+  const intervalo = await p.context().newPage()
+  for (const aba of [antiga, intervalo]) {
+    await aba.goto(origem + "/mesa?id=7")
+    await aba.getByRole("button",{name:"Revisar proposta"}).click()
+    await aba.getByRole("button",{name:"Aprovar internamente"}).waitFor()
+    assert.match(await aba.locator("#proposta").innerText(), /300,00/)
+  }
+  const revisada = await p.locator('#edicao input[name="revisao"]').inputValue()
+  assert.match(await p.locator("#proposta").innerText(), new RegExp("Revisão " + revisada + "\\b"))
+  await outra.goto(origem + "/mesa?id=7")
+  let par
+  await p.route("**/aprovacoes", async rota => {
+    const tentativa = rota.request().postData()
+    if (!par) {
+      par = tentativa
+      const gravada = await rota.fetch()
+      assert.equal(gravada.status(),201)
+      await rota.abort()
+    } else {
+      assert.equal(tentativa,par)
+      await rota.continue()
+    }
+  })
+  const retrato = await p.locator("#proposta").innerText()
+  assert.match(retrato, /Ipê/)
+  assert.match(retrato, /caixa com 10 resmas/)
+  assert.match(retrato, /12\/03\/2027/)
+  await p.route("**/sessao", r => r.abort(), {times:1})
   await botao("Aprovar internamente").press("Enter")
+  await esperar("#retorno","Esta tentativa não foi enviada")
+  assert.equal(par,undefined)
+  assert.equal(await p.locator("#proposta").innerText(),retrato)
+  await botao("Repetir confirmação").press("Enter")
+  await esperar("#retorno","Não recebemos")
+  assert.ok(par)
+  assert.equal(await p.locator("#proposta").innerText(),retrato)
+  const volta = p.waitForNavigation()
+  await botao("Repetir confirmação").press("Enter")
   await volta
   await p.getByText("Comprovante de aprovação").waitFor()
+  assert.equal(await p.locator("#edicao .faixa small").first().innerText(), "Revisão " + revisada)
+  await esperar(".recibo","Revisão " + revisada)
   await esperar(".conversa","75 g, Centro")
   await botao("Histórico").press("Enter")
   await esperar("#proposta","Aprovação")
   await esperar("#proposta","Clara")
+  assert.ok((await p.locator("#proposta li small").first().innerText()).startsWith("Revisão " + revisada + " ·"))
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await fechar()
   await p.reload()
   assert.match(await total(), /300,00/)
   assert.equal(await botao("Salvar").count(),0)
+  await outra.getByRole("button",{name:"Analisar pedido"}).click()
+  await outra.locator("#analise").filter({hasText:"O orçamento mudou"}).waitFor()
+  await outra.getByLabel("Mensagem do cliente").fill("Antiga\n\nInválida")
+  await outra.getByRole("button",{name:"Salvar",exact:true}).click()
+  await outra.getByText("Comprovante de aprovação").waitFor()
+  assert.match(await outra.locator(".folha .conversa").innerText(), /75 g, Centro/)
+  await intervalo.route("**/sessao", async rota => {
+    const verificada = await rota.fetch()
+    assert.equal(verificada.status(),200)
+    await outra.goto(origem + "/entrar")
+    await outra.getByLabel("Nome").fill("Bia")
+    await outra.getByLabel("Nome").press("Enter")
+    await outra.waitForURL("**/mesa")
+    await rota.fulfill({response:verificada})
+  },{times:1})
+  const recusada = intervalo.waitForResponse("**/aprovacoes")
+  await intervalo.getByRole("button",{name:"Aprovar internamente"}).click()
+  assert.equal((await recusada).status(),409)
+  await intervalo.locator("#retorno").filter({hasText:"Confira sua conta"}).waitFor()
+  assert.equal(await intervalo.locator("#aprovar").isVisible(),false)
+  assert.equal(await intervalo.locator("#proposta").innerText(),"")
+  await intervalo.close()
+  let enviadas = 0
+  antiga.on("request", r => { if (r.url().endsWith("/aprovacoes")) enviadas++ })
+  await antiga.getByRole("button",{name:"Aprovar internamente"}).click()
+  await antiga.locator("dialog").filter({hasText:"Esta tentativa não foi enviada"}).waitFor()
+  assert.equal(enviadas,0)
+  assert.equal(await antiga.locator("#aprovar").isVisible(),false)
+  assert.equal(await antiga.locator("#proposta").innerText(),"")
+  await antiga.close()
+  await botao("Histórico").press("Enter")
+  await esperar("#aviso","sessão mudou")
+  await esperar("#proposta","sessão mudou")
   const b = await entrar("Bia")
   assert.equal(await b.getByLabel("Mensagem do cliente").inputValue(),"")
   assert.equal(await b.locator(".recentes a").count(),0)
@@ -1283,7 +1514,7 @@ try {
 } finally { await navegador.close() }
 ```
 
-Na raiz do projeto, garanta a pasta de trabalho com `mkdir -p .perfil`. Crie outro `TESTE="resma-teste-$RANDOM-$RANDOM"` e exporte `DONO` como no capítulo 15. Use `docker compose -p "$TESTE" -f compose.test.yaml run --rm -T browser`. Confira o nome e desmonte só essa prova com `docker compose -p "$TESTE" -f compose.test.yaml down -v`.
+Na raiz do projeto, garanta a pasta de trabalho com `mkdir -p .perfil .entrega` e `chmod 700 .entrega`. Crie outro `TESTE="resma-teste-$RANDOM-$RANDOM"` e exporte `DONO` como no capítulo 15. Use `docker compose -p "$TESTE" -f compose.test.yaml run --rm -T browser`. Confira o nome e desmonte só essa prova com `docker compose -p "$TESTE" -f compose.test.yaml down -v`.
 
 **Em `m`, substitua**
 
@@ -1303,9 +1534,21 @@ Na raiz do projeto, garanta a pasta de trabalho com `mkdir -p .perfil`. Crie out
   integrar)
 ```
 
+Aprovar a revisão 2 incrementa a versão interna da ficha para 3, invalidando edições pendentes. Clara conferiu a 2. Guarde o número lido antes do clique e procure o mesmo número no pedido reaberto, no comprovante e no primeiro evento do histórico. A versão interna continua no campo oculto para o controle de concorrência. A aba antiga envia `If-Match` quando pede ajuda. Experimente pedir uma sugestão nela depois de aprovar na primeira. Espere o aviso de reabertura, sem criar um evento acima da aprovação.
+
+Num conflito, confira a posição de cada item no rascunho, além de produto e quantidade. Duas linhas iguais podem ter origens diferentes. Teste também um título sem espaços retornado pela IA. Ele precisa caber nos 320 pixels.
+
+Abra uma terceira aba no mesmo perfil para simular uma troca de conta depois de abrir a revisão. Quando `/sessao` indica que a pessoa mudou, o diálogo deve explicar que essa tentativa parou antes do envio, sem sugerir nova confirmação. Quando falha a comunicação antes de confirmar a sessão, o pedido de aprovação nem sai. Uma resposta perdida depois de `/aprovacoes` é diferente. A tentativa pode ter chegado ao banco. O teste força as duas falhas, nessa ordem. O aviso em `retorno` fica separado da proposta em `proposta`. Em toda tentativa que permitir repetir, confira a permanência do cliente, da embalagem, do total e da data. Se a conta mudou, esconda o retrato e não permita repetir.
+
+A aba `intervalo` guarda uma resposta válida de `/sessao` até a outra aba entrar como Bia. O envio seguinte chega com a conta nova e o contexto antigo. O servidor responde 409. Uma recusa também pode vir de um conflito comercial. Por isso, diante de uma recusa definitiva, retiramos a proposta e orientamos a conferir a conta e o histórico. Seria errado afirmar que a tentativa parou antes do envio. Essa frase fica reservada à aba `antiga`, em que a troca aconteceu antes da consulta à sessão.
+
+Ao enviar a edição, desligue apenas o aviso de saída. Mantenha `editado` até a navegação substituir a página. Se zerar o marcador no envio, uma sugestão atrasada pode reaparecer enquanto o servidor salva. No teste, `preventDefault` segura a navegação de um único envio. Soltamos a resposta antiga e verificamos o painel vazio. A gravação seguinte percorre a rota real.
+
+O teste começa com duas abas no mesmo perfil. Na primeira disputa o número parecia livre. Na segunda as duas abas conhecem a mesma revisão. Force a linha vazia nos dois casos. A tentativa fica separada e o botão de salvar desaparece. Durante a aprovação, o servidor confirma a gravação e o teste descarta a resposta de propósito. Repare no par de dados enviado outra vez. Ao trocar Clara por Bia em uma aba, a outra precisa pedir a reabertura sem trazer eventos da nova sessão.
+
 Rode `./m navegador`. Procure o resumo `Mesa 320` e o código de saída zero. Em uma cópia, substitua temporariamente `else mostrar(area, destino === "politica" ? d : d.resultado)` por `else area.textContent = JSON.stringify(d)`. A pergunta continua no texto. A comparação com “Quantidade · 10” deve falhar. Restaure e rode de novo. Agora retire somente o `if (editado) return` que aparece **depois** do cálculo de `atual`. A verificação do painel vazio deve falhar mesmo que a quantidade continue 1. Restaure e confirme a passagem.
 
-**Faça a passagem humana.** Use Tab desde a entrada. No celular abra **Orçamentos** e confira se pode voltar à mensagem. Amplie o texto, experimente uma mensagem comprida e compare os dois temas. Com um leitor de tela, confira o anúncio da análise e o retorno do foco ao fechar a revisão com Escape. O seletor por papel no teste não demonstra como alguém ouve a página.
+**Faça a passagem humana.** Use Tab desde a entrada. Como a porta está em `127.0.0.1`, use a emulação de celular nas ferramentas do navegador no próprio computador, com 320 pixels de largura. Abra **Orçamentos** e confira se pode voltar à mensagem. Amplie o texto, experimente uma mensagem comprida e compare os dois temas. Com um leitor de tela, confira o anúncio da análise e o retorno do foco ao fechar a revisão com Escape. O seletor por papel no teste não demonstra como alguém ouve a página.
 
 **Sem ajuda.** Um pedido de manutenção traz “trocar o filtro de três aparelhos na recepção, sem tocar nos cinco do depósito”. O modelo devolve “oito filtros”. Que informação apresentar e que ação impedir?
 

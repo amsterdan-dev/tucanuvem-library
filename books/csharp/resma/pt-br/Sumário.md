@@ -78,7 +78,7 @@ Faça uma previsão antes de rodar cada experiência. Em uma folha, anote entrad
 
 31. [O atendimento não pode esperar para sempre](31%20-%20O%20atendimento%20n%C3%A3o%20pode%20esperar%20para%20sempre.md) Estabeleça um prazo para a inferência e continue o atendimento manual.
 32. [Uma escola ocupou toda a fila](32%20-%20Uma%20escola%20ocupou%20toda%20a%20fila.md) Ocupe uma vaga e prove que a outra empresa continua atendida.
-33. [Onde foram parar os segundos?](33%20-%20Onde%20foram%20parar%20os%20segundos.md) Meça espera, banco e inferência sem exportar a conversa.
+33. [Onde foram parar os segundos?](33%20-%20Onde%20foram%20parar%20os%20segundos.md) Meça a fila, a consulta da ficha e a assistência sem exportar a conversa.
 34. [A versão nova ficou mais convincente](34%20-%20A%20vers%C3%A3o%20nova%20ficou%20mais%20convincente.md) Recuse uma regressão cara mesmo com a mesma taxa de acerto.
 35. [Deixar ligado, restringir ou remover?](35%20-%20Deixar%20ligado%2C%20restringir%20ou%20remover.md) Compare trabalho humano com e sem ajuda e decida o que manter.
 

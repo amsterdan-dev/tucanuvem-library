@@ -1,5 +1,9 @@
 public static class Api
 {
+    static bool Desatualizada(Ficha f, HttpRequest pedido) =>
+        f.Aprovada || pedido.Headers.ContainsKey("If-Match") &&
+            pedido.Headers.IfMatch.ToString() != $"\"{f.Revisao}\"";
+
     public static void Mapear(WebApplication app)
     {
         app.MapGet("/catalogo", async (Sessao s, ResmaDb db, string comprador, string q,
@@ -8,18 +12,26 @@ public static class Api
             if (q.Trim().Length is < 1 or > 160) return Results.BadRequest();
             var lista = BuscaTextual.Elegiveis(s.Empresa, comprador, 1, gramas, unidade);
             if (modo is not ("vetor" or "ambas") ||
-                lista.Any(x => x.Codigo.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase)))
+                lista.Length == 0 || BuscaTextual.PareceCodigo(q))
                 return Results.Ok(BuscaTextual.Buscar(lista, q));
             return await cota.Usar(s.Empresa, async t =>
                 Results.Ok(await Indice.Buscar(db, s.Empresa, lista, q, modo, t)), ct);
         });
-        app.MapPost("/orcamentos/{id:int}/respostas", async (int id, ResmaDb db, Sessao s,
+        app.MapPost("/orcamentos/{id:int}/respostas", async (int id, ResmaDb db, HttpRequest pedido, Sessao s,
             Relogio tempo, Responder redator, Cota cota, CancellationToken ct) =>
         {
             var f = await db.Fichas.FindAsync(s.Empresa, id);
             if (f == null) return Results.NotFound();
-            return await cota.Usar(s.Empresa, async t =>
-                Results.Ok(await redator.Entrega(s.Empresa, f.Ler().Bairro, tempo.Hoje, t)), ct);
+            if (Desatualizada(f, pedido)) return Results.StatusCode(412);
+            async Task<IResult> Resposta(CancellationToken token)
+            {
+                var c = await redator.Entrega(s.Empresa, f.Ler().Bairro, tempo.Hoje, token);
+                if (!await db.Fichas.AsNoTracking().AnyAsync(x =>
+                    x.Empresa == s.Empresa && x.Id == id && x.Revisao == f.Revisao, token))
+                    return Results.StatusCode(412);
+                return Results.Ok(new { f.Revisao, c.Disponivel, c.Usada, c.Aviso });
+            }
+            return await cota.Usar(s.Empresa, Resposta, ct);
         });
         app.MapGet("/orcamentos/{id:int}/historico", Historico.Ler);
         app.MapPost("/orcamentos/{id:int}/revisoes", Revisar.Criar);
@@ -42,23 +54,29 @@ public static class Api
             c.Response.Headers.ETag = $"\"{f.Revisao}\"";
             return Results.Ok(f);
         });
-        app.MapPost("/orcamentos/{id:int}/sugestoes", async (int id, ResmaDb db,
+        app.MapPost("/orcamentos/{id:int}/sugestoes", async (int id, ResmaDb db, HttpRequest pedido,
             Sessao s, Separador leitor, Cota cota, CancellationToken ct) =>
         {
             var f = await Medidas.Medir("ficha", () => db.Fichas.FindAsync(s.Empresa, id).AsTask());
             if (f == null) return Results.NotFound();
+            if (Desatualizada(f, pedido)) return Results.StatusCode(412);
             object? resultado = null;
             var estado = await cota.Usar(s.Empresa, async t =>
             {
-                resultado = await leitor.Ler(string.Join("\n", f.Ler().Mensagens), t);
+                resultado = await leitor.Ler(f.Ler().Mensagens, t);
                 return Results.Ok();
             }, ct);
             if (resultado == null) return estado;
-            if (!await db.Fichas.AsNoTracking().AnyAsync(x =>
-                x.Empresa == s.Empresa && x.Id == id && x.Revisao == f.Revisao, ct))
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var linhas = await db.Fichas.FromSqlInterpolated(
+                $"SELECT * FROM \"Fichas\" WHERE \"Empresa\" = {s.Empresa} AND \"Id\" = {id} FOR UPDATE")
+                .AsNoTracking().ToListAsync(ct);
+            var atual = linhas.SingleOrDefault();
+            if (atual == null || atual.Aprovada || atual.Revisao != f.Revisao)
                 return Results.StatusCode(412);
             db.Add(Historico.Registrar(s, id, f.Revisao, "Sugestão qwen3:0.6b / itens-v1 " + leitor.Resumo));
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.Ok(new { f.Revisao, resultado });
         });
     }

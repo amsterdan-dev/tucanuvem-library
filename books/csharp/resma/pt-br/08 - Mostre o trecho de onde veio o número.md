@@ -9,7 +9,7 @@ Registre mensagem, campo, trecho e posição. Para um trecho inexistente ou repe
 **Arquivo `src/Resma.Web/Leitura/Apoio.cs`**
 
 ```csharp
-public record Apoio(int Mensagem, string Campo, string Trecho, int? Inicio, string Papel)
+public record Apoio(int? Mensagem, string Campo, string Trecho, int? Inicio, string Papel)
 {
     public static Apoio Localizar(int id, string campo, string original, string trecho)
     {
@@ -24,6 +24,8 @@ public record Apoio(int Mensagem, string Campo, string Trecho, int? Inicio, stri
     }
 }
 ```
+
+`Mensagem` também aceita `null`. Por enquanto conhecemos a mensagem antes da busca. Quando chegarmos a uma conversa inteira, uma citação repetida poderá pertencer a mais de uma fala.
 
 O teste pelo fim do prefixo é pequeno de propósito. “Caixa contendo” já o derrota. Por isso nenhum caminho desse método promove algo a confirmado. Vamos montar trechos candidatos da própria mensagem e deixar o leitor humano comparar com a proposta.
 

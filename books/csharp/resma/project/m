@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p .perfil
+mkdir -p .perfil .entrega
+chmod 700 .entrega
 if [[ ! -s .nome ]]; then
   printf 'resma-estudo-%s-%s\n' "$RANDOM" "$RANDOM" > .nome
 fi
@@ -24,22 +25,36 @@ case "$acao" in
     docker run --rm --network none -u "$DONO" -v "$PWD/.entrega:/dados" \
       -v "$PWD/entrega:/receita:ro" mcr.microsoft.com/dotnet/sdk:10.0.405 sh /receita/gerar.sh ;;
   escolher)
-    docker image inspect "resma:$1" --format '{{.Id}}' > .entrega/id
-    printf 'resma:%s\n' "$1" > .entrega/imagem ;;
+    [[ $1 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,119}$ ]]
+    atual=$(docker image inspect "resma:$1" --format '{{.Id}}')
+    registro=".entrega/id-$1"
+    if [[ -e "$registro" ]]; then
+      [[ $atual == "$(cat "$registro")" ]] || { echo "Etiqueta alterada." >&2; exit 1; }
+    else
+      printf '%s\n' "$atual" > "$registro"
+    fi
+    temporario=$(mktemp .entrega/escolha.XXXXXXXX)
+    printf 'resma:%s\n' "$1" > "$temporario"
+    mv "$temporario" .entrega/imagem ;;
   entregar|conferir-entrega|destino)
-    export RESMA_IMAGEM="$(cat .entrega/imagem)"
-    [[ "$(docker image inspect "$RESMA_IMAGEM" --format '{{.Id}}')" == "$(cat .entrega/id)" ]]
+    RESMA_IMAGEM=$(cat .entrega/imagem)
+    export RESMA_IMAGEM
+    [[ "$RESMA_IMAGEM" =~ ^resma:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,119}$ ]]
+    atual=$(docker image inspect "$RESMA_IMAGEM" --format '{{.Id}}')
+    [[ "$atual" == "$(cat ".entrega/id-${RESMA_IMAGEM#resma:}")" ]] || exit 1
     alvo() { dc -p "resma-entrega-$COMPOSE_PROJECT_NAME" -f compose.entrega.yaml "$@"; }
     alvo config --quiet
     if [[ "$acao" == entregar ]]; then
-      alvo up -d proxy
+      alvo up -d --wait app
+      alvo up -d --no-deps --force-recreate proxy
       alvo run --rm -T --no-deps verificar
     elif [[ "$acao" == destino ]]; then alvo "$@"; fi ;;
   imagem) docker build --build-arg REVISAO="$1" -t "resma:$1" . ;;
   modo) dc run --rm --service-ports -e RESMA_MODO="$1" web ;;
   observar)
     dc --profile observar up -d coletor
-    dc run --rm --service-ports -e OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317 web ;;
+    dc run --rm --service-ports -e RESMA_MODO="${1:-assistido}" \
+      -e OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317 web ;;
   indexar) dev dotnet run --project src/Resma.Web -- indexar "$@" ;;
   ativar) dev dotnet run --project src/Resma.Web -- ativar "$@" ;;
   navegador)

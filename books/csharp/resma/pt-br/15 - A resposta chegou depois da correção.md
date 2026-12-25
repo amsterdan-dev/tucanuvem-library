@@ -97,7 +97,7 @@ Não segure uma transação durante a inferência. O EF já devolveu a conexão 
 
 ## Um laboratório que pode recomeçar
 
-Faça `./m dotnet ef migrations add Concorrencia --project src/Resma.Web` e `./m migrar`. A migração pode ter operações vazias. A regra mudou no mapeamento. Para testar com outro banco, prepare o ambiente a seguir. Ele não publica portas. A aplicação de teste usa a conta administrativa apenas dentro do banco novo para aplicar migrações. O navegador simulado lê o token como o formulário real.
+Faça `./m dotnet restore src/Resma.Web` antes de `./m dotnet ef migrations add Concorrencia --project src/Resma.Web` e `./m migrar`. A migração pode ter operações vazias. A regra mudou no mapeamento. Para testar com outro banco, prepare o ambiente a seguir. Ele não publica portas. A aplicação de teste usa a conta administrativa apenas dentro do banco novo para aplicar migrações. O navegador simulado lê o token como o formulário real.
 
 **Arquivo `compose.test.yaml`**
 
@@ -117,10 +117,12 @@ services:
     working_dir: /work
     user: "${DONO:?defina DONO}"
     volumes: [".:/work", "./.perfil:/perfil"]
+    tmpfs: ["/work/.entrega:mode=0700"]
     environment:
       HOME: /perfil
       DOTNET_CLI_HOME: /perfil
       ASPNETCORE_ENVIRONMENT: Development
+      RESMA_ENSAIO: "sim"
       ConnectionStrings__Banco: Host=db;Database=provas;Username=postgres;Password=prova-local
     depends_on:
       db: {condition: service_healthy}
@@ -139,8 +141,9 @@ using System.Text.RegularExpressions;
 
 public partial class Fluxo
 {
-    public static bool Ativo => Environment.GetEnvironmentVariable("ConnectionStrings__Banco")
-        ?.Contains("Database=provas") == true;
+    public static bool Ativo => Environment.GetEnvironmentVariable("RESMA_ENSAIO") == "sim" &&
+        Environment.GetEnvironmentVariable("ConnectionStrings__Banco") is string conexao &&
+        new Npgsql.NpgsqlConnectionStringBuilder(conexao).Database == "provas";
     static async Task<HttpClient> Entrar(WebApplicationFactory<Program> app, string nome)
     {
         var c = app.CreateClient();
@@ -161,6 +164,7 @@ public partial class Fluxo
         using var escopo = app.Services.CreateScope();
         var ct = TestContext.Current.CancellationToken;
         var db = escopo.ServiceProvider.GetRequiredService<ResmaDb>();
+        Assert.Equal("provas", db.Database.GetDbConnection().Database);
         await db.Database.MigrateAsync(ct);
         await Sessao.Preparar(app.Services, true);
         using var a = await Entrar(app, "Clara");
@@ -175,10 +179,16 @@ public partial class Fluxo
         Assert.Equal(HttpStatusCode.Forbidden, (await n.PostAsync(url+"/sugestoes", null, ct)).StatusCode);
         Assert.Equal(428, (int)(await a.PutAsJsonAsync(url, p, ct)).StatusCode);
         var tag = (await a.GetAsync(url, ct)).Headers.ETag!;
+        var atrasada = await db.Fichas.SingleAsync(ct);
         a.DefaultRequestHeaders.IfMatch.Add(tag);
         p = p with { Bairro = "Centro", Completo = true };
         Assert.True((await a.PutAsJsonAsync(url, p, ct)).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.PreconditionFailed, (await a.PutAsJsonAsync(url, p, ct)).StatusCode);
+        atrasada.Revisao++;
+        atrasada.Dados = System.Text.Json.JsonSerializer.Serialize(p with { Comprador = "Cedro" });
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(ct));
+        db.ChangeTracker.Clear();
+        Assert.Equal("Ipê", (await db.Fichas.AsNoTracking().SingleAsync(ct)).Ler().Comprador);
         Assert.Equal(2, (await db.Fichas.AsNoTracking().SingleAsync(ct)).Revisao);
     }
 }
@@ -188,7 +198,8 @@ A prova usa sessões separadas. Cada execução requer um banco vazio.
 
 ```bash
 export DONO="$(id -u):$(id -g)"
-mkdir -p .perfil
+mkdir -p .perfil .entrega
+chmod 700 .entrega
 TESTE="resma-teste-$RANDOM-$RANDOM"
 docker compose -p "$TESTE" -f compose.test.yaml run --rm -T testes
 echo "$TESTE"
@@ -215,7 +226,9 @@ Confira o nome descartável antes de `down -v`. A opção remove volumes daquela
     teste run --rm -T testes ;;
 ```
 
-Execute `./m integrar`. Em `./m testar` a jornada de banco fica pulada. Na integração precisa passar. Abra de novo as duas abas como Clara. Grave em B, tente salvar em A, confira a recusa e reabra a ficha. Compare os textos antes de mesclar. Experimente o mesmo com a sugestão em andamento. Nunca descarte a revisão vencedora para “resolver” o erro.
+O cenário usa a autorização explícita de ensaio e compara o nome exato da base, inclusive na conexão efetiva. `provas2` não serve. Um dos contextos lê antes do primeiro PUT. Quando tenta gravar depois, o banco precisa recusar a linha desatualizada. Os dois PUTs sozinhos poderiam passar mesmo sem `IsConcurrencyToken`, porque o segundo chegaria depois da primeira gravação e o `if` já o barraria.
+
+Execute `./m integrar`. Em uma cópia, retire só `.IsConcurrencyToken()` e repita. Procure a ausência da exceção esperada ou o aviso de modelo divergente do EF. Restaure e repita com banco limpo. Em `./m testar` a jornada de banco fica pulada. Na integração precisa passar. Retome `./m web` em A e abra de novo as duas abas como Clara. Grave em B, tente salvar em A, confira a recusa e reabra a ficha. Compare os textos antes de mesclar. Experimente o mesmo com a sugestão em andamento. Nunca descarte a revisão vencedora para “resolver” o erro.
 
 **E se dois colegas fizerem a mesma alteração?** O conteúdo igual não prova que a intenção é a mesma. Por ora, a primeira gravação passa e a segunda recebe 412. Quando uma aprovação tiver efeito definitivo, precisaremos distinguir uma repetição da mesma ação de uma segunda ação.
 

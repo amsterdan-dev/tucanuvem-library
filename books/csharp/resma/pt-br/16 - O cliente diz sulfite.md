@@ -6,11 +6,16 @@ A escola pede “sulfite”. Procure essa sequência de letras no cadastro do ca
 
 Primeiro determine quem pode entrar na lista. Depois decida a ordem. Um produto proibido não pode vencer por ter o nome perfeito. Marque os códigos que servem para “sulfite 75, avulso” antes de escrever o filtro.
 
+Neste catálogo um código começa com uma letra, tem mais um a sete caracteres alfanuméricos, hífen e uma letra de embalagem. Uma consulta com essa forma só pode devolver o próprio código elegível ou nada. Se alguém pedir P90-R e filtrar 75 g, P75-R não é uma substituição autorizada. O padrão também recusa códigos inexistentes sem indicar se outra empresa os vende. Revise a convenção se mudar de catálogo.
+
 **Arquivo `src/Resma.Web/Catalogo/BuscaTextual.cs`**
 
 ```csharp
 public static class BuscaTextual
 {
+    public static bool PareceCodigo(string q) =>
+        System.Text.RegularExpressions.Regex.IsMatch(q.Trim(), "^[A-Za-z][A-Za-z0-9]{1,7}-[A-Za-z]$");
+
     public static Produto[] Elegiveis(string empresa, string comprador, int versao,
         int? gramas, string? unidade) => Precos.Lista(empresa, comprador, versao)
         .Where(x => (gramas == null || x.Gramas == gramas) &&
@@ -22,6 +27,7 @@ public static class BuscaTextual
         if (termo == "") return [];
         var exato = lista.SingleOrDefault(x => x.Codigo.Equals(termo, StringComparison.OrdinalIgnoreCase));
         if (exato != null) return [exato.Codigo];
+        if (PareceCodigo(q)) return [];
         var palavras = termo.Replace("sulfite", "papel").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return lista.Select(x => new { x.Codigo, pontos = palavras.Count(p =>
                 p.Length > 2 && x.Nome.Contains(p, StringComparison.OrdinalIgnoreCase)) })
@@ -60,6 +66,9 @@ public class Nomes
     {
         var lista = BuscaTextual.Elegiveis("Aurora", "Ipê", 1, 75, "resma");
         Assert.Equal("P75-R", Assert.Single(BuscaTextual.Buscar(lista, "SULFITE")));
+        Assert.True(BuscaTextual.PareceCodigo(" p90-r "));
+        Assert.True(BuscaTextual.PareceCodigo("AZ-C"));
+        Assert.False(BuscaTextual.PareceCodigo("sulfite"));
         Assert.Empty(BuscaTextual.Buscar(lista, "P90-R"));
         Assert.Empty(BuscaTextual.Buscar(lista, "toner"));
     }

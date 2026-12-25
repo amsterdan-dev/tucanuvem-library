@@ -36,7 +36,10 @@ A trava na pessoa coordena duas tentativas com a mesma chave até em fichas dife
 ```cshtml
     <button id="regra">Consultar política de entrega</button>
     <button id="rever">Revisar proposta</button>
+    <h2>Documento para aprovação</h2>
+    <pre id="documento" role="status"></pre>
     <button id="aprovar" disabled>Aprovar internamente</button>
+    <p id="confirmacao" role="status"></p>
 ```
 
 **Em `src/Resma.Web/wwwroot/mesa.js`, substitua**
@@ -51,10 +54,24 @@ let edicao = 0
 let edicao = 0
 const reais = n => (n / 100).toLocaleString("pt-BR", {style:"currency", currency:"BRL"})
 const aprovar = document.querySelector("#aprovar")
+const documento = document.querySelector("#documento")
+const confirmacao = document.querySelector("#confirmacao")
+const rever = document.querySelector("#rever")
 let intencao
-document.querySelector("#rever")?.addEventListener("click", async () => {
-  if (edicao) return
+form.addEventListener("input", () => {
+  if (!aprovar) return
   aprovar.disabled = true
+  rever.disabled = true
+  documento.textContent = "Edição alterada. Salve e revise novamente."
+  intencao = null
+})
+rever?.addEventListener("click", async () => {
+  if (edicao || rever.disabled) return
+  rever.disabled = true
+  aprovar.disabled = true
+  intencao = null
+  documento.textContent = "Carregando revisão…"
+  confirmacao.textContent = ""
   try {
     const r = await api(raiz + "/revisoes?revisao=" + versao, "POST")
     if (!r.ok) throw new Error()
@@ -62,33 +79,43 @@ document.querySelector("#rever")?.addEventListener("click", async () => {
     if (edicao) return
     intencao = {documento: d.id, chave: d.chave}
     const c = d.foto.conta
-    painel.textContent = ["Confira antes de aprovar · " + d.foto.comprador,
+    documento.textContent = ["Confira antes de aprovar · " + d.foto.comprador,
       ...c.parcelas.map(p => p.produto.nome + " · " + p.linha.quantidade +
         " × " + p.produto.unidade + " · " + reais(p.linha.total)),
       "Total · " + reais(c.total), d.diferenca == null ? "Primeira revisão" :
         "Variação · " + reais(d.diferenca), d.foto.prazo?.entrega ?? "Retirada"].join("\n")
     aprovar.disabled = false
-  } catch { painel.textContent = "Confira revisão, saldo, bairro e dúvidas." }
+  } catch {
+    if (!edicao) documento.textContent = "Confira revisão, saldo, bairro e dúvidas."
+  } finally { rever.disabled = Boolean(edicao) }
 })
 aprovar?.addEventListener("click", async () => {
-  if (edicao || !intencao) return
+  if (edicao || !intencao || aprovar.disabled) return
+  rever.disabled = true
   aprovar.disabled = true
   try {
     const r = await api(raiz + "/aprovacoes", "POST", intencao)
-    if (r.status === 409) { painel.textContent = "Conflito. Consulte o histórico e refaça a revisão."; return }
-    if (!r.ok) throw new Error()
+    if (r.status >= 500) throw new Error()
+    if (!r.ok) {
+      confirmacao.textContent = "Aprovação recusada. Reabra a ficha e confira o estado salvo."
+      intencao = null
+      return
+    }
     const d = await r.json()
-    painel.textContent = "Comprovante " + d.id + " · " + reais(d.total)
+    confirmacao.textContent = "Comprovante " + d.id + " · " + reais(d.total)
   } catch {
-    painel.textContent = "Resultado incerto. Repita com a mesma chave nesta aba."
-    aprovar.disabled = false
+    confirmacao.textContent = edicao ? "Resultado incerto. Consulte a ficha salva." :
+      "Resultado incerto. Repita com a mesma chave nesta aba."
+    aprovar.disabled = Boolean(edicao)
   }
 })
 ```
 
+Faça a revisão de uma caixa e peça uma sugestão. As respostas usam regiões distintas. A proposta de uma caixa com o valor de R$ 300 deve continuar visível junto ao botão de aprovação mesmo que a sugestão indique dez. Edite a quantidade. O documento deve perder a validade. Se o envio ficar incerto, use o mesmo botão e a mesma intenção antes de editar. Se já editou, consulte a ficha em outra aba para reconciliar o estado.
+
 Compare duas propostas de R$ 300. Uma compra dez resmas soltas. A outra compra uma caixa. Conferir só o total esconderia a diferença. Apresentamos o nome, a quantidade e a embalagem a partir do mesmo retrato que será aprovado. A chave fica em `intencao`, fora do texto da proposta.
 
-O servidor gera a chave junto com o retrato. O navegador guarda o par antes do clique. A chave existe durante a vida da aba. Se perder a aba, consulte o histórico antes de tentar outra intenção.
+O servidor gera a chave junto com o retrato. O navegador guarda o par antes do clique. A chave existe durante a vida da aba. Se perder a aba, aguarde a montagem da rota no capítulo 29 e então consulte o histórico antes de tentar outra intenção.
 
 ## Duas conexões disputam a mesma decisão
 

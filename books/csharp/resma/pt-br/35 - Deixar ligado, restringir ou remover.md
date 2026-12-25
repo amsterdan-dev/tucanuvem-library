@@ -54,7 +54,7 @@ public class Cota(Modo modo)
 **Por**
 
 ```csharp
-        if (!modo.Assistido) return Results.StatusCode(503);
+        if (!modo.Assistido) return Medidas.Recusar(modo.Regras ? "regras" : "manual", Results.StatusCode(503));
         var local = empresas.GetOrAdd(empresa, _ => new(1, 1));
 ```
 
@@ -85,7 +85,22 @@ A ajuda fica na vista parcial que construímos no capítulo 30. Substitua as dua
 @{ var assistido = ModoAtual.Assistido; var regras = ModoAtual.Regras; }
 ```
 
-Pare o servidor, deixe o banco ativo e use `docker compose run --rm --service-ports -e RESMA_MODO=manual web`. Confirme a ausência de sugestões. Teste a rota de sugestão de uma ficha existente como Clara. Na aba Console do navegador da própria mesa, troque 7 pelo número salvo. O script da página agora é um módulo e mantém `api` fora do escopo global. Faça uma requisição de diagnóstico sem imprimir o token.
+No capítulo 33, `./m observar` configurou a exportação. Já `./m modo` escolhe a experiência sem iniciar a coleta. Para observar uma recusa, precisamos passar as duas variáveis à mesma execução do serviço web.
+
+**Em `m`, substitua**
+
+```bash
+    dc run --rm --service-ports -e OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317 web ;;
+```
+
+**Por**
+
+```bash
+    dc run --rm --service-ports -e RESMA_MODO="${1:-assistido}" \
+      -e OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317 web ;;
+```
+
+Pare o servidor, deixe o banco ativo e use `docker compose run --rm --service-ports -e RESMA_MODO=manual web`. Confirme a ausência de sugestões. Como Clara, crie ou escolha uma ficha salva e ainda aberta. Se a 7 já foi aprovada, use **Novo orçamento**, digite uma mensagem, salve e anote o número. Na aba Console do navegador da própria mesa, troque 7 pelo número salvo. O script da página agora é um módulo e mantém `api` fora do escopo global. Faça uma requisição de diagnóstico sem imprimir o token.
 
 ```javascript
 await (async () => {
@@ -95,7 +110,7 @@ await (async () => {
 })()
 ```
 
-Espere 503 e confira que a edição continua operante.
+Espere 503 e confira que a edição continua operante. No modo `regras` a rota de IA também devolve 503, mas a primeira leitura textual fica disponível na página. O contador registra o nome do modo que bloqueou o acesso. Para conferir, pare o serviço web de primeiro plano, inicie `./m observar manual`, entre como Clara e repita a requisição acima. Em outro terminal na mesma pasta repita o `export` do capítulo 1 e use `docker compose --profile observar logs -f coletor`. Aguarde a exportação de `resma.recusas` e confira `motivo` igual a `manual`. Pare a primeira execução com Ctrl+C e repita com `./m observar regras`. O motivo deve mudar para `regras`, mantendo 503. O comando sem argumento continua iniciando o modo assistido. A ficha ausente dá 404. A já aprovada retorna 412 antes de consultar a cota. Em ambos os casos retome com uma ficha aberta e salva da própria empresa.
 
 **Em `m`, substitua**
 

@@ -25,7 +25,20 @@ public static class Revisar
         if (f.Revisao != revisao) return Results.StatusCode(412);
         var agora = tempo.Agora;
         var foto = Montar(f, agora);
-        if (foto == null) return Results.UnprocessableEntity("Confira itens, saldo, bairro e dúvidas.");
+        if (foto == null)
+        {
+            var pedido = f.Ler();
+            var conta = Precos.Cotar(s.Empresa, pedido, Precos.Versao(agora));
+            if (conta != null)
+                foreach (var grupo in conta.Parcelas.GroupBy(x => x.Produto.Codigo))
+                {
+                    var qtd = grupo.Sum(x => x.Linha.Quantidade);
+                    var saldo = grupo.First().Produto.Saldo;
+                    if (qtd > saldo)
+                        return Results.UnprocessableEntity($"{grupo.Key} · pedido {qtd} · saldo {saldo}.");
+                }
+            return Results.UnprocessableEntity("Confira os itens e o bairro (Centro). Marque a conferência e salve.");
+        }
         var anterior = await db.Set<Documento>().Where(d => d.Empresa == s.Empresa && d.Ficha == id)
             .OrderByDescending(d => d.Revisao).ThenByDescending(d => d.Em).FirstOrDefaultAsync();
         var antes = anterior == null ? (int?)null :

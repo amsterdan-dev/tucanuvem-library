@@ -13,12 +13,13 @@ docker version
 docker compose version
 mkdir "Mesa Resma"
 cd "Mesa Resma"
-mkdir -p dev .perfil
+mkdir -p dev .perfil .entrega
+chmod 700 .entrega
 printf 'resma-estudo-%s-%s\n' "$RANDOM" "$RANDOM" > .nome
 export COMPOSE_PROJECT_NAME="$(cat .nome)" DONO="$(id -u):$(id -g)"
 ```
 
-Confira Client e Server. Se aparecer apenas Client, verifique se o mecanismo de contêineres Linux está em execução. Use Compose v2 recente ou posterior. Guarde um nome diferente por cópia. Na **Máquina B** entre na mesma pasta e repita só o `export`. Ele vale até fechar o terminal. A seguir vamos automatizá-lo.
+Confira Client e Server. Se aparecer apenas Client, verifique se o mecanismo de contêineres Linux está em execução. Use Compose v2 recente ou posterior. Guarde um nome diferente por cópia. Na **Máquina B** entre na mesma pasta e repita só o `export`. Ele vale até fechar o terminal. Em cada terminal reaberto repita o `export` antes de usar `docker compose` diretamente. O futuro `./m` define as variáveis apenas para os processos que ele inicia. A pasta `.entrega` fica vazia até o capítulo 37. Vamos cobri-la com um diretório temporário dentro dos contêineres de estudo para que nem o SDK veja os arquivos privados da implantação.
 
 **Arquivo `.gitignore`**
 
@@ -51,6 +52,7 @@ services:
     build: ./dev
     user: "${DONO:?defina DONO}"
     volumes: [".:/work", "./.perfil:/perfil"]
+    tmpfs: ["/work/.entrega:mode=0700"]
     ports: ["127.0.0.1:5080:8080"]
     command: dotnet run --project src/Resma.Web --urls http://0.0.0.0:8080
 ```
@@ -73,7 +75,8 @@ docker compose run --rm dev bash
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p .perfil
+mkdir -p .perfil .entrega
+chmod 700 .entrega
 if [[ ! -s .nome ]]; then
   printf 'resma-estudo-%s-%s\n' "$RANDOM" "$RANDOM" > .nome
 fi

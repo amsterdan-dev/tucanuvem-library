@@ -16,8 +16,9 @@ public record Conjunto(Palpite[] Itens, string[] Perguntas);
 
 public class Separador(IChatClient chat)
 {
-    public async Task<object> Ler(string texto, CancellationToken ct)
+    public async Task<object> Ler(string[] mensagens, CancellationToken ct)
     {
+        var texto = string.Join("\n", mensagens);
         var r = await chat.GetResponseAsync<Conjunto>(new ChatMessage[] {
             new(ChatRole.System, """
                 Separe os itens pedidos agora e as perguntas ainda abertas.
@@ -30,19 +31,88 @@ public class Separador(IChatClient chat)
             useJsonSchemaResponseFormat: true, cancellationToken: ct);
         if (r.FinishReason != ChatFinishReason.Stop || !r.TryGetResult(out var v) ||
             v?.Itens is not { Length: <= 10 } || v.Perguntas is not { Length: <= 10 } ||
+            v.Perguntas.Any(string.IsNullOrWhiteSpace) ||
             v.Itens.Any(i => i == null || string.IsNullOrWhiteSpace(i.Trecho) ||
+                i.Gramatura is <= 0 || i.ConteudoInformado is <= 0 ||
                 i.Quantidade is < 1 or > 999 || i.Unidade is not (null or "caixa" or "resma")))
             return new { aviso = "Leitura incompleta. Confira a mensagem inteira." };
         return new { itens = v.Itens.Select(i => new {
-            proposta = i, apoio = Apoio.Localizar(1, "item", texto, i.Trecho)
+            proposta = i, apoio = NaConversa(mensagens, i.Trecho)
         }), v.Perguntas };
+    }
+
+    static Apoio NaConversa(string[] mensagens, string trecho)
+    {
+        var semOrigem = new Apoio(null, "item", trecho, null, "sem ocorrência única");
+        Apoio? achado = null;
+        for (int i = 0; i < mensagens.Length; i++)
+        {
+            if (!mensagens[i].Contains(trecho, StringComparison.Ordinal)) continue;
+            if (achado != null) return semOrigem;
+            achado = Apoio.Localizar(i + 1, "item", mensagens[i], trecho);
+            if (achado.Inicio == null) return semOrigem;
+        }
+        return achado ?? semOrigem;
     }
 }
 ```
 
+**Onde o atendente deve procurar?** Escreva “Bom dia.” na primeira linha e “2 caixas de A4” na segunda. Para o modelo, juntamos as duas falas. Para citar, conservamos os originais. No texto unido, o número estaria na posição 9. Na mensagem 2, está na posição 0. É a segunda coordenada que permite encontrar o pedido sem contar os caracteres da saudação.
+
+Troque a saudação por “Foram 2 caixas.”. Agora as duas falas contêm o trecho. Escolher a primeira pode transformar a compra passada em pedido atual. Por isso `NaConversa` abandona a localização quando encontra outra ocorrência, mesmo dentro da mesma fala. Uma citação que atravessa a fronteira entre duas mensagens também fica sem origem única. Clara ainda precisa conferir o sentido.
+
+Preveja o resultado de uma proposta com gramatura zero ou conteúdo negativo. Valor ausente pede esclarecimento. Uma medida impossível invalida a leitura. Já uma medida positiva não prova que o catálogo venda aquela apresentação.
+
+**Arquivo `tests/Resma.Tests/Conversa.cs`**
+
+```csharp
+using System.Text.Json;
+
+public class Conversa
+{
+    static async Task<JsonElement> Analisar(string[] mensagens, int gramas = 75, int conteudo = 10)
+    {
+        var item = new Palpite("papel", 2, "caixa", conteudo, gramas, "2 caixas");
+        using var eco = new Eco(JsonSerializer.Serialize(new Conjunto([item], [])));
+        var leitura = await new Separador(eco).Ler(mensagens, TestContext.Current.CancellationToken);
+        return JsonSerializer.SerializeToElement(leitura);
+    }
+
+    [Fact]
+    public async Task TrechoDaSegundaMensagem()
+    {
+        var leitura = await Analisar(["Bom dia.", "2 caixas de A4"]);
+        var apoio = leitura.GetProperty("itens")[0].GetProperty("apoio");
+        Assert.Equal(2, apoio.GetProperty("Mensagem").GetInt32());
+        Assert.Equal(0, apoio.GetProperty("Inicio").GetInt32());
+    }
+
+    [Fact]
+    public async Task RepeticaoEntreMensagens()
+    {
+        var leitura = await Analisar(["Foram 2 caixas.", "2 caixas de A4"]);
+        var apoio = leitura.GetProperty("itens")[0].GetProperty("apoio");
+        Assert.Equal(JsonValueKind.Null, apoio.GetProperty("Inicio").ValueKind);
+        Assert.Equal(JsonValueKind.Null, apoio.GetProperty("Mensagem").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(75, -1)]
+    public async Task MedidasImpossiveis(int gramas, int conteudo)
+    {
+        var leitura = await Analisar(["2 caixas de A4"], gramas, conteudo);
+        Assert.True(leitura.TryGetProperty("aviso", out _));
+        Assert.False(leitura.TryGetProperty("itens", out _));
+    }
+}
+```
+
+Rode `./m testar`. Em uma cópia, substitua `NaConversa(mensagens, i.Trecho)` por `Apoio.Localizar(1, "item", texto, i.Trecho)`. A aprovação dos testes do capítulo 8 ainda seria suficiente? Procure a troca da mensagem 2 pela 1, restaure a chamada e repita.
+
 ## O que pode ser salvo
 
-Uma ficha vazia de itens pode guardar a dúvida. Só admitimos códigos do contrato e números de linha distintos. A marca de conferência é uma declaração humana. Na volta, ligue o atributo booleano checked ao valor salvo. Sem isso, uma ficha conferida pareceria pendente ao recarregar. Sem ela ainda podemos salvar. O limite de 4.000 vale para a conversa montada com quebras de linha.
+Uma ficha vazia de itens pode guardar a dúvida. Só admitimos códigos do contrato e números de linha distintos. A marca de conferência é uma declaração humana. Na volta, ligue o atributo booleano checked ao valor salvo. Sem isso, uma ficha conferida pareceria pendente ao recarregar. Sem ela ainda podemos salvar. O limite de 4.000 vale para a conversa montada com quebras de linha. Cada elemento da API é uma única fala. Se aceitamos uma quebra dentro de um elemento, salvar pela tela pode mudar o número de mensagens. Recusamos também o caractere nulo, que o banco não pode guardar no campo `jsonb`. Ao gravar, “ centro ” vira “Centro”. Um bairro desconhecido continua disponível para correção.
 
 **Arquivo `src/Resma.Web/Comercial/Edicao.cs`**
 
@@ -53,7 +123,8 @@ public static class Edicao
 {
     public static bool Aceita(string empresa, Pedido p) =>
         p.Mensagens is { Length: >= 1 and <= 50 } &&
-        p.Mensagens.All(m => !string.IsNullOrWhiteSpace(m)) &&
+        p.Mensagens.All(m => !string.IsNullOrWhiteSpace(m) && m.IndexOfAny(['\n','\r','\0']) < 0) &&
+        p.Bairro?.Contains('\0') != true &&
         string.Join("\n", p.Mensagens).Length <= 4000 &&
         p.Bairro is not { Length: > 80 } &&
         Precos.Lista(empresa, p.Comprador, 1).Length > 0 &&
@@ -63,6 +134,9 @@ public static class Edicao
     public static async Task<int> Salvar(ResmaDb db, Sessao s, int id, Pedido p, int? versao)
     {
         if (id < 1 || !Aceita(s.Empresa, p)) return 422;
+        var bairro = p.Bairro?.Trim();
+        p = p with { Bairro = string.Equals(bairro, "Centro", StringComparison.OrdinalIgnoreCase)
+            ? "Centro" : bairro };
         var f = await db.Fichas.FindAsync(s.Empresa, id);
         if (f == null)
         {
@@ -100,7 +174,7 @@ public static class Api
         {
             var f = await db.Fichas.FindAsync(s.Empresa, id);
             if (f == null) return Results.NotFound();
-            var resultado = await leitor.Ler(string.Join("\n", f.Ler().Mensagens), ct);
+            var resultado = await leitor.Ler(f.Ler().Mensagens, ct);
             return Results.Ok(new { f.Revisao, resultado });
         });
     }
@@ -191,7 +265,7 @@ public class MesaModel(ResmaDb db, Sessao sessao) : PageModel
 {
     var item = Model.P.Itens.SingleOrDefault(i => i.Numero == n);
     <div><label>Código @n <input name="codigo" value="@item?.Codigo"></label>
-    <label>Quantidade @n <input type="number" name="quantidade" min="1" max="999" value="@(item?.Quantidade ?? 1)"></label></div>
+    <label>Quantidade @n <input type="text" inputmode="numeric" name="quantidade" pattern="[1-9][0-9]{0,2}" title="Digite de 1 a 999, sem zeros à esquerda" required value="@(item?.Quantidade ?? 1)"></label></div>
 }
 <label><input type="checkbox" name="completo" value="true" checked="@Model.P.Completo"> Conferi todas as linhas e dúvidas</label>
 <button>Salvar</button>
@@ -229,7 +303,7 @@ public class MesaModel(ResmaDb db, Sessao sessao) : PageModel
 function descrever(dados) {
   if (dados.aviso) return "Leitura incompleta. Confira a mensagem inteira."
   const linhas = dados.itens.map(({proposta: p, apoio}) => {
-    const trecho = apoio.inicio == null ? "Trecho ausente ou repetido" : "Trecho · " + apoio.trecho
+    const trecho = apoio.inicio == null ? "Trecho ausente ou repetido" : "Mensagem " + apoio.mensagem + " · " + apoio.trecho
     return [p.descricao || "Produto a confirmar",
       "Quantidade · " + (p.quantidade ?? "a confirmar"),
       "Unidade · " + (p.unidade ?? "a confirmar"), trecho].join("\n")

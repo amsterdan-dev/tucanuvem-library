@@ -1,7 +1,9 @@
 #!/bin/sh
 set -eu
-export SENHA_MESA="$(cat /run/secrets/mesa)"
-export SENHA_MIGRADOR="$(cat /run/secrets/migrador)"
+SENHA_MESA="$(cat /run/secrets/mesa)"
+SENHA_MIGRADOR="$(cat /run/secrets/migrador)"
+test -n "$SENHA_MESA" && test -n "$SENHA_MIGRADOR" || exit 1
+export SENHA_MESA SENHA_MIGRADOR
 psql -U postgres -d resma -v ON_ERROR_STOP=1 <<'SQL'
 \getenv web SENHA_MESA
 \getenv migracao SENHA_MIGRADOR

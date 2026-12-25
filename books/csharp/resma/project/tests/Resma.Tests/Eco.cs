@@ -2,12 +2,24 @@ using Microsoft.Extensions.AI;
 
 public class Eco(string resposta, int espera = 0) : IChatClient
 {
+    public List<ChatMessage[]> Chamadas { get; } = [];
+    public ChatResponse? Preparada { get; init; }
+    public Func<CancellationToken,Task>? AntesDeResponder { get; set; }
+    public bool Cancelado { get; private set; }
     public List<string> Entradas { get; } = [];
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages,
         ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
-        Entradas.Add(messages.Last().Text);
-        await Task.Delay(espera, cancellationToken);
+        var lote = messages.ToArray();
+        Chamadas.Add(lote);
+        Entradas.Add(lote.Last().Text);
+        try
+        {
+            if (AntesDeResponder != null) await AntesDeResponder(cancellationToken);
+            await Task.Delay(espera, cancellationToken);
+        }
+        catch (OperationCanceledException) { Cancelado = true; throw; }
+        if (Preparada != null) return Preparada;
         return new(new ChatMessage(ChatRole.Assistant, resposta))
             { FinishReason = ChatFinishReason.Stop };
     }

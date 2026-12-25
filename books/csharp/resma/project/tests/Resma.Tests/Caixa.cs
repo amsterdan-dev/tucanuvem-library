@@ -22,8 +22,19 @@ public partial class Fluxo
             ultima = foto.GetProperty("id").GetGuid();
         }
         var historico = await a.GetStringAsync(rota+"/historico",ct);
-        Assert.Contains("10 caixa", historico);
-        Assert.Contains("P75-C", historico);
+        using var dados = System.Text.Json.JsonDocument.Parse(historico);
+        var eventos = dados.RootElement.GetProperty("eventos").EnumerateArray().ToArray();
+        var sugestao = Assert.Single(eventos, e => e.GetProperty("acao").GetString()!.StartsWith("Sugestão"));
+        Assert.Equal(1, sugestao.GetProperty("revisao").GetInt32());
+        Assert.Contains("10 caixa", sugestao.GetProperty("acao").GetString());
+        for (int i = 1; i <= 3; i++)
+        {
+            var e = Assert.Single(eventos, x => x.GetProperty("revisao").GetInt32() == i+1);
+            Assert.Equal("Edição 1 P75-C × " + i, e.GetProperty("acao").GetString());
+            Assert.Equal("Clara", e.GetProperty("nome").GetString());
+            Assert.Equal("Aurora", e.GetProperty("empresa").GetString());
+            Assert.Equal(39, e.GetProperty("ficha").GetInt32());
+        }
         Assert.DoesNotContain("dez resmas", historico);
         Assert.NotEqual(Guid.Empty, ultima);
     }

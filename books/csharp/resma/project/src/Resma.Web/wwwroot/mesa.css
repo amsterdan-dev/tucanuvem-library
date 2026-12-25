@@ -36,7 +36,7 @@ h1 span { color: var(--suave); font-weight: 400 }
 h2 { font-size: 1.23rem }
 nav b, button, .novo { letter-spacing: -.01em }
 h3 { font-size: 1rem }
-small, p, q, li, b, strong { overflow-wrap: anywhere }
+h1, h2, h3, small, p, q, li, b, strong { overflow-wrap: anywhere }
 small { display: block; color: var(--suave); font-size: .82rem }
 svg { width: 1.2rem; height: 1.2rem; stroke: currentColor; stroke-width: 1.8; fill: none;
       stroke-linecap: round; stroke-linejoin: round; flex: none }
@@ -161,7 +161,7 @@ q { display: block; padding: .7rem; border-radius: .45rem; background: var(--fol
 h3:not(:first-child), #proposta p, aside [role=status] > small { margin-top: .85rem }
 ul, ol { padding-left: 1.2rem; margin-block: .65rem }
 ol { padding: 0; list-style: none }
-#aviso:not(:empty), [role=alert], .recibo { padding: .9rem; background: var(--areia);
+#aviso:not(:empty), #retorno:not(:empty), [role=alert], .recibo { padding: .9rem; background: var(--areia);
                                             color: var(--ocre); border-radius: .6rem; margin-block: 1rem }
 .recibo { background: var(--menta); color: var(--verde) }
 dialog { background: var(--folha); color: var(--tinta); border: 0; border-radius: 1rem;

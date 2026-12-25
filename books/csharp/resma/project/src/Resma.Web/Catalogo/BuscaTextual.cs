@@ -1,5 +1,8 @@
 public static class BuscaTextual
 {
+    public static bool PareceCodigo(string q) =>
+        System.Text.RegularExpressions.Regex.IsMatch(q.Trim(), "^[A-Za-z][A-Za-z0-9]{1,7}-[A-Za-z]$");
+
     public static Produto[] Elegiveis(string empresa, string comprador, int versao,
         int? gramas, string? unidade) => Precos.Lista(empresa, comprador, versao)
         .Where(x => (gramas == null || x.Gramas == gramas) &&
@@ -11,6 +14,7 @@ public static class BuscaTextual
         if (termo == "") return [];
         var exato = lista.SingleOrDefault(x => x.Codigo.Equals(termo, StringComparison.OrdinalIgnoreCase));
         if (exato != null) return [exato.Codigo];
+        if (PareceCodigo(q)) return [];
         var palavras = termo.Replace("sulfite", "papel").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return lista.Select(x => new { x.Codigo, pontos = palavras.Count(p =>
                 p.Length > 2 && x.Nome.Contains(p, StringComparison.OrdinalIgnoreCase)) })

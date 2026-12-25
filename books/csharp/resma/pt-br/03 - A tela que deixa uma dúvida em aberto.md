@@ -65,7 +65,7 @@ public class MesaModel : PageModel
 <title>Resma · Prévia</title>
 <main>
 <h1>Conferir papel A4</h1>
-<form method="post">
+<form method="post" action="/mesa" asp-antiforgery="true">
 <label>Mensagem <textarea asp-for="Texto" maxlength="4000"></textarea></label>
 <label>Quantidade <input asp-for="Quantidade" min="1" max="999"></label>
 <label>Unidade <select asp-for="Unidade">
@@ -83,7 +83,7 @@ public class MesaModel : PageModel
 
 ## Um endereço para cada lado
 
-Mova a porta para o serviço longo. `&sdk` dá nome ao bloco e `<<: *sdk` copia suas configurações. `watch` detecta alterações. Aceite reiniciar quando a mudança não couber na recarga. Em um volume que perde notificações, a consulta periódica ajuda.
+Mova a porta para o serviço longo. Se no capítulo 1 você trocou 5080 por uma porta livre, use o número escolhido tanto no trecho procurado quanto no novo bloco e nos endereços do navegador do restante do livro. A porta interna continua 8080. `&sdk` dá nome ao bloco e `<<: *sdk` copia suas configurações. `watch` detecta alterações. Aceite reiniciar quando a mudança não couber na recarga. Em um volume que perde notificações, a consulta periódica ajuda.
 
 **Em `compose.yaml`, substitua**
 
@@ -125,6 +125,13 @@ Em A, `docker compose up --build web`. Em B, `docker compose run --rm -T dev cur
 Abra [a mesa](http://127.0.0.1:5080/mesa). Cole a mensagem, informe 2 e 75. Envie sem escolher unidade. Confira a frase preservada e o pedido de confirmação. Use Tab e setas para escolher Resma. Espere R$ 60,00. Troque por Caixa e repita. Um valor válido produz a proposta errada para quem queria duas resmas. Deixe Perguntar como primeira opção.
 
 **Prova de resistência.** Envie o JSON do capítulo anterior com caixa e um campo extra `"total":1`. Qual valor vence?
+
+No terminal B, use o serviço que está em execução desde a mudança para Razor. A tarefa `dev` do capítulo anterior já terminou.
+
+```bash
+docker compose exec -T web curl -i http://localhost:8080/previas \
+  -H 'Content-Type: application/json' -d '{"quantidade":2,"unidade":"caixa","gramatura":75,"total":1}'
+```
 
 **Conferência.** A API recalcula 60000. A classe `Entrada` só recebe três valores. O atributo `min` ajuda no navegador, mas um cliente HTTP o ignora. Pare A e rode `./m testar`. Na próxima abertura use `./m web` e `./m turno`. Queremos diminuir a digitação sem repetir a escolha escondida da caixa.
 

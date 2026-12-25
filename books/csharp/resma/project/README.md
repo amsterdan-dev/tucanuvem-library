@@ -42,6 +42,7 @@ Use Ctrl+C para parar o servidor, `./m parar` para encerrar o estudo conservando
 ./m avaliar gravado
 ./m avaliar vivo
 ./m avaliar lote-c
+./m avaliar mesa
 ./m modelo vetores
 ./m dotnet run --project src/Resma.Web -- medir
 ./m indexar a
@@ -49,7 +50,7 @@ Use Ctrl+C para parar o servidor, `./m parar` para encerrar o estudo conservando
 ./m web
 ```
 
-O estudo em `./m web` permite análise sob demanda. `./m modo regras` mantém a hipótese textual sem inferência. A consulta `/catalogo?comprador=Ip%C3%AA&q=sulfite&modo=ambas` exige sessão. Consulte o capítulo 20 para o digest do gerador e a troca de geração. `./m observar` inicia a variante instrumentada. Na máquina de ensaio o download dos dois modelos somou cerca de 1,16 GB, além de imagens, pacotes e espaço de trabalho. Não há garantia de latência ou de notas iguais em outra instalação.
+O estudo em `./m web` permite análise sob demanda. `./m modo regras` mantém a hipótese textual sem inferência. Para observar a recusa da IA no coletor, use `./m observar manual` ou `./m observar regras` como no capítulo 35. A consulta `/catalogo?comprador=Ip%C3%AA&q=sulfite&modo=ambas` exige sessão. Consulte o capítulo 20 para o digest do gerador e a troca de geração. `./m observar` inicia a variante instrumentada. Na máquina de ensaio o download dos dois modelos somou cerca de 1,16 GB, além de imagens, pacotes e espaço de trabalho. Não há garantia de latência ou de notas iguais em outra instalação.
 
 ## Provas isoladas
 
@@ -100,7 +101,7 @@ A composição editorial usa `docker compose -f compose.editorial.yaml run --rm 
 | [30](../pt-br/30%20-%20O%20atendimento%20inteiro%20pelo%20teclado.md) | Compare sugestão, citação e embalagem sem expor JSON. Teste foco, preço, resposta atrasada e recibo a 320 pixels. |
 | [31](../pt-br/31%20-%20O%20atendimento%20n%C3%A3o%20pode%20esperar%20para%20sempre.md) | Estabeleça um prazo para a inferência e continue o atendimento manual. |
 | [32](../pt-br/32%20-%20Uma%20escola%20ocupou%20toda%20a%20fila.md) | Ocupe uma vaga e prove que a outra empresa continua atendida. |
-| [33](../pt-br/33%20-%20Onde%20foram%20parar%20os%20segundos.md) | Meça espera, banco e inferência sem exportar a conversa. |
+| [33](../pt-br/33%20-%20Onde%20foram%20parar%20os%20segundos.md) | Meça a fila, a consulta da ficha e a assistência sem exportar a conversa. |
 | [34](../pt-br/34%20-%20A%20vers%C3%A3o%20nova%20ficou%20mais%20convincente.md) | Recuse uma regressão cara mesmo com a mesma taxa de acerto. |
 | [35](../pt-br/35%20-%20Deixar%20ligado%2C%20restringir%20ou%20remover.md) | Compare trabalho humano com e sem ajuda e decida o que manter. |
 | [36](../pt-br/36%20-%20A%20imagem%20que%20sai%20da%20m%C3%A1quina%20de%20desenvolvimento.md) | Separe a oficina da imagem que atende Clara. |
@@ -127,6 +128,8 @@ Escolha uma etiqueta livre. A composição usa apenas a imagem local previamente
 ./m destino run --rm -T --no-deps plantao
 ./m destino --profile '*' down
 ```
+
+Guarde a primeira identidade de cada imagem e use uma etiqueta nova a cada construção. O capítulo 37 cobre a renovação do par TLS. O capítulo 38 usa a ficha e o identificador emitidos por `./m destino run --rm -T --no-deps plantao` para testar uma restauração em outro volume. Com esses dois argumentos, na mesma ordem, a rotina apenas consulta a venda.
 
 O modo padrão da entrega é manual. O relógio usa o instante atual de São Paulo. O ensaio de implantação emprega quatro identidades fictícias e arquivos locais de segredo. O ambiente de estudo permite selecionar o usuário e tem credenciais de banco públicas para treinamento. Nenhum deles deve receber dados de clientes reais. Uma operação real precisa de gestão de identidades, cópia e restauração, rotação de segredos, proteção das chaves em repouso, política de retenção, limites por instância e calendário comercial apropriados.
 

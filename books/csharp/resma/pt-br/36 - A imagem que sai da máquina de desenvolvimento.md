@@ -29,7 +29,10 @@ O Docker lê o contexto antes de executar `COPY`. Se houver uma cópia do banco 
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS oficina
 WORKDIR /work
 COPY . .
-RUN dotnet restore Resma.slnx --locked-mode
+RUN test -s src/Resma.Web/packages.lock.json && \
+    test -s tests/Resma.Tests/packages.lock.json && \
+    test -s tests/Resma.Avaliacao/packages.lock.json && \
+    dotnet restore Resma.slnx --locked-mode
 RUN dotnet build Resma.slnx -c Release --no-restore
 RUN dotnet run -c Release --no-build --project tests/Resma.Tests
 RUN dotnet publish src/Resma.Web -c Release --no-build -o /saida
@@ -45,7 +48,7 @@ USER app
 ENTRYPOINT ["dotnet","Resma.Web.dll"]
 ```
 
-`--locked-mode` recusa divergência entre o arquivo de projeto e as versões restauradas. Confira as mudanças dos locks antes de aceitar uma atualização. A etapa de testes dentro do build não tem banco. Execute a integração separada. A imagem final recebe só `/saida`. O usuário de execução pode escrever no diretório reservado às chaves da sessão.
+A restauração anterior gerou um `packages.lock.json` em cada projeto. Guarde os três com o código. O primeiro teste de cada arquivo, `test -s`, exige que exista e tenha conteúdo. Para que essa etapa se `--locked-mode` já recusa uma divergência? No SDK desta edição, com a geração de locks habilitada, a restauração pode criar um lock ausente. Aí perdemos justamente a lista de versões que queríamos conferir. Confira as mudanças dos locks antes de aceitar uma atualização. A etapa de testes dentro do build não tem banco. Execute a integração separada. A imagem final recebe só `/saida`. O usuário de execução pode escrever no diretório reservado às chaves da sessão.
 
 **Em `m`, substitua**
 
@@ -73,6 +76,6 @@ docker run --rm --network none --entrypoint sh resma:r1 -ec \
 
 O módulo `mesa.js` importa `leitura.js`. Se faltar o segundo, o navegador pode exibir o pedido e deixar os botões sem resposta. Por isso conferimos os dois arquivos e a folha de estilo na imagem final. Agora `./m imagem r2` repetiria a construção com outra revisão. A etiqueta pode ser movida. Guarde o identificador da imagem que efetivamente passou.
 
-**Faça o build recusar uma inconsistência.** Em uma cópia de estudo, retire uma referência de pacote do projeto web sem mudar o lock e reconstrua. A restauração travada deve parar antes dos testes. Restaure o arquivo. Se o build só falhar no deploy porque a aplicação procura `/work`, confira a inclusão dos documentos e o diretório dos arquivos estáticos. No próximo capítulo vamos acrescentar as operações de inicialização e construir a revisão que vai à bancada de entrega.
+**Faça o build recusar uma inconsistência.** Em uma cópia de estudo, renomeie `src/Resma.Web/packages.lock.json` e repita a construção. Ela deve parar antes de restaurar. Devolva o nome original e reconstrua. Em seguida, retire uma referência de pacote do projeto web sem mudar o lock e reconstrua. A restauração travada deve parar antes dos testes. Restaure o arquivo. Se o build só falhar no deploy porque a aplicação procura `/work`, confira a inclusão dos documentos e o diretório dos arquivos estáticos. No próximo capítulo vamos acrescentar as operações de inicialização e construir a revisão que vai à bancada de entrega.
 
 [Sumário](Sum%C3%A1rio.md) · [Primeiro o banco, depois o atendimento](37%20-%20Primeiro%20o%20banco%2C%20depois%20o%20atendimento.md)

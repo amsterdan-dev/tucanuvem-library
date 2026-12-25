@@ -4,7 +4,8 @@ public static class Edicao
 {
     public static bool Aceita(string empresa, Pedido p) =>
         p.Mensagens is { Length: >= 1 and <= 50 } &&
-        p.Mensagens.All(m => !string.IsNullOrWhiteSpace(m)) &&
+        p.Mensagens.All(m => !string.IsNullOrWhiteSpace(m) && m.IndexOfAny(['\n','\r','\0']) < 0) &&
+        p.Bairro?.Contains('\0') != true &&
         string.Join("\n", p.Mensagens).Length <= 4000 &&
         p.Bairro is not { Length: > 80 } &&
         Precos.Lista(empresa, p.Comprador, 1).Length > 0 &&
@@ -14,6 +15,9 @@ public static class Edicao
     public static async Task<int> Salvar(ResmaDb db, Sessao s, int id, Pedido p, int? versao)
     {
         if (id < 1 || !Aceita(s.Empresa, p)) return 422;
+        var bairro = p.Bairro?.Trim();
+        p = p with { Bairro = string.Equals(bairro, "Centro", StringComparison.OrdinalIgnoreCase)
+            ? "Centro" : bairro };
         var f = await db.Fichas.FindAsync(s.Empresa, id);
         if (f == null)
         {

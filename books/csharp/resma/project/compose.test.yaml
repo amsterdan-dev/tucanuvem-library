@@ -13,10 +13,12 @@ services:
     working_dir: /work
     user: "${DONO:?defina DONO}"
     volumes: [".:/work", "./.perfil:/perfil"]
+    tmpfs: ["/work/.entrega:mode=0700"]
     environment:
       HOME: /perfil
       DOTNET_CLI_HOME: /perfil
       ASPNETCORE_ENVIRONMENT: Development
+      RESMA_ENSAIO: "sim"
       ConnectionStrings__Banco: Host=db;Database=provas;Username=postgres;Password=prova-local
     depends_on:
       db: {condition: service_healthy}

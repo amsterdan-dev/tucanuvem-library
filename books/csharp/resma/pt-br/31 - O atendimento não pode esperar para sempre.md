@@ -19,8 +19,9 @@ public static class Espera
         tempo.CancelAfter(ms);
         try { return await trabalho(tempo.Token); }
         catch (OperationCanceledException) when (!pedido.IsCancellationRequested)
-        { return Falha("tempo"); }
+        { return Falha(tempo.IsCancellationRequested ? "tempo" : "interrompida"); }
         catch (HttpRequestException) { return Falha("indisponivel"); }
+        catch (GeradorInvalido) { return Falha("gerador"); }
         catch (JsonException) { return Falha("formato"); }
     }
     static IResult Falha(string motivo) =>
@@ -31,20 +32,19 @@ public static class Espera
 **Em `src/Resma.Web/Dados/Api.cs`, substitua**
 
 ```csharp
-            return Results.Ok(await redator.Entrega(s.Empresa, f.Ler().Bairro, tempo.Hoje, ct));
+            return await Resposta(ct);
 ```
 
 **Por**
 
 ```csharp
-            return await Espera.Tentar(async t =>
-                Results.Ok(await redator.Entrega(s.Empresa, f.Ler().Bairro, tempo.Hoje, t)), ct);
+            return await Espera.Tentar(Resposta, ct);
 ```
 
 **Em `src/Resma.Web/Dados/Api.cs`, substitua**
 
 ```csharp
-            var resultado = await leitor.Ler(string.Join("\n", f.Ler().Mensagens), ct);
+            var resultado = await leitor.Ler(f.Ler().Mensagens, ct);
 ```
 
 **Por**
@@ -53,7 +53,7 @@ public static class Espera
             object? resultado = null;
             var estado = await Espera.Tentar(async t =>
             {
-                resultado = await leitor.Ler(string.Join("\n", f.Ler().Mensagens), t);
+                resultado = await leitor.Ler(f.Ler().Mensagens, t);
                 return Results.Ok();
             }, ct);
             if (resultado == null) return estado;
@@ -72,14 +72,51 @@ public class Demora
         using var eco = new Eco("{}", 30000);
         var r = await Espera.Tentar(async t =>
         {
-            await new Separador(eco).Ler("teste", t);
+            await new Separador(eco).Ler(["teste"], t);
             return Results.Ok();
         }, TestContext.Current.CancellationToken, 100);
         Assert.Equal(503, ((IStatusCodeHttpResult)r).StatusCode);
+        Assert.Equal("tempo", Motivo(r));
         Assert.Single(eco.Entradas);
+        Assert.True(eco.Cancelado);
+        var terceiro = new CancellationToken(canceled: true);
+        var interrompida = await Espera.Tentar(_ => Task.FromCanceled<IResult>(terceiro),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(503, ((IStatusCodeHttpResult)interrompida).StatusCode);
+        Assert.Equal("interrompida", Motivo(interrompida));
+        using var pedido = new CancellationTokenSource();
+        pedido.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Espera.Tentar(t => Task.FromCanceled<IResult>(t), pedido.Token));
+    }
+
+    static string? Motivo(IResult r) =>
+        System.Text.Json.JsonSerializer.SerializeToElement(((IValueHttpResult)r).Value)
+            .GetProperty("motivo").GetString();
+
+    [Fact]
+    public async Task Vetores()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tags = System.Text.Json.JsonSerializer.SerializeToElement(
+            new { models = new[] { new { name = Vetorizador.Modelo, digest = "outro" } } });
+        var r = await Espera.Tentar(_ => { Indice.Conferir(tags); return Task.FromResult(Results.Ok()); }, ct);
+        Assert.Equal(503, ((IStatusCodeHttpResult)r).StatusCode);
+        Assert.Equal("gerador", Motivo(r));
+        float[] v = new float[1024];
+        Assert.Throws<GeradorInvalido>(() => Indice.Vetor([]));
+        Assert.Throws<GeradorInvalido>(() => Indice.Vetor([[1]]));
+        Assert.Throws<GeradorInvalido>(() => Indice.Vetor([v]));
+        v[0] = float.NaN;
+        Assert.Throws<GeradorInvalido>(() => Indice.Vetor([v]));
+        v[0] = 1;
+        Assert.Throws<GeradorInvalido>(() => Indice.Vetor([v,v]));
+        Assert.Same(v, Indice.Vetor([v]));
     }
 }
 ```
+
+Troque temporariamente `tempo.Token` por `CancellationToken.None` na chamada de `trabalho`. O dublê vai esperar os trinta segundos e o teste falhará. Restaure o vínculo e confira os três sinais juntos, o código HTTP, o motivo e o cancelamento observado pelo dublê. Se o navegador desistir, deixamos a exceção subir. Se o trabalho for cancelado com o pedido ativo, examine o temporizador no momento da captura. Com o limite vencido registramos `tempo`. Com o nosso relógio ainda ativo registramos `interrompida`, sem atribuir uma causa ao provedor. Outra falha, `gerador`, indica o contrato de vetores incompatível. Nenhum desses testes precisa baixar pesos.
 
 Execute `./m testar`. Com a mesa aberta e o banco ativo, pare o modelo em B com `docker compose stop modelo`. Clique em **Analisar pedido**. Na mesa procure o aviso para continuar manualmente. Como desenvolvedor, observe 503 na aba Rede e confirme que ainda consegue salvar uma ficha nova. Reative com `./m modelo texto` e repita explicitamente. Uma resposta bem formada com unidade inválida continua sendo uma proposta rejeitada pelas regras, mesmo quando o transporte funcionou.
 

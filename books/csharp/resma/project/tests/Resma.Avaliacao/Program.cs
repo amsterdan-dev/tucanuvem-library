@@ -1,7 +1,7 @@
 using OllamaSharp;
 
 var vivo = args.Single() switch {
-    "vivo" or "lote-c" => true, "gravado" => false, _ => throw new ArgumentException("modo")
+    "vivo" or "lote-c" or "mesa" => true, "gravado" => false, _ => throw new ArgumentException("modo")
 };
 const string exemplos = LeitorDeMensagem.Direto + "\n" + """
     Exemplos independentes:
@@ -12,6 +12,11 @@ const string exemplos = LeitorDeMensagem.Direto + "\n" + """
     """;
 using var cliente = new OllamaApiClient(new Uri("http://modelo:11434"), "qwen3:0.6b");
 var leitor = new LeitorDeMensagem(cliente);
+if (args[0] == "mesa")
+{
+    await Atendimento.Medir(new Separador(cliente));
+    return;
+}
 if (args[0] == "lote-c")
 {
     Console.WriteLine("direto");

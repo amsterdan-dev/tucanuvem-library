@@ -85,12 +85,12 @@ public class Palavras
             PorRegras.Regra("Preciso de 2 caixas de papel A4 75 g."));
         Assert.Equal(6, PorRegras.ComDicionario("meia dúzia de resmas").Quantidade);
         var texto = "Na semana passada foram 9 caixas. Hoje quero 3 resmas de A4 75g.";
-        Assert.NotEqual(new Leitura(3, "resma", 75), PorRegras.Regra(texto));
+        Assert.Equal(new Leitura(9, "caixa", 75), PorRegras.Regra(texto));
     }
 }
 ```
 
-Execute `./m testar` e `./m web`. Na mesa, digite a frase inicial e preencha 3, resma e 75. Compare as sugestões com o total. A última asserção registra um limite da versão antiga. Se você melhorar a regra a ponto de ela falhar, confira qual valor passou a sair e então substitua a caracterização por uma exigência de acerto.
+Execute `./m testar` e `./m web`. Na mesa, digite a frase inicial e preencha 3, resma e 75. Compare as sugestões com o total. A última asserção registra o erro exato da versão antiga. Verificar apenas que a resposta difere de três resmas também aceitaria uma proposta vazia. Se você melhorar a regra a ponto de ela falhar, confira qual valor passou a sair e então substitua a caracterização por uma exigência de acerto.
 
 **Troque a posição da correção.** “Pode cotar 4 resmas de A4 90g em vez de 4 caixas?” Qual das duas leituras usar? Teste no formulário antes de ler a solução. O cálculo ainda só tem tabela para 75.
 

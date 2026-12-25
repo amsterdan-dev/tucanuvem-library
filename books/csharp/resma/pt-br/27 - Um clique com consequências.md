@@ -31,6 +31,78 @@ A cotação continua sendo uma proposta. Aprovar não reserva estoque nem cria v
             if (versao == null || f.Aprovada) return 409;
 ```
 
+A outra aba ainda pode estar aberta depois da aprovação. Bloqueie consultas assistidas da ficha encerrada antes de chamar o modelo. A partir do capítulo 30 o navegador vai enviar a revisão com `If-Match`. Se ela chegar, compare-a com a salva antes de gastar uma chamada. Sem esse cabeçalho o cliente pede a versão atual de uma ficha ainda aberta. Nos dois casos a conferência depois da espera continua necessária.
+
+**Em `src/Resma.Web/Dados/Api.cs`, substitua**
+
+```csharp
+    public static void Mapear(WebApplication app)
+```
+
+**Por**
+
+```csharp
+    static bool Desatualizada(Ficha f, HttpRequest pedido) =>
+        f.Aprovada || pedido.Headers.ContainsKey("If-Match") &&
+            pedido.Headers.IfMatch.ToString() != $"\"{f.Revisao}\"";
+
+    public static void Mapear(WebApplication app)
+```
+
+**Em `src/Resma.Web/Dados/Api.cs`, substitua**
+
+```csharp
+        app.MapPost("/orcamentos/{id:int}/respostas", async (int id, ResmaDb db, Sessao s,
+```
+
+**Por**
+
+```csharp
+        app.MapPost("/orcamentos/{id:int}/respostas", async (int id, ResmaDb db, HttpRequest pedido, Sessao s,
+```
+
+**Em `src/Resma.Web/Dados/Api.cs`, substitua**
+
+```csharp
+        app.MapPost("/orcamentos/{id:int}/sugestoes", async (int id, ResmaDb db,
+```
+
+**Por**
+
+```csharp
+        app.MapPost("/orcamentos/{id:int}/sugestoes", async (int id, ResmaDb db, HttpRequest pedido,
+```
+
+**Em `src/Resma.Web/Dados/Api.cs`, substitua**
+
+```csharp
+            if (f == null) return Results.NotFound();
+            async Task<IResult> Resposta(CancellationToken token)
+```
+
+**Por**
+
+```csharp
+            if (f == null) return Results.NotFound();
+            if (Desatualizada(f, pedido)) return Results.StatusCode(412);
+            async Task<IResult> Resposta(CancellationToken token)
+```
+
+**Em `src/Resma.Web/Dados/Api.cs`, substitua**
+
+```csharp
+            if (f == null) return Results.NotFound();
+            var resultado = await leitor.Ler(f.Ler().Mensagens, ct);
+```
+
+**Por**
+
+```csharp
+            if (f == null) return Results.NotFound();
+            if (Desatualizada(f, pedido)) return Results.StatusCode(412);
+            var resultado = await leitor.Ler(f.Ler().Mensagens, ct);
+```
+
 **Em `src/Resma.Web/Comercial/Revisar.cs`, substitua**
 
 ```csharp
@@ -145,6 +217,9 @@ Acrescente o experimento ao fim da jornada de integração. O relógio de teste 
 
 ```csharp
         Assert.Equal(2, (await db.Fichas.AsNoTracking().SingleAsync(ct)).Revisao);
+        Assert.Equal(HttpStatusCode.PreconditionFailed,
+            (await a.PostAsync(url + "/sugestoes", null, ct)).StatusCode);
+        a.DefaultRequestHeaders.IfMatch.Clear();
         var tempo = escopo.ServiceProvider.GetRequiredService<Relogio>();
         var revisar = url + "/revisoes?revisao=2";
         var aprovar = url + "/aprovacoes";
@@ -169,7 +244,9 @@ Acrescente o experimento ao fim da jornada de integração. O relógio de teste 
         Assert.Equal(14100, (await conferir.Set<Recibo>().SingleAsync(ct)).Total);
 ```
 
-Use `./m dotnet ef migrations add Decisao --project src/Resma.Web`, confira `./m dotnet ef migrations script Retratos Decisao --project src/Resma.Web`, rode `./m migrar` e `./m integrar`. Remova temporariamente o início da transação e o commit **só no teste descartável**, sem iniciar a aplicação de estudo. O recibo sobrevive à interrupção e a asserção de vazio falha. Restaure os dois pontos e repita.
+O cabeçalho `Location` aponta para o histórico que vamos construir no capítulo 29. Até lá, confira o recibo no corpo da resposta. A rota anunciada ainda não pode ser aberta.
+
+Use `./m dotnet restore src/Resma.Web` antes de `./m dotnet ef migrations add Decisao --project src/Resma.Web`, confira `./m dotnet ef migrations script Retratos Decisao --project src/Resma.Web`, rode `./m migrar` e `./m integrar`. Remova temporariamente o início da transação e o commit **só no teste descartável**, sem iniciar a aplicação de estudo. O recibo sobrevive à interrupção e a asserção de vazio falha. Restaure os dois pontos e repita.
 
 **O que ainda falta para vender?** Uma reserva teria de disputar saldo com outras vendas e definir prazo de expiração. Nosso recibo só declara qual proposta foi aprovada. Agora imagine uma interrupção um pouco mais tarde, depois que o banco confirmou tudo.
 

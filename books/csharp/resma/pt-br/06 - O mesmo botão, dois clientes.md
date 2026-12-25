@@ -105,9 +105,11 @@ Esta rota de bancada recebe texto fictício na consulta. Não a use com dados pe
 <button asp-page-handler="Sugerir" formnovalidate>Sugerir</button>
 ```
 
-O segundo botão permite tentar a leitura antes de conhecer a quantidade. `formnovalidate` só afeta o navegador. A verificação do texto continua no servidor.
+O segundo botão permite tentar a leitura antes de conhecer a quantidade. Ele muda o destino desse envio para `?handler=Sugerir`. Depois da resposta, use **Calcular**. Deve voltar ao cálculo comum mesmo que a barra de endereços ainda mostre o manipulador de sugestão. É por isso que demos ao formulário do capítulo 3 o destino explícito `/mesa` e mantivemos o token antifalsificação com `asp-antiforgery="true"`. Teste outra vez sem JavaScript no capítulo 9. `formnovalidate` só afeta o navegador. A verificação do texto continua no servidor.
 
 ## Fazer a demora acontecer quando quisermos
+
+O dublê guarda cada conversa inteira para inspecionar também as instruções do sistema. `Entradas` simplifica a leitura da última mensagem de cada chamada. Por enquanto deixe `Preparada` e `AntesDeResponder` vazias. Mais tarde vamos devolver uma chamada de ferramenta ou pausar uma resposta exatamente durante uma edição. Guarde mensagens só nestes testes com dados fictícios.
 
 **Arquivo `tests/Resma.Tests/Eco.cs`**
 
@@ -116,12 +118,24 @@ using Microsoft.Extensions.AI;
 
 public class Eco(string resposta, int espera = 0) : IChatClient
 {
+    public List<ChatMessage[]> Chamadas { get; } = [];
+    public ChatResponse? Preparada { get; init; }
+    public Func<CancellationToken,Task>? AntesDeResponder { get; set; }
+    public bool Cancelado { get; private set; }
     public List<string> Entradas { get; } = [];
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages,
         ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
-        Entradas.Add(messages.Last().Text);
-        await Task.Delay(espera, cancellationToken);
+        var lote = messages.ToArray();
+        Chamadas.Add(lote);
+        Entradas.Add(lote.Last().Text);
+        try
+        {
+            if (AntesDeResponder != null) await AntesDeResponder(cancellationToken);
+            await Task.Delay(espera, cancellationToken);
+        }
+        catch (OperationCanceledException) { Cancelado = true; throw; }
+        if (Preparada != null) return Preparada;
         return new(new ChatMessage(ChatRole.Assistant, resposta))
             { FinishReason = ChatFinishReason.Stop };
     }
