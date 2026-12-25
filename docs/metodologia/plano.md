@@ -6,6 +6,8 @@
 
 ## Onde retomar
 
+**Proposta de engenharia · 24/12/2026.** O [plano de trabalho em equipe nos projetos](plano-fluxo-de-engenharia.md) propõe ensinar Git, revisão de mudanças, decisões de arquitetura e proteção da `main`. O primeiro ensaio previsto usa os capítulos 01 a 03 do Balcão em cópia descartável. Esta etapa registra apenas o planejamento. A implementação da skill e o teste das regras no servidor continuam pendentes.
+
 **9/9 · Metodologia concluída.** O [Cofre](../../books/csharp/cofre/pt-br/Sum%C3%A1rio.md) foi publicado e verificado em produção. Consulte as [provas de independência e da prévia](ensaios.md) e o [mapa das dez etapas executáveis](../../books/csharp/cofre/project/README.md).
 
 **Depois das nove etapas.** O [guia de escrita](escrita.md) consolida as oito escolhas de estilo e a apresentação da obra. Consulte a [memória de retomada](memoria.md) para a sequência dos estudos de caso e a [fila](../colecao-dotnet.md) para as propostas futuras.
